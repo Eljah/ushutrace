@@ -13,6 +13,7 @@
     <gdx.version>1.13.1</gdx.version>
   </properties>
   <modules>
+    <module>hydro</module>
     <module>core</module>
     <module>desktop</module>
   </modules>

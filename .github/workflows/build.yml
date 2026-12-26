@@ -34,8 +34,17 @@ jobs:
           test -s web/target/site/ushu/ushu.nocache.js
           grep -q "ushu-pcm" web/target/site/ushu/*.cache.js
           grep -q 'assets/type.fnt:' web/target/site/assets/assets.txt
+          grep -q 'assets/yushut.bin:' web/target/site/assets/assets.txt
+          test -s web/target/site/atlas/index.html
+          test -s web/target/site/atlas/data/river.bin
+          for n in {0..8}; do
+            test -s "web/target/site/atlas/data/e$n.bin"
+            test -s "web/target/site/atlas/data/z$n.bin"
+          done
+          cmp hydro/target/yushut.bin core/src/main/resources/assets/yushut.bin
           unzip -Z1 android/target/ushutrace-debug.apk > /tmp/apk-files
           grep -qx 'classes.dex' /tmp/apk-files
+          grep -qx 'assets/assets/yushut.bin' /tmp/apk-files
           grep -qx 'assets/assets/type.png' /tmp/apk-files
           grep -qx 'lib/arm64-v8a/libgdx.so' /tmp/apk-files
       - uses: actions/upload-artifact@v6

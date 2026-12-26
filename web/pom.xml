@@ -12,6 +12,7 @@
     <gwt.workers>2</gwt.workers>
   </properties>
   <dependencies>
+    <dependency><groupId>ru.eljah</groupId><artifactId>ushutrace-hydro</artifactId><version>${project.version}</version><scope>provided</scope></dependency>
     <dependency><groupId>ru.eljah</groupId><artifactId>ushutrace-core</artifactId></dependency>
     <dependency>
       <groupId>com.badlogicgames.gdx</groupId><artifactId>gdx-backend-gwt</artifactId><version>${gdx.version}</version>
@@ -43,6 +44,7 @@
               <target>
                 <mkdir dir="target/site"/>
                 <copy todir="target/site"><fileset dir="src/main/site"/></copy>
+                <copy todir="target/site/atlas"><fileset dir="../hydro/target/atlas"/></copy>
                 <java classname="com.google.gwt.dev.Compiler" fork="true" failonerror="true"
                       dir="${project.basedir}" maxmemory="2304m">
                   <classpath>

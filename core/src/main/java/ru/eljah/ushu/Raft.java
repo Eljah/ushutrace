@@ -20,17 +20,17 @@ final class Raft {
         return view.x(b.worldX(a,f,z),b.worldY(a,f,z),b.worldZ(a,f,z));
     }
     double y(double a,double f,double z){
-        return view.y(b.worldY(a,f,z),b.worldZ(a,f,z));
+        return view.y(b.worldX(a,f,z),b.worldY(a,f,z),b.worldZ(a,f,z));
     }
     void bar(double a,double f,double z,double u,double v,double w,double width,int c) {
-        double h=view.k(b.worldY(a,f,z),b.worldZ(a,f,z))*width;
+        double h=view.k(b.worldX(a,f,z),b.worldY(a,f,z),b.worldZ(a,f,z))*width;
         double x1=x(a,f,z),y1=y(a,f,z),x2=x(u,v,w),y2=y(u,v,w);
         p.line(x1,y1,x2,y2,h,c,1);
         p.oval(x1,y1,h*.5,h*.5,c,1);
         p.oval(x2,y2,h*.5,h*.5,c,1);
     }
     void bead(double a,double f,double z,double w,double h,int c) {
-        double k=view.k(b.worldY(a,f,z),b.worldZ(a,f,z));
+        double k=view.k(b.worldX(a,f,z),b.worldY(a,f,z),b.worldZ(a,f,z));
         p.oval(x(a,f,z),y(a,f,z),w*k,h*k,c,1);
     }
     void ball(double a,double f,double z,double w,double h,int c) {
@@ -51,7 +51,7 @@ final class Raft {
                     p.oval(a1,b1,view.zoom*.049,view.zoom*.024,0xffeed0,(1-t)*.32);
                 }
                 p.line(x(s,v,0),y(s,v,0),x(s+.042*side,v-.24,0),y(s+.042*side,v-.24,0),
-                    view.zoom*(.019+.028*t),0xfffee5,(1-t)*Math.min(1,.11+Math.abs(b.vy)*.39));
+                    view.zoom*(.019+.028*t),0xfffee5,(1-t)*Math.min(1,.11+Math.sqrt(b.vx*b.vx+b.vy*b.vy)*.39));
             }
             tube(a);
         }
@@ -88,11 +88,14 @@ final class Raft {
         }
         for(int i:order) paddler(i);
     }
-    double depth(int i){ return b.worldY(Boat.seatX(i),Boat.seatY(i),.65); }
+    double depth(int i){
+        double a=Boat.seatX(i),f=Boat.seatY(i);
+        return view.forward(b.worldX(a,f,.65),b.worldY(a,f,.65));
+    }
     void tube(double a) {
         // Tapered ends, reinforced belt and a narrow strip catching the sun.
         for(int j=0;j<24;j++){
-            int id=Math.cos(b.yaw)>0?23-j:j;
+            int id=Math.cos(b.yaw-view.yaw)>0?23-j:j;
             double f=(id-12)*.2,g=f+.2;
             double r1=radius(f),r2=radius(g);
             for(int i=0;i<12;i++) {
@@ -158,7 +161,7 @@ final class Raft {
         double hx=chest+.035*side,hf=forward+.055,hz=shoulder+.265;
         ball(hx,hf,hz,.202,.206,skin);
         int hair=(id==2||id==3||id==6)?0x993d25:0x362331;
-        if(Math.cos(b.yaw)>.27){
+        if(Math.cos(b.yaw-view.yaw)>.27){
             bead(hx,hf-.10,hz,.191,.145,hair);
             for(int j=-1;j<=1;j++)bead(hx+.112*j,hf-.138,hz-.048,.066,.079,hair);
         }
@@ -178,7 +181,7 @@ final class Raft {
             bead(hx,hf-.10,hz+.094,.21,.04,friend.hat);
         }
         if(id==1||id==8)bead(hx,hf,hz+.267,.031,.025,OUTLINE);
-        if(Math.cos(b.yaw)<-.34) {
+        if(Math.cos(b.yaw-view.yaw)<-.34) {
             for(int q=-1;q<=1;q+=2) bead(hx+.078*q,hf+.165,hz-.024,.022,.025,OUTLINE);
         }
         headX[i]=x(hx,hf,hz); headY[i]=y(hx,hf,hz);

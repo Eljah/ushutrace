@@ -5,7 +5,7 @@ package ru.eljah.ushu.sim;
  * The FEM grid conforms to both banks. Only the stream function is stored after
  * solving, so a query conserves flux even between grid rows.
  */
-public final class River {
+public final class River implements Flow {
     public static final double LENGTH = 600;
     public static final double DISCHARGE = 13;
     private static final int PAD = 48;

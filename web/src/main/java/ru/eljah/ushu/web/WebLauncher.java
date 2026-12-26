@@ -25,6 +25,11 @@ public final class WebLauncher extends GwtApplication {
         return cfg;
     }
     @Override public ApplicationListener createApplicationListener() {
+        String param=com.google.gwt.user.client.Window.Location.getParameter("s");
+        if(param!=null){
+            try{return new UshuGame(new BrowserMic(),Double.parseDouble(param));}
+            catch(NumberFormatException ignored){ /* use default */ }
+        }
         return new UshuGame(new BrowserMic());
     }
 

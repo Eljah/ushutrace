@@ -4,18 +4,19 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 import ru.eljah.ushu.sim.Boat;
-import ru.eljah.ushu.sim.River;
+import ru.eljah.ushu.sim.Flow;
 import static ru.eljah.ushu.Paint.*;
 
 /** Pinhole camera over the stern side of the course. Painter's order for the two banks. */
 final class RiverView {
     final Paint p;
     final Race race;
-    final River r;
+    Flow r;
     final Boat b;
     final Raft raft;
     ShaderProgram water;
-    double camera,base,zoom,now;
+    double camera,base,zoom,now,yaw;
+    private double sn,cs;
     boolean close;
     private final float[] waterVertices=new float[20];
     private final double[] moteX=new double[400],moteY=new double[400];
@@ -31,7 +32,9 @@ final class RiverView {
     }
 
     void reset(){
-        for(int i=0;i<moteX.length;i++) resetMote(i,b.y-6+noise(i*883+7)*40);
+        r=race.river;
+        yaw=course(race.station);
+        for(int i=0;i<moteX.length;i++) resetMote(i,race.station-9+noise(i*883+7)*49);
     }
     void resetMote(int i,double y){
         moteX[i]=r.left(y)+(.035+noise(i+157)*.93)*r.width(y);
@@ -42,37 +45,49 @@ final class RiverView {
         s=((s>>>((s>>>28)+4))^s)*277803737;
         return (((s>>>22)^s)&0xffffff)/16777216.;
     }
-    double k(double y,double z){ return zoom/Math.max(.33,1+(y-b.y)*.061-z*.053); }
-    double x(double x,double y,double z){ return p.w*.5+(x-camera)*k(y,z); }
-    double y(double y,double z){ return base+((y-b.y)*.65+z*.76)*k(y,z); }
+    // Rotate the world about the raft. Forward is depth in the camera plane.
+    double forward(double e,double n){return (e-b.x)*sn+(n-b.y)*cs;}
+    private double lateral(double e,double n){return (e-b.x)*cs-(n-b.y)*sn;}
+    double k(double e,double n,double z){ return zoom/Math.max(.33,1+forward(e,n)*.061-z*.053); }
+    double x(double e,double n,double z){ return p.w*.5+(lateral(e,n)-camera)*k(e,n,z); }
+    double y(double e,double n,double z){ return base+(forward(e,n)*.65+z*.76)*k(e,n,z); }
+
+    private double course(double s){
+        // A circular mean stays continuous through the north/south wrap.
+        double a=r.direction(s-6),c=r.direction(s),d=r.direction(s+7),e=r.direction(s+14);
+        return Math.atan2(Math.sin(a)+3*Math.sin(c)+2*Math.sin(d)+Math.sin(e),
+                          Math.cos(a)+3*Math.cos(c)+2*Math.cos(d)+Math.cos(e));
+    }
 
     void draw(double time,double dt){
         now=time;
+        double s=race.station;
+        double delta=course(s)-yaw;
+        if(dt>0) yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-4*dt));
+        sn=Math.sin(yaw);
+        cs=Math.cos(yaw);
         base=p.h*(close?.41:.38);
-        zoom=p.h*(close?.128:.089);
-        camera=b.x+.14*Math.max(-5,Math.min(5,r.center(b.y+4)-b.x));
-        int foot=(int)Math.floor(b.y)-6, top=foot+46;
+        zoom=p.h*(close?.128:.082);
+        double c=r.center(s+5);
+        double look=lateral(r.east(c,s+5),r.north(c,s+5));
+        camera=.14*Math.max(-5,Math.min(5,look));
+        int foot=(int)Math.floor(s)-13, top=foot+56;
         p.rect(0,0,p.w,p.h,0x537443,1);
         for(int j=foot;j<top;j++) {
             beach(j,-1); beach(j,1);
         }
-        surface(foot,top);
-        motes(dt);
-        for(int i=Race.STATIONS.length-1;i>=0;i--){
-            int t=Race.STATIONS[i];
-            if(t>top||t<foot) continue;
-            double a=race.centre(i),d=race.half(i);
-            buoy(a-d,t,i,true); buoy(a+d,t,i,false);
-        }
-        // Ground shadows follow the same roots as the billboard trees.
+        // Cover shadows and ground where normals intersect on the inside of bends.
         for (int j=foot;j<top;j++){
             for(int side=-1;side<=1;side+=2){
-                double wx=(side<0?r.left(j):r.right(j)),k=k(j,0);
-                double a=x(wx+side*1.9,j,0);
+                double root=edge(side,j)+side*1.9;
+                double e=r.east(root,j),n=r.north(root,j),z=slope(side,j)*1.9;
+                double a=x(e,n,z),k=k(e,n,z);
                 if(a<-k*3||a>p.w+k*3)continue;
-                p.oval(a-k*.54,y(j,0),k*(1.2+noise(j)),k*.51,0x26382a,.20);
+                p.oval(a-k*.54,y(e,n,z),k*(1.2+noise(j)),k*.51,0x26382a,.20);
             }
         }
+        surface(foot,top);
+        motes(dt);
         for(int j=top;j>=foot-3;j--){
             for(int side=-1;side<=1;side+=2) {
                 for(int depth=5;depth>=0;depth--) {
@@ -80,68 +95,95 @@ final class RiverView {
                     double yy=j+noise(seed);
                     double dist=.18+depth*2.20+noise(seed+1)*(depth==0?.45:1.65);
                     double xx=(side<0?r.left(yy):r.right(yy))+side*dist;
-                    int kind=depth==0?5+(int)(noise(seed+5)*3.37):(int)(noise(seed+5)*5);
+                    int kind=depth==0?5+(int)(noise(seed+5)*3):(int)(noise(seed+5)*5);
                     if(depth==0 && noise(seed+14)<.28)kind=6;
                     if(depth==1 && noise(seed+8)<.46)kind=3;
                     if(depth>0 && noise(seed+2)<.35 || depth==0 && noise(seed+3)<.22) continue;
                     double hh=depth==0?.46+noise(seed+7)*1.24:3.8+noise(seed+7)*4.2;
                     if(kind==3&&depth==1)hh*=.54;
                     if(kind==4) hh*=.67;
-                    tree(xx,yy,hh,kind,side,seed);
+                    tree(xx,yy,dist,hh,kind,side,seed);
                 }
             }
+        }
+        // Keep the next gate readable through branches on a tight bend.
+        for(int i=Race.STATIONS.length-1;i>=0;i--){
+            int t=Race.STATIONS[i];
+            if(t>top||t<foot) continue;
+            double a=race.centre(i),d=race.half(i);
+            buoy(a-d,t,i,true); buoy(a+d,t,i,false);
         }
         float fog=pack(0xffdaa2,.24),clear=pack(0xffdaa2,0);
         p.gradient(0,p.h*.66,p.w,p.h*.66,p.w,p.h,0,p.h,clear,clear,fog,fog);
         raft.draw();
     }
 
+    private double edge(int side,double s){return side<0?r.left(s):r.right(s);}
+    private double slope(int side,double s){
+        // DEM heights represent a broad bank. Bound the gradient close to the water.
+        return Math.max(.026,Math.min(.31,r.relief(side,s)/30));
+    }
+    private double sand(int side,double s){
+        return (1.68+.58*Math.sin(s*.42)+.27*noise((int)s))*(1.13-slope(side,s)*1.8);
+    }
     private void beach(int j,int side){
-        double x0=side<0?r.left(j):r.right(j),x1=side<0?r.left(j+1):r.right(j+1);
-        double s=x(x0,j,0),t=x(x1,j+1,0),u=y(j,0),v=y(j+1,0);
-        double dx=side*k(j,0)*(1.72+.8*Math.sin(j*.42)+.36*noise(j)),
-               dy=side*k(j+1,0)*(1.72+.8*Math.sin((j+1)*.42)+.36*noise(j+1));
+        double l=edge(side,j),r1=edge(side,j+1),d0=sand(side,j),d1=sand(side,j+1);
+        double a=l+side*d0,b=r1+side*d1;
+        double h0=slope(side,j)*d0,h1=slope(side,j+1)*d1;
+        double e0=r.east(l,j),n0=r.north(l,j),e1=r.east(r1,j+1),n1=r.north(r1,j+1);
+        double e2=r.east(a,j),n2=r.north(a,j),e3=r.east(b,j+1),n3=r.north(b,j+1);
+        double s=x(e0,n0,0),u=y(e0,n0,0),t=x(e1,n1,0),v=y(e1,n1,0);
+        double sx=x(e2,n2,h0),sy=y(e2,n2,h0),tx=x(e3,n3,h1),ty=y(e3,n3,h1);
+        double scale=k(e0,n0,0);
         float sand=pack(side==1?0xffce88:0xc69456,1),grass=pack(0x537443,1);
-        p.gradient(s,u,s+dx,u,t+dy,v,t,v,sand,grass,grass,sand);
-        p.line(s,u,t,v,k(j,0)*.105,0x5d4930,.86);
-        double high=Math.max(0,Math.sin(j*.082+side*1.8));
-        if(high>0){
+        p.gradient(s,u,sx,sy,tx,ty,t,v,sand,grass,grass,sand);
+        p.line(s,u,t,v,scale*.105,0x5d4930,.86);
+        if(h0>.15){
             float clay=pack(0xd8905b,.89),ochre=pack(0xffcf8c,.95);
-            p.gradient(s+dx*.18,u,t+dy*.18,v,t+dy*.8,v+Math.max(0,Math.sin((j+1)*.082+side*1.8))*k(j+1,0)*.48,
-                s+dx*.8,u+high*k(j,0)*.48,clay,clay,ochre,ochre);
+            p.gradient(s,u,t,v,tx,ty,sx,sy,clay,clay,ochre,ochre);
         }
-        for(int i=0;i<12;i++){
+        for(int i=0;i<9;i++){
             int seed=j*213+i*537+side*43;
-            double f=noise(seed),a=noise(seed+1)*.68;
-            double q=s+(t-s)*f+a*dx,l=u+(v-u)*f;
-            p.line(q,l,q+side*noise(seed+2)*.16*k(j,0),l+.65,1+noise(seed+3)*3,0xffeaab,.43);
+            double f=noise(seed),w=noise(seed+1)*.68;
+            double q=(s+(t-s)*f)*(1-w)+(sx+(tx-sx)*f)*w;
+            double z=(u+(v-u)*f)*(1-w)+(sy+(ty-sy)*f)*w;
+            p.line(q,z,q+side*noise(seed+2)*.16*scale,z+.65,1+noise(seed+3)*3,0xffeaab,.43);
         }
     }
 
-    private void waterVertex(int offset,double u,double station){
-        double wx=r.left(station)+r.width(station)*u;
-        float[] v=waterVertices;
-        v[offset]=(float)x(wx,station,0);
-        v[offset+1]=(float)y(station,0);
-        v[offset+2]=Color.toFloatBits((int)(u*255),(int)Math.min(255,r.depth(wx,station)*145),
-            (int)Math.max(0,Math.min(255,(station-b.y+6)*10)),255);
-        v[offset+3]=(float)wx;
-        v[offset+4]=(float)station;
+    // Two strips of projected vertices are shared by adjacent cells.
+    private final float[][] strips={new float[85],new float[85]};
+    private void waterRow(float[] v,double station){
+        double left=r.left(station),width=r.width(station);
+        for(int i=0;i<=16;i++){
+            int offset=i*5;
+            double u=i/16.,wx=left+width*u;
+            double e=r.east(wx,station),n=r.north(wx,station);
+            v[offset]=(float)x(e,n,0);
+            v[offset+1]=(float)y(e,n,0);
+            v[offset+2]=Color.toFloatBits((int)(u*255),(int)Math.max(0,Math.min(255,r.waterDepth(wx,station)*145)),
+                (int)Math.max(0,Math.min(255,(forward(e,n)+6)*10)),255);
+            v[offset+3]=(float)wx;
+            v[offset+4]=(float)station;
+        }
     }
     private void surface(int foot,int top) {
         if(water!=null){
             p.batch.setShader(water);
             water.setUniformf("clock",(float)now);
         }
+        waterRow(strips[foot&1],foot);
         for(int j=foot;j<top;j++) {
+            float[] a=strips[j&1],b=strips[(j+1)&1];
+            waterRow(b,j+1);
             if(water==null){
-                p.quad(x(r.left(j),j,0),y(j,0),x(r.right(j),j,0),y(j,0),
-                    x(r.right(j+1),j+1,0),y(j+1,0),x(r.left(j+1),j+1,0),y(j+1,0),0x376768,1);
+                p.quad(a[0],a[1],a[80],a[81],b[80],b[81],b[0],b[1],0x376768,1);
                 continue;
             }
-            for(int i=0;i<16;i++){
-                waterVertex(0,i/16.,j);waterVertex(5,(i+1)/16.,j);
-                waterVertex(10,(i+1)/16.,j+1);waterVertex(15,i/16.,j+1);
+            for(int i=0;i<80;i+=5){
+                System.arraycopy(a,i,waterVertices,0,10);
+                System.arraycopy(b,i+5,waterVertices,10,5);
+                System.arraycopy(b,i,waterVertices,15,5);
                 p.batch.draw(p.white,waterVertices,0,20,p.indices,0,6);
             }
         }
@@ -150,30 +192,42 @@ final class RiverView {
     private void motes(double dt){
         for(int i=0;i<moteX.length;i++){
             double yy=moteY[i],xx=moteX[i];
-            if(yy<b.y-6||yy>b.y+34||xx<r.left(yy)||xx>r.right(yy)){
-                resetMote(i,b.y-6+(yy-b.y+46)%40);
+            if(yy<race.station-9||yy>race.station+40||xx<r.left(yy)||xx>r.right(yy)){
+                double d=(yy-race.station+9)%49;
+                resetMote(i,race.station-9+(d<0?d+49:d));
                 continue;
             }
-            double vx=r.vx(xx,yy),vy=r.vy(xx,yy);
+            double vx=r.drift(xx,yy),vy=r.speed(xx,yy);
             moteX[i]+=vx*dt; moteY[i]+=vy*dt;
-            double a=x(xx,yy,0),s=y(yy,0),h=k(yy,0),f=.5+.5*Math.sin(i*43+now*2.3);
-            if(a<-10||a>p.w+10) continue;
+            double e=r.east(xx,yy),n=r.north(xx,yy);
+            double a=x(e,n,0),s=y(e,n,0),h=k(e,n,0),f=.5+.5*Math.sin(i*43+now*2.3);
+            if(a<-10||a>p.w+10||s<0||s>p.h) continue;
             if(i%7==0) p.oval(a,s,h*.054,h*.025,0xffcd66,.86);
-            else p.line(a,s,x(xx+vx*.34,yy+vy*.34,0),y(yy+vy*.34,0),h*.024,0xe2fff1,.10+.48*f);
+            else {
+                double u=r.east(xx+vx*.34,yy+vy*.34),v=r.north(xx+vx*.34,yy+vy*.34);
+                p.line(a,s,x(u,v,0),y(u,v,0),h*.024,0xe2fff1,.10+.48*f);
+            }
         }
     }
-    private void tree(double xx,double yy,double height,int kind,int side,int seed){
-        double h=height*k(yy,0),w=h*(kind<4?.77:1.22);
-        double a=x(xx,yy,0),s=y(yy,0);
+    private void tree(double xx,double yy,double dist,double height,int kind,int side,int seed){
+        double e=r.east(xx,yy),n=r.north(xx,yy),z=dist*slope(side,yy);
+        double h=height*k(e,n,z),w=h*(kind<4?.77:1.22);
+        double a=x(e,n,z),s=y(e,n,z);
         if(s>p.h||a<-w||a>p.w+w||s+h<0) return;
         double shade=Math.max(0,Math.min(1,(Math.abs(a-p.w*.5)-p.h*.16)/(p.h*.22)));
-        double alpha=kind>=5?1:.26+.74*shade;
+        double alpha=kind>=5?1:.11+.89*shade;
+        if(s<base&&s+h>base-.22*p.h){
+            double clear=(Math.abs(a-p.w*.5)-w*.42)/p.h;
+            alpha*=Math.max(0,Math.min(1,(clear-.11)*5));
+        }
+        if(alpha<.02)return;
         double wind=Math.sin(now*.95+seed)*h*.009;
         int tint=side>0?0xffefc7:0xb3d6c3;
         p.image(p.trees[kind],a+(side>0?-.5:.5)*w+wind,s-.06*h,side*w,h,tint,alpha);
     }
     private void buoy(double wx,double station,int i,boolean left) {
-        double sc=k(station,0),a=x(wx,station,0),s=y(station,0)+Math.sin(now*3+wx)*sc*.026;
+        double e=r.east(wx,station),n=r.north(wx,station);
+        double sc=k(e,n,0),a=x(e,n,0),s=y(e,n,0)+Math.sin(now*3+wx)*sc*.026;
         if(s>p.h-145&&Math.abs(a-p.w*.5)<200) sc=Math.min(sc,Math.max(0,(p.h-86-s)/1.8));
         if(sc<4) return;
         int c=i<race.next?0x859897:left?0xff6847:0x76e8ae;

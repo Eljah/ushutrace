@@ -1,0 +1,332 @@
+package ru.eljah.ushu.hydro;
+
+import java.util.Arrays;
+import java.util.Objects;
+import java.util.function.Consumer;
+
+/**
+ * Steady backwater, strip conveyance and mass-conservative sand redistribution.
+ * Coordinates: downstream, rightward, upward. Inputs are SI except roughness and fractions.
+ * See docs/morph.md for assumptions, equation sources and numerical limits.
+ */
+public final class Morph {
+    public static final int EPOCH_SECONDS = 1800;
+    public static final double POROSITY = .40;
+    public static final double D50 = .00045;
+    private static final double G = 9.81, R = 1.65;
+    private static final double MANNING = .034, SETTLING = .06, GRAVITY_FACTOR = 1.35;
+    private static final double D90 = 1.6*D50;
+    private static final double THRESHOLD = .19*Math.pow(D50,.1), SCALE = Math.sqrt(R*G*D50);
+    static final int SUBSTEPS = 16;
+
+    /**
+     * Arrays are new at every epoch. Depth, velocities and bed use i * across + j
+     * with j=0 at the left bank. Volumes exclude pores and are cumulative.
+     */
+    public record Frame(int epoch, double seconds, double[] surface, double[] depth,
+                        double[] along, double[] cross, double[] bed, double inM3, double outM3,
+                        double erodedM3, double depositedM3, double residualM3,
+                        double maxFluxError, double maxFroude, double maxHeadError,
+                        long limitedTransfers, int clippedCrossCells, int dryCells) { }
+
+    public static void run(double[] s, double[] width, double[] curvature, double[] level,
+                           double[] leftRelief, double[] rightRelief, double[] discharge,
+                           int across, int epochs, Consumer<Frame> sink) {
+        run(s, width, curvature, level, leftRelief, rightRelief, discharge, across, epochs, null, sink);
+    }
+
+    /**
+     * s increases downstream. Right bends have positive curvature.
+     * level is an estimated water-surface trend, relief is the bank excess elevation
+     * above it (NaN means unknown). Optional wood[i * across + j] in [0,1] adds drag.
+     */
+    public static void run(double[] s, double[] width, double[] curvature, double[] level,
+                           double[] leftRelief, double[] rightRelief, double[] discharge,
+                           int across, int epochs, double[] wood, Consumer<Frame> sink) {
+        runSteps(s, width, curvature, level, leftRelief, rightRelief, discharge,
+                across, epochs, wood, SUBSTEPS, sink);
+    }
+
+    static void runSteps(double[] s, double[] width, double[] curvature, double[] level,
+                         double[] leftRelief, double[] rightRelief, double[] discharge,
+                         int across, int epochs, double[] wood, int steps, Consumer<Frame> sink) {
+        Objects.requireNonNull(sink);
+        if (epochs < 0 || steps < 1) throw new IllegalArgumentException("Incorrect epoch or subdivision count");
+        Morph model = new Morph(s, width, curvature, level, leftRelief, rightRelief, discharge, across, wood);
+        model.hydraulics();
+        sink.accept(model.snapshot(0));
+        for (int epoch = 1; epoch <= epochs; epoch++) {
+            for (int j = 0; j < steps; j++) {
+                model.transport((double) EPOCH_SECONDS / steps);
+                model.hydraulics();
+            }
+            sink.accept(model.snapshot(epoch));
+        }
+    }
+
+    private final int n, m;
+    private final double[] s, b, q, ds, dn, curvature, bend, widthGradient, x;
+    private final double[] surface, bed, initial, depth, u, v, area, inverseN, capacity;
+    private final double[] fraction, upstream, rhs, edge, diagonal;
+    private final double tailWater;
+    private double feed, export, eroded, deposited;
+    private double maxFluxError, maxHeadError, maxFroude;
+    private int clipped, dry;
+    private long limited;
+
+    private Morph(double[] s, double[] width, double[] k, double[] level,
+                  double[] left, double[] right, double[] discharge, int strips, double[] wood) {
+        this.n = s.length;
+        this.m = strips;
+        if (n < 2 || m < 3 || (long) n*m > Integer.MAX_VALUE)
+            throw new IllegalArgumentException("Expected at least two sections and three strips");
+        for (double[] a : new double[][]{width, k, level, left, right, discharge})
+            if (a.length != n) throw new IllegalArgumentException("Station count mismatch");
+        int cells = n*m;
+        if (wood != null && wood.length != cells)
+            throw new IllegalArgumentException("Expected one blockage fraction per cell");
+        for (int i = 0; i < n; i++) {
+            if (!Double.isFinite(s[i]) || (i > 0 && s[i] <= s[i-1]) ||
+                !Double.isFinite(k[i]) || !Double.isFinite(level[i]) ||
+                !Double.isFinite(width[i]) || width[i] <= 0 ||
+                !Double.isFinite(discharge[i]) || discharge[i] <= 0 ||
+                Double.isInfinite(left[i]) || Double.isInfinite(right[i]))
+                throw new IllegalArgumentException("Invalid input for station " + i);
+        }
+        this.s = s;
+        this.b = width;
+        this.q = discharge;
+        tailWater = level[n-1];
+        ds = new double[n];
+        dn = new double[n];
+        curvature = new double[n];
+        bend = new double[n];
+        widthGradient = new double[n];
+        x = new double[m];
+        bed = new double[cells];
+        depth = new double[cells];
+        u = new double[cells];
+        v = new double[cells];
+        area = new double[cells];
+        inverseN = new double[cells];
+        capacity = new double[cells];
+        fraction = new double[cells];
+        upstream = new double[m];
+        rhs = new double[m];
+        edge = new double[m+1];
+        diagonal = new double[m];
+        surface = level.clone();
+        for (int j = 0; j < m; j++) x[j] = (j+.5)/m-.5;
+        int low = 0, high = 0;
+        for (int i = 0; i < n; i++) {
+            int a = Math.max(i-1, 0), c = Math.min(i+1, n-1);
+            ds[i] = .5*(s[c]-s[a]);
+            dn[i] = b[i]/m;
+            widthGradient[i] = (b[c]-b[a])/(s[c]-s[a]);
+            // The strip metric must not reverse even for a noisy OSM corner.
+            curvature[i] = clamp(k[i], -1.4/b[i], 1.4/b[i]);
+            double lag = i == 0 ? 0 : Math.exp(-(s[i]-s[i-1]) / (.65*b[i]));
+            bend[i] = i == 0 ? curvature[i] : lag*bend[i-1]+(1-lag)*curvature[i];
+            // SRTM supplies a reach-scale energy gradient, not individual bed elevations.
+            while (low < i-1 && s[low] < s[i]-500) low++;
+            while (high < n-1 && s[high] < s[i]+500) high++;
+            double slope = clamp((level[low]-level[high])/(s[high]-s[low]), .00012, .0035);
+            seedSection(i, level[i], slope, left[i], right[i], wood);
+        }
+        initial = bed.clone();
+    }
+
+    private void seedSection(int i, double level, double slope, double left, double right, double[] wood) {
+        double total = 0;
+        double turn = Math.tanh(bend[i]*b[i]);
+        for (int j = 0; j < m; j++) {
+            int p = i*m+j;
+            area[p] = ds[i]*dn[i]*metric(i, x[j]);
+            double t = x[j]*2, t2 = t*t;
+            double relief = t <= 0 ? left : right;
+            double high = Double.isNaN(relief) ? 0 : clamp(relief/12, 0, 1);
+            // Higher banks get a steeper submerged margin. The initial bed is independent of wood.
+            double shape = 1 - (.80 - .25*high)*t2;
+            double roughness = MANNING + .011*t2*t2;
+            double factor = (1-.28*turn*t) / roughness;
+            total += dn[i]*shape*Math.cbrt(shape*shape)*factor;
+            double blockage = wood == null ? 0 : wood[p];
+            if (!(blockage >= 0 && blockage <= 1)) throw new IllegalArgumentException("Bad blockage at " + p);
+            inverseN[p] = factor / (1+4*blockage);
+            bed[p] = shape;
+        }
+        double h = Math.pow(q[i]/(Math.sqrt(slope)*total), .6);
+        for (int j = i*m; j < (i+1)*m; j++) bed[j] = level-h*bed[j];
+    }
+
+    private double metric(int i, double fraction) { return 1-curvature[i]*b[i]*fraction; }
+
+    private void hydraulics() {
+        maxFluxError = maxHeadError = maxFroude = 0;
+        dry = clipped = 0;
+        for (int i = n-1; i >= 0; i--) {
+            int start = i*m, end = start+m;
+            surface[i] = i == n-1 ? tailWater : solveStage(i);
+            double k = 0, areaWet = 0, breadth = 0;
+            for (int p = start; p < end; p++) {
+                double h = depth[p] = Math.max(0, surface[i]-bed[p]);
+                if (h > 0) breadth += dn[i]; else dry++;
+                u[p] = Math.cbrt(h*h)*inverseN[p];
+                areaWet += dn[i]*h;
+                k += dn[i]*h*u[p];
+            }
+            if (!(k > 0 && Double.isFinite(k))) throw new ArithmeticException("No wet conveyance at " + i);
+            double rate = q[i]/k;
+            double fr = q[i]/areaWet/Math.sqrt(G*areaWet/breadth);
+            maxFroude = Math.max(maxFroude, fr);
+            if (i < n-1) {
+                double imbalance = surface[i]-surface[i+1]-(s[i+1]-s[i])*rate*rate;
+                maxHeadError = Math.max(maxHeadError, Math.abs(imbalance));
+            }
+            double sum = 0;
+            for (int p = start; p < end; p++) {
+                u[p] *= rate;
+                double flux = dn[i]*depth[p]*u[p];
+                fraction[p] = (sum+.5*flux)/q[i];
+                sum += flux;
+            }
+            maxFluxError = Math.max(maxFluxError, Math.abs(sum-q[i]));
+        }
+        for (int i = 0; i < n; i++) {
+            int a = Math.max(i-1, 0), c = Math.min(i+1, n-1);
+            for (int j = 0; j < m; j++) {
+                int p = i*m+j;
+                if (depth[p] <= 0) { v[p] = capacity[p] = 0; continue; }
+                // Continuity in normalised width coordinates. Side inflow joins proportionally.
+                double df = (fraction[c*m+j]-fraction[a*m+j])/(s[c]-s[a]);
+                double cross = x[j]*widthGradient[i]*u[p] - q[i]*df/(depth[p]*metric(i,x[j]));
+                v[p] = clamp(cross, -.65*u[p], .65*u[p]);
+                if (cross != v[p]) clipped++;
+                capacity[p] = bedLoad(depth[p], Math.sqrt(u[p]*u[p]+v[p]*v[p]));
+            }
+        }
+    }
+
+    /** Van Rijn bed load, single sand class. Volume of solids per unit width and second. */
+    private static double bedLoad(double h, double speed) {
+        if (h <= D90) return 0;
+        double critical = THRESHOLD*Math.log10(4*h/D90);
+        if (speed <= critical) return 0;
+        double excess = (speed-critical)/SCALE;
+        return .015*speed*D50*Math.pow(D50/h,.2)*excess*Math.sqrt(excess);
+    }
+
+    /** Solve eta_i - eta_(i+1) = ds (Q / K(eta_i))^2 by safeguarded Newton iteration. */
+    private double solveStage(int i) {
+        int start = i*m, end = start+m;
+        double downstream = surface[i+1], distance = s[i+1]-s[i];
+        double lo = downstream, hi = Double.POSITIVE_INFINITY;
+        double z = Math.max(downstream, surface[i]);
+        for (int iteration = 0; iteration < 64; iteration++) {
+            double k = 0, dk = 0;
+            for (int p = start; p < end; p++) {
+                double h = z-bed[p];
+                if (h > 0) {
+                    double f = Math.cbrt(h*h)*inverseN[p]*dn[i];
+                    k += h*f;
+                    dk += (5.0/3)*f;
+                }
+            }
+            if (k <= 1e-14) {
+                lo = z;
+                z = Math.min(z+.05, (lo+hi)*.5);
+                continue;
+            }
+            double loss = distance*(q[i]/k)*(q[i]/k);
+            double residual = z-downstream-loss;
+            if (Math.abs(residual) < 1e-10) return z;
+            if (residual > 0) hi = z; else lo = z;
+            double target = z - residual/(1 + 2*loss*dk/k);
+            z = (target > lo && target < hi) ? target
+                    : (Double.isFinite(hi) ? .5*(lo+hi) : lo+.05);
+        }
+        throw new ArithmeticException("Stage did not converge at station " + i);
+    }
+
+    private void transport(double dt) {
+        Arrays.fill(upstream, 0);
+        for (int i = 0; i < n; i++) {
+            int start = i*m;
+            double width = dn[i];
+            // Flux is continuous through each internal face, including across width changes.
+            for (int j = 0; j < m; j++) {
+                int p = start+j;
+                double solidArea = (1-POROSITY)*area[p];
+                double incoming = i == 0 ? capacity[p]*width : upstream[j];
+                double length = Math.max(3, u[p]*depth[p]/SETTLING);
+                double target = capacity[p]*width;
+                double change = (target-incoming)*(-Math.expm1(-ds[i]/length));
+                double maxChange = solidArea*(.003+.035*depth[p])/dt;
+                if (Math.abs(change) > maxChange) {
+                    limited++;
+                    change = Math.copySign(maxChange, change);
+                }
+                upstream[j] = incoming+change;
+                if (i == 0) feed += dt*incoming;
+                if (i == n-1) export += dt*upstream[j];
+                rhs[j] = -dt*change;
+                diagonal[j] = solidArea;
+            }
+            // Relative transverse drift + inward near-bed spiral transport.
+            for (int j = 1; j < m; j++) {
+                int p = start+j;
+                double face = ds[i]*metric(i, (double)j/m-.5);
+                double h = .5*(depth[p-1]+depth[p]);
+                double tilt = .5*(drift(i,j-1)+drift(i,j)) + clamp(7*h*bend[i], -.40, .40);
+                double transfer = dt*face*tilt*(tilt > 0 ? capacity[p-1] : capacity[p]);
+                double budget = (1-POROSITY)*Math.min(area[p-1],area[p])*(.003+.035*h);
+                if (Math.abs(transfer) > budget) {
+                    limited++;
+                    transfer = Math.copySign(budget, transfer);
+                }
+                rhs[j-1] -= transfer;
+                rhs[j] += transfer;
+                // Gravity-driven transport down the transverse bed slope, implicit in bed level.
+                double d = dt*face*GRAVITY_FACTOR*.5*(capacity[p]+capacity[p-1])/width;
+                edge[j] = d;
+                diagonal[j-1] += d;
+                diagonal[j] += d;
+                double gravity = d*(bed[p]-bed[p-1]);
+                rhs[j-1] += gravity;
+                rhs[j] -= gravity;
+            }
+            // Zero sediment flux through both banks. Solve for dz, not absolute elevation.
+            for (int j = 1; j < m; j++) {
+                double ratio = edge[j]/diagonal[j-1];
+                diagonal[j] -= ratio*edge[j];
+                rhs[j] += ratio*rhs[j-1];
+            }
+            double next = 0;
+            for (int j = m-1; j >= 0; j--) {
+                int p = start+j;
+                double dz = (rhs[j]+edge[j+1]*next)/diagonal[j];
+                bed[p] += dz;
+                double solid = area[p]*(1-POROSITY)*dz;
+                if (solid < 0) eroded -= solid; else deposited += solid;
+                next = dz;
+            }
+        }
+    }
+
+    private double drift(int i, int j) {
+        int p = i*m+j;
+        return u[p] > 0 ? clamp(v[p]/u[p]-x[j]*widthGradient[i], -.55, .55) : 0;
+    }
+
+    private Frame snapshot(int epoch) {
+        double difference = 0;
+        for (int i = 0; i < area.length; i++) difference += (bed[i]-initial[i])*area[i]*(1-POROSITY);
+        return new Frame(epoch, (double)epoch*EPOCH_SECONDS, surface.clone(), depth.clone(), u.clone(), v.clone(),
+                bed.clone(), feed, export, eroded, deposited, difference-(feed-export),
+                maxFluxError, maxFroude, maxHeadError, limited, clipped, dry);
+    }
+
+    private static double clamp(double value, double lo, double hi) {
+        return Math.min(hi, Math.max(lo, value));
+    }
+}

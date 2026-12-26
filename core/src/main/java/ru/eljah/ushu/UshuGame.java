@@ -5,6 +5,8 @@ import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.TimeUtils;
 import ru.eljah.ushu.sim.Boat;
+import ru.eljah.ushu.sim.Flow;
+import ru.eljah.ushu.sim.GeoRiver;
 import ru.eljah.ushu.sim.River;
 import ru.eljah.ushu.voice.Microphone;
 import ru.eljah.ushu.voice.Voice;
@@ -35,9 +37,12 @@ public final class UshuGame extends ApplicationAdapter {
     private boolean audible;
     private Preferences prefs;
     private static final int PLAY=1,EDIT=2,HELP=3,MIC=4,DEMO=5,RETURN=6,RESUME=7,RESET=8,RESCUE=9,
-        ZOOM=10,PAUSE=11,RECORD=12,CLEAR=13,LISTEN=14,HOME=15,TAKE=16,TEST=17,AUDIO=18;
+        ZOOM=10,PAUSE=11,RECORD=12,CLEAR=13,LISTEN=14,HOME=15,TAKE=16,TEST=17,AUDIO=18,ATLAS=19;
 
-    public UshuGame(Microphone microphone){ mic=microphone; }
+    private final double requested;
+    private String recordKey;
+    public UshuGame(Microphone microphone){this(microphone,GeoRiver.START);}
+    public UshuGame(Microphone microphone,double station){mic=microphone;requested=station;}
 
     @Override public void create(){
         prefs=Gdx.app.getPreferences("UshutRace1");
@@ -48,7 +53,8 @@ public final class UshuGame extends ApplicationAdapter {
         p=new Paint();
         sounds=new Sounds();
         audible=prefs.getBoolean("audio",true);
-        race=new Race();
+        race=new Race(new GeoRiver(Gdx.files.internal("assets/yushut.bin").readBytes(),requested));
+        recordKey="course-"+(int)race.river.origin();
         view=new RiverView(p,race,crew);
         resize(Gdx.graphics.getWidth(),Gdx.graphics.getHeight());
         Gdx.input.setCatchKey(BACK,true);
@@ -133,6 +139,10 @@ public final class UshuGame extends ApplicationAdapter {
             case EDIT: back=Page.TITLE; to(Page.CREW); break;
             case PLAY: case RESET: start(false); break;
             case DEMO: start(true); break;
+            case ATLAS:
+                String host=Gdx.app.getType()==Application.ApplicationType.WebGL?"":"https://eljah.github.io/ushutrace/";
+                Gdx.net.openURI(host+"atlas/?s="+(int)race.river.origin());
+                break;
             case TAKE: takeOver(); break;
             case HOME: to(Page.TITLE); break;
             case HELP: case MIC:
@@ -203,10 +213,10 @@ public final class UshuGame extends ApplicationAdapter {
         sounds.update(race,audible&&!voice.active());
         if(race.done){
             double result=race.time+race.penalty();
-            record=prefs.getFloat("record",0f);
+            record=prefs.getFloat(recordKey,0f);
             if(!assisted&&(record==0||result<record)){
                 record=result;
-                prefs.putFloat("record",(float)result);prefs.flush();
+                prefs.putFloat(recordKey,(float)result);prefs.flush();
             }
             to(Page.FINISH);
         }
@@ -252,14 +262,19 @@ public final class UshuGame extends ApplicationAdapter {
         double x=w*.073,y=h*.5;
         p.text("МАРИЙ ЭЛ     /     МАЙ",x+4,y+265,18,GOLD);
         p.write(p.brush,"Юшут",x,y+171,162,IVORY,Align.left);
-        p.text("Шесть вёсел на лесной реке",x+4,y+52,25,IVORY);
+        int m=(int)race.river.origin();
+        String km=m/1000+","+(m%1000<100?"0":"")+(m%1000<10?"0":"")+m%1000;
+        p.text((m==GeoRiver.START?"Мочалище":"Старт")+"   ·   "+km+" км",x+4,y+52,25,IVORY);
         button(PLAY,"Начать сплав",x,y-48,306,64,true);
         button(EDIT,"Экипаж",x,y-117,148,53,false);
         button(MIC,"Голос",x+158,y-117,148,53,false);
         button(HELP,"Как грести",x,y-180,306,53,false);
         button(DEMO,"Смотреть сплав",x,y-243,306,53,false);
-        float best=prefs.getFloat("record",0);
-        if(best>0)p.text("Лучшее время   "+time(best),x+3,y-282,22,MINT);
+        button(ATLAS,"Атлас реки",x,y-306,306,53,false);
+        p.box(w-588,9,579,32,12,INK,.82);
+        p.text("(c) OpenStreetMap contributors   ·   Copernicus Sentinel 2026   ·   Mapzen / USGS",w-577,25,14,IVORY);
+        float best=prefs.getFloat(recordKey,0);
+        if(best>0)p.text("Лучшее время   "+time(best),x+3,y-332,19,MINT);
         for(int i=0;i<38;i++){
             double a=(i*497+now*8)%w,b=(i*173+now*11+Math.sin(now+i)*8)%h;
             if(a>x+330)p.oval(a,b,2.2,1.6,0xffda87,.38+.32*Math.sin(now*2+i));
@@ -355,7 +370,7 @@ public final class UshuGame extends ApplicationAdapter {
         int kph=(int)Math.round(Math.sqrt(b.vx*b.vx+b.vy*b.vy)*36);
         p.text(time(race.time),43,top+28,24,IVORY);
         p.text(kph/10+","+kph%10+" км/ч",153,top+28,21,MINT);
-        double d=Math.max(0,race.river.distance(b.y)),total=race.river.distance(River.LENGTH);
+        double d=Math.max(0,race.river.distance(race.station)),total=race.river.distance(River.LENGTH);
         p.box(mid-174,top,348,55,16,INK,.93);
         p.text((int)d+" / "+(int)total+" м",mid-149,top+33,19,IVORY);
         p.text("Ворота "+race.hits+" / "+Race.STATIONS.length,mid+6,top+33,19,GOLD);
@@ -403,26 +418,32 @@ public final class UshuGame extends ApplicationAdapter {
             }
         }
     }
+    private final double[] miniX=new double[90],miniY=new double[90];
+
     private void map(){
         Boat b=race.boat;
-        double x=98,y=h-304;
-        p.box(22,y-8,152,164,21,INK,.80);
-        double centre=race.river.center(b.y+18),s=1.61;
-        for(int j=0;j<42;j++){
-            double f=b.y+j,a=x+(race.river.center(f)-centre)*s,u=x+(race.river.center(f+1)-centre)*s;
-            double v=y+14+j*3.1;
-            double l0=race.river.width(f)*s*.5,l1=race.river.width(f+1)*s*.5;
-            p.quad(a-l0,v,a+l0,v,u+l1,v+3.1,u-l1,v+3.1,0x4d958e,1);
-        }
+        Flow f=race.river;
+        double x=98,y=h-230,angle=f.direction(race.station);
+        double sn=Math.sin(angle),cs=Math.cos(angle),lo=0,hi=0,bot=0,top=0;
+        p.box(22,y-82,152,164,21,INK,.80);
         int n=race.next;
-        double dy=Race.STATIONS[n]-b.y;
-        if(dy<42){
-            double q=x+(race.centre(n)-centre)*s,width=race.half(n)*s;
-            p.line(q-width,y+14+3.1*dy,q+width,y+14+3.1*dy,4,GOLD,1);
+        boolean gate=n<Race.STATIONS.length&&Race.STATIONS[n]-race.station<=42;
+        int count=gate?88:86;
+        for(int i=0;i<count;i++){
+            double s=i<86?race.station+i/2:Race.STATIONS[n];
+            double d=i<86?((i&1)==0?f.left(s):f.right(s)):race.centre(n)+((i&1)==0?-1:1)*race.half(n);
+            double a=f.east(d,s)-b.x,c=f.north(d,s)-b.y;
+            double u=miniX[i]=a*cs-c*sn,v=miniY[i]=a*sn+c*cs;
+            lo=Math.min(lo,u);hi=Math.max(hi,u);bot=Math.min(bot,v);top=Math.max(top,v);
         }
-        double a=x+(b.x-centre)*s;
-        p.line(a,y+14,a+13*Math.sin(b.yaw),y+14+13*Math.cos(b.yaw),4,IVORY,1);
-        p.oval(a,y+14,5,5,IVORY,1);
+        double scale=Math.min(128/(hi-lo),134/(top-bot));
+        x-=scale*(lo+hi)*.5;y-=scale*(bot+top)*.5;
+        for(int i=0;i<count;i++){miniX[i]=x+scale*miniX[i];miniY[i]=y+scale*miniY[i];}
+        for(int i=0;i<84;i+=2)
+            p.quad(miniX[i],miniY[i],miniX[i+1],miniY[i+1],miniX[i+3],miniY[i+3],miniX[i+2],miniY[i+2],0x4d958e,1);
+        if(gate)p.line(miniX[86],miniY[86],miniX[87],miniY[87],4,GOLD,1);
+        p.line(x,y,x+13*Math.sin(b.yaw-angle),y+13*Math.cos(b.yaw-angle),4,IVORY,1);
+        p.oval(x,y,5,5,IVORY,1);
     }
     private void endScreen(){
         double x=w*.5,y=h*.5;

@@ -10,12 +10,12 @@ public final class Boat {
     private static final double G = 9.81, RHO = 1000;
     private static final int SLICES = 12;
     private static final double DL = 4.8 / SLICES;
-    private final River river;
+    private final Flow river;
     private final Inertia body = new Inertia();
     private final double[] kg = new double[6], strength = new double[6], technique = new double[6];
     private final Paddle[] paddles = new Paddle[6];
 
-    public double x, y, z, vx, vy, vz, yaw, pitch, roll;
+    public double station, x, y, z, vx, vy, vz, yaw, pitch, roll;
     public int contacts;
 
     // Unit quaternion and its body-to-world rotation. Angular momentum in world axes.
@@ -27,7 +27,7 @@ public final class Boat {
     private double clearTime;
     private boolean touching;
 
-    public Boat(River river) {
+    public Boat(Flow river) {
         this.river = river;
         for (int i = 0; i < 6; i++) {
             kg[i] = 72;
@@ -68,19 +68,23 @@ public final class Boat {
 
     public void reset() {
         contacts = 0;
-        y = 0;
+        station = 0;
+        x = river.east(river.center(0),0);
+        y = river.north(river.center(0),0);
         rescue();
     }
 
     /** Re-launch along the local tangent. Keep the bank collision counter. */
     public void rescue() {
-        y = Math.min(River.LENGTH, Math.max(0, y));
-        x = river.center(y);
+        station = Math.min(River.LENGTH, Math.max(0, river.station(x,y,station)));
+        river.locate(station);
+        x = river.east(river.center(station),station);
+        y = river.north(river.center(station),station);
         z = 0;
         vx = river.vx(x, y);
         vy = river.vy(x, y);
         vz = lx = ly = lz = 0;
-        double angle = -.5 * Math.atan((river.center(y + 1) - river.center(y - 1)) * .5);
+        double angle = -.5 * river.direction(station);
         qw = Math.cos(angle);
         qx = qy = 0;
         qz = Math.sin(angle);
@@ -141,6 +145,8 @@ public final class Boat {
         rotation();
         x = cx + dt * vx - (r00 * body.cx + r01 * body.cy + r02 * body.cz);
         y = cy + dt * vy - (r10 * body.cx + r11 * body.cy + r12 * body.cz);
+        station = river.station(x,y,station);
+        river.locate(station);
         z = cz + dt * vz - (r20 * body.cx + r21 * body.cy + r22 * body.cz);
     }
 
@@ -192,11 +198,16 @@ public final class Boat {
         double v = vy + wz * (px - cx) - wx * (pz - cz);
         double w = vz + wx * (py - cy) - wy * (px - cx);
 
-        double left = river.left(py), right = river.right(py);
-        if (px < left + 1) {
-            bank(px, py, pz, px - left, river.left(py + .5) - river.left(py - .5), 1, radius, u, v);
-        } else if (px > right - 1) {
-            bank(px, py, pz, right - px, river.right(py + .5) - river.right(py - .5), -1, radius, u, v);
+        double stationHere = river.station(px,py,station);
+        double lateralHere = river.offset(px,py,stationHere);
+        double left = river.left(stationHere), right = river.right(stationHere);
+        if (lateralHere < left + 1 || lateralHere > right - 1) {
+            boolean port = lateralHere < left + 1;
+            double gap = port ? lateralHere - left : right - lateralHere;
+            double slope = port ? river.left(stationHere+.5) - river.left(stationHere-.5)
+                                : river.right(stationHere+.5) - river.right(stationHere-.5);
+            double angle = river instanceof GeoRiver ? river.direction(stationHere) : 0;
+            bank(px, py, pz, gap, slope, port ? 1 : -1, radius, u, v, angle);
         }
         if (pz >= radius) return;
         double level = Math.max(-radius, pz);
@@ -216,12 +227,13 @@ public final class Boat {
     }
 
     private void bank(double px, double py, double pz, double gap, double slope, int side,
-                      double radius, double u, double v) {
+                      double radius, double u, double v, double angle) {
         double inv = 1 / Math.sqrt(1 + slope * slope);
         double penetration = radius - gap * inv;
         if (penetration <= 0) return;
         touching = true;
-        double nx = side * inv, ny = -slope * nx;
+        double nx = side * inv * (Math.cos(angle) - slope * Math.sin(angle));
+        double ny = side * inv * (-Math.sin(angle) - slope * Math.cos(angle));
         double normal = Math.max(0, 12000 * penetration - 900 * (nx * u + ny * v));
         double sliding = nx * v - ny * u;
         double tangent = -.26 * normal * sliding / (.18 + Math.abs(sliding));
