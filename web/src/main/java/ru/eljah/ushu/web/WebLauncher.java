@@ -32,8 +32,14 @@ public final class WebLauncher extends GwtApplication {
             try{station=Double.parseDouble(param);}
             catch(NumberFormatException ignored){ /* use default */ }
         }
-        return new UshuGame(new BrowserMic(),station,Window.Location.getParameter("weather"),
+        UshuGame game=new UshuGame(new BrowserMic(),station,Window.Location.getParameter("weather"),
             "boat".equals(Window.Location.getParameter("view")));
+        if("compare".equals(Window.Location.getParameter("view"))){
+            game.compareAt(Window.Location.getParameter("angle"),Window.Location.getParameter("phase"),
+                Window.Location.getParameter("move"),Window.Location.getParameter("mode"),
+                Window.Location.getParameter("zoom"),Window.Location.getParameter("side"));
+        }
+        return game;
     }
 
     /** GWT normally opens the MP3 URL again for playback, even after preloading it. */

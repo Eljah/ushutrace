@@ -71,6 +71,11 @@ public final class Boat {
         for(Paddle blade:paddles) blade.move(seconds);
     }
 
+    /** Rewind a preview without moving the hull or resetting the river. */
+    public void restPaddles(){
+        for(Paddle p:paddles) p.rest();
+    }
+
     public void reset() {
         contacts = 0;
         station = 0;
@@ -96,7 +101,7 @@ public final class Boat {
         rotation();
         clearTime = 1;
         touching = false;
-        for (Paddle p : paddles) p.rest();
+        restPaddles();
     }
 
     public void step(double seconds) {

@@ -17,11 +17,12 @@ final class RiverView {
     private final MayBanks banks;
     ShaderProgram water;
     double camera,base,zoom,now,yaw;
-    private double sn,cs;
+    private double sn,cs,offsetX;
     Weather weather=Weather.SUN;
     boolean close;
     private int framing=0;
     private double zoomRatio;
+    void closeUp(){framing=2;close=true;zoomRatio=0;}
     void changeZoom(){
         framing=(framing+1)%3;
         close=framing==2;
@@ -59,7 +60,7 @@ final class RiverView {
     double forward(double e,double n){return (e-b.x)*sn+(n-b.y)*cs;}
     private double lateral(double e,double n){return (e-b.x)*cs-(n-b.y)*sn;}
     double k(double e,double n,double z){ return zoom/Math.max(.33,1+forward(e,n)*.061-z*.053); }
-    double x(double e,double n,double z){ return p.w*.5+(lateral(e,n)-camera)*k(e,n,z); }
+    double x(double e,double n,double z){ return p.w*.5+offsetX+(lateral(e,n)-camera)*k(e,n,z); }
     double y(double e,double n,double z){ return base+(forward(e,n)*.65+z*.76)*k(e,n,z); }
 
     // Free orbit in the outfitting screen. Race starts with fresh momentum and camera.
@@ -71,6 +72,21 @@ final class RiverView {
         camera=0;
         zoom=Math.min(p.w/7.7,p.h/6.95);
         raft.draw(true);
+    }
+    // Same lens, depth axis and boat as orbit(). Pan the projected image to the
+    // seat after projection, leaving perspective unchanged between the two panels.
+    void compare(double angle,int seat,boolean focus,boolean illustrated,
+                 double midX,double midY,double width,double height){
+        yaw=b.yaw-angle;
+        sn=Math.sin(yaw);cs=Math.cos(yaw);
+        camera=offsetX=base=0;
+        zoom=focus?Math.min(width/2.38,height/1.98):Math.min(width/6.36,height/4.92);
+        double a=focus?Boat.seatX(seat):0,f=focus?Boat.seatY(seat):0;
+        double cx=raft.x(a,f,focus?.74:.53),cy=raft.y(a,f,focus?.74:.53);
+        offsetX=midX-cx;base=midY-cy;
+        raft.solo=focus;raft.drawn=illustrated;
+        raft.draw(true);
+        offsetX=0;
     }
     private double course(double s){
         // A circular mean stays continuous through the north/south wrap.

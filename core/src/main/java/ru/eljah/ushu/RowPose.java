@@ -40,6 +40,9 @@ final class RowPose {
     double twist,look,power,lag,roll,side;
     private double lastTime=-1,filtered;
 
+    /** The next sample starts from rest, ignoring grip and spine history. */
+    void reset(){lastTime=-1;}
+
     /** The ray from the blade must hit each wrist's sphere of reach at the
      * corresponding grip distance. Project to the closest feasible direction. */
     private boolean constrain(Point shoulder,double grip){
@@ -60,6 +63,12 @@ final class RowPose {
     }
 
     void solve(int seat,int id,double now,double u,double v,double z){
+        solve(seat,id,now,u,v,z,now,1);
+    }
+
+    // In the comparison view the breathing clock loops, but the time used for
+    // inertia always runs forward. Normal gameplay uses one clock throughout.
+    void solve(int seat,int id,double elapsed,double u,double v,double z,double now,double memory){
         double a=Boat.seatX(seat),f=Boat.seatY(seat);
         side=a>0?1:-1;
         double forward=v-f,offset=abs(u-a);
@@ -89,9 +98,9 @@ final class RowPose {
         axis.unit();
         // Damp the high grip in boat space, not the blade. Re-project onto
         // the rigid shaft and the reachable set before solving the elbows.
-        double dt=now-lastTime;
+        double dt=elapsed-lastTime;
         if(lastTime>=0&&dt>=0&&dt<=.15){
-            double inertia=exp(-dt*16.0);
+            double inertia=memory*exp(-dt*16.0);
             double t=(1-inertia)*TOP;
             axis.set(axis.x*t+(in.hand.x-u)*inertia,
                      axis.y*t+(in.hand.y-v)*inertia,
@@ -108,9 +117,9 @@ final class RowPose {
 
         // Secondary motion is time based. Reset after a pause or restart.
 
-        if(lastTime<0||dt<0||dt>.35)filtered=dy;
-        else filtered+=(dy-filtered)*(1-exp(-dt*10.5));
-        lastTime=now;
+        if(lastTime<0||dt<0||dt>.35||memory==0)filtered=dy;
+        else filtered+=(dy-filtered)*(1-memory*exp(-dt*10.5));
+        lastTime=elapsed;
         lag=filtered-dy;
         look=.32*twist+side*(.10+.18*power)+.11*sin(now*1.13+id*2.77);
         roll=.045*breath-.37*dx;

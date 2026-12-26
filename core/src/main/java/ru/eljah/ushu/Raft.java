@@ -12,7 +12,24 @@ final class Raft {
     private final PaddlerArt art=new PaddlerArt();
     private final HullArt hull=new HullArt();
     private final DepthInk ink;
-    void dispose(){art.dispose();hull.dispose();ink.dispose();}
+    private Illustration painting;
+    boolean drawn,solo;
+    Crew comparison;
+    final StudyStroke stroke=new StudyStroke();
+    double pose(double phase,boolean reverse){
+        return stroke.seek(b,comparison,art.poses,reverse,phase);
+    }
+    void leaveStudy(){
+        comparison=null;solo=false;
+        for(RowPose pose:art.poses)pose.reset();
+    }
+    void dispose(){
+        art.dispose();hull.dispose();ink.dispose();
+        if(painting!=null)painting.dispose();
+    }
+    double scale(double x,double y,double z){
+        return view.k(b.worldX(x,y,z),b.worldY(x,y,z),b.worldZ(x,y,z));
+    }
     final double[] headX=new double[6],headY=new double[6];
     private final int[] order=new int[9];
     private static final int OUTLINE=0x252938;
@@ -115,9 +132,13 @@ final class Raft {
     };
 
     void paddler(int i){
-        int id=crew.seats[i],skin=COMPLEXION[id],coat=crew.at(i).coat;
+        int id=(comparison==null?crew:comparison).seats[i];
+        if(solo&&id!=0)return;
+        int skin=COMPLEXION[id],coat=Crew.TEAM[id].coat;
+        boolean painted=drawn&&id==0;
+        if(painted&&painting==null)painting=new Illustration(this,p);
         RowPose r=art.poses[i];
-        r.update(b,i,id,view.now);
+        if(comparison==null)r.update(b,i,id,view.now);
         double a=r.hip.x,f=r.hip.y,yaw=b.yaw-view.yaw;
         for(int sign=-1;sign<=1;sign+=2){
             double k=a+sign*.152;
@@ -132,13 +153,22 @@ final class Raft {
         }
         torso(r,id,yaw);
         oar(r,i);
-        arm(r.in,coat,skin);
-        arm(r.out,coat,skin);
+        if(painted){
+            painting.arm(r,true,yaw);
+            painting.arm(r,false,yaw);
+        }else{
+            arm(r.in,coat,skin);
+            arm(r.out,coat,skin);
+        }
 
         RowPose.Point h=r.head;
         double scale=view.k(b.worldX(h.x,h.y,h.z),b.worldY(h.x,h.y,h.z),b.worldZ(h.x,h.y,h.z));
         double angle=yaw+r.look;
         headX[i]=x(h.x,h.y,h.z);headY[i]=y(h.x,h.y,h.z);
+        if(painted){
+            painting.body(true,r,headX[i],headY[i],scale,angle,r.roll-b.roll,1,depth(h)-.105,0);
+            return;
+        }
         if(Math.cos(angle)<0)hair(id,r);
         art.draw(p,true,id,headX[i],headY[i],scale,angle,r.roll-b.roll,1,depth(h)-.105,0);
         if(Math.cos(angle)>=0)hair(id,r);
@@ -152,6 +182,11 @@ final class Raft {
         double up=y(n.x,n.y,n.z)-y(a.x,a.y,a.z);
         double roll=-Math.atan2(right,Math.max(up,.19*scale));
         double stretch=.57+.43*Math.min(1.52,Math.sqrt(right*right+up*up)/(.36*scale));
+        if(drawn&&id==0){
+            painting.body(false,r,x(u,v,w),y(u,v,w),scale,yaw+r.twist,roll,stretch,
+                depth(u,v,w)-.075,(depth(n)-depth(a))*.65);
+            return;
+        }
         art.draw(p,false,id,x(u,v,w),y(u,v,w),scale,yaw+r.twist,roll,stretch,
             depth(u,v,w)-.075,(depth(n)-depth(a))*.65);
     }
