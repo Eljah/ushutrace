@@ -45,6 +45,7 @@
                 <mkdir dir="target/site"/>
                 <copy todir="target/site"><fileset dir="src/main/site"/></copy>
                 <copy todir="target/site/atlas"><fileset dir="../hydro/target/atlas"/></copy>
+                <copy file="../docs/data/bend-game.csv" todir="target/site/atlas/bends"/>
                 <java classname="com.google.gwt.dev.Compiler" fork="true" failonerror="true"
                       dir="${project.basedir}" maxmemory="2304m">
                   <classpath>

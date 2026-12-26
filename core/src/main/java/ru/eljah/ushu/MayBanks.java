@@ -38,13 +38,16 @@ final class MayBanks {
         sheet.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
         for(int i=0;i<8;i++)sprite[i]=new TextureRegion(sheet,i%4*256+5,i/4*512+7,246,498);
         for(int i=0;i<plants.length;i++)plants[i]=new Plant();
-        for(int i=FROM;i<=TO;i++){
-            bank[0][i-FROM]=new BankProfile(v.r,i,-1);
-            bank[1][i-FROM]=new BankProfile(v.r,i,1);
-        }
+        survey();
         soil=new ShaderProgram(Gdx.files.internal("assets/banks.vert"),Gdx.files.internal("assets/banks.frag"));
         if(!soil.isCompiled()){
             Gdx.app.error("MayBanks",soil.getLog());soil.dispose();soil=null;
+        }
+    }
+    void survey(){
+        for(int i=FROM;i<=TO;i++){
+            bank[0][i-FROM]=new BankProfile(v.r,i,-1);
+            bank[1][i-FROM]=new BankProfile(v.r,i,1);
         }
     }
     void dispose(){sheet.dispose();if(soil!=null)soil.dispose();}

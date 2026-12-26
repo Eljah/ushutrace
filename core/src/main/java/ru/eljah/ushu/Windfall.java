@@ -10,12 +10,13 @@ final class Windfall {
     private static final int[] AXIS={120,310,489,648};
     private final RiverView view;
     private final Paint p;
-    private final Race race;
-    private final Flow river;
+    private Race race;
+    private Flow river;
     private final float[] vertices=new float[20];
     Windfall(RiverView v){
-        view=v;p=v.p;race=v.race;river=v.r;
+        view=v;p=v.p;use(v.race);
     }
+    void use(Race next){race=next;river=next.river;}
     void dispose(){wood.dispose();}
     private double x(double d,double s,double h){return view.x(river.east(d,s),river.north(d,s),h);}
     private double y(double d,double s,double h){return view.y(river.east(d,s),river.north(d,s),h);}
@@ -24,7 +25,12 @@ final class Windfall {
         vertices[i]=(float)x;vertices[i+1]=(float)y;vertices[i+2]=tint;vertices[i+3]=u;vertices[i+4]=v;
     }
     private void trunk(double root,double bank,double tip,double s,double z,int row,boolean high){
+        trunk(root,bank,tip,s,z,row,high,root);
+    }
+    private void trunk(double root,double bank,double tip,double s,double z,int row,boolean high,double edge){
         double length=Math.abs(root-tip);
+        double fraction=Math.abs(edge-tip)/length;
+        if(Math.abs(edge-tip)<.08)return;
         if(length<.15)return;
         double from=s+(root<tip?-1:1)*Math.min(1.1,length*.096)*Math.sin(s*2.3);
         double a=x(root,from,bank),b=y(root,from,bank),c=x(tip,s,z),d=y(tip,s,z);
@@ -36,6 +42,11 @@ final class Windfall {
         double bounds=row==0?84:row==1?76:row==2?82:68;
         float top=(float)((AXIS[row]-bounds)/wood.getHeight()),bottom=(float)((AXIS[row]+bounds)/wood.getHeight());
         float start=high?.105f:.004f,end=high?.95f:.995f;
+        if(fraction<1){
+            start=(float)(end+(start-end)*fraction);
+            a=c+(a-c)*fraction; b=d+(b-d)*fraction;
+            k=q+(k-q)*fraction;
+        }
         // Mirror the texture, keeping the sunlit edge above the wet edge.
         if(dx<0){rx=-rx;ry=-ry;}
         vertex(0,a+rx*k,b+ry*k,colour,start,bottom);
@@ -65,9 +76,18 @@ final class Windfall {
         for(int i=race.gaps.length-1;i>=0;i--){
             TreeGap g=race.gaps[i];
             double s=g.s,delta=s-race.station;
-            if(s<low||s>top||delta>0&&!race.visible(i))continue;
+            if(s<low||s>top)continue;
             double l=river.left(s),r=river.right(s);
             int kind=(int)(s*3.17)&3;
+            // A gap centre can be visible before its far tip clears the headland.
+            if(delta>0&&(!race.visible(i)||race.stage>0&&!g.overhead()&&
+                    (!race.lineOfSight(g.left,s)||!race.lineOfSight(g.right,s)))){
+                if(!foreground&&race.stage>0&&delta<=TreeGap.REACH){
+                    trunk(l-.66,.43,g.left,s,.13,kind,false,race.exposedTip(g,true));
+                    trunk(r+.66,.39,g.right,s,.13,(kind+1)&3,false,race.exposedTip(g,false));
+                }
+                continue;
+            }
             if(!foreground){
                 water(l,g.left,s,false);
                 water(r,g.right,s,false);

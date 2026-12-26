@@ -40,6 +40,12 @@ jobs:
           cmp web/src/main/site/sprites/laysan.png web/target/site/sprites/laysan.png
           test -s web/target/site/atlas/index.html
           test -s web/target/site/atlas/data/river.bin
+          test -s web/target/site/atlas/bends/index.html
+          cmp docs/data/bend-game.csv web/target/site/atlas/bends/bend-game.csv
+          test "$(stat -c %s web/target/site/atlas/bends/axis.bin)" = 448832
+          for n in 0 8 48 96; do
+            test "$(stat -c %s "web/target/site/atlas/bends/e$n.bin")" = 1907536
+          done
           for n in {0..8}; do
             test -s "web/target/site/atlas/data/e$n.bin"
             test -s "web/target/site/atlas/data/z$n.bin"

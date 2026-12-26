@@ -419,6 +419,7 @@
     $('coords').textContent=lat.toFixed(6)+'° с. ш.  ·  '+lon.toFixed(6)+'° в. д. ↗';
     $('coords').href='https://www.openstreetmap.org/?mlat='+lat+'&mlon='+lon+'#map=18/'+lat+'/'+lon;
     $('launch').href='../?s='+Math.round(d);
+    $('bend').href='bends/?s='+Math.round(d);
     $('width').textContent=fmt(at(i,2))+' м';
     $('flux').textContent=fmt(at(i,7),2)+' м³/с';
     $('dem').textContent=fmt(at(i,3))+' м';

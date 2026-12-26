@@ -44,14 +44,15 @@ final class TripPanel {
         }
         g.hit((seats?30:50)+i,x,y,w,h);
     }
-    void render(UshuGame g,Paint p,Crew crew,Expedition trip,boolean log,boolean guided){
+    void render(UshuGame g,Paint p,Crew crew,Race race,boolean log,boolean guided){
+        Expedition trip=race.trip;
         boolean tall=p.h>p.w*1.32;
         double x=p.w*.5-508,cy=p.h*.5;
         double y=cy+(tall?656:318);
         String label=log?"Журнал":trip.camp?"Привал":"Три дня";
-        p.text(label+"   /   День "+trip.day,x,y-6,tall?47:36,IVORY);
-        p.text(log?"Время остановлено":trip.camp?"Можно сменить состав":"Два привала   ·   200 и 400 м",x+469,y-7,21,MINT);
-        g.button(CLOSE,log?"На реку":trip.camp?"В меню":"Назад",x+845,y-(tall?48:32),171,tall?83:55,false);
+        p.text(race.mill!=null?label+"  /  Мельница":label+"   /   День "+trip.day,x,y-6,tall?47:36,IVORY);
+        p.text(log?"Время остановлено":race.stage>0?StageBrief.km(race.river.origin())+" км   ·   "+(int)race.length()+" м":trip.camp?"Можно сменить состав":"Два привала   ·   200 и 400 м",x+469,y-7,21,MINT);
+        g.button(CLOSE,log?"На реку":race.stage!=0?"К карте":trip.camp?"В меню":"Назад",x+845,y-(tall?48:32),171,tall?83:55,false);
         y-=tall?108:69;
         p.text(log?"Экипаж":"1   Выбери место",x,y,tall?32:23,GOLD);
         double sh=tall?117:82,sw=tall?499:198;
@@ -106,7 +107,7 @@ final class TripPanel {
             g.button(ASSIGN,place==seat?"На месте "+(seat+1):"На место "+(seat+1),x,base,285,h,place!=seat);
             if(!trip.camp)g.button(GUIDE,"С рулевым",x+302,base,284,h,false);
             else p.mid(guided?"Рулевой ведёт":"Ты за рулём",x+438,base+h*.5,22,MINT);
-            g.button(GO,trip.camp?"В путь   ·   День "+trip.day:"Начать сплав",x+602,base,414,h,true);
+            g.button(GO,race.mill!=null?"К порогу":trip.camp?"В путь   ·   День "+trip.day:"Начать сплав",x+602,base,414,h,true);
         }
     }
 }

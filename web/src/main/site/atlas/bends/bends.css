@@ -1,0 +1,85 @@
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{--pine:#133e3d;--green:#147567;--earth:#b54d26;--line:#d7e1d9;--mute:#526c68}
+body{margin:0;background:#f4f4eb;color:var(--pine);font:16px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,nav,.intro,.choose,.sides,.key,.examples,.subtitle,#epochs{display:flex;align-items:center;gap:12px}
+header{background:var(--pine);color:#fff9df;padding:13px max(4%,(100% - 1140px)/2)}
+header strong,h1,h2{font-family:Georgia,serif}
+header strong{font-size:29px}
+header span{border-left:1px solid #769591;padding-left:16px}
+nav{margin-left:auto;gap:22px}
+nav a{color:#fffae8;text-decoration:none}
+nav a:hover{text-decoration:underline}
+main{width:min(92%,1140px);margin:auto}
+a{color:var(--green);text-underline-offset:4px}
+.intro,.subtitle,.sides{justify-content:space-between}
+.intro{margin:30px 0 22px}
+.eyebrow{letter-spacing:1.45px;text-transform:uppercase;color:var(--green);font-size:12px;font-weight:700}
+h1{font-size:clamp(26px,3.3vw,40px);margin:4px 0 0;line-height:1.2}
+h2{font-size:24px;margin:0;line-height:1.2}
+p{margin:10px 0;color:var(--mute);font-size:14px}
+button,select,#km{color:inherit;border:1px solid #becfc5;border-radius:8px;background:#fff;font:inherit;font-size:15px}
+input,button,select{accent-color:var(--green)}
+select,button{padding:9px 12px;cursor:pointer}
+button:hover{background:#eef4ee}
+button:disabled{opacity:.4}
+button[aria-pressed=true]{color:white;background:var(--green)}
+#epochs{border-radius:12px;padding:4px;background:#e1e8dc;gap:2px}
+#epochs button{font-weight:600;white-space:nowrap;border:none;background:transparent;padding:10px 16px}
+#epochs button[aria-pressed=true]{background:var(--pine)}
+#epochs button:hover:not([aria-pressed=true]){background:#fff9}
+article,aside,#all{background:#fffefa;border:1px solid var(--line);border-radius:15px;padding:24px;min-width:0}
+#reach{display:grid;grid-template-columns:2fr minmax(342px,1fr);gap:16px}
+.choose{gap:8px;flex-wrap:wrap}
+#km{width:92px;text-align:center;font-weight:bold;font-size:17px;padding:7px 3px}
+#turn{margin-left:auto;font-weight:600;color:var(--green)}
+#line{width:100%;margin:12px 0 16px;cursor:pointer}
+.sides,.key,.examples,footer,aside label{font-size:14px}
+#width{color:var(--mute)}
+#plot{display:block;width:100%;margin:4px 0}
+.key,.examples{justify-content:center;flex-wrap:wrap}
+.key span:before{content:"";display:inline-block;margin:0 6px 3px;width:22px;border-bottom:3px solid var(--earth)}
+.key span:nth-child(2):before{border-color:var(--green)}
+.key span:last-child:before{border-bottom:2px dashed #7a8e89}
+.examples,.rule{border-top:1px solid var(--line);margin-top:18px;padding-top:16px}
+.examples{gap:6px}
+.examples button{font-size:14px;padding:6px 10px}
+table{width:100%;border-collapse:collapse;text-align:right;font-size:15px}
+td,th{padding:10px 0;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--mute);font-weight:500}
+th:first-child,td:first-child{text-align:left}
+td.best{color:var(--green);font-weight:bold}
+#detail{min-height:58px}
+aside label{display:block;margin-top:14px}
+select{max-width:100%;padding:9px 5px}
+#method{display:block;width:100%;margin:6px 0}
+#all{margin-top:16px}
+#shares{display:grid;grid-template-columns:repeat(4,1fr);gap:24px;font-size:15px;margin:20px 0}
+#shares b{display:block;font-size:28px}
+#shares i{display:block;border-radius:6px;height:7px;background:linear-gradient(to right,var(--green) var(--p),#e2e8dd var(--p));margin:6px 0}
+footer{padding:14px 6px 28px}
+@media(max-width:920px){
+ #reach{grid-template-columns:1fr}
+ .intro{align-items:flex-start;flex-direction:column}
+ #detail{min-height:0}
+ #shares{grid-template-columns:1fr 1fr}
+}
+@media(max-width:630px){
+ .intro{margin:18px 0 14px}
+ article,aside,#all{padding:14px}
+ .subtitle{align-items:flex-start;flex-direction:column}
+ header span{display:none}
+ header,nav{gap:10px;font-size:14px}
+ header strong{font-size:24px}
+ #epochs{width:100%}
+ #epochs button{flex:auto;padding:10px 5px}
+ #turn{margin:0;font-size:14px}
+ .sides{gap:3px;font-size:12px}
+ .sides b{max-width:37%}
+ #right{text-align:right}
+ .examples b{display:none}
+ .key,.examples button{font-size:12px;gap:6px}
+ .key span:before{width:12px}
+ .eyebrow{font-size:10px}
+ #shares{gap:12px;font-size:14px}
+}

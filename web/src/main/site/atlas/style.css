@@ -93,3 +93,5 @@ h3{font:700 21px/1.35 Georgia,serif;letter-spacing:-.35px}
 #structure{font:600 13px system-ui,sans-serif;color:var(--ink);background:#edf3ea;width:100%;max-width:100%;cursor:pointer;padding:7px 9px;margin-top:10px;border:1px solid #c8d8cf;border-radius:7px}
 #obstacle{margin-top:6px}
 #obstacle[hidden]{display:none}
+
+@media(max-width:510px){nav a:nth-child(2),.region{display:none}nav{gap:11px}}

@@ -6,7 +6,7 @@ import static ru.eljah.ushu.Paint.mix;
 /** A projected frame, twin tubes and jointed crew. All coordinates are in boat metres. */
 final class Raft {
     private final Paint p;
-    private final Boat b;
+    private Boat b;
     private final RiverView view;
     private final Crew crew;
     private final PaddlerArt art=new PaddlerArt();
@@ -21,6 +21,11 @@ final class Raft {
     final StudyStroke stroke=new StudyStroke();
     double pose(double phase,boolean reverse){
         return stroke.seek(b,comparison,art.poses,reverse,phase);
+    }
+    void use(Boat boat){
+        b=boat;
+        wake=0;
+        leaveStudy();
     }
     void leaveStudy(){
         comparison=null;solo=false;

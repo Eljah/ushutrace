@@ -7,7 +7,6 @@ import com.badlogic.gdx.utils.TimeUtils;
 import ru.eljah.ushu.sim.Boat;
 import ru.eljah.ushu.sim.Flow;
 import ru.eljah.ushu.sim.GeoRiver;
-import ru.eljah.ushu.sim.River;
 import ru.eljah.ushu.voice.Microphone;
 import ru.eljah.ushu.voice.Voice;
 import static ru.eljah.ushu.Paint.*;
@@ -15,7 +14,7 @@ import static com.badlogic.gdx.Input.Keys.*;
 
 /** All screens share the same controls on touch devices, mouse and keyboard. */
 public final class UshuGame extends ApplicationAdapter {
-    private enum Page { TITLE, CREW, HELP, VOICE, RUN, PAUSE, FINISH, ORBIT, STUDY, PLAN, LOG }
+    private enum Page { TITLE, CREW, HELP, VOICE, RUN, PAUSE, FINISH, ORBIT, STUDY, PLAN, LOG, SCOUT, REPORT }
     private Page page=Page.TITLE,back=Page.TITLE;
     private final Microphone mic;
     private final Pilot pilot=new Pilot();
@@ -25,12 +24,17 @@ public final class UshuGame extends ApplicationAdapter {
     private int buttons,seat,phrase=14;
     private String heard="";
     private float w,h;
-    private double now,fade,record;
+    private double now,fade,record,accumulator;
     private int lastContacts;
     private boolean demo,assisted;
     private Paint p;
     private Crew crew;
-    private Race race;
+    private Race race,local,finalCamp;
+    private byte[] mapData;
+    private String inventory;
+    private boolean assistedAtCamp;
+    private final StageBrief brief=new StageBrief();
+    private final MillReport report=new MillReport();
     private RiverView view;
     private Voice voice;
     private Sounds sounds;
@@ -40,7 +44,8 @@ public final class UshuGame extends ApplicationAdapter {
         ZOOM=10,PAUSE=11,RECORD=12,CLEAR=13,LISTEN=14,HOME=15,TAKE=16,TEST=17,AUDIO=18,ATLAS=19,
         CLIMATE=20,INSPECT=21,SPIN=22,MOVE=23,REVERSE=24,STEP=25,FIRST_SKY=26;
     private final Comparison study=new Comparison();
-    private boolean compareOnLoad,planOnLoad,sketchOnLoad,tripVoice;
+    private boolean compareOnLoad,planOnLoad,practiceOnLoad,localOnLoad,sketchOnLoad,tripVoice;
+    private static final int LOCAL=-66,TRAIN=-67;
     private final TripPanel panel=new TripPanel();
     private int[] savedSeats;
     private static final int STYLE=-13;
@@ -71,6 +76,8 @@ public final class UshuGame extends ApplicationAdapter {
     }
     public UshuGame openView(String pageName,String mode,String hero){
         planOnLoad="trip".equals(pageName);
+        practiceOnLoad="mill".equals(pageName);
+        localOnLoad="local".equals(pageName);
         sketchOnLoad="game".equals(mode);
         study.selectHero(hero);
         return this;
@@ -84,8 +91,9 @@ public final class UshuGame extends ApplicationAdapter {
         p=new Paint();
         sounds=new Sounds();
         audible=prefs.getBoolean("audio",true);
-        race=new Race(new GeoRiver(Gdx.files.internal("assets/yushut.bin").readBytes(),requested),
-            Gdx.files.internal("assets/wood.json").readString("UTF-8"));
+        mapData=Gdx.files.internal("assets/yushut.bin").readBytes();
+        inventory=Gdx.files.internal("assets/wood.json").readString("UTF-8");
+        race=local=new Race(new GeoRiver(mapData,requested),inventory);
         recordKey="slalom-may-"+(int)race.river.origin();
         view=new RiverView(p,race,crew);
         view.weather=Weather.read(sky,Weather.read(prefs.getString("weather","sun"),Weather.SUN));
@@ -95,7 +103,8 @@ public final class UshuGame extends ApplicationAdapter {
             @Override public boolean keyDown(int key){
                 if(key==P&&page!=Page.LOG&&page!=Page.RUN&&page!=Page.PAUSE)return true;
                 if(key==ESCAPE||key==BACK||key==P){
-                    if(page==Page.LOG||page==Page.PLAN)act(TripPanel.CLOSE);
+                    if(page==Page.SCOUT||page==Page.REPORT)act(HOME);
+                    else if(page==Page.LOG||page==Page.PLAN)act(TripPanel.CLOSE);
                     else if(page==Page.RUN) act(PAUSE);
                     else if(page==Page.PAUSE) act(RESUME);
                     else if(page!=Page.TITLE) act(RETURN);
@@ -104,7 +113,9 @@ public final class UshuGame extends ApplicationAdapter {
                 if(page==Page.STUDY){study.key(key,view);return true;}
                 if(key==B&&(page==Page.ORBIT||page==Page.RUN)){act(STYLE);return true;}
                 if(key==ENTER){
-                    if(page==Page.PLAN)act(TripPanel.GO);
+                    if(page==Page.SCOUT)act(StageBrief.CREW);
+                    else if(page==Page.REPORT)act(MillReport.RETRY);
+                    else if(page==Page.PLAN)act(TripPanel.GO);
                     else if(page==Page.LOG)act(TripPanel.CLOSE);
                     else if(page==Page.TITLE||page==Page.CREW||page==Page.FINISH) act(PLAY);
                     else if(page==Page.PAUSE) act(RESUME);
@@ -159,6 +170,8 @@ public final class UshuGame extends ApplicationAdapter {
         });
         view.raft.drawn=!sketchOnLoad;
         if(planOnLoad)act(TripPanel.PLAN);
+        else if(practiceOnLoad)act(TRAIN);
+        else if(localOnLoad)act(LOCAL);
         else if(compareOnLoad)act(Comparison.OPEN);
         else if(inspect)act(INSPECT);
     }
@@ -174,7 +187,12 @@ public final class UshuGame extends ApplicationAdapter {
     private static double clock(){ return TimeUtils.millis()*.001; }
     private static boolean held(int key){ return Gdx.input.isKeyPressed(key); }
     private void to(Page next){
-        if(next==Page.TITLE)tripVoice=false;
+        if(next==Page.TITLE){
+            tripVoice=false;
+            finalCamp=null;
+            back=Page.TITLE;
+            use(local);
+        }
         if(next==Page.TITLE&&savedSeats!=null){
             System.arraycopy(savedSeats,0,crew.seats,0,crew.seats.length);
             savedSeats=null;voice.setNames(crew.names());
@@ -189,40 +207,80 @@ public final class UshuGame extends ApplicationAdapter {
     }
     private void start(boolean automatic){
         tripVoice=false;
+        accumulator=0;
         to(Page.RUN);
         demo=assisted=automatic;
         race.start(crew); lastContacts=0; view.reset();
     }
-    private void plan(){
+    private void use(Race next){
+        race=next;
+        view.use(next);
+        lastContacts=0;
+    }
+    private void plan(int stage){
         if(savedSeats==null){
-            savedSeats=new int[6];
-            System.arraycopy(crew.seats,0,savedSeats,0,6);
+            savedSeats=new int[crew.seats.length];
+            System.arraycopy(crew.seats,0,savedSeats,0,crew.seats.length);
         }
-        race.trip.reset();
+        finalCamp=null;
+        assistedAtCamp=demo=assisted=tripVoice=false;
+        if(stage==0){
+            use(local);
+            race.trip.reset();
+        }else use(Race.course(mapData,inventory,stage,null));
+        landing();
+    }
+    private void landing(){
         race.trip.preview(crew);
-        tripVoice=false;
         panel.chooseSeat(crew,0);
-        to(Page.PLAN);
+        for(int i=0;i<6;i++)if(race.trip.out(crew.seats[i]))panel.chooseSeat(crew,i);
+        voice.setNames(crew.names());
+        to(race.stage==0?Page.PLAN:Page.SCOUT);
+    }
+    private void retryMill(){
+        tripVoice=false;
+        assisted=assistedAtCamp;
+        use(Race.course(mapData,inventory,4,finalCamp));
+        landing();
     }
     private void sail(boolean guided){
-        if(race.trip.camp)race.resumeTrip(crew);
-        else{
-            demo=assisted=guided;
-            race.startTrip(crew);
-            lastContacts=0;
-            view.reset();
-            view.raft.drawn=true;
-        }
+        accumulator=0;
+        if(!race.trip.camp) demo=false;
+        demo|=guided;
+        assisted|=demo||race.practice;
+        if(race.stage!=0)race.depart(crew);
+        else if(race.trip.camp)race.resumeTrip(crew);
+        else race.startTrip(crew);
+        lastContacts=race.boat.contacts;
+        if(race.time==0)view.raft.drawn=true;
+        view.reset();
         voice.setNames(crew.names());
         to(Page.RUN);
-        if(tripVoice)voice.listen();
+        if(tripVoice&&voice.count()>0)voice.listen();
         tripVoice=false;
     }
     private void takeOver(){
         if(demo){ demo=false; race.say("Теперь ты за рулём"); }
     }
     private void act(int id) {
-        if(id==TripPanel.PLAN){plan();return;}
+        if(id==TripPanel.PLAN||id==TRAIN||id==LOCAL){
+            plan(id==LOCAL?0:id==TRAIN?4:1);return;
+        }
+        if(page==Page.REPORT){
+            if(id==MillReport.RETRY)retryMill();
+            else if(id==MillReport.HOME||id==HOME)to(Page.TITLE);
+            else report.action(id);
+            return;
+        }
+        if(id==StageBrief.EXIT){to(Page.TITLE);return;}
+        if(id==StageBrief.CREW){
+            if(race.practice)sail(false);else to(Page.PLAN);
+            return;
+        }
+        if(id==StageBrief.VOICE){
+            voice.setNames(crew.names());
+            act(MIC);return;
+        }
         if(id==TripPanel.GO||id==TripPanel.GUIDE){sail(id==TripPanel.GUIDE);return;}
         if(id==TripPanel.LOG){
             panel.chooseSeat(crew,0);
@@ -231,8 +289,9 @@ public final class UshuGame extends ApplicationAdapter {
         }
         if(id==TripPanel.CLOSE){
             boolean resume=page==Page.LOG;
+            if(!resume&&race.stage>0){to(Page.SCOUT);return;}
             to(resume?Page.RUN:Page.TITLE);
-            if(resume&&tripVoice)voice.listen();
+            if(resume&&tripVoice&&voice.count()>0)voice.listen();
             tripVoice=false;
             return;
         }
@@ -242,6 +301,7 @@ public final class UshuGame extends ApplicationAdapter {
             else if(id==TripPanel.ASSIGN&&page==Page.PLAN){
                 crew.choose(panel.seat,panel.hero);
                 race.trip.preview(crew);
+                voice.setNames(crew.names());
             }
             return;
         }
@@ -272,7 +332,8 @@ public final class UshuGame extends ApplicationAdapter {
             case AUDIO: audible=!audible; prefs.putBoolean("audio",audible); prefs.flush(); break;
             case EDIT: back=Page.TITLE; to(Page.CREW); break;
             case PLAY: case RESET:
-                if(race.trip.active&&(page==Page.FINISH||page==Page.PAUSE))plan();
+                if(race.mill!=null)retryMill();
+                else if(race.trip.active&&(page==Page.FINISH||page==Page.PAUSE))plan(race.stage==0?0:1);
                 else start(false);
                 break;
             case DEMO: start(true); break;
@@ -286,6 +347,9 @@ public final class UshuGame extends ApplicationAdapter {
                 back=page==Page.RUN?Page.PAUSE:page;
                 to(id==HELP?Page.HELP:Page.VOICE); heard=""; break;
             case RETURN:
+                if(page==Page.VOICE||page==Page.HELP){
+                    Page dest=back;back=Page.TITLE;to(dest);return;
+                }
                 if(page==Page.STUDY&&back==Page.ORBIT){to(Page.ORBIT);back=Page.TITLE;rehearsal=0;}
                 else to(page==Page.FINISH?Page.TITLE:back);
                 break;
@@ -371,18 +435,34 @@ public final class UshuGame extends ApplicationAdapter {
         if(page!=Page.RUN)return;
         boolean f=held(W)||held(UP)||held(SPACE),rev=held(S)||held(DOWN);
         if(f||rev||held(A)||held(D)||held(Q)||held(E)||held(LEFT)||held(RIGHT)) takeOver();
+        accumulator+=dt;
+        while(accumulator+1e-10>=1./60&&!race.done&&!race.trip.camp){
+            accumulator-=1./60;
+            tick(f,rev);
+        }
+        if(race.trip.camp||race.done)accumulator=0;
+        afterTicks();
+    }
+    private void tick(boolean f,boolean rev){
         if(demo)pilot.steer(race);
         if(held(Q)||held(LEFT))race.command(6,true);
         if(held(E)||held(RIGHT))race.command(7,true);
         if(held(A)||held(RIGHT))race.command(6,false);
         if(held(D)||held(LEFT))race.command(7,false);
         if(f||rev)race.command(8,rev);
-        race.step(dt);
+        race.step(1./60);
+    }
+    private void afterTicks(){
         if(race.trip.camp){
             tripVoice=voice.listening();
-            panel.chooseSeat(crew,0);
-            for(int i=0;i<6;i++)if(race.trip.out(crew.seats[i]))panel.chooseSeat(crew,i);
-            to(Page.PLAN);
+            if(race.stage!=0){
+                if(race.stage==3){
+                    finalCamp=race;
+                    assistedAtCamp=assisted;
+                }
+                use(Race.course(mapData,inventory,race.stage+1,race));
+            }
+            landing();
             return;
         }
         if(lastContacts!=race.boat.contacts){
@@ -392,13 +472,17 @@ public final class UshuGame extends ApplicationAdapter {
         sounds.update(race,audible&&!voice.active());
         if(race.done){
             double result=race.time+race.penalty();
-            String key=race.trip.active?"trip-"+recordKey:recordKey;
+            String key=race.mill!=null?"campaign-mill-1":race.trip.active?"trip-"+recordKey:recordKey;
             record=prefs.getFloat(key,0f);
-            if(!assisted&&(record==0||result<record)){
+            if(!assisted&&(race.mill==null||race.mill.passed)&&(record==0||result<record)){
                 record=result;
                 prefs.putFloat(key,(float)result);prefs.flush();
             }
-            to(Page.FINISH);
+            if(race.mill!=null){
+                report.reset();
+                report.record=record;
+                to(Page.REPORT);
+            }else to(Page.FINISH);
         }
     }
     @Override public void render(){
@@ -421,7 +505,9 @@ public final class UshuGame extends ApplicationAdapter {
             else {
                 p.rect(0,0,w,h,0x082627,.82);
                 if(page==Page.CREW) team();
-                if(page==Page.PLAN||page==Page.LOG)panel.render(this,p,crew,race.trip,page==Page.LOG,demo);
+                if(page==Page.SCOUT)brief.render(this,p,race);
+                if(page==Page.REPORT)report.render(this,p,race,crew,assisted);
+                if(page==Page.PLAN||page==Page.LOG)panel.render(this,p,crew,race,page==Page.LOG,demo);
                 if(page==Page.VOICE) microphone();
                 if(page==Page.HELP) instructions();
             }
@@ -450,8 +536,10 @@ public final class UshuGame extends ApplicationAdapter {
         int m=(int)race.river.origin();
         String km=m/1000+","+(m%1000<100?"0":"")+(m%1000<10?"0":"")+m%1000;
         p.text((m==GeoRiver.START?"Мочалище":"Старт")+"   ·   "+km+" км",x+4,y+52,25,IVORY);
-        button(TripPanel.PLAN,"Три дня",x,y-48,306,64,true);
+        button(TripPanel.PLAN,"Три дня до Мельницы",x,y-48,306,64,true);
         button(PLAY,"Быстрый сплав",x+317,y-48,237,64,false);
+        button(TRAIN,"Порог Мельница",x+317,y-117,237,53,false);
+        button(LOCAL,"Три дня здесь",x+317,y-180,237,53,false);
         button(EDIT,"Экипаж",x,y-117,148,53,false);
         button(MIC,"Голос",x+158,y-117,148,53,false);
         button(HELP,"Как грести",x,y-180,148,53,false);
@@ -592,12 +680,15 @@ public final class UshuGame extends ApplicationAdapter {
         int kph=(int)Math.round(Math.sqrt(b.vx*b.vx+b.vy*b.vy)*36);
         p.text(time(race.time),43,top+28,24,IVORY);
         p.text(kph/10+","+kph%10+" км/ч",153,top+28,21,MINT);
-        double d=Math.max(0,race.river.distance(race.station)),total=race.river.distance(River.LENGTH);
+        double d=Math.max(0,race.river.distance(race.station)),total=race.river.distance(race.length());
         p.box(mid-174,top,348,55,16,INK,.93);
         p.text((int)d+" / "+(int)total+" м",mid-149,top+33,19,IVORY);
-        p.text(race.gaps.length==0?"Без завалов":"Чисто "+race.hits+" / "+race.gaps.length,mid+6,top+33,19,GOLD);
+        String progress=race.gaps.length==0?"Без завалов":"Чисто "+race.hits+" / "+race.gaps.length;
+        if(race.mill!=null)progress=race.mill.cleared?"Выровняй курс":race.station<race.mill.s?
+            "Гряда · "+(int)Math.ceil(race.mill.s-race.station)+" м":"Проведи корму";
+        p.text(progress,mid+3,top+33,18,GOLD);
         p.rect(mid-148,top+10,296,4,0x476057,1);
-        p.rect(mid-148,top+10,296*d/total,4,GOLD,1);
+        p.rect(mid-148,top+10,296*Math.min(1,d/total),4,GOLD,1);
         button(LISTEN,voice.listening()?"Выкл.":"Голос",w-306,top,102,55,voice.listening());
         button(ZOOM,view.zoomLabel(),w-194,top,57,55,false);
         button(PAUSE,"Пауза",w-127,top,106,55,false);
@@ -701,8 +792,8 @@ public final class UshuGame extends ApplicationAdapter {
             button(RESUME,"Продолжить",x-211,y+99,422,66,true);
             button(HELP,"Как грести",x-211,y+25,204,58,false);
             button(MIC,"Голос",x+7,y+25,204,58,false);
-            button(RESCUE,"Вернуться на струю   +20 с",x-211,y-52,422,58,false);
-            button(RESET,"Начать заново",x-211,y-129,422,58,false);
+            button(RESCUE,race.mill!=null?"Завершить попытку":"Вернуться на струю   +20 с",x-211,y-52,422,58,false);
+            button(RESET,race.mill!=null?"Повторить со стоянки":"Начать заново",x-211,y-129,422,58,false);
             button(HOME,"В меню",x-211,y-206,204,58,false);
             button(AUDIO,audible?"Звук вкл.":"Звук выкл.",x+7,y-206,204,58,false);
         } else {

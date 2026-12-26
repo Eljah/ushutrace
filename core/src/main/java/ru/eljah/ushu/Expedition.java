@@ -80,6 +80,24 @@ final class Expedition {
         }
         clearOrders();
     }
+    /** Take a copy at a landing. No strokes, reservations or transient input cross the shore. */
+    void inherit(Expedition campState){
+        if(!campState.camp)throw new IllegalStateException("Not at a landing");
+        reset();
+        active=camp=true;
+        day=campState.day;
+        highWater=campState.highWater;
+        nextDecision=campState.nextDecision;
+        for(int i=0;i<N;i++){
+            metres[i]=campState.metres[i];
+            shifts[i]=campState.shifts[i];
+            orders[i]=campState.orders[i];
+            previousSeat[i]=campState.previousSeat[i];
+            accuracyCredit[i]=campState.accuracyCredit[i];
+            last[i]=campState.last[i];
+            completed[i]=campState.completed[i];
+        }
+    }
     void clearOrders(){
         for(Order o:queue)o.clear();
         for(int i=0;i<N;i++)decisionCredit[i]=0;
@@ -232,6 +250,7 @@ final class Expedition {
         o.sent=race.time;
         o.due=o.sent+delay(id);
         o.waiting=true;
+        if(race.log!=null)race.log.sent(seat,o.along[0]<o.along[count-1],o.sent,race.station);
     }
 
     // Correct the heading toward the visible gap, or channel centre if too far
@@ -279,6 +298,7 @@ final class Expedition {
                 o.executing=true;
                 o.executingSent=o.sent;
                 last[roster[i]]=race.time-o.sent;
+                if(race.log!=null)race.log.stroke(i,o.along[0]<o.along[o.size-1],o.sent,race.time,race.station);
             }
         }
         if(race.time>=nextDecision){
@@ -288,7 +308,7 @@ final class Expedition {
     }
 
     void afterStep(Race race){
-        double advance=min(3*LEG,max(highWater,race.station))-highWater;
+        double advance=min(3*LEG,max(highWater,race.practiceStation()))-highWater;
         highWater+=advance;
         for(int i=0;i<6;i++){
             int id=roster[i];

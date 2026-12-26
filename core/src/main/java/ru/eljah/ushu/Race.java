@@ -3,10 +3,20 @@ package ru.eljah.ushu;
 import ru.eljah.ushu.sim.Boat;
 import ru.eljah.ushu.sim.River;
 import ru.eljah.ushu.sim.Flow;
+import ru.eljah.ushu.sim.GeoRiver;
 
-/** A 600 m reach with passable log gaps and a finish independent of the last log. */
+/** One continuous reach. A portage starts a fresh local frame and carries the crew and clock. */
 final class Race {
     final TreeGap[] gaps;
+    // 0 = a local 600 m run, 1..3 = selected reaches, 4 = the mill.
+    final int stage;
+    final MillTrial mill;
+    final MillLog log;
+    final double stageStart;
+    private final int previousPenalty;
+    final boolean practice;
+    double length(){return stage==0?River.LENGTH:mill==null?Expedition.LEG:MillTrial.LENGTH;}
+    double practiceStation(){return stage==0?station:(stage-1)*Expedition.LEG+Math.max(0,Math.min(length(),station));}
     final Expedition trip=new Expedition();
     final Flow river;
     final Boat boat;
@@ -14,7 +24,39 @@ final class Race {
     Race(){this(new River());}
     Race(Flow flow){this(flow,null);}
     Race(Flow flow,String inventory){
-        river=flow;boat=new Boat(flow);gaps=TreeGap.layout(flow,inventory);
+        this(flow,inventory,0,null);
+    }
+    static Race course(byte[] map,String inventory,int stage,Race camp){
+        if(stage<1||stage>4||camp==null&&stage!=1&&stage!=4||
+                camp!=null&&(!camp.trip.camp||stage!=camp.stage+1))
+            throw new IllegalArgumentException("Wrong landing");
+        int origin=stage==4?MillTrial.ORIGIN:CampaignCourse.origin(stage);
+        GeoRiver reach=new GeoRiver(map,origin);
+        if(reach.origin()!=origin)throw new IllegalArgumentException("Missing course reach");
+        return new Race(reach,inventory,stage,camp);
+    }
+    private Race(Flow flow,String inventory,int stage,Race camp){
+        this.stage=stage;
+        practice=stage==4&&camp==null;
+        river=flow;
+        boat=new Boat(flow);
+        mill=stage==4?new MillTrial(flow):null;
+        log=mill!=null?new MillLog():null;
+        gaps=mill!=null?new TreeGap[0]:stage==0?TreeGap.layout(flow,inventory):
+                CampaignCourse.gaps(flow,stage,inventory);
+        stageStart=time=camp==null?0:camp.time;
+        previousPenalty=camp==null?0:camp.penalty();
+        if(camp!=null)trip.inherit(camp.trip);
+    }
+    void depart(Crew crew){
+        if(stage==0)throw new IllegalStateException("No campaign");
+        crew.configure(boat);
+        if(!practice)trip.launch(crew,boat);
+        if(mill!=null){
+            mill.launch(boat);
+            station=boat.station;
+            log.sample(this);
+        }
     }
     double time,flash;
     int next,hits,rescues,treeContacts;
@@ -42,8 +84,23 @@ final class Race {
     boolean lineOfSight(double x,double s){return TreeGap.clearRay(river,boat.x,boat.y,station,x,s);}
     boolean visible(int n){return n>=0&&n<gaps.length&&lineOfSight(centre(n),gaps[n].s);}
 
+    // A headland can hide the passage while a broken tip already sticks out.
+    // Only the centre ray unlocks the gap for navigation and the minimap.
+    double exposedTip(TreeGap g,boolean left){
+        double tip=left?g.left:g.right,root=left?river.left(g.s):river.right(g.s);
+        if(!lineOfSight(tip,g.s))return tip;
+        double edge=tip;
+        for(int n=1;n<=12;n++){
+            double x=tip+(root-tip)*n/12;
+            if(!lineOfSight(x,g.s))break;
+            edge=x;
+        }
+        return edge;
+    }
+
     // Follow open water until the next gap can actually be seen from the boat.
     double aim(double look){
+        if(mill!=null)return mill.aim(station,look);
         double c=river.center(station+look);
         if(next>=gaps.length)return c;
         double s=gaps[next].s,d=s-station;
@@ -51,9 +108,18 @@ final class Race {
         double t=Math.min(1,(24-d)/12)*Math.min(1,(d+4)/8);
         return c+(centre(next)-river.center(s))*t;
     }
-    int penalty(){return treeContacts*10+boat.contacts*5+rescues*20;}
+    int penalty(){return previousPenalty+treeContacts*10+boat.contacts*5+rescues*20;}
     void say(String s){ message=s; flash=1.6; }
-    void rescue(){ trip.clearOrders(); boat.rescue(); station=boat.station; rescues++; say("Снялись с мели   +20 с"); }
+    void rescue(){
+        trip.clearOrders();
+        if(mill!=null){
+            mill.fail("Возврат на струю");
+            done=true;
+            log.sample(this);
+            return;
+        }
+        boat.rescue(); station=boat.station; rescues++; say("Снялись с мели   +20 с");
+    }
     void step(double dt){
         if(!(dt>0)||Double.isInfinite(dt))return;
         int n=(int)Math.ceil(dt*30);
@@ -69,6 +135,12 @@ final class Race {
         flash=Math.max(0,flash-dt);
         if(contacts!=boat.contacts) say("Касание берега   +5 с");
         if(station < -14){ rescue(); return; }
+        if(mill!=null){
+            mill.update(boat,station);
+            log.sample(this);
+            done=mill.passed||mill.failed;
+            return;
+        }
         if(next<gaps.length){
             TreeGap g=gaps[next];
             if(!touched&&Math.abs(station-g.s)<7&&g.touches(boat)){
@@ -86,7 +158,13 @@ final class Race {
                 touched=false;
             }
         }
-        done=station>=River.LENGTH;
+        if(stage==3&&station>=length()){
+            // The last landing is still on day three. No new rest or practice credit.
+            trip.camp=true;
+            trip.clearOrders();
+            boat.restPaddles();
+        }
+        done=stage==0&&station>=River.LENGTH;
     }
     static boolean includes(int target,int seat){
         return target==seat||target==8||target==6+(seat&1);
@@ -95,12 +173,13 @@ final class Race {
         if(done)return;
         for(int i=0;i<6;i++)if(includes(target,i)){
             if(trip.active)trip.order(this,i,back,null,null,0,0);
-            else boat.stroke(i,back);
+            else if(boat.stroke(i,back)&&log!=null)log.stroke(i,back,time,time,station);
         }
     }
     void gesture(int seat,double[] outward,double[] along,int count,double seconds){
         if(done)return;
         if(trip.active)trip.order(this,seat,false,outward,along,count,seconds);
-        else boat.stroke(seat,outward,along,count,seconds);
+        else if(boat.stroke(seat,outward,along,count,seconds)&&log!=null)
+            log.stroke(seat,along[0]<along[count-1],time,time,station);
     }
 }

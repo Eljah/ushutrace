@@ -10,9 +10,9 @@ import static ru.eljah.ushu.Paint.*;
 /** Pinhole camera over the stern side of the course. Painter's order for the two banks. */
 final class RiverView {
     final Paint p;
-    final Race race;
+    Race race;
     Flow r;
-    final Boat b;
+    Boat b;
     final Raft raft;
     private final MayBanks banks;
     private final Windfall logs;
@@ -41,6 +41,19 @@ final class RiverView {
         if(!water.isCompiled()){
             Gdx.app.error("Water",water.getLog()); water.dispose(); water=null;
         }
+        reset();
+    }
+
+    // Change reaches at a landing without reloading textures or recompiling shaders.
+    void use(Race next){
+        if(race==next)return;
+        race=next;
+        b=race.boat;
+        r=race.river;
+        raft.use(b);
+        banks.survey();
+        logs.use(race);
+        zoomRatio=0;
         reset();
     }
 
@@ -118,11 +131,13 @@ final class RiverView {
         surface(foot,top);
         motes(dt);
         banks.canopy();
-        logs.draw(foot,top,false);
+        if(race.mill!=null)MillView.draw(this,race.mill,false);
+        else logs.draw(foot,top,false);
         float fog=pack(weather.horizon,weather==Weather.FOG?.76:weather==Weather.RAIN?.38:.20),clear=pack(weather.horizon,0);
         p.gradient(0,p.h*.66,p.w,p.h*.66,p.w,p.h,0,p.h,clear,clear,fog,fog);
         raft.draw(false);
-        logs.draw(foot,top,true);
+        if(race.mill!=null)MillView.draw(this,race.mill,true);
+        else logs.draw(foot,top,true);
         Atmosphere.draw(p,weather,now);
     }
 
