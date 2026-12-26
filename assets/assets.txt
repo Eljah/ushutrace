@@ -10,6 +10,7 @@ b:assets/water.frag:assets/water-f7f50714a169cccd3cdead1bebd12169.frag:1811:appl
 b:assets/water.vert:assets/water-7bc01a2fc46860fd167fb722ef1f911f.vert:248:application/unknown:1
 i:assets/woods.png:assets/woods-798ec9a309992ba686dd0355fbca4fdc.png:830785:image/png:1
 i:assets/pixel.png:assets/pixel-ae1ed0b22b1cc73157da36102598117b.png:71:image/png:1
+b:assets/yushut.bin:assets/yushut-bdd6bb0b4ec3c14511a246e9b17f31ca.bin:3422360:application/octet-stream:1
 a:assets/paddle.mp3:assets/paddle-2e148d3b4a64c75735872db170695409.mp3:12112:audio/mpeg:1
 i:assets/brush.png:assets/brush-43764783dc454139a209f8d48435a2e1.png:22975:image/png:1
 a:assets/river.mp3:assets/river-ef28a9f196b1550f26572db07f424463.mp3:250192:audio/mpeg:1
