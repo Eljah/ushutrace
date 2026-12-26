@@ -2,6 +2,7 @@ d:assets:assets:0:application/unknown:1
 d:assets:assets:0:application/unknown:1
 i:assets/hull.png:assets/hull-1b90132a038e7f14110912b963ed5ee0.png:965296:image/png:1
 t:assets/brush.fnt:assets/brush-1b44b2907fe08283b18c8b041b4405ee.fnt:1056:application/unknown:1
+b:assets/cel.frag:assets/cel-7de233151f460cdf73ffd28e7412f30f.frag:515:application/unknown:1
 i:assets/pixel.png:assets/pixel-ae1ed0b22b1cc73157da36102598117b.png:71:image/png:1
 a:assets/river.mp3:assets/river-ef28a9f196b1550f26572db07f424463.mp3:250192:audio/mpeg:1
 b:assets/turn.vert:assets/turn-1195073db5afcb250b94de2b93b6a2ef.vert:750:application/unknown:1
@@ -9,12 +10,16 @@ b:assets/water.vert:assets/water-fb53b7ef84c8d5dffeb30f74cb4154df.vert:661:appli
 b:assets/banks.vert:assets/banks-da6280013473ac97109cf6a91b629af0.vert:254:application/unknown:1
 i:assets/brush.png:assets/brush-43764783dc454139a209f8d48435a2e1.png:22975:image/png:1
 i:assets/paddlers.png:assets/paddlers-cb6467ad125b043d2a7ee861e0056dfc.png:1919712:image/png:1
+b:assets/cel.vert:assets/cel-2a26e6f14c8cc8f6c9090e8c44fdb0f0.vert:493:application/unknown:1
 b:assets/water.frag:assets/water-4d78e6b56150751d859faf9565acce59.frag:5259:application/unknown:1
 i:assets/friends.jpg:assets/friends-edfb7ce6fc16cb7b7803a3a724711017.jpg:429310:image/jpeg:1
 t:assets/type.fnt:assets/type-723927c20860034e21aedd4d3f7ef30f.fnt:16462:application/unknown:1
+i:assets/laysan-head.png:assets/laysan-head-42fdaaeb437fd3fcf0898b9175ead154.png:1962708:image/png:1
 a:assets/splash.mp3:assets/splash-ff871f28f67ccc165c63ff109c113c52.mp3:20523:audio/mpeg:1
 a:assets/paddle.mp3:assets/paddle-2e148d3b4a64c75735872db170695409.mp3:12112:audio/mpeg:1
 i:assets/type.png:assets/type-8578b6d53a5424f1bbf6ffd1d6e1228a.png:75722:image/png:1
+i:assets/laysan-arms.png:assets/laysan-arms-091421da1fc7ad9cc3a4d8722d230df2.png:1508511:image/png:1
+i:assets/laysan-vest.png:assets/laysan-vest-4eaf1adc975c8585602928f0a4498996.png:1743620:image/png:1
 i:assets/may.jpg:assets/may-9e837c2e90254470b145594db94ca1b2.jpg:1053803:image/jpeg:1
 b:assets/turn.frag:assets/turn-8fe395ab31d833644da7e1150dcafc8c.frag:533:application/unknown:1
 i:assets/packs.png:assets/packs-c0ff73c48d0c3e4faf7619bf4ec27a40.png:1626108:image/png:1
