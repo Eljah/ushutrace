@@ -32,6 +32,15 @@ public class DepthInkTest {
             assertTrue(depth(right,1.5*Math.PI)>depth(left,1.5*Math.PI));
         }
     }
+    @Test public void packSideRecedesBehindNearShinOnBothBoards(){
+        double s=Math.sqrt(.5);
+        for(int side:new int[]{1,-1}){
+            assertEquals(.12,HullArt.packLift(0,0,side*s,-s),1e-12);
+            assertTrue(HullArt.packLift(side*.68,.40,side*s,-s)<-.35);
+            assertTrue(HullArt.packLift(side*.4,.69,side*s,-s)<-.35);
+            assertEquals(.12,HullArt.packLift(side*.68,.40,-side*s,s),1e-12);
+        }
+    }
     @Test public void changingHeightCanChangeWhichSleeveIsInFront(){
         assertTrue(DepthInk.distance(.1,1.2)<DepthInk.distance(.0,1));
         assertTrue(DepthInk.distance(.1,1.0)>DepthInk.distance(.0,1));

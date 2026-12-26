@@ -6,26 +6,33 @@ import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 
 /** Painted layers use the very same projected joints and depth as the original crew. */
 final class Illustration {
-    private final Texture head=Paint.texture("laysan-head.png"), jacket=Paint.texture("laysan-vest.png"),
+    private final Texture head=Paint.texture("laysan-head.png"), seams=Paint.texture("laysan-seams.png"),
         arms=Paint.texture("laysan-arms.png");
-    private final ShaderProgram cel=new ShaderProgram(Gdx.files.internal("assets/cel.vert"),
+    final VestArt jacket=new VestArt();
+    final LegArt legs;
+    final ShaderProgram cel=new ShaderProgram(Gdx.files.internal("assets/cel.vert"),
                                                      Gdx.files.internal("assets/cel.frag"));
     private final float[] v=new float[8*5];
     private final short[] strips={0,1,3,3,2,0, 2,3,5,5,4,2, 4,5,7,7,6,4};
     private final Raft raft;
-    private final Paint p;
+    final Paint p;
     // Atlas rectangles include a few transparent pixels for bilinear sampling.
-    private static final int[] VEST_X={54,458,825,1224,1610};
+    // Facing, sleeve gusset and underarm fold, each in three shapes.
+    static final int[][] SEAMS={
+        {63,58,321,298},{471,58,314,298},{873,55,318,302},
+        {73,423,285,308},{478,417,293,338},{902,400,281,374},
+        {52,866,339,219},{461,849,335,276},{876,821,323,332}
+    };
     private static final int[][] SLEEVES={
         {62,5,226,376},{423,26,238,320},{759,60,285,286},{1145,39,254,313},
         {76,397,192,393},{436,425,208,310},{784,425,226,282},{1149,423,245,330},
         {36,805,296,253},{385,804,288,250},{739,815,299,238},{1102,816,308,237}
     };
     Illustration(Raft raft,Paint p){
-        this.raft=raft; this.p=p;
+        this.raft=raft; this.p=p; legs=new LegArt(raft,this);
         if(!cel.isCompiled())throw new IllegalStateException(cel.getLog());
     }
-    void dispose(){head.dispose();jacket.dispose();arms.dispose();cel.dispose();}
+    void dispose(){head.dispose();jacket.dispose();legs.dispose();arms.dispose();seams.dispose();cel.dispose();}
     static double smooth(double x){
         x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);
     }
@@ -34,13 +41,12 @@ final class Illustration {
         double t=Turn.angle(angle)*2/Turn.COUNT;
         return Math.min(t,2-t)*half;
     }
-    private void tile(String key,Texture sheet,int left,int top,int w,int h,double mirror){
+    void tile(String key,Texture sheet,int left,int top,int w,int h,double mirror){
         cel.setUniformf(key,(left+.5f*w)/sheet.getWidth(),(top+.5f*h)/sheet.getHeight(),
             (float)(.5*w*mirror/sheet.getWidth()),-.5f*h/sheet.getHeight());
     }
-    private void frame(String key,boolean face,int i,boolean loaded,double mirror){
-        if(face)tile(key,head,i%3*418,i/3*418,418,418,mirror);
-        else tile(key,jacket,VEST_X[i],loaded?396:0,320,380,mirror);
+    private void face(String key,int i,double mirror){
+        tile(key,head,i%3*418,i/3*418,418,418,mirror);
     }
     private void part(String key,int i,double mirror){
         int[] box=SLEEVES[i];
@@ -55,7 +61,7 @@ final class Illustration {
                       double zLow,double zHigh){
         strip(sheet,x,y,w,h,cs,sn,zLow,zHigh,1);
     }
-    private void strip(Texture sheet,double x,double y,double w,double h,double cs,double sn,
+    void strip(Texture sheet,double x,double y,double w,double h,double cs,double sn,
                        double zLow,double zHigh,double joint){
         // Only the portion between the joints interpolates the depth.
         int rows=joint>=1?2:4;
@@ -72,25 +78,14 @@ final class Illustration {
         p.batch.draw(sheet,v,0,rows*10,strips,0,(rows-1)*6);
         p.batch.setShader(null);
     }
-    void body(boolean face,RowPose pose,double x,double y,double scale,double yaw,double roll,
-              double stretch,double depth,double slope){
-        int half=face?8:4;
-        double f=folded(yaw,half);
-        int i=Math.min(half-1,(int)f);
+    void head(double x,double y,double scale,double yaw,double roll,double depth){
+        double f=folded(yaw,8);
+        int i=Math.min(7,(int)f);
         double mirror=Math.sin(yaw)<0?-1:1;
-        // Front and back are shared across left/right views, not flipped on the seam.
-        double a=i==0?1:mirror,b=i+1==half?1:mirror;
-        double mix=face?smooth((f-i-.39)/.22):smooth((f-i-.32)/.36);
         p.batch.setShader(cel);
-        frame("part0",face,i,false,a);frame("part1",face,i+1,false,b);
-        if(!face){
-            frame("part2",false,i,true,a);frame("part3",false,i+1,true,b);
-        }
-        double load=face?0:smooth((pose.power-.25)*1.7);
-        cel.setUniformf("weights",(float)mix,(float)load);
-        double cs=Math.cos(roll),sn=Math.sin(roll);
-        quad(face?head:jacket,x,y,(face?.526:.555)*scale,(face?.520:.610*stretch)*scale,
-            cs,sn,depth-slope*.77,depth+slope*.77);
+        face("part0",i,i==0?1:mirror);face("part1",i+1,i==7?1:mirror);
+        cel.setUniformf("weights",(float)smooth((f-i-.39)/.22),0);
+        quad(head,x,y,.526*scale,.520*scale,Math.cos(roll),Math.sin(roll),depth,depth);
     }
     private double x(RowPose.Point pt){return raft.x(pt.x,pt.y,pt.z);}
     private double y(RowPose.Point pt){return raft.y(pt.x,pt.y,pt.z);}
@@ -118,9 +113,46 @@ final class Illustration {
         }
         strip(arms,(ax+bx)*.5,(ay+by)*.5,2*radius,length,cs,sn,z1,z0,len/length);
     }
+    private void cloth(int first,double position,double side){
+        double t=Math.max(0,Math.min(2,position));
+        int i=Math.min(1,(int)t);
+        int[] a=SEAMS[first+i],b=SEAMS[first+i+1];
+        p.batch.setShader(cel);
+        tile("part0",seams,a[0],a[1],a[2],a[3],side);
+        tile("part1",seams,b[0],b[1],b[2],b[3],side);
+        cel.setUniformf("weights",(float)smooth(t-i),0);
+    }
+    private void join(int first,double side,double k,double ax,double ay,double za,
+                      double bx,double by,double zb){
+        double dx=bx-ax,dy=by-ay,d=Math.sqrt(dx*dx+dy*dy);
+        double radius=k*(first==6?.076:.088);
+        double length=d+1.62*radius;
+        // Retreat behind the cap in an end-on view. Do not extrude the
+        // depth gradient beyond the two anchors into the other arm.
+        if(d<.02*k)return;
+        cloth(first,d/(.112*k),side);
+        strip(seams,(ax+bx)*.5,(ay+by)*.5,2*radius,length,-dy/d,dx/d,zb,za,d/length);
+    }
+    private void shoulder(RowPose pose,RowPose.Arm arm,double side,double yaw){
+        RowPose.Point n=pose.neck,h=pose.hip,s=arm.root,e=arm.elbow;
+        double k=raft.scale(s.x,s.y,s.z);
+        double sx=x(s),sy=y(s),sz=raft.depth(s);
+        double ex=x(e),ey=y(e),ez=raft.depth(e);
+        double nx=x(n),ny=y(n),nz=raft.depth(n);
+        // Both cloth roots are inside the jacket. The lower fold runs
+        // diagonally into the moving sleeve when the elbow is raised.
+        join(6,side,k,.46*nx+.31*x(h)+.23*sx,.46*ny+.31*y(h)+.23*sy,
+            .46*nz+.31*raft.depth(h)+.23*sz-.031,
+            .77*sx+.23*ex,.77*sy+.23*ey,.77*sz+.23*ez-.037);
+        join(3,side,k,.63*nx+.18*x(h)+.19*sx,.63*ny+.18*y(h)+.19*sy,
+            .63*nz+.18*raft.depth(h)+.19*sz-.046,sx,sy,sz-.042);
+        cloth(0,1+Math.cos(yaw+pose.twist),side);
+        quad(seams,sx,sy,.195*k,.183*k,1,0,sz-.049,sz-.049);
+    }
     void arm(RowPose pose,boolean top,double yaw){
         RowPose.Arm a=top?pose.in:pose.out;
         double side=top?-pose.side:pose.side;
+        shoulder(pose,a,side,yaw);
         // Round cloth patch under the two sleeve ends closes a sharply bent elbow.
         double bendSize=.158*raft.scale(a.elbow.x,a.elbow.y,a.elbow.z);
         double elbow=raft.depth(a.elbow)-.046;

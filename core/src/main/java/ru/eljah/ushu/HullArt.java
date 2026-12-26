@@ -47,14 +47,15 @@ final class HullArt {
             shader.setUniformf("limits",(float)((l.w*.5-1)/w),(float)((l.h*.5-1)/h));
             shader.setUniformf("transition",(float)(steps-a));
         }
-        int nx=bare?8:4,ny=bare?12:4,n=0,k=0;
+        int nx=bare?8:12,ny=12,n=0,k=0;
+        double sn=Math.sin(angle),cs=Math.cos(angle);
         for(int row=0;row<=ny;row++){
             double f=(row*2./ny-1)*l.b;
             for(int col=0;col<=nx;col++){
                 double x=(col*2./nx-1)*l.a;
                 verts[n++]=(float)boat.x(x,f+station,l.z);
                 verts[n++]=(float)boat.y(x,f+station,l.z);
-                verts[n++]=blended?DepthInk.packed(boat.depth(x,f+station,l.z)-(bare?0:.12)):
+                verts[n++]=blended?DepthInk.packed(boat.depth(x,f+station,l.z)-(bare?0:packLift(x,f,sn,cs))):
                         com.badlogic.gdx.graphics.Color.WHITE_FLOAT_BITS;
                 if(blended){
                     verts[n++]=(float)x;
@@ -72,6 +73,16 @@ final class HullArt {
         }
         p.batch.draw(tex,verts,0,n,indices,0,k);
         if(blended)p.batch.setShader(null);
+    }
+    // The cargo artwork is projected onto a plane at z=.64. Its lower
+    // edges would cut holes in the near leg if assigned the lid's depth.
+    // Bound the lift along the view ray by the sides of BakeHull.pack().
+    static double packLift(double x,double f,double sn,double cs){
+        double along=.12;
+        double factor=1+(.65/.76)*(.053/.061);
+        if(Math.abs(sn)>1e-6)along=Math.min(along,factor*(.51-Math.signum(sn)*x)/Math.abs(sn));
+        if(Math.abs(cs)>1e-6)along=Math.min(along,factor*(.53+Math.signum(cs)*f)/Math.abs(cs));
+        return Math.max(-.55,along);
     }
     private static double clamp(double x,double limit){return Math.max(-limit,Math.min(limit,x));}
 }

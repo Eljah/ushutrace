@@ -43,9 +43,11 @@
 
 ## Рисованные позы
 
-В **«Осмотре 360» → «Сравнить»** одна и та же поза Ләйсән показана двумя способами. Слева обычный персонаж игры, справа рисованная версия с новой головой, жилетом, рукавами и перчатками. На вертикальном экране виды расположены друг над другом.
+В **«Осмотре 360» → «Сравнить»** одна и та же поза Ләйсән показана двумя способами. Слева обычный персонаж игры, справа рисованная версия с отдельными деталями одежды, перчатками и ботинками. На вертикальном экране виды расположены друг над другом.
 
 [Открыть на 25% гребка](https://eljah.github.io/ushutrace/?view=compare&angle=135&phase=0.25) · [Противоположная сторона](https://eljah.github.io/ushutrace/?view=compare&angle=315&phase=0.25) · [Катамаран целиком](https://eljah.github.io/ushutrace/?view=compare&zoom=boat) · [Табан](https://eljah.github.io/ushutrace/?view=compare&move=reverse)
+
+В [рисованном режиме](https://eljah.github.io/ushutrace/?view=compare&mode=art) Ләйсән изредка меняет положение ног. Для сравнения можно зафиксировать руки и посмотреть [начальную посадку](https://eljah.github.io/ushutrace/?view=compare&mode=art&angle=135&phase=0.25&seconds=0), [вытянутую ногу](https://eljah.github.io/ushutrace/?view=compare&mode=art&angle=135&phase=0.25&seconds=4.8) или [согнутую ногу со стороны рамы](https://eljah.github.io/ushutrace/?view=compare&mode=art&angle=210&phase=0.25&seconds=12.6). [Один гребок в 12 ракурсах](docs/screens/laysan-turn.jpg) · [Положение ног](docs/screens/laysan-feet.jpg).
 
 ![Две версии Ләйсән при одной камере и фазе гребка](docs/screens/compare.jpg)
 
@@ -53,7 +55,7 @@
 
 Клавиши в сравнении — 1, 2, 3 для обычного вида, рисунка и обоих вместе. Стрелки влево и вправо вращают камеру, вверх и вниз выбирают гребок и табан. Пробел останавливает или запускает греблю. Z показывает катамаран целиком и возвращает крупный план.
 
-[ТЗ на первую сдачу и оценка для девяти туристов](docs/illustrated-crew.md) · [Расчёт для рукавов](docs/pose-study.md) · [Проверка видимости рук в игре](tools/check-occlusion/README.md)
+[ТЗ на первую сдачу и оценка для девяти туристов](docs/illustrated-crew.md) · [Расчёт для рукавов](docs/pose-study.md) · [Проверка видимости рук в игре](tools/check-occlusion/README.md) · [Проверка поворота жилета и плеч](tools/check-illustration/README.md)
 
 ## Шесть мест, девять друзей
 

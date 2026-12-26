@@ -37,7 +37,8 @@ public final class WebLauncher extends GwtApplication {
         if("compare".equals(Window.Location.getParameter("view"))){
             game.compareAt(Window.Location.getParameter("angle"),Window.Location.getParameter("phase"),
                 Window.Location.getParameter("move"),Window.Location.getParameter("mode"),
-                Window.Location.getParameter("zoom"),Window.Location.getParameter("side"));
+                Window.Location.getParameter("zoom"),Window.Location.getParameter("side"),
+                Window.Location.getParameter("seconds"));
         }
         return game;
     }

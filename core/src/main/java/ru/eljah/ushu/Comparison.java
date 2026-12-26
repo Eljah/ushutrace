@@ -12,7 +12,7 @@ final class Comparison {
     private static final int BOTH=-3,ORIGINAL=-4,PAINTED=-5,FRAMING=-6,FLIP=-7,
         PLAY=-8,FORWARD=-9,REVERSE=-10,SPIN=-11,SEAT=-12;
     private int layout=BOTH,seat=1,slider=-1,orbit=-1;
-    private double phase=.25,angle=Math.PI*.77,lastX,t;
+    private double phase=.25,angle=Math.PI*.77,lastX,t,legTime;
     private boolean reverse,focus=true,playing=true,spinning=true,prepared,previousStyle;
     private double left,right,sliderY;
     private Crew cast;
@@ -24,12 +24,13 @@ final class Comparison {
             return Double.isInfinite(n)||Double.isNaN(n)?fallback:n;
         }catch(NumberFormatException ex){return fallback;}
     }
-    void configure(String degrees,String stage,String motion,String mode,String zoom,String side){
+    void configure(String degrees,String stage,String motion,String mode,String zoom,String side,String seconds){
         if("left".equals(side)||"right".equals(side))degrees="left".equals(side)?"270":"90";
         spinning=degrees==null&&stage==null;
         angle=Math.toRadians(number(degrees,138)%360);
         phase=Math.max(0,Math.min(1,number(stage,.25)));
         playing=stage==null;
+        legTime=Math.max(0,Math.min(86400,number(seconds,0)));
         reverse="reverse".equals(motion);
         layout="game".equals(mode)?ORIGINAL:"art".equals(mode)?PAINTED:BOTH;
         focus=!"boat".equals(zoom);
@@ -98,7 +99,7 @@ final class Comparison {
         if(spinning)angle+=dt*.39;
         if(Gdx.input.isKeyPressed(LEFT))angle-=dt*1.2;
         if(Gdx.input.isKeyPressed(RIGHT))angle+=dt*1.2;
-        if(playing){phase=(phase+dt*.48)%1;prepared=false;}
+        if(playing){legTime+=dt;phase=(phase+dt*.48)%1;prepared=false;}
     }
     private void pane(Paint p,RiverView v,double x,double y,double w,double h,boolean art){
         double u=x+w*.5,mid=y+h*.48;
@@ -134,6 +135,8 @@ final class Comparison {
     void render(UshuGame g,Paint p,RiverView v){
         if(!prepared){t=v.raft.pose(phase,reverse);prepared=true;}
         v.now=t;
+        // Unlike the looped paddle phase, this clock spans many strokes.
+        v.raft.studyTime=legTime;
         double w=p.w,h=p.h,c=w*.5,top=h-72,pad=22,bottom=142;
         boolean tall=h>w*1.16,stacked=tall&&layout==BOTH;
         p.rect(0,0,w,h,0x0f282d,1);

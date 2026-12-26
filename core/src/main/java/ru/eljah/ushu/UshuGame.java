@@ -61,8 +61,11 @@ public final class UshuGame extends ApplicationAdapter {
     }
 
     public UshuGame compareAt(String degrees,String phase,String move,String mode,String zoom,String side){
+        return compareAt(degrees,phase,move,mode,zoom,side,null);
+    }
+    public UshuGame compareAt(String degrees,String phase,String move,String mode,String zoom,String side,String seconds){
         compareOnLoad=true;
-        study.configure(degrees,phase,move,mode,zoom,side);
+        study.configure(degrees,phase,move,mode,zoom,side,seconds);
         return this;
     }
     @Override public void create(){

@@ -13,6 +13,7 @@ final class Raft {
     private final HullArt hull=new HullArt();
     private final DepthInk ink;
     private Illustration painting;
+    double studyTime;
     boolean drawn,solo;
     Crew comparison;
     final StudyStroke stroke=new StudyStroke();
@@ -140,7 +141,8 @@ final class Raft {
         RowPose r=art.poses[i];
         if(comparison==null)r.update(b,i,id,view.now);
         double a=r.hip.x,f=r.hip.y,yaw=b.yaw-view.yaw;
-        for(int sign=-1;sign<=1;sign+=2){
+        if(painted)painting.legs.draw(i,yaw,comparison==null?view.now:studyTime);
+        else for(int sign=-1;sign<=1;sign+=2){
             double k=a+sign*.152;
             bar(a+sign*.096,f,.54,k,f+.33,.60,.183,OUTLINE);
             bar(a+sign*.096,f,.54,k,f+.33,.61,.15,0x43506a);
@@ -151,12 +153,12 @@ final class Raft {
             bar(k+.027*sign,f+.13,.37,k+.053*sign,f+.27,.37,.084,0x634d42);
             bead(k+.03*sign,f+.227,.41,.043,.016,0xf0af5c);
         }
-        torso(r,id,yaw);
-        oar(r,i);
         if(painted){
-            painting.arm(r,true,yaw);
-            painting.arm(r,false,yaw);
+            oar(r,i);
+            paintedTorso(r,yaw);
         }else{
+            torso(r,id,yaw);
+            oar(r,i);
             arm(r.in,coat,skin);
             arm(r.out,coat,skin);
         }
@@ -166,12 +168,20 @@ final class Raft {
         double angle=yaw+r.look;
         headX[i]=x(h.x,h.y,h.z);headY[i]=y(h.x,h.y,h.z);
         if(painted){
-            painting.body(true,r,headX[i],headY[i],scale,angle,r.roll-b.roll,1,depth(h)-.105,0);
+            painting.head(headX[i],headY[i],scale,angle,r.roll-b.roll,depth(h)-.105);
             return;
         }
         if(Math.cos(angle)<0)hair(id,r);
         art.draw(p,true,id,headX[i],headY[i],scale,angle,r.roll-b.roll,1,depth(h)-.105,0);
         if(Math.cos(angle)>=0)hair(id,r);
+    }
+
+    void paintedTorso(RowPose r,double yaw){
+        // Underpaint both sleeves before the jacket writes the depth of its
+        // translucent fringe. The depth test still protects the nearer arm.
+        painting.arm(r,true,yaw);
+        painting.arm(r,false,yaw);
+        torso(r,0,yaw);
     }
 
     void torso(RowPose r,int id,double yaw){
@@ -183,7 +193,11 @@ final class Raft {
         double roll=-Math.atan2(right,Math.max(up,.19*scale));
         double stretch=.57+.43*Math.min(1.52,Math.sqrt(right*right+up*up)/(.36*scale));
         if(drawn&&id==0){
-            painting.body(false,r,x(u,v,w),y(u,v,w),scale,yaw+r.twist,roll,stretch,
+            // Smooth the point at which a nearly end-on spine used to hit
+            // the hard pitch limit. Keep the anchor at the hip/neck midpoint.
+            double gap=up-.19*scale;
+            roll=-Math.atan2(right,.5*(up+.19*scale+Math.sqrt(gap*gap+.0016*scale*scale)));
+            painting.jacket.draw(p,r,x(u,v,w),y(u,v,w),scale,yaw+r.twist,roll,stretch,
                 depth(u,v,w)-.075,(depth(n)-depth(a))*.65);
             return;
         }
