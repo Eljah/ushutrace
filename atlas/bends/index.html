@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Юшут · Излучины</title>
+  <link rel="icon" href="../../ushut.svg">
+  <link rel="stylesheet" href="bends.css">
+  <script defer src="bends.js"></script>
+</head>
+<body>
+<header><img alt="" src="../../ushut.svg" width="36" height="36"><strong>Юшут</strong><span>Излучины</span>
+<nav><a id="atlas" href="../">К атласу</a> <a href="../../?view=trip">В игру →</a></nav></header>
+<main>
+  <div class="intro">
+    <div><div class="eyebrow">Гидромодель · Высокая вода 1 мая</div><h1>Как меняется дно на повороте</h1></div>
+    <div role="group" aria-label="Время моделирования" id="epochs">
+      <button data-e="0">Начало</button><button data-e="8">4 ч</button><button data-e="48">24 ч</button><button data-e="96">48 ч</button>
+    </div>
+  </div>
+  <p id="load" role="status">Загрузка поперечников…</p>
+  <section id="reach" hidden>
+    <article>
+      <div class="choose">
+        <button id="prev" aria-label="На 5 метров выше">←</button>
+        <label><input id="km" inputmode="decimal" aria-label="Километр от начала оси" value="111,670"> км</label>
+        <button id="next" aria-label="На 5 метров ниже">→</button>
+        <span id="turn"></span>
+      </div>
+      <input type="range" id="line" min="0" max="28051" aria-label="Положение на реке">
+      <div class="sides"><b id="left"></b><span id="width"></span><b id="right"></b></div>
+      <svg id="plot" viewBox="0 0 720 372" role="img" aria-label="Профиль скорости воды и глубины от левого берега к правому"></svg>
+      <div class="key"><span>Скорость, м/с</span><span>Глубина, м</span><span>Начало</span></div>
+      <div class="examples"><b>Перейти</b><button data-s="105370">Второй день</button><button data-s="111670">Обратный пример</button><button data-s="109200">Смена поворота</button></div>
+    </article>
+    <aside>
+      <h2>Две стороны русла</h2>
+      <p id="type"></p>
+      <table><thead><tr><th>Показатель</th><th>Слева</th><th>Справа</th></tr></thead><tbody id="values"></tbody></table>
+      <p id="detail"></p>
+      <div class="rule"></div>
+      <h2>Когда снаружи круче?</h2>
+      <label for="method">Как измерять уклон</label>
+      <select id="method"><option value="margin">Между 1-й и 4-й ячейками</option><option value="zero_shore">От условного уреза до 3-й ячейки</option></select>
+      <p id="explain"></p>
+    </aside>
+  </section>
+  <section id="all" hidden>
+    <div class="subtitle"><h2>По всей реке</h2><select id="group" aria-label="Группа створов"><option value="stable">Устойчивые выраженные повороты</option><option value="transition">Переходные выраженные повороты</option><option value="strong">Все выраженные повороты</option><option value="all">Все створы с изгибом</option></select></div>
+    <p id="n"></p>
+    <div id="shares"></div>
+    <p>Выраженным считаем изгиб с отношением ширины к радиусу от 0,10. Устойчивым — если направление поворота сохраняется на 15 м выше и ниже. Соседние створы связаны между собой. Один поворот может занимать десятки створов.</p>
+  </section>
+  <footer><p>Сравнение игрового поля без сопротивления деревьев. Ось и ширина закреплены. Расход в устье 20 м³/с. Изменяется только песчаное дно. В игре сейчас используются 4 часа расчёта. Более долгие прогоны нужны для проверки модели. Профили округлены до миллиметров и миллиметров в секунду. Доли по реке рассчитаны до округления. Данные модельные. Для навигации они непригодны.</p>
+  <a href="bend-game.csv">Скачать CSV</a> · <a href="https://github.com/Eljah/ushutrace/blob/main/docs/bends.md">Методика</a> · <a href="https://github.com/Eljah/ushutrace/actions/workflows/bends.yml">Длинный расчёт</a>
+  <p>© OpenStreetMap contributors · Copernicus Sentinel · Mapzen / USGS</p></footer>
+</main>
+</body></html>
