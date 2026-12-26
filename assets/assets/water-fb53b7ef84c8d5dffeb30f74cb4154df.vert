@@ -1,0 +1,18 @@
+attribute vec4 a_position;
+attribute vec4 a_color;
+attribute vec2 a_texCoord0;
+uniform mat4 u_projTrans;
+// Height of the boat on screen, pixels/metre, centre x, sun across the view.
+uniform vec4 camera;
+varying vec4 info;
+varying vec2 plane;
+varying vec3 sight;
+void main(){
+    // Restore perspective-correct interpolation after RiverView's CPU projection.
+    vec2 view=(a_position.xy-camera.zx)/camera.y;
+    float inverseW=clamp(1.-view.y*(.061/.65),.18,3.03);
+    gl_Position=(u_projTrans*a_position)/inverseW;
+    plane=a_texCoord0;
+    info=vec4(a_color.r,4.*a_color.g,(a_color.a*255.-128.)/512.,2.*a_color.b);
+    sight=vec3(view/inverseW,camera.w);
+}
