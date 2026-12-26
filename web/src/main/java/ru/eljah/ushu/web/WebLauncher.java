@@ -12,6 +12,7 @@ import com.badlogic.gdx.backends.gwt.preloader.Preloader.PreloaderState;
 import com.badlogic.gdx.files.FileHandle;
 import com.google.gwt.dom.client.Document;
 import com.google.gwt.dom.client.Element;
+import com.google.gwt.user.client.Window;
 import com.google.gwt.user.client.ui.Label;
 import com.google.gwt.user.client.ui.Widget;
 import ru.eljah.ushu.UshuGame;
@@ -25,12 +26,14 @@ public final class WebLauncher extends GwtApplication {
         return cfg;
     }
     @Override public ApplicationListener createApplicationListener() {
-        String param=com.google.gwt.user.client.Window.Location.getParameter("s");
+        String param=Window.Location.getParameter("s");
+        double station=ru.eljah.ushu.sim.GeoRiver.START;
         if(param!=null){
-            try{return new UshuGame(new BrowserMic(),Double.parseDouble(param));}
+            try{station=Double.parseDouble(param);}
             catch(NumberFormatException ignored){ /* use default */ }
         }
-        return new UshuGame(new BrowserMic());
+        return new UshuGame(new BrowserMic(),station,Window.Location.getParameter("weather"),
+            "boat".equals(Window.Location.getParameter("view")));
     }
 
     /** GWT normally opens the MP3 URL again for playback, even after preloading it. */

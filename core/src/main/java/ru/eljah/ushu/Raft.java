@@ -9,9 +9,12 @@ final class Raft {
     private final Boat b;
     private final RiverView view;
     private final Crew crew;
+    private final PaddlerArt art=new PaddlerArt();
+    private final HullArt hull=new HullArt();
+    void dispose(){art.dispose();hull.dispose();}
     final double[] headX=new double[6],headY=new double[6];
-    private final int[] order=new int[6];
-    private static final int OUTLINE=0x252938,SKIN=0xf6a465;
+    private final int[] order=new int[9];
+    private static final int OUTLINE=0x252938;
 
     Raft(RiverView view,Crew crew){
         this.view=view; this.crew=crew; p=view.p; b=view.b;
@@ -33,163 +36,198 @@ final class Raft {
         double k=view.k(b.worldX(a,f,z),b.worldY(a,f,z),b.worldZ(a,f,z));
         p.oval(x(a,f,z),y(a,f,z),w*k,h*k,c,1);
     }
-    void ball(double a,double f,double z,double w,double h,int c) {
-        bead(a,f,z,w+.014,h+.014,OUTLINE);
-        bead(a,f,z,w,h,mix(c,0x44152a,.33));
-        bead(a+.014,f+.015,z+h*.22,w*.91,h*.83,c);
-        bead(a+w*.34,f+h*.29,z+h*.47,w*.38,h*.21,mix(c,0xffffc2,.46));
-    }
-    void draw(){
-        for(int side=-1;side<=1;side+=2) {
+    private double wake;
+    private boolean studio;
+    private void ripples(){
+        // Contact strip follows the two curved waterlines. Its strength follows
+        // velocity relative to the current, so a drifting boat leaves no foam.
+        double dx=b.vx-view.r.vx(b.x,b.y),dy=b.vy-view.r.vy(b.x,b.y);
+        double speed=Math.sqrt(dx*dx+dy*dy);
+        wake=Math.min(1,speed*.8);
+        double slip=dx*Math.cos(b.yaw)-dy*Math.sin(b.yaw);
+        double direction=(dx*Math.sin(b.yaw)+dy*Math.cos(b.yaw))<-.05?-1:1;
+        for(int side=-1;side<=1;side+=2){
             double a=side*.89;
-            p.line(x(a,1.98,0),y(a,1.98,0),x(a,-2.10,0),y(a,-2.10,0),view.zoom*.79,0x112e33,.56);
-            for(int i=0;i<26;i++) {
-                double t=(view.now*.85+i/26.)%1;
-                double s=a+side*(.29+t*.76+.073*Math.sin(i*27)),v=1.98-6.5*t;
-                if(i%3==0){
-                    double a1=x(s,v,0),b1=y(s,v,0);
-                    p.oval(a1,b1,view.zoom*.049,view.zoom*.024,0xffeed0,(1-t)*.32);
+            for(int j=0;j<24;j++){
+                double f=j*.20-2.4,g=f+.20;
+                double r=.40*Math.sqrt(Math.max(0,1-Math.pow(f/2.4,8)));
+                double q=.40*Math.sqrt(Math.max(0,1-Math.pow(g/2.4,8)));
+                p.quad(x(a-r,f,0),y(a-r,f,0),x(a+r,f,0),y(a+r,f,0),
+                    x(a+q,g,0),y(a+q,g,0),x(a-q,g,0),y(a-q,g,0),0x10272c,.46);
+            }
+            for(int i=0;i<48;i++){
+                double t=(view.now*.48+i*.618033+1+side*.155)%1;
+                double d=RiverView.noise(17*i+side*593);
+                double s=a+side*(.30+t*t*(.4+.58*d)+.033*Math.sin(i*13+view.now*7))-slip*t*t*.41;
+                double v=direction*(2.05-6.9*t),scale=view.zoom*(.013+.021*d);
+                double fade=(1-t)*(.18+.8*d)*wake;
+                p.line(x(s,v,0),y(s,v,0),x(s+.07*t*side,v-direction*(.06+d*.14),0),
+                    y(s+.07*t*side,v-direction*(.06+d*.14),0),scale,0xfff8de,fade);
+                if(i%2==0)p.oval(x(s,v,0),y(s,v,0),scale*1.7,scale*.86,0xfff8de,fade*.71);
+            }
+        }
+    }
+    void draw(boolean studio){
+        this.studio=studio;
+        if(!studio)ripples();
+        double angle=b.yaw-view.yaw;
+        hull.draw(this,p,-1,0,angle);
+        if(!studio){
+            for(int side=-1;side<=1;side+=2){
+                double u=side*.89;
+                for(int i=0;i<10;i++){
+                    double offset=(i-4.5)*.044;
+                    double f=-2.29+.064*Math.cos(i+view.now*3)+.15*Math.abs(offset);
+                    p.oval(x(u+offset,f,0),y(u+offset,f,0),view.zoom*.05,view.zoom*.023,
+                        0xf5edca,(.12+.42*wake)*(.6+.4*Math.cos(i*31+view.now*5)));
                 }
-                p.line(x(s,v,0),y(s,v,0),x(s+.042*side,v-.24,0),y(s+.042*side,v-.24,0),
-                    view.zoom*(.019+.028*t),0xfffee5,(1-t)*Math.min(1,.11+Math.sqrt(b.vx*b.vx+b.vy*b.vy)*.39));
-            }
-            tube(a);
-        }
-        p.quad(x(-.66,1.9,.27),y(-.66,1.9,.27),x(.66,1.9,.27),y(.66,1.9,.27),
-            x(.66,-1.88,.27),y(.66,-1.88,.27),x(-.66,-1.88,.27),y(-.66,-1.88,.27),0x253a45,.94);
-        for(int side=-1;side<=1;side+=2) {
-            double a=.61*side;
-            bar(a,-1.9,.39,a,1.93,.39,.078,0x91a9aa);
-            bar(a,-1.9,.42,a,1.93,.42,.027,0xf6eed0);
-        }
-        for(int j=0;j<=3;j++) {
-            double f=1.93-j*1.29;
-            bar(-.98,f,.46,.98,f,.46,.095,OUTLINE);
-            bar(-.98,f,.485,.98,f,.485,.069,0xa4babe);
-            bar(-.98,f,.503,.98,f,.503,.027,0xffebc3);
-            for(int side=-1;side<=1;side+=2) bead(.88*side,f,.5,.082,.046,OUTLINE);
-        }
-        for(int i=0;i<3;i++){
-            double v=1.29-i*1.29;
-            int c=i==1?0x227c85:0x3868ab;
-            bar(0,v+.25,.56,0,v-.25,.56,.84,0x162d46);
-            bar(0,v+.25,.61,0,v-.25,.61,.75,c);
-            bar(.13,v+.28,.81,.13,v-.33,.81,.15,mix(c,0xffedbc,.24));
-            for(int side=-1;side<=1;side+=2) {
-                bar(-.33,v+side*.23,.76,0,v+side*.23,.94,.047,0xf8b556);
-                bar(0,v+side*.23,.94,.33,v+side*.23,.76,.047,0xf8b556);
             }
         }
-        // Sort by projected depth: turning broadside also changes which row occludes the others.
-        for(int i=0;i<6;i++){
+        // Cargo is part of the depth order, so a broadside view hides the far legs.
+        for(int i=0;i<order.length;i++){
             int j=i;
-            while(j>0&&depth(order[j-1])<depth(i)){ order[j]=order[j-1]; j--; }
+            while(j>0&&depth(order[j-1])<depth(i)){order[j]=order[j-1];j--;}
             order[j]=i;
         }
-        for(int i:order) paddler(i);
+        for(int i:order) {
+            if(i<6)paddler(i);
+            else hull.draw(this,p,i-6,(7-i)*1.29,angle);
+        }
     }
     double depth(int i){
-        double a=Boat.seatX(i),f=Boat.seatY(i);
+        double a=i<6?Boat.seatX(i):0,f=i<6?Boat.seatY(i):(7-i)*1.29;
         return view.forward(b.worldX(a,f,.65),b.worldY(a,f,.65));
     }
-    void tube(double a) {
-        // Tapered ends, reinforced belt and a narrow strip catching the sun.
-        for(int j=0;j<24;j++){
-            int id=Math.cos(b.yaw-view.yaw)>0?23-j:j;
-            double f=(id-12)*.2,g=f+.2;
-            double r1=radius(f),r2=radius(g);
-            for(int i=0;i<12;i++) {
-                double t=-1.74+i*.29,u=t+.29;
-                double s1=a+Math.sin(t)*r1,s2=a+Math.sin(t)*r2;
-                double s3=a+Math.sin(u)*r2,s4=a+Math.sin(u)*r1;
-                double h1=.14+r1*Math.cos(t),h2=.14+r2*Math.cos(t);
-                double h3=.14+r2*Math.cos(u),h4=.14+r1*Math.cos(u);
-                double light=.5+.50*Math.cos(t-.33);
-                int c=mix(0x7a202d,0xff6229,light);
-                if(i==7)c=0xffae53;
-                if(i==0||i==11||id==0||id==23)c=OUTLINE;
-                if(id==2||id==21)c=mix(c,OUTLINE,.76);
-                p.quad(x(s1,f,h1),y(s1,f,h1),x(s2,g,h2),y(s2,g,h2),
-                    x(s3,g,h3),y(s3,g,h3),x(s4,f,h4),y(s4,f,h4),c,1);
-            }
-        }
-        bar(a,-2.39,.24,a,-2.36,.25,.096,0xffcf65);
-    }
-    static double radius(double f){ return .31*Math.sqrt(Math.max(.048,1-Math.pow(f/2.4,8))); }
+
+    private static final int[] COMPLEXION={
+        0xf6ad74,0xe38a56,0xffbe90,0xfab684,0xe08146,0xf2a26b,0xfab47d,0xd9794c,0xffb97d
+    };
 
     void paddler(int i){
-        Crew.Friend friend=crew.at(i);
-        int id=crew.seats[i];
-        double a=Boat.seatX(i),f=Boat.seatY(i),side=a<0?-1:1;
-        double u=b.bladeX(i),v=b.bladeY(i),z=b.bladeZ(i);
-        double lean=(v-f)*(b.busy(i)?.29:.10);
-        double chest=a+side*(b.busy(i)?.105:.048),forward=f+lean;
-        double shoulder=.99+.013*Math.sin(view.now*2+i);
-        int skin=id==7?0xbd6b48:SKIN;
+        int id=crew.seats[i],skin=COMPLEXION[id],coat=crew.at(i).coat;
+        RowPose r=art.poses[i];
+        r.update(b,i,id,view.now);
+        double a=r.hip.x,f=r.hip.y,yaw=b.yaw-view.yaw;
+        // Projected depth determines whether the hands pass behind the vest.
+        double sin=Math.sin(yaw),cos=Math.cos(yaw);
+        boolean front=cos<-.15;
+        boolean near=sin*r.side>.30;
+        if(front)torso(r,id,yaw);
         for(int sign=-1;sign<=1;sign+=2){
-            bar(a+sign*.1,f,.53,a+sign*.17,f+.34,.58,.19,OUTLINE);
-            bar(a+sign*.17,f+.34,.58,a+sign*.225,f+.13,.31,.15,0x384454);
+            double k=a+sign*.152;
+            bar(a+sign*.096,f,.54,k,f+.33,.60,.183,OUTLINE);
+            bar(a+sign*.096,f,.54,k,f+.33,.61,.15,0x43506a);
+            bar(a+sign*.139,f+.11,.626,k,f+.30,.688,.037,0x5e7291);
+            bar(k,f+.33,.59,k+.027*sign,f+.16,.346,.143,OUTLINE);
+            bar(k,f+.33,.59,k+.027*sign,f+.16,.346,.110,0x344059);
+            bar(k+.027*sign,f+.13,.34,k+.053*sign,f+.27,.34,.123,OUTLINE);
+            bar(k+.027*sign,f+.13,.37,k+.053*sign,f+.27,.37,.084,0x634d42);
+            bead(k+.03*sign,f+.227,.41,.043,.016,0xf0af5c);
         }
-        bar(a,f,.64,chest,forward,shoulder,.49,OUTLINE);
-        bar(a,f,.66,chest,forward,shoulder,.43,friend.vest);
-        bar(a-.21,f-.10,.72,a+.21,f-.10,.72,.052,OUTLINE);
-        bar(chest-.2,forward-.14,.92,chest+.2,forward-.14,.92,.047,OUTLINE);
-        // Use exactly the same immersed blade centre as the force calculation.
-        double topX=chest-side*.14,topY=forward+.23,topZ=1.21;
-        // Constrain both grips to the rigid shaft, including during recovery.
-        double vx=topX-u,vy=topY-v,vz=topZ-z;
-        double norm=Math.sqrt(vx*vx+vy*vy+vz*vz);
-        vx/=norm;vy/=norm;vz/=norm;
-        topX=u+vx*1.49; topY=v+vy*1.49; topZ=z+vz*1.49;
-        double handX=u+vx*.89,handY=v+vy*.89,handZ=z+vz*.89;
-        double dx=vx*.255,dy=vy*.255,dz=vz*.255;
-        bar(u,v,z,topX,topY,topZ,.064,OUTLINE);
-        bar(u,v,z,topX,topY,topZ,.032,0xe0d8bc);
-        bar(topX-.066,topY,topZ,topX+.066,topY,topZ,.051,OUTLINE);
-        boolean wet=b.worldZ(u,v,z)<0;
-        bar(u+dx,v+dy,z+dz,u-dx,v-dy,z-dz,.193,0x563939);
-        bar(u+dx,v+dy,z+dz,u-dx,v-dy,z-dz,.151,wet?0xe09b36:0xffcb45);
-        if(wet) {
-            for(int q=0;q<8;q++){
-                double t=(view.now*3+q*.125)%1;
-                p.oval(x(u+side*t*.22,v+.25*t,.02),y(u+side*t*.22,v+.25*t,.02),
-                    view.zoom*(.16*t+.021),view.zoom*.032,0xfff5dc,(1-t)*.9);
-            }
+        if(!front&&near)arm(r.in,coat,skin);
+        if(!front&&!near){
+            arm(r.in,coat,skin);
+            oar(r,i);
+            arm(r.out,coat,skin);
         }
-        arm(chest+side*.215,forward,shoulder,handX,handY,handZ,side,friend.coat,skin);
-        arm(chest-side*.215,forward,shoulder,topX,topY,topZ,-side,friend.coat,skin);
-        double hx=chest+.035*side,hf=forward+.055,hz=shoulder+.265;
-        ball(hx,hf,hz,.202,.206,skin);
-        int hair=(id==2||id==3||id==6)?0x993d25:0x362331;
-        if(Math.cos(b.yaw-view.yaw)>.27){
-            bead(hx,hf-.10,hz,.191,.145,hair);
-            for(int j=-1;j<=1;j++)bead(hx+.112*j,hf-.138,hz-.048,.066,.079,hair);
+        if(!front)torso(r,id,yaw);
+        if(front||near){
+            oar(r,i);
+            if(front)arm(r.in,coat,skin);
+            arm(r.out,coat,skin);
         }
-        if(id==0||id==2||id==7||id==8){
-            double length=id==0?.35:.23;
-            bar(hx-side*.05,hf-.08,hz,hx-side*.17,hf-.23,hz-length,.125,id==2?0xa54a27:0x42262b);
-        }
-        if(id==1||id==2||id==8) bead(hx,hf+.20,hz+.076,.189,.11,friend.hat);
-        if(id==5) bead(hx,hf,hz+.06,.29,.20,friend.hat);
-        ball(hx,hf,hz+.115,.214,.162,friend.hat);
-        if(id==4||id==7) {
-            bead(hx,hf,hz+.22,.185,.128,0x472927);
-            for(int j=-1;j<=1;j++)bead(hx+.093*j,hf,hz+.28,.073,.077,0x583123);
-        }
-        if(id==0||id==3||id==6) {
-            bead(hx,hf-.084,hz+.075,.216,.065,mix(friend.hat,0x44152a,.19));
-            bead(hx,hf-.10,hz+.094,.21,.04,friend.hat);
-        }
-        if(id==1||id==8)bead(hx,hf,hz+.267,.031,.025,OUTLINE);
-        if(Math.cos(b.yaw-view.yaw)<-.34) {
-            for(int q=-1;q<=1;q+=2) bead(hx+.078*q,hf+.165,hz-.024,.022,.025,OUTLINE);
-        }
-        headX[i]=x(hx,hf,hz); headY[i]=y(hx,hf,hz);
+        // Keep both hands wrapped around the solid grip. The upper one can
+        // pass behind a life jacket, but must never float in front of it.
+        if(front||near||ahead(r.out.hand,r.neck,sin,cos))
+            glove(r.out.hand,skin);
+        if(front||ahead(r.in.hand,r.neck,sin,cos))
+            glove(r.in.hand,skin);
+
+        RowPose.Point h=r.head;
+        double scale=view.k(b.worldX(h.x,h.y,h.z),b.worldY(h.x,h.y,h.z),b.worldZ(h.x,h.y,h.z));
+        double angle=yaw+r.look;
+        headX[i]=x(h.x,h.y,h.z);headY[i]=y(h.x,h.y,h.z);
+        if(Math.cos(angle)<0)hair(id,r);
+        art.draw(p,true,id,headX[i],headY[i],scale,angle,r.roll-b.roll,1);
+        if(Math.cos(angle)>=0)hair(id,r);
     }
-    void arm(double a,double f,double h,double u,double v,double z,double side,int coat,int skin) {
-        double e=(a+u)*.5+side*.117,g=(f+v)*.5-.10,l=(h+z)*.5-.085;
-        bar(a,f,h,e,g,l,.181,OUTLINE);bar(e,g,l,u,v,z,.132,OUTLINE);
-        bar(a,f,h,e,g,l,.146,coat);bar(e,g,l,u,v,z,.106,mix(coat,0xffffda,.19));
-        bead(u,v,z,.072,.073,skin);
+
+    boolean ahead(RowPose.Point a,RowPose.Point b,double sn,double cs){
+        return (a.x-b.x)*sn-(a.y-b.y)*cs+.83*(a.z-b.z)>0;
+    }
+
+    void torso(RowPose r,int id,double yaw){
+        RowPose.Point n=r.neck,a=r.hip;
+        double u=(n.x+a.x)*.5,v=(n.y+a.y)*.5,w=(n.z+a.z)*.5;
+        double scale=view.k(b.worldX(u,v,w),b.worldY(u,v,w),b.worldZ(u,v,w));
+        double right=x(n.x,n.y,n.z)-x(a.x,a.y,a.z);
+        double up=y(n.x,n.y,n.z)-y(a.x,a.y,a.z);
+        double roll=-Math.atan2(right,Math.max(up,.19*scale));
+        double stretch=.57+.43*Math.min(1.52,Math.sqrt(right*right+up*up)/(.36*scale));
+        art.draw(p,false,id,x(u,v,w),y(u,v,w),scale,yaw+r.twist,roll,stretch);
+    }
+
+    void arm(RowPose.Arm a,int coat,int skin){
+        RowPose.Point root=a.root,e=a.elbow,h=a.hand;
+        int shade=mix(OUTLINE,coat,.55),light=mix(coat,0xffe1a5,.24);
+        bar(root.x,root.y,root.z,e.x,e.y,e.z,.161,OUTLINE);
+        bar(e.x,e.y,e.z,h.x,h.y,h.z,.136,OUTLINE);
+        bar(root.x,root.y,root.z,e.x,e.y,e.z,.131,shade);
+        bar(root.x,root.y,root.z+.017,e.x,e.y,e.z+.018,.105,coat);
+        bar(e.x,e.y,e.z,h.x,h.y,h.z,.110,shade);
+        bar(e.x,e.y,e.z+.018,h.x,h.y,h.z+.015,.082,light);
+        bead(h.x*.79+e.x*.21,h.y*.79+e.y*.21,h.z*.79+e.z*.21,.069,.064,OUTLINE);
+        glove(h,skin);
+    }
+    void glove(RowPose.Point h,int skin){
+        bead(h.x,h.y,h.z,.071,.066,OUTLINE);
+        bead(h.x,h.y,h.z+.007,.056,.052,skin);
+        bead(h.x+.021,h.y,h.z+.033,.021,.016,mix(skin,0xffffcd,.53));
+    }
+
+    // The centre of the blade and the directed shaft agree with the two wrists.
+    void oar(RowPose r,int i){
+        RowPose.Point l=r.blade,top=r.in.hand,d=r.axis;
+        bar(l.x,l.y,l.z,top.x,top.y,top.z,.052,OUTLINE);
+        bar(l.x,l.y,l.z,top.x,top.y,top.z,.027,0xc5d5d4);
+        bar(top.x-.085,top.y,top.z,top.x+.085,top.y,top.z,.053,OUTLINE);
+        double dx=d.x*.233,dy=d.y*.233,dz=d.z*.233;
+        double wet=Math.min(1,Math.max(0,(.11-b.worldZ(l.x,l.y,l.z))/.22));
+        int c=mix(0xffbe39,0x986335,wet);
+        bar(l.x+dx,l.y+dy,l.z+dz,l.x-dx,l.y-dy,l.z-dz,.17,0x5a3a37);
+        bar(l.x+dx,l.y+dy,l.z+dz,l.x-dx,l.y-dy,l.z-dz,.139,c);
+        bar(l.x+dx,l.y+dy,l.z+dz,l.x-dx,l.y-dy,l.z-dz,.036,mix(c,0xfff6d0,.45));
+        if(wet>0&&b.busy(i)&&!studio){
+            for(int j=0;j<7;j++){
+                double t=(view.now*3.5+i*.372+j*.142857)%1;
+                double u=l.x+r.side*t*(.12+.048*j),v=l.y+t*.046*(j-2);
+                double z=.03+.70*t*(1-t)*wet;
+                p.oval(x(u,v,z),y(u,v,z),view.zoom*.035,view.zoom*.023,0xffefcc,(1-t)*wet);
+            }
+            p.oval(x(l.x,l.y,.028),y(l.x,l.y,.028),view.zoom*.168,view.zoom*.036,0xfff4d7,.60*wet);
+        }
+    }
+
+    void hair(int id,RowPose r){
+        if(id!=0&&id!=8)return;
+        RowPose.Point h=r.head;
+        double sn=Math.sin(r.look),cs=Math.cos(r.look);
+        int color=id==0?0x4e2e31:0x4a2d33;
+        for(int side=id==0?-1:1;side<=1;side+=2){
+            double off=id==0?side*.113:0;
+            double hx=h.x+off*cs-.148*sn,hy=h.y-off*sn-.148*cs,hz=h.z+.01;
+            double sway=.05*Math.sin(view.now*4+id)+.16*r.lag;
+            for(int n=0;n<5;n++){
+                double k=(n+1)*.2;
+                double tx=h.x+off*cs-(.15+k*.122)*sn+k*sway+.013*side*(n%2);
+                double ty=h.y-off*sn-(.15+k*.122)*cs+k*.43*r.lag;
+                double tz=h.z-k*(id==0?.345:.239)+.015*Math.sin(view.now*4-k);
+                double width=(id==0?.093:.158)*(1-.40*k);
+                bar(hx,hy,hz,tx,ty,tz,width+.023,OUTLINE);
+                bar(hx,hy,hz,tx,ty,tz,width,n%2==0?color:mix(color,0xffaa68,.17));
+                hx=tx;hy=ty;hz=tz;
+            }
+            bead(hx,hy,hz,.044,.041,id==0?0xed6541:0xffc444);
+        }
     }
 }

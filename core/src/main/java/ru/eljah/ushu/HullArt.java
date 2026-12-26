@@ -1,0 +1,76 @@
+package ru.eljah.ushu;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.glutils.ShaderProgram;
+
+/** Sprite atlas in the body coordinate system. The triangle grid follows the frame's
+ * actual pose each tick, including roll and pitch. Only self-occlusion is quantised. */
+final class HullArt {
+    private final Texture frame=Paint.texture("hull.png"), packs=Paint.texture("packs.png");
+    private final ShaderProgram shader=new ShaderProgram(Gdx.files.internal("assets/turn.vert"),
+                                                       Gdx.files.internal("assets/turn.frag"));
+    private final float[] verts=new float[13*13*5];
+    private final short[] indices=new short[12*12*6];
+    private final Layer hull=new Layer(400,288,5,72,.28,1.52,2.76);
+    private final Layer cargo=new Layer(128,112,16,78,.64,.82,.99);
+    private static final class Layer {
+        final int w,h,cols;
+        final double ppm,z,a,b;
+        Layer(int w,int h,int cols,double ppm,double z,double a,double b){
+            this.w=w;this.h=h;this.cols=cols;this.ppm=ppm;this.z=z;this.a=a;this.b=b;
+        }
+    }
+    HullArt(){
+        if(!shader.isCompiled())Gdx.app.error("Hull",shader.getLog());
+    }
+    void dispose(){frame.dispose();packs.dispose();shader.dispose();}
+    void draw(Raft boat,Paint p,int group,double station,double angle){
+        boolean bare=group<0;
+        Texture tex=bare?frame:packs;
+        Layer l=bare?hull:cargo;
+        double steps=Turn.angle(angle);
+        int a=(int)steps,b=(a+1)%Turn.COUNT;
+        int i=bare?Turn.frame(a):group*Turn.COUNT+a;
+        int j=bare?Turn.frame(b):group*Turn.COUNT+b;
+        double ax=i%l.cols+.5,ay=i/l.cols+.5,bx=j%l.cols+.5,by=j/l.cols+.5;
+        double w=tex.getWidth(),h=tex.getHeight();
+        double ux=ax*l.w/w,uy=ay*l.h/h;
+        double ca=Turn.cos(a),sa=Turn.sin(a);
+        double su=l.ppm/w*(bare?Turn.mirror(a):1),sv=-.65*l.ppm/h;
+        boolean blended=shader.isCompiled();
+        if(blended){
+            p.batch.setShader(shader);
+            shader.setUniformf("basis",(float)ca,(float)sa,(float)Turn.cos(b),(float)Turn.sin(b));
+            shader.setUniformf("centres",(float)ux,(float)uy,(float)(bx*l.w/w),(float)(by*l.h/h));
+            shader.setUniformf("scale",(float)su,(float)sv,(float)(l.ppm/w*(bare?Turn.mirror(b):1)),(float)sv);
+            shader.setUniformf("limits",(float)((l.w*.5-1)/w),(float)((l.h*.5-1)/h));
+            shader.setUniformf("transition",(float)(steps-a));
+        }
+        int nx=bare?8:4,ny=bare?12:4,n=0,k=0;
+        for(int row=0;row<=ny;row++){
+            double f=(row*2./ny-1)*l.b;
+            for(int col=0;col<=nx;col++){
+                double x=(col*2./nx-1)*l.a;
+                verts[n++]=(float)boat.x(x,f+station,l.z);
+                verts[n++]=(float)boat.y(x,f+station,l.z);
+                verts[n++]=com.badlogic.gdx.graphics.Color.WHITE_FLOAT_BITS;
+                if(blended){
+                    verts[n++]=(float)x;
+                    verts[n++]=(float)f;
+                }else{
+                    verts[n++]=(float)(ux+clamp((x*ca+f*sa)*su,(l.w*.5-1)/w));
+                    verts[n++]=(float)(uy+clamp((f*ca-x*sa)*sv,(l.h*.5-1)/h));
+                }
+                if(col<nx&&row<ny){
+                    int m=row*(nx+1)+col;
+                    indices[k++]=(short)m;indices[k++]=(short)(m+1);indices[k++]=(short)(m+nx+2);
+                    indices[k++]=(short)(m+nx+2);indices[k++]=(short)(m+nx+1);indices[k++]=(short)m;
+                }
+            }
+        }
+        p.batch.draw(tex,verts,0,n,indices,0,k);
+        if(blended)p.batch.setShader(null);
+    }
+    private static double clamp(double x,double limit){return Math.max(-limit,Math.min(limit,x));}
+}

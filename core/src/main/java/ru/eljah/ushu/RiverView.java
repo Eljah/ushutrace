@@ -14,16 +14,26 @@ final class RiverView {
     Flow r;
     final Boat b;
     final Raft raft;
+    private final MayBanks banks;
     ShaderProgram water;
     double camera,base,zoom,now,yaw;
     private double sn,cs;
+    Weather weather=Weather.SUN;
     boolean close;
+    private int framing=0;
+    private double zoomRatio;
+    void changeZoom(){
+        framing=(framing+1)%3;
+        close=framing==2;
+    }
+    String zoomLabel(){return framing==2?"–":"+";}
     private final float[] waterVertices=new float[20];
     private final double[] moteX=new double[400],moteY=new double[400];
 
     RiverView(Paint p,Race race,Crew crew){
         this.p=p; this.race=race; r=race.river; b=race.boat;
         raft=new Raft(this,crew);
+        banks=new MayBanks(this);
         water=new ShaderProgram(Gdx.files.internal("assets/water.vert"),Gdx.files.internal("assets/water.frag"));
         if(!water.isCompiled()){
             Gdx.app.error("Water",water.getLog()); water.dispose(); water=null;
@@ -52,6 +62,16 @@ final class RiverView {
     double x(double e,double n,double z){ return p.w*.5+(lateral(e,n)-camera)*k(e,n,z); }
     double y(double e,double n,double z){ return base+(forward(e,n)*.65+z*.76)*k(e,n,z); }
 
+    // Free orbit in the outfitting screen. Race starts with fresh momentum and camera.
+    void orbit(double t,double angle){
+        now=t;
+        yaw=b.yaw-angle;
+        sn=Math.sin(yaw); cs=Math.cos(yaw);
+        base=p.h*.46;
+        camera=0;
+        zoom=Math.min(p.w/7.7,p.h/6.95);
+        raft.draw(true);
+    }
     private double course(double s){
         // A circular mean stays continuous through the north/south wrap.
         double a=r.direction(s-6),c=r.direction(s),d=r.direction(s+7),e=r.direction(s+14);
@@ -66,46 +86,20 @@ final class RiverView {
         if(dt>0) yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-4*dt));
         sn=Math.sin(yaw);
         cs=Math.cos(yaw);
-        base=p.h*(close?.41:.38);
-        zoom=p.h*(close?.128:.082);
+        double survey=Math.min(.071,Math.max(.045,p.w/p.h/(r.width(s)+7)));
+        double ratio=close?.142:framing==1?.093:survey;
+        if(zoomRatio<=0||dt==0)zoomRatio=ratio;
+        else zoomRatio+=(ratio-zoomRatio)*(1-Math.exp(-9*dt));
+        base=p.h*(.375+.053*Math.max(0,(zoomRatio-.09)/.052));
+        zoom=p.h*zoomRatio;
         double c=r.center(s+5);
         double look=lateral(r.east(c,s+5),r.north(c,s+5));
         camera=.14*Math.max(-5,Math.min(5,look));
         int foot=(int)Math.floor(s)-13, top=foot+56;
-        p.rect(0,0,p.w,p.h,0x537443,1);
-        for(int j=foot;j<top;j++) {
-            beach(j,-1); beach(j,1);
-        }
-        // Cover shadows and ground where normals intersect on the inside of bends.
-        for (int j=foot;j<top;j++){
-            for(int side=-1;side<=1;side+=2){
-                double root=edge(side,j)+side*1.9;
-                double e=r.east(root,j),n=r.north(root,j),z=slope(side,j)*1.9;
-                double a=x(e,n,z),k=k(e,n,z);
-                if(a<-k*3||a>p.w+k*3)continue;
-                p.oval(a-k*.54,y(e,n,z),k*(1.2+noise(j)),k*.51,0x26382a,.20);
-            }
-        }
+        banks.ground(foot,top);
         surface(foot,top);
         motes(dt);
-        for(int j=top;j>=foot-3;j--){
-            for(int side=-1;side<=1;side+=2) {
-                for(int depth=5;depth>=0;depth--) {
-                    int seed=j*7919+side*51+depth*267;
-                    double yy=j+noise(seed);
-                    double dist=.18+depth*2.20+noise(seed+1)*(depth==0?.45:1.65);
-                    double xx=(side<0?r.left(yy):r.right(yy))+side*dist;
-                    int kind=depth==0?5+(int)(noise(seed+5)*3):(int)(noise(seed+5)*5);
-                    if(depth==0 && noise(seed+14)<.28)kind=6;
-                    if(depth==1 && noise(seed+8)<.46)kind=3;
-                    if(depth>0 && noise(seed+2)<.35 || depth==0 && noise(seed+3)<.22) continue;
-                    double hh=depth==0?.46+noise(seed+7)*1.24:3.8+noise(seed+7)*4.2;
-                    if(kind==3&&depth==1)hh*=.54;
-                    if(kind==4) hh*=.67;
-                    tree(xx,yy,dist,hh,kind,side,seed);
-                }
-            }
-        }
+        banks.canopy();
         // Keep the next gate readable through branches on a tight bend.
         for(int i=Race.STATIONS.length-1;i>=0;i--){
             int t=Race.STATIONS[i];
@@ -113,56 +107,29 @@ final class RiverView {
             double a=race.centre(i),d=race.half(i);
             buoy(a-d,t,i,true); buoy(a+d,t,i,false);
         }
-        float fog=pack(0xffdaa2,.24),clear=pack(0xffdaa2,0);
+        float fog=pack(weather.horizon,weather==Weather.FOG?.76:weather==Weather.RAIN?.38:.20),clear=pack(weather.horizon,0);
         p.gradient(0,p.h*.66,p.w,p.h*.66,p.w,p.h,0,p.h,clear,clear,fog,fog);
-        raft.draw();
+        raft.draw(false);
+        Atmosphere.draw(p,weather,now);
     }
 
-    private double edge(int side,double s){return side<0?r.left(s):r.right(s);}
-    private double slope(int side,double s){
-        // DEM heights represent a broad bank. Bound the gradient close to the water.
-        return Math.max(.026,Math.min(.31,r.relief(side,s)/30));
-    }
-    private double sand(int side,double s){
-        return (1.68+.58*Math.sin(s*.42)+.27*noise((int)s))*(1.13-slope(side,s)*1.8);
-    }
-    private void beach(int j,int side){
-        double l=edge(side,j),r1=edge(side,j+1),d0=sand(side,j),d1=sand(side,j+1);
-        double a=l+side*d0,b=r1+side*d1;
-        double h0=slope(side,j)*d0,h1=slope(side,j+1)*d1;
-        double e0=r.east(l,j),n0=r.north(l,j),e1=r.east(r1,j+1),n1=r.north(r1,j+1);
-        double e2=r.east(a,j),n2=r.north(a,j),e3=r.east(b,j+1),n3=r.north(b,j+1);
-        double s=x(e0,n0,0),u=y(e0,n0,0),t=x(e1,n1,0),v=y(e1,n1,0);
-        double sx=x(e2,n2,h0),sy=y(e2,n2,h0),tx=x(e3,n3,h1),ty=y(e3,n3,h1);
-        double scale=k(e0,n0,0);
-        float sand=pack(side==1?0xffce88:0xc69456,1),grass=pack(0x537443,1);
-        p.gradient(s,u,sx,sy,tx,ty,t,v,sand,grass,grass,sand);
-        p.line(s,u,t,v,scale*.105,0x5d4930,.86);
-        if(h0>.15){
-            float clay=pack(0xd8905b,.89),ochre=pack(0xffcf8c,.95);
-            p.gradient(s,u,t,v,tx,ty,sx,sy,clay,clay,ochre,ochre);
-        }
-        for(int i=0;i<9;i++){
-            int seed=j*213+i*537+side*43;
-            double f=noise(seed),w=noise(seed+1)*.68;
-            double q=(s+(t-s)*f)*(1-w)+(sx+(tx-sx)*f)*w;
-            double z=(u+(v-u)*f)*(1-w)+(sy+(ty-sy)*f)*w;
-            p.line(q,z,q+side*noise(seed+2)*.16*scale,z+.65,1+noise(seed+3)*3,0xffeaab,.43);
-        }
-    }
-
-    // Two strips of projected vertices are shared by adjacent cells.
-    private final float[][] strips={new float[85],new float[85]};
+    // The hydraulic grid is cell-centred. Include both actual banks and all 17 centres.
+    private static final int BANDS=17, LAST=(BANDS+1)*5;
+    private final float[][] strips={new float[LAST+5],new float[LAST+5]};
+    private static int waterByte(double v){return (int)Math.max(0,Math.min(255,v+.5));}
     private void waterRow(float[] v,double station){
         double left=r.left(station),width=r.width(station);
-        for(int i=0;i<=16;i++){
+        for(int i=0;i<=BANDS+1;i++){
             int offset=i*5;
-            double u=i/16.,wx=left+width*u;
+            double u=i==0?0:i==BANDS+1?1:(i-.5)/BANDS,wx=left+width*u;
             double e=r.east(wx,station),n=r.north(wx,station);
             v[offset]=(float)x(e,n,0);
             v[offset+1]=(float)y(e,n,0);
-            v[offset+2]=Color.toFloatBits((int)(u*255),(int)Math.max(0,Math.min(255,r.waterDepth(wx,station)*145)),
-                (int)Math.max(0,Math.min(255,(forward(e,n)+6)*10)),255);
+            // SpriteBatch uses an ABGR float with its low alpha bit cleared.
+            // 4 m, 2 m/s downstream, ±0.25 m/s across. No quantisation in the physics.
+            int across=2*waterByte(64+r.drift(wx,station)*256);
+            v[offset+2]=Color.toFloatBits(waterByte(u*255),waterByte(r.waterDepth(wx,station)*63.75),
+                waterByte(r.speed(wx,station)*127.5),Math.min(254,across));
             v[offset+3]=(float)wx;
             v[offset+4]=(float)station;
         }
@@ -171,16 +138,21 @@ final class RiverView {
         if(water!=null){
             p.batch.setShader(water);
             water.setUniformf("clock",(float)now);
+            water.setUniformf("weather",(float)weather.ordinal());
+            water.setUniformf("camera",(float)base,(float)zoom,(float)(.5*p.w),
+                (float)Math.sin(yaw+.65));
         }
         waterRow(strips[foot&1],foot);
         for(int j=foot;j<top;j++) {
             float[] a=strips[j&1],b=strips[(j+1)&1];
             waterRow(b,j+1);
             if(water==null){
-                p.quad(a[0],a[1],a[80],a[81],b[80],b[81],b[0],b[1],0x376768,1);
+                int c=weather==Weather.SUN?0x70543c:weather==Weather.FOG?0x858986:
+                    weather==Weather.RAIN?0x424e54:0x605950;
+                p.quad(a[0],a[1],a[LAST],a[LAST+1],b[LAST],b[LAST+1],b[0],b[1],c,1);
                 continue;
             }
-            for(int i=0;i<80;i+=5){
+            for(int i=0;i<LAST;i+=5){
                 System.arraycopy(a,i,waterVertices,0,10);
                 System.arraycopy(b,i+5,waterVertices,10,5);
                 System.arraycopy(b,i,waterVertices,15,5);
@@ -190,6 +162,7 @@ final class RiverView {
         if(water!=null) p.batch.setShader(null);
     }
     private void motes(double dt){
+        double glow=weather==Weather.SUN?1:weather==Weather.CLOUD?.61:weather==Weather.RAIN?.44:.31;
         for(int i=0;i<moteX.length;i++){
             double yy=moteY[i],xx=moteX[i];
             if(yy<race.station-9||yy>race.station+40||xx<r.left(yy)||xx>r.right(yy)){
@@ -202,28 +175,15 @@ final class RiverView {
             double e=r.east(xx,yy),n=r.north(xx,yy);
             double a=x(e,n,0),s=y(e,n,0),h=k(e,n,0),f=.5+.5*Math.sin(i*43+now*2.3);
             if(a<-10||a>p.w+10||s<0||s>p.h) continue;
-            if(i%7==0) p.oval(a,s,h*.054,h*.025,0xffcd66,.86);
-            else {
-                double u=r.east(xx+vx*.34,yy+vy*.34),v=r.north(xx+vx*.34,yy+vy*.34);
-                p.line(a,s,x(u,v,0),y(u,v,0),h*.024,0xe2fff1,.10+.48*f);
+            if(i%7==0){
+                int colour=i%2==0?0xd6a862:0xbc8045;
+                p.oval(a,s-1,h*.054,h*.025,0x342523,.36);
+                p.oval(a,s,h*.049,h*.021,colour,.5+glow*.28);
+            }else {
+                double u=r.east(xx+vx*.37,yy+vy*.37),v=r.north(xx+vx*.37,yy+vy*.37);
+                p.line(a,s,x(u,v,0),y(u,v,0),h*.022,0xfffae9,(.07+.34*f)*glow);
             }
         }
-    }
-    private void tree(double xx,double yy,double dist,double height,int kind,int side,int seed){
-        double e=r.east(xx,yy),n=r.north(xx,yy),z=dist*slope(side,yy);
-        double h=height*k(e,n,z),w=h*(kind<4?.77:1.22);
-        double a=x(e,n,z),s=y(e,n,z);
-        if(s>p.h||a<-w||a>p.w+w||s+h<0) return;
-        double shade=Math.max(0,Math.min(1,(Math.abs(a-p.w*.5)-p.h*.16)/(p.h*.22)));
-        double alpha=kind>=5?1:.11+.89*shade;
-        if(s<base&&s+h>base-.22*p.h){
-            double clear=(Math.abs(a-p.w*.5)-w*.42)/p.h;
-            alpha*=Math.max(0,Math.min(1,(clear-.11)*5));
-        }
-        if(alpha<.02)return;
-        double wind=Math.sin(now*.95+seed)*h*.009;
-        int tint=side>0?0xffefc7:0xb3d6c3;
-        p.image(p.trees[kind],a+(side>0?-.5:.5)*w+wind,s-.06*h,side*w,h,tint,alpha);
     }
     private void buoy(double wx,double station,int i,boolean left) {
         double e=r.east(wx,station),n=r.north(wx,station);
@@ -243,5 +203,5 @@ final class RiverView {
             p.mid(""+(i+1),a,h+19,20,IVORY);
         }
     }
-    void dispose(){ if(water!=null) water.dispose(); }
+    void dispose(){ banks.dispose(); raft.dispose(); if(water!=null) water.dispose(); }
 }

@@ -14,4 +14,37 @@
       <groupId>junit</groupId><artifactId>junit</artifactId><version>4.13.2</version><scope>test</scope>
     </dependency>
   </dependencies>
+  <profiles>
+    <profile>
+      <id>art</id>
+      <build>
+        <plugins>
+          <plugin>
+            <artifactId>maven-antrun-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>render-turn-atlases</id>
+                <phase>generate-resources</phase>
+                <goals><goal>run</goal></goals>
+                <configuration>
+                  <target>
+                    <exec executable="java" dir="${project.basedir}/.." failonerror="true">
+                      <arg value="-Djava.awt.headless=true"/>
+                      <arg value="-Xmx512m"/>
+                      <arg value="tools/BakeHull.java"/>
+                    </exec>
+                    <exec executable="java" dir="${project.basedir}/.." failonerror="true">
+                      <arg value="-Djava.awt.headless=true"/>
+                      <arg value="-Xmx512m"/>
+                      <arg value="tools/BakePaddlers.java"/>
+                    </exec>
+                  </target>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>

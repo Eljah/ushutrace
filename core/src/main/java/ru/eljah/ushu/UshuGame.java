@@ -15,7 +15,7 @@ import static com.badlogic.gdx.Input.Keys.*;
 
 /** All screens share the same controls on touch devices, mouse and keyboard. */
 public final class UshuGame extends ApplicationAdapter {
-    private enum Page { TITLE, CREW, HELP, VOICE, RUN, PAUSE, FINISH }
+    private enum Page { TITLE, CREW, HELP, VOICE, RUN, PAUSE, FINISH, ORBIT }
     private Page page=Page.TITLE,back=Page.TITLE;
     private final Microphone mic;
     private final Pilot pilot=new Pilot();
@@ -37,12 +37,24 @@ public final class UshuGame extends ApplicationAdapter {
     private boolean audible;
     private Preferences prefs;
     private static final int PLAY=1,EDIT=2,HELP=3,MIC=4,DEMO=5,RETURN=6,RESUME=7,RESET=8,RESCUE=9,
-        ZOOM=10,PAUSE=11,RECORD=12,CLEAR=13,LISTEN=14,HOME=15,TAKE=16,TEST=17,AUDIO=18,ATLAS=19;
+        ZOOM=10,PAUSE=11,RECORD=12,CLEAR=13,LISTEN=14,HOME=15,TAKE=16,TEST=17,AUDIO=18,ATLAS=19,
+        CLIMATE=20,INSPECT=21,SPIN=22,MOVE=23,REVERSE=24,STEP=25,FIRST_SKY=26;
+    private int turnFinger=-1;
+    private double turnX,angle,rehearsal;
+    private boolean spinning,reverse,still;
 
     private final double requested;
+    private final String sky;
+    private final boolean inspect;
     private String recordKey;
     public UshuGame(Microphone microphone){this(microphone,GeoRiver.START);}
-    public UshuGame(Microphone microphone,double station){mic=microphone;requested=station;}
+    public UshuGame(Microphone microphone,double station){this(microphone,station,null);}
+    public UshuGame(Microphone microphone,double station,String weather){
+        this(microphone,station,weather,false);
+    }
+    public UshuGame(Microphone microphone,double station,String weather,boolean inspect){
+        mic=microphone;requested=station;sky=weather;this.inspect=inspect;
+    }
 
     @Override public void create(){
         prefs=Gdx.app.getPreferences("UshutRace1");
@@ -56,6 +68,7 @@ public final class UshuGame extends ApplicationAdapter {
         race=new Race(new GeoRiver(Gdx.files.internal("assets/yushut.bin").readBytes(),requested));
         recordKey="course-"+(int)race.river.origin();
         view=new RiverView(p,race,crew);
+        view.weather=Weather.read(sky,Weather.read(prefs.getString("weather","sun"),Weather.SUN));
         resize(Gdx.graphics.getWidth(),Gdx.graphics.getHeight());
         Gdx.input.setCatchKey(BACK,true);
         Gdx.input.setInputProcessor(new InputAdapter(){
@@ -70,6 +83,12 @@ public final class UshuGame extends ApplicationAdapter {
                     if(page==Page.TITLE||page==Page.CREW||page==Page.FINISH) act(PLAY);
                     else if(page==Page.PAUSE) act(RESUME);
                     else if(page==Page.RUN) act(TAKE);
+                    return true;
+                }
+                if(key==C&&(page==Page.RUN||page==Page.TITLE)){act(CLIMATE);return true;}
+                if(page==Page.ORBIT){
+                    if(key==SPACE)act(STEP);
+                    if(key==LEFT||key==RIGHT)spinning=false;
                     return true;
                 }
                 if(page==Page.RUN){
@@ -87,10 +106,16 @@ public final class UshuGame extends ApplicationAdapter {
                 return press(screenX(sx),screenY(sy),finger);
             }
             @Override public boolean touchDragged(int sx,int sy,int finger){
+                if(page==Page.ORBIT&&turnFinger==finger){
+                    double x=screenX(sx);
+                    angle+=(x-turnX)*Math.PI*2/w;turnX=x;
+                    return true;
+                }
                 if(finger<touch.length&&touch[finger].target!=-1) touch[finger].add(screenX(sx),screenY(sy));
                 return true;
             }
             @Override public boolean touchUp(int sx,int sy,int finger,int button){
+                if(turnFinger==finger)turnFinger=-1;
                 if(finger<touch.length&&page==Page.RUN&&touch[finger].target!=-1){
                     touch[finger].add(screenX(sx),screenY(sy));
                     touch[finger].release(race,clock());
@@ -102,6 +127,7 @@ public final class UshuGame extends ApplicationAdapter {
                 return true;
             }
         });
+        if(inspect)act(INSPECT);
     }
 
     @Override public void resize(int width,int height){
@@ -134,6 +160,11 @@ public final class UshuGame extends ApplicationAdapter {
         if(id>=100) { phrase=id-100; voice.stop(); heard=""; return; }
         if(id>=50) { crew.choose(seat,id-50); return; }
         if(id>=30) { seat=id-30; return; }
+        if(id==CLIMATE||id>=FIRST_SKY){
+            view.weather=id==CLIMATE?view.weather.next():Weather.values()[id-FIRST_SKY];
+            prefs.putString("weather",view.weather.id);prefs.flush();
+            return;
+        }
         switch(id){
             case AUDIO: audible=!audible; prefs.putBoolean("audio",audible); prefs.flush(); break;
             case EDIT: back=Page.TITLE; to(Page.CREW); break;
@@ -152,7 +183,16 @@ public final class UshuGame extends ApplicationAdapter {
             case PAUSE: to(Page.PAUSE); break;
             case RESUME: to(Page.RUN);break;
             case RESCUE: takeOver();race.rescue();view.reset(); to(Page.RUN);break;
-            case ZOOM: view.close=!view.close;break;
+            case ZOOM: view.changeZoom();break;
+            case INSPECT:
+                back=Page.TITLE;to(Page.ORBIT);
+                crew.configure(race.boat);angle=.33;turnFinger=-1;
+                spinning=true;still=reverse=false;rehearsal=0;
+                break;
+            case SPIN: spinning=!spinning; break;
+            case MOVE: case REVERSE:
+                reverse=id==REVERSE; still=false; break;
+            case STEP: still=!still;break;
             case RECORD:
                 heard="";
                 if(voice.training()==phrase) voice.stop(); else voice.train(phrase);
@@ -173,6 +213,9 @@ public final class UshuGame extends ApplicationAdapter {
                 act(actions[i]);
                 return true;
             }
+        }
+        if(page==Page.ORBIT){
+            spinning=false;turnX=a;turnFinger=finger;return true;
         }
         if(page!=Page.RUN) return false;
         int target=Math.abs(a-w*.5)<w*.14?8:a<w*.5?6:7;
@@ -196,6 +239,17 @@ public final class UshuGame extends ApplicationAdapter {
             }
         }
         fade=Math.max(0,fade-dt);
+        if(page==Page.ORBIT){
+            if(spinning)angle+=dt*.46;
+            if(held(LEFT))angle-=dt*1.2;
+            if(held(RIGHT))angle+=dt*1.2;
+            if(!still){
+                rehearsal+=dt*.68;
+                for(int i=0;i<6;i++)if(rehearsal>.041*i)race.boat.stroke(i,reverse);
+                race.boat.rehearse(dt*.68);
+            }
+            return;
+        }
         if(page!=Page.RUN)return;
         boolean f=held(W)||held(UP)||held(SPACE),rev=held(S)||held(DOWN);
         if(f||rev||held(A)||held(D)||held(Q)||held(E)||held(LEFT)||held(RIGHT)) takeOver();
@@ -231,6 +285,8 @@ public final class UshuGame extends ApplicationAdapter {
         if(page==Page.RUN||page==Page.PAUSE||page==Page.FINISH){
             view.draw(race.time,page==Page.RUN?dt:0);
             if(page==Page.RUN) hud(); else endScreen();
+        } else if(page==Page.ORBIT) {
+            inspection();
         } else {
             p.backdrop();
             if(page==Page.TITLE) title();
@@ -268,17 +324,52 @@ public final class UshuGame extends ApplicationAdapter {
         button(PLAY,"Начать сплав",x,y-48,306,64,true);
         button(EDIT,"Экипаж",x,y-117,148,53,false);
         button(MIC,"Голос",x+158,y-117,148,53,false);
-        button(HELP,"Как грести",x,y-180,306,53,false);
+        button(HELP,"Как грести",x,y-180,148,53,false);
+        button(INSPECT,"Осмотр 360",x+158,y-180,148,53,false);
         button(DEMO,"Смотреть сплав",x,y-243,306,53,false);
         button(ATLAS,"Атлас реки",x,y-306,306,53,false);
         p.box(w-588,9,579,32,12,INK,.82);
         p.text("(c) OpenStreetMap contributors   ·   Copernicus Sentinel 2026   ·   Mapzen / USGS",w-577,25,14,IVORY);
+        skySelector();
         float best=prefs.getFloat(recordKey,0);
         if(best>0)p.text("Лучшее время   "+time(best),x+3,y-332,19,MINT);
         for(int i=0;i<38;i++){
             double a=(i*497+now*8)%w,b=(i*173+now*11+Math.sin(now+i)*8)%h;
             if(a>x+330)p.oval(a,b,2.2,1.6,0xffda87,.38+.32*Math.sin(now*2+i));
         }
+    }
+    private void skySelector(){
+        double x=w-310,y=h-119;
+        p.box(x,y,284,95,20,INK,.94);
+        p.text("Погода",x+20,y+70,17,MINT);
+        p.mid(view.weather.label,x+208,y+70,20,IVORY);
+        for(Weather sky:Weather.values()){
+            double u=x+14+sky.ordinal()*65;
+            if(sky==view.weather)p.box(u,y+10,59,42,12,0x3b6563,1);
+            Atmosphere.icon(p,sky,u+29,y+31,33);
+            hit(FIRST_SKY+sky.ordinal(),u,y+8,64,47);
+        }
+    }
+    private void inspection(){
+        float low=pack(0x112c37,1),high=pack(0x305b60,1);
+        p.gradient(0,0,w,0,w,h,0,h,low,low,high,high);
+        double x=w*.5,y=h*.5,r=Math.min(w*.442,h*.575);
+        for(int i=0;i<96;i++){
+            double u=Math.PI*i/48,v=u+Math.PI/48;
+            double a=Math.sin(u),b=Math.cos(u),k=i%12==0?1.044:1.014;
+            p.line(x+r*a,y+.66*r*b,x+r*Math.sin(v),y+.66*r*Math.cos(v),1.4,MINT,.29);
+            p.line(x+r*a,y+.66*r*b,x+r*k*a,y+.66*r*k*b,1.6,MINT,i%12==0?.87:.43);
+        }
+        view.orbit(rehearsal,angle);
+        int deg=(int)Math.round(Turn.angle(angle)*360/Turn.COUNT)%360;
+        p.text("Катамаран",42,h-54,35,IVORY);
+        p.text("Потяни, чтобы повернуть",43,h-92,19,MINT);
+        p.mid(deg+" / 360",x,h-44,22,GOLD);
+        button(RETURN,"Назад",w-183,h-80,140,52,false);
+        button(SPIN,spinning?"Остановить поворот":"Вращать",x-453,26,259,56,false);
+        button(MOVE,"Грести",x-182,26,150,56,!reverse);
+        button(REVERSE,"Табанить",x-20,26,164,56,reverse);
+        button(STEP,still?"Продолжить греблю":"Пауза гребли",x+156,26,290,56,false);
     }
     private void heading(String name){
         p.text(name,w*.5-491,h*.5+300,44,IVORY);
@@ -377,7 +468,7 @@ public final class UshuGame extends ApplicationAdapter {
         p.rect(mid-148,top+10,296,4,0x476057,1);
         p.rect(mid-148,top+10,296*d/total,4,GOLD,1);
         button(LISTEN,voice.listening()?"Выкл.":"Голос",w-306,top,102,55,voice.listening());
-        button(ZOOM,view.close?"–":"+",w-194,top,57,55,false);
+        button(ZOOM,view.zoomLabel(),w-194,top,57,55,false);
         button(PAUSE,"Пауза",w-127,top,106,55,false);
         if(voice.active()||voice.count()>0&&!voice.status().equals("Микрофон выключен")) {
             p.box(w-306,top-45,285,38,12,INK,.84);
@@ -397,6 +488,11 @@ public final class UshuGame extends ApplicationAdapter {
             p.mid("Потяни вниз — гребок, вверх — табанить",mid,116,21,IVORY);
         }
         map();
+        double wy=h-367;
+        p.box(22,wy,152,44,14,INK,.86);
+        hit(CLIMATE,22,wy,152,44);
+        Atmosphere.icon(p,view.weather,47,wy+22,29);
+        p.mid(view.weather.label,116,wy+22,17,IVORY);
         for(int group=6;group<=(demo?7:8);group++){
             double a=group==8?mid:group==6?139:w-139;
             p.box(a-115,18,230,64,18,INK,.87);

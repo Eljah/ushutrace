@@ -66,6 +66,11 @@ public final class Boat {
         return paddles[i].start(outward, forward, count, duration);
     }
 
+    /** Preview the same blade paths on the outfitting screen, with the hull at rest. */
+    public void rehearse(double seconds){
+        for(Paddle blade:paddles) blade.move(seconds);
+    }
+
     public void reset() {
         contacts = 0;
         station = 0;

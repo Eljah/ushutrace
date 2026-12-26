@@ -9,7 +9,7 @@ final class Paddle {
     private static final double[] BACK = {-.85, -.39, .48, .82};
     private final double[] xs = new double[N + 1], ys = new double[N + 1];
     private final double side, seatX, seatY;
-    private double time, duration;
+    private double time, duration, approach;
     double x, y, z, dx, dy;
     boolean busy;
 
@@ -69,7 +69,12 @@ final class Paddle {
         ys[N] = forward(along[count - 1]);
         duration = Math.max(.27, Math.min(1.4, seconds));
         busy = true;
-        time = 0;
+        // Reverse strokes and off-centre catches begin with an airborne reach.
+        // Keep gesture duration for the immersed phase only.
+        double a = xs[0] - x, b = ys[0] - y;
+        double reach = Math.sqrt(a*a + b*b);
+        approach = reach > .04 ? Math.min(.11, .025 + reach*.05) : 0;
+        time = -approach;
         move(0);
         return true;
     }
@@ -77,13 +82,21 @@ final class Paddle {
     void move(double dt) {
         if (!busy) return;
         time += dt;
-        if (time < duration) {
+        if (time < 0) {
+            double t = 1 + time / approach;
+            double s = t*t*(3-2*t);
+            x = seatX + side*.58 + s * (xs[0]-seatX-side*.58);
+            y = seatY + .82 + s * (ys[0]-seatY-.82);
+            z = .17 - .11*s + .75*t*(1-t);
+            dx = dy = 0;
+        } else if (time < duration) {
             double t = time / duration;
             int i = Math.min(N - 1, (int)(t * N));
             double a = xs[i + 1] - xs[i], b = ys[i + 1] - ys[i];
             x = xs[i] + (t * N - i) * a;
             y = ys[i] + (t * N - i) * b;
             z = .06 - .21 * Math.min(1, 8 * Math.min(t, 1 - t));
+            if (approach == 0) z += .11 * Math.max(0, 1 - 32*t);
             dx = a * N / duration;
             dy = b * N / duration;
         } else if (time < duration + RETURN) {

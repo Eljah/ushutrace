@@ -1,0 +1,119 @@
+package ru.eljah.ushu;
+
+import ru.eljah.ushu.sim.Boat;
+import static java.lang.Math.*;
+
+/** Articulated character in boat coordinates. The simulation drives the blade,
+ * then the spine, rigid paddle, wrists and finally elbows are constrained here. */
+final class RowPose {
+    static final double TOP=1.49, LOWER=.905, UPPER_ARM=.346, FOREARM=.339;
+    static final class Point {
+        double x,y,z;
+        void set(double x,double y,double z){this.x=x;this.y=y;this.z=z;}
+        void along(Point a,Point d,double t){set(a.x+d.x*t,a.y+d.y*t,a.z+d.z*t);}
+        double norm(){return sqrt(x*x+y*y+z*z);}
+        void unit(){
+            double length=norm();
+            if(length<1e-8)set(0,0,1);
+            else set(x/length,y/length,z/length);
+        }
+    }
+    static final class Arm {
+        final Point root=new Point(),elbow=new Point(),hand=new Point();
+        // Solve two circles in the reach plane. A low, outboard pole keeps the
+        // bend on the correct side in both forward and reverse strokes.
+        void bend(double sign,double power){
+            double dx=hand.x-root.x,dy=hand.y-root.y,dz=hand.z-root.z;
+            double d=max(.001,sqrt(dx*dx+dy*dy+dz*dz));
+            dx/=d;dy/=d;dz/=d;
+            double x=.66*sign,y=-.54,z=-.88+.22*power;
+            double proj=dx*x+dy*y+dz*z;
+            x-=dx*proj;y-=dy*proj;z-=dz*proj;
+            double m=(d*d+UPPER_ARM*UPPER_ARM-FOREARM*FOREARM)/(2*d);
+            double scale=sqrt(max(0,UPPER_ARM*UPPER_ARM-m*m)/max(.000001,x*x+y*y+z*z));
+            elbow.set(root.x+m*dx+x*scale,root.y+m*dy+y*scale,root.z+m*dz+z*scale);
+        }
+    }
+
+    final Point blade=new Point(),axis=new Point(),hip=new Point(),neck=new Point(),head=new Point();
+    final Arm out=new Arm(),in=new Arm();
+    double twist,look,power,lag,roll,side;
+    private double lastTime=-1,filtered;
+
+    /** The ray from the blade must hit each wrist's sphere of reach at the
+     * corresponding grip distance. Project to the closest feasible direction. */
+    private boolean constrain(Point shoulder,double grip){
+        double x=shoulder.x-blade.x,y=shoulder.y-blade.y,z=shoulder.z-blade.z;
+        double d=sqrt(x*x+y*y+z*z);
+        x/=d;y/=d;z/=d;
+        double limit=UPPER_ARM+FOREARM-.014;
+        double required=min(1,(d*d+grip*grip-limit*limit)/(2*grip*d));
+        double dot=x*axis.x+y*axis.y+z*axis.z;
+        if(dot>=required-1e-8)return false;
+        double fac=sqrt((1-required*required)/max(1e-10,1-dot*dot));
+        axis.set(required*x+fac*(axis.x-x*dot), required*y+fac*(axis.y-y*dot), required*z+fac*(axis.z-z*dot));
+        axis.unit();
+        return true;
+    }
+    void update(Boat boat,int seat,int id,double now) {
+        solve(seat,id,now,boat.bladeX(seat),boat.bladeY(seat),boat.bladeZ(seat));
+    }
+
+    void solve(int seat,int id,double now,double u,double v,double z){
+        double a=Boat.seatX(seat),f=Boat.seatY(seat);
+        side=a>0?1:-1;
+        double forward=v-f,offset=abs(u-a);
+        blade.set(u,v,z);
+        double breath=sin(now*(2.35+.028*id)+id*2.19);
+        double rest=min(1,max(0,(forward-.39)/.43))*min(1,max(0,(z+.10)/.27));
+        rest*=rest*(3-2*rest);
+        double shift=rest*sin(now*(1.07+.04*id)+id*2.41);
+        power=min(1,max(0,(.17-z)/.30));
+        power*=power*(3-2*power);
+        // Rotate the pulling shoulder towards the catch. Keep a nearly constant
+        // length from pelvis to collar, including at full reach.
+        double dx=side*(.041+.075*power+.145*(offset-.58));
+        double dy=forward*(.127+.17*power)+.045+.012*breath-.093*rest+.032*shift;
+        hip.set(a,f,.545);
+        double height=.489+.007*breath+(Crew.TEAM[id].kg-70)*.0008;
+        neck.set(a+dx,f+dy,hip.z+sqrt(max(.06,height*height-dx*dx-dy*dy)));
+        twist=-side*forward*(.26+.39*power-.16*rest+.075*shift);
+        double rx=side*.203*cos(twist),ry=-side*.203*sin(twist);
+        out.root.set(neck.x+rx,neck.y+ry,neck.z-.046*power);
+        in.root.set(neck.x-rx,neck.y-ry,neck.z+.018*power);
+        // At rest the whole shaft lies diagonally across the lap. Sweep
+        // it towards the pulling shoulder as the blade enters the water.
+        axis.set(neck.x-(.10+.56*rest+.048*shift)*side-u,
+                 neck.y+.37+.085*forward-.167*rest-.031*shift-v,
+                 neck.z+.15-.245*rest+.039*shift-z);
+        axis.unit();
+        // Damp the high grip in boat space, not the blade. Re-project onto
+        // the rigid shaft and the reachable set before solving the elbows.
+        double dt=now-lastTime;
+        if(lastTime>=0&&dt>=0&&dt<=.15){
+            double inertia=exp(-dt*16.0);
+            double t=(1-inertia)*TOP;
+            axis.set(axis.x*t+(in.hand.x-u)*inertia,
+                     axis.y*t+(in.hand.y-v)*inertia,
+                     axis.z*t+(in.hand.z-z)*inertia);
+            axis.unit();
+        }
+        for(int k=0;k<6;k++){
+            boolean changed=constrain(out.root,LOWER);
+            if(!constrain(in.root,TOP)&&!changed)break;
+        }
+        in.hand.along(blade,axis,TOP);
+        out.hand.along(blade,axis,LOWER);
+        in.bend(-side,power);out.bend(side,power);
+
+        // Secondary motion is time based. Reset after a pause or restart.
+
+        if(lastTime<0||dt<0||dt>.35)filtered=dy;
+        else filtered+=(dy-filtered)*(1-exp(-dt*10.5));
+        lastTime=now;
+        lag=filtered-dy;
+        look=.32*twist+side*(.10+.18*power)+.11*sin(now*1.13+id*2.77);
+        roll=.045*breath-.37*dx;
+        head.set(neck.x+.26*dx,neck.y+.046+.18*dy+.22*lag,neck.z+.205-.020*power);
+    }
+}

@@ -1,0 +1,87 @@
+package ru.eljah.ushu;
+
+import org.junit.Test;
+import ru.eljah.ushu.sim.Boat;
+import ru.eljah.ushu.sim.River;
+
+import static java.lang.Math.*;
+import static org.junit.Assert.*;
+
+public class RowPoseTest {
+    private static double distance(RowPose.Point a,RowPose.Point b){
+        return sqrt(pow(a.x-b.x,2)+pow(a.y-b.y,2)+pow(a.z-b.z,2));
+    }
+    private static void check(RowPose r){
+        assertEquals(1,r.axis.norm(),1e-7);
+        assertEquals(RowPose.TOP,distance(r.blade,r.in.hand),1e-7);
+        assertEquals(RowPose.LOWER,distance(r.blade,r.out.hand),1e-7);
+        assertEquals(RowPose.TOP-RowPose.LOWER,distance(r.in.hand,r.out.hand),1e-7);
+        checkArm(r.out);
+        checkArm(r.in);
+    }
+    private static void checkArm(RowPose.Arm a){
+        assertEquals(RowPose.UPPER_ARM,distance(a.root,a.elbow),1e-6);
+        assertEquals(RowPose.FOREARM,distance(a.elbow,a.hand),1e-6);
+    }
+
+    @Test public void bothWristsKeepTheirGripAtTheLimitsOfTheGesture(){
+        RowPose pose=new RowPose();
+        for(int id=0;id<9;id++)for(int i=0;i<6;i++){
+            for(double side=.35;side<1.051;side+=.175){
+                for(double y=-.95;y<.951;y+=.095)for(double z=-.15;z<.311;z+=.05){
+                    pose.solve(i,id,y+z,Boat.seatX(i)+(i%2==0?-side:side),Boat.seatY(i)+y,z);
+                    check(pose);
+                }
+            }
+        }
+    }
+
+    @Test public void reverseApproachesOverWaterAndEndsAtRest(){
+        Boat b=new Boat(new River());
+        RowPose pose=new RowPose();
+        double initial=b.bladeY(2);
+        assertTrue(b.stroke(2,true));
+        assertEquals(initial,b.bladeY(2),1e-9);
+        double last=initial;
+        boolean wet=false;
+        for(int i=0;i<150;i++){
+            b.step(1./120);
+            pose.update(b,2,3,i/120.);
+            check(pose);
+            assertTrue(abs(last-pose.blade.y)<.21);
+            if(i<11)assertTrue(pose.blade.z>0);
+            wet|=pose.blade.z<0;
+            last=pose.blade.y;
+        }
+        assertTrue(wet);
+        assertFalse(b.busy(2));
+        assertEquals(initial,last,1e-9);
+    }
+
+    @Test public void handsRestBelowTheFaceAndRemainOnTheShaftDuringTheCatch(){
+        Boat b=new Boat(new River());
+        for(int id=0;id<9;id++){
+            b.reset();
+            int seat=id%6;
+            RowPose pose=new RowPose();
+            for(int i=0;i<120;i++){
+                pose.update(b,seat,id,i/30.);
+                assertTrue(pose.in.hand.z<pose.head.z-.10);
+                assertTrue(pose.out.hand.z<pose.head.z-.10);
+                check(pose);
+            }
+            b.stroke(seat,false);
+            for(int i=0;i<60;i++){
+                b.step(1./60);
+                pose.update(b,seat,id,4+i/60.);
+                check(pose);
+            }
+        }
+    }
+
+    @Test public void completeAtlasWrapsAndSelectsEveryView(){
+        for(int i=-PaddlerArt.COUNT;i<2*PaddlerArt.COUNT;i++)
+            assertEquals((i+PaddlerArt.COUNT)%PaddlerArt.COUNT,PaddlerArt.index(i*PaddlerArt.STEP));
+        assertEquals(PaddlerArt.index(-.002),PaddlerArt.index(2*PI+.002));
+    }
+}

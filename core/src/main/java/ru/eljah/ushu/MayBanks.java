@@ -1,0 +1,333 @@
+package ru.eljah.ushu;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.graphics.glutils.ShaderProgram;
+import static java.lang.Math.*;
+import static ru.eljah.ushu.Paint.*;
+import static ru.eljah.ushu.RiverView.noise;
+import static ru.eljah.ushu.BankProfile.smooth;
+
+/** Spring scenery anchored in bank metres. The boat, water and collision solver never see it. */
+final class MayBanks {
+    private static final int PINE=0,SPRUCE=1,BIRCH=2,ALDER=3,STEMS=4,WILLOW=5,SEDGE=6,ROOTS=7;
+    private static final int FROM=-36,TO=660;
+    private final RiverView v;
+    private final Paint p;
+    private final BankProfile[][] bank=new BankProfile[2][TO-FROM+1];
+    private final Texture sheet;
+    private final TextureRegion[] sprite=new TextureRegion[8];
+    private final float[][] row={new float[55],new float[55]};
+    private final float[] strip=new float[20];
+    private final int[] ramp=new int[11];
+    private ShaderProgram soil;
+    private boolean sunny;
+    // A single translucent batch in depth order, binned in quarter-metre intervals.
+    private static final class Plant {
+        int kind,tint,link;
+        double x,y,w,h,alpha,lean,shade;
+    }
+    private final Plant[] plants=new Plant[1600];
+    private final int[] list=new int[380];
+    private int count,first,last;
+
+    MayBanks(RiverView view){
+        v=view;p=view.p;
+        sheet=new Texture(Gdx.files.internal("assets/may-banks.png"),true);
+        sheet.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
+        for(int i=0;i<8;i++)sprite[i]=new TextureRegion(sheet,i%4*256+5,i/4*512+7,246,498);
+        for(int i=0;i<plants.length;i++)plants[i]=new Plant();
+        for(int i=FROM;i<=TO;i++){
+            bank[0][i-FROM]=new BankProfile(v.r,i,-1);
+            bank[1][i-FROM]=new BankProfile(v.r,i,1);
+        }
+        soil=new ShaderProgram(Gdx.files.internal("assets/banks.vert"),Gdx.files.internal("assets/banks.frag"));
+        if(!soil.isCompiled()){
+            Gdx.app.error("MayBanks",soil.getLog());soil.dispose();soil=null;
+        }
+    }
+    void dispose(){sheet.dispose();if(soil!=null)soil.dispose();}
+
+    /** Distant tree line behind the far end of the water mesh, only visible in wide framing. */
+    private void horizon(){
+        double horizon=v.base+v.zoom*7.28;
+        int fog=v.weather.horizon;
+        p.rect(0,0,p.w,p.h,0x66513d,1);
+        if(horizon>p.h+3*v.zoom)return;
+        int sky=sunny?0xa2c7d9:mix(fog,0x687f90,.43);
+        float air=pack(fog,1),blue=pack(sky,1);
+        p.gradient(0,horizon,p.w,horizon,p.w,p.h,0,p.h,air,air,blue,blue);
+        for(int row=0;row<3;row++){
+            int rings=132-row*16;
+            double width=v.zoom*(.75+row*.16);
+            double offset=v.yaw*rings/(2*Math.PI);
+            int extent=(int)ceil(p.w*.5/width)+3;
+            for(int j=-extent;j<=extent;j++){
+                int cell=(int)floor(offset)+j;
+                int seed=((cell%rings+rings)%rings)*629+row*113;
+                int kind=noise(seed)<.57?PINE:SPRUCE;
+                double h=v.zoom*(2.6+1.90*noise(seed+2)+.33*row);
+                double x=p.w*.5+(cell-offset+noise(seed+4)*.42)*width;
+                double y=horizon+v.zoom*(.51-row*.86+.37*noise(seed+3));
+                p.image(sprite[kind],x-h*.34,y,h*.68,h,0x989b88,.69+.15*row);
+            }
+            if(row<2){
+                float low=pack(fog,row==0?.61:.39),high=pack(fog,0);
+                p.gradient(0,horizon-1.45*v.zoom,p.w,horizon-1.45*v.zoom,p.w,p.h,0,p.h,low,low,high,high);
+            }
+        }
+    }
+
+    void ground(int foot,int top){
+        sunny=v.weather==Weather.SUN;
+        first=foot-FROM;
+        last=top-FROM;
+        horizon();
+        count=0;
+        for(int i=0;i<list.length;i++)list[i]=-1;
+        if(soil!=null)p.batch.setShader(soil);
+        for(BankProfile[] side:bank){
+            project(row[0],side[foot-FROM],foot);
+            for(int s=foot;s<top;s++){
+                int t=(s-foot)&1;
+                float[] a=row[t],b=row[1-t];
+                project(b,side[s+1-FROM],s+1);
+                for(int i=0;i<50;i+=5){
+                    if((a[i]<0&&a[i+5]<0&&b[i]<0&&b[i+5]<0)||
+                        (a[i]>p.w&&a[i+5]>p.w&&b[i]>p.w&&b[i+5]>p.w))continue;
+                    System.arraycopy(a,i,strip,0,10);
+                    System.arraycopy(b,i+5,strip,10,5);
+                    System.arraycopy(b,i,strip,15,5);
+                    p.batch.draw(p.white,strip,0,20,p.indices,0,6);
+                }
+            }
+        }
+        if(soil!=null)p.batch.setShader(null);
+        for(BankProfile[] side:bank)for(int s=top-1;s>=foot;s--)scatter(side[s-FROM],side[s+1-FROM]);
+    }
+
+    private void project(float[] q,BankProfile a,int s){
+        double light=sunny?.27+.57*a.light+.08*a.side:.24+.24*a.light;
+        int sand=mix(0x705240,0xecbe81,light);
+        int cap=mix(0x443b31,0x867447,light);
+        int leaf=mix(0x5b4b37,0xb79855,light);
+        ramp[0]=0x423327;
+        ramp[1]=mix(0x695343,0xb38358,light);
+        ramp[2]=mix(ramp[1],sand,.59);
+        ramp[3]=mix(sand,0xa66030,.45*a.steep);
+        ramp[4]=mix(sand,0xa76131,.18*a.steep);
+        ramp[5]=mix(ramp[4],0x412d23,.11+.81*a.steep);
+        ramp[6]=mix(leaf,cap,.72*a.steep);
+        ramp[7]=mix(leaf,0x6b653c,.43*a.marsh);
+        ramp[8]=mix(0x564434,leaf,.39);
+        ramp[9]=mix(0x4b4134,0x384034,a.wood);
+        ramp[10]=0x66513d;
+        for(int i=0;i<11;i++){
+            double d=a.dist[i],z=a.height[i],e=a.east+a.de*d,n=a.north+a.dn*d;
+            int k=i*5;
+            q[k]=(float)v.x(e,n,z);q[k+1]=(float)v.y(e,n,z);
+            q[k+2]=pack(ramp[i],1);
+            q[k+3]=(float)(d*a.side);q[k+4]=s;
+        }
+    }
+
+    private void scatter(BankProfile a,BankProfile b){
+        int id=a.seed;
+        double soil=a.ledge;
+        // Undercut face. Long roots hang below the lip, with a pine above some of them.
+        if(a.steep>.48&&noise(id+8)<a.steep*.25&&noise(id-7919+8)>.31){
+            put(a,b,id+112,ROOTS,soil*.76,a.rise*(.67+noise(id+2)*.39));
+            if(noise(id+3)<.67)put(a,b,id+132,PINE,soil+.27,5.5+noise(id+61)*3.9);
+        }
+        // Tufts and shoots are grouped in patches, leaving exposed sand on point bars.
+        for(int t=0;t<4;t++){
+            int seed=id+t*621;
+            if(noise(seed)<.18+.55*a.steep-.14*a.marsh)continue;
+            double distance=soil+noise(seed+15)*1.5;
+            if(noise(seed+1)<.20+.72*a.marsh)distance*=.17+.77*noise(seed+7);
+            put(a,b,seed+1,SEDGE,distance,.21+noise(seed+31)*(.41+.42*a.marsh));
+        }
+        for(int t=0;t<2;t++){
+            int seed=id+193*t+539;
+            if(noise(seed)>.41-.27*a.steep+.35*a.marsh)continue;
+            int kind=noise(seed+10)<.68?STEMS:WILLOW;
+            double distance=soil*.88+.11+noise(seed+11)*1.6;
+            if(noise(seed+16)<.25*(1-a.steep)+.43*a.marsh)distance=.03+.32*noise(seed+20);
+            put(a,b,seed,kind,distance,(.82+noise(seed+41)*1.77)*(1-.42*a.steep));
+        }
+        // Flooded shoots cluster along low banks, with gaps on the sandy point bars.
+        double wet=.35+.30*a.marsh+.36*(1-a.light)-.08*a.steep;
+        if(noise(id+317)<wet){
+            int shoots=1+(int)(noise(id+1112)*3);
+            double h=1.14+1.34*noise(id+3019);
+            for(int t=0;t<shoots;t++){
+                int seed=id+974+t*847;
+                put(a,b,seed,noise(seed+71)<.48?WILLOW:STEMS,
+                    .18*noise(seed+34)-.09,h*(.62+noise(seed+15)*.44));
+            }
+        }
+        if(noise(id+176)<wet+.23)for(int t=0;t<3;t++){
+            int seed=id+1354+t*327;
+            put(a,b,seed,SEDGE,.21*noise(seed+68)-.12,.23+.52*noise(seed+14));
+        }
+        for(int t=0;t<6;t++){
+            int seed=id+t*673+1017;
+            if(noise(seed)<.43+.12*(1-a.wood))continue;
+            double distance=soil+t*2.56+noise(seed+1)*2.19+.42;
+            int kind;
+            if(noise(seed+3)<a.wood)kind=noise(seed+7)<.52+.24*a.steep?PINE:SPRUCE;
+            else kind=noise(seed+67)<.45+.25*a.marsh?ALDER:BIRCH;
+            if(t==0&&noise(seed+11)<.18*(1-a.steep)+.56*a.marsh){kind=ALDER;distance=.08+noise(seed+9)*.24;}
+            double height=(kind==ALDER?4.4:5.1)+5.1*noise(seed+5);
+            if(t==0&&kind==SPRUCE)height*=.56;
+            put(a,b,seed,kind,distance,height);
+        }
+    }
+
+    private void put(BankProfile a,BankProfile b,int seed,int kind,double dist,double metres){
+        double f=noise(seed+23);
+        double e=a.east+(b.east-a.east)*f+dist*(a.de+(b.de-a.de)*f);
+        double n=a.north+(b.north-a.north)*f+dist*(a.dn+(b.dn-a.dn)*f);
+        double z=max(0,a.elevation(dist)*(1-f)+b.elevation(dist)*f);
+        double depth=v.forward(e,n),k=v.k(e,n,z);
+        double x=v.x(e,n,z),y=v.y(e,n,z),h=k*metres;
+        boolean tree=kind<=ALDER;
+        double w=h*(tree?.38+.23*noise(seed+62):.79+.52*noise(seed+62));
+        if(kind==ROOTS){
+            y-=.73*h;w*=1.04;
+            x-=a.side*w*.24;
+        }
+        if(x+w<0||x-w>p.w||y+h<0||y>p.h||depth< -11||h<2)return;
+        double alpha=1;
+        if(tree){
+            double gap=(abs(x-p.w*.5)-w*.33)/p.h;
+            // Open a sightline to the crew even if a near bend is in front of the camera.
+            alpha=.17+.83*smooth(.045,.285,gap+max(0,depth-7)*.008);
+            if(y<v.base&&y+h>v.base-.21*p.h)alpha*=smooth(.06,.24,gap);
+        }
+        if(alpha<.01||count>=plants.length)return;
+        if(kind!=ROOTS){
+            double shade=tree?.21:.11;
+            if(y>0&&x>=0&&x<=p.w){
+                p.oval(x-w*.08,y,w*shade,w*shade*.39,0x2b211d,.42*alpha);
+                if(tree&&sunny)p.line(x,y,x-w*.52,y-h*.095,w*.096,0x282122,.24*alpha);
+            }
+        }
+        int tint=sunny?mix(0x91b9b2,0xfffce0,.19+.53*a.light+.14*a.side+.12*noise(seed+87)):0xaebfc8;
+        if(kind==BIRCH||kind==ALDER)tint=mix(tint,0x96bac8,.38);
+        if(kind==STEMS||kind==SEDGE||kind==WILLOW)tint=mix(tint,0xffd987,.13+.37*noise(seed+73));
+        if(dist>5)tint=mix(tint,0x746e6b,smooth(5,14,dist)*.53);
+        Plant obj=plants[count];obj.kind=kind;
+        int direction=kind==ROOTS?a.side:kind==STEMS?-a.side:noise(seed+6)<.5?1:-1;
+        double pivot=kind==STEMS?.265:kind==WILLOW?.405:.5;
+        obj.x=x-direction*w*pivot;obj.y=y-(kind==ROOTS?0:h*.035);
+        obj.w=w*direction;obj.h=h;obj.alpha=alpha;obj.tint=tint;
+        boolean supple=kind==ALDER||kind==WILLOW||kind==STEMS;
+        double lean=(noise(seed+93)-.5)*(supple?.37:.125);
+        if(supple)lean-=a.side*.19*(1-smooth(.2,2.4,dist));
+        obj.lean=kind==ROOTS?0:h*(lean+sin(v.now*1.1+seed)*.007);
+        obj.shade=dist<.37&&kind!=ROOTS?-a.side:0;
+        int slot=max(0,min(list.length-1,(int)(depth*4)+64));
+        obj.link=list[slot];list[slot]=count++;
+    }
+
+    /** Small scallops of wet sand and mud break up the surveyed waterline.
+     *  Subdivide the same one-metre segments as the water, in their local normals. */
+    private void fringe(BankProfile[] side){
+        int line=0;
+        for(int s=first;s<last;s++){
+            BankProfile a=side[s],b=side[s+1];
+            for(int j=0;j<(s==last-1?6:5);j++){
+                int seed=a.seed+j*193;
+                double f=j*.2;
+                double e=a.east+(b.east-a.east)*f,n=a.north+(b.north-a.north)*f;
+                double de=a.de+(b.de-a.de)*f,dn=a.dn+(b.dn-a.dn)*f;
+                double notch=noise(seed+3738);
+                double d=.05+.25*notch;
+                double x=v.x(e-de*d,n-dn*d,0),y=v.y(e-de*d,n-dn*d,0);
+                double light=(sunny?.27+.36*a.light+.08*a.side:.24)+.34*noise(seed+3774);
+                int clay=mix(0x413227,0xb78c60,light-.23*a.marsh);
+                float[] q=row[line],r=row[1-line];
+                double shadow=d+.13+noise(seed+235)*.26;
+                q[0]=(float)v.x(e-de*shadow,n-dn*shadow,0);
+                q[1]=(float)v.y(e-de*shadow,n-dn*shadow,0);
+                q[2]=pack(0x1b1b1a,0);
+                q[3]=(float)x;q[4]=(float)y;q[5]=pack(0x271f1d,.8);
+                double z=.016+.054*noise(seed+211);
+                q[6]=(float)v.x(e-de*d*.72,n-dn*d*.72,z);
+                q[7]=(float)v.y(e-de*d*.72,n-dn*d*.72,z);
+                q[8]=pack(clay,.99);
+                double apron=.09+.17*noise(seed+821);
+                z=a.elevation(apron)*(1-f)+b.elevation(apron)*f;
+                q[9]=(float)v.x(e+de*apron,n+dn*apron,z);
+                q[10]=(float)v.y(e+de*apron,n+dn*apron,z);
+                q[11]=pack(clay,0);
+                line=1-line;
+                if(s==first&&j==0)continue;
+                if(max(x,r[3])< -22||min(x,r[3])>p.w+22||max(y,r[4])< -16)continue;
+                for(int i=0;i<9;i+=3)p.gradient(
+                    r[i],r[i+1],q[i],q[i+1],q[i+3],q[i+4],r[i+3],r[i+4],
+                    r[i+2],q[i+2],q[i+5],r[i+5]);
+                if(notch<.6)continue;
+                double k=v.k(e,n,0),w=k*(.046+.091*noise(seed+64)),h=w*(.39+.48*noise(seed+78));
+                p.quad(x-w,y,x+w,y-h*.22,x+.64*w,y+h,x-w*.62,y+h*.79,0x301f16,.87);
+                p.quad(x-w*.62,y+h*.79,x+.64*w,y+h,x+w*.28,y+1.42*h,x-w*.48,y+1.26*h,clay,.94);
+                if(notch>.919){
+                    double dx=-a.side*k*(.18+.28*noise(seed+31)),dy=k*(.09+.17*noise(seed+47));
+                    p.line(x,y+h,x+dx,y+h+dy,k*.028,0x452f1e,.94);
+                    p.line(x+dx*.61,y+h+dy*.61,x+dx*.89,y+h+dy*1.6,k*.019,0xa37649,.87);
+                }
+            }
+        }
+    }
+
+    void canopy(){
+        for(BankProfile[] side:bank)fringe(side);
+        // Flatten the translucent silhouettes at the foot of the plants onto the water.
+        for(int i=0;i<count;i++){
+            Plant t=plants[i];
+            if(t.shade==0)continue;
+            double reach=min(t.h*.64,v.zoom*.98);
+            billboard(t,t.y,-reach*.45,reach*t.shade*.73,pack(0x231e1c,t.alpha*(sunny?.55:.34)));
+        }
+        double end=v.base+v.zoom*7.25;
+        if(end<p.h*1.1){
+            int c=mix(0x948575,v.weather.horizon,.40);
+            double ridge=end+.35*v.zoom;
+            float empty=pack(c,0),mist=pack(c,.99);
+            p.gradient(0,end-1.59*v.zoom,p.w,end-1.59*v.zoom,p.w,ridge,0,ridge,empty,empty,mist,mist);
+            p.gradient(0,ridge,p.w,ridge,p.w,ridge+1.52*v.zoom,0,ridge+1.52*v.zoom,mist,mist,empty,empty);
+            double offset=v.yaw*137/(2*Math.PI),spacing=v.zoom*.69;
+            int extent=(int)ceil(p.w*.5/spacing)+2;
+            for(int j=-extent;j<=extent;j++){
+                int cell=(int)floor(offset)+j;
+                int seed=((cell%137+137)%137)*716;
+                double h=v.zoom*(.54+noise(seed+21)*.98);
+                double x=p.w*.5+(cell-offset+noise(seed+41)*.5)*spacing;
+                double top=ridge+v.zoom*(.09+.33*sin(cell*.32));
+                int shrub=noise(seed+5)<.67?ALDER:WILLOW;
+                p.image(sprite[shrub],x-h*.47,top-.33*v.zoom,h*.93,h,0x8e8370,.66);
+            }
+        }
+        for(int bucket=list.length-1;bucket>=0;bucket--)for(int i=list[bucket];i>=0;i=plants[i].link){
+            Plant t=plants[i];
+            billboard(t,t.y,t.h,t.lean,pack(t.tint,t.alpha));
+            // Fine twigs become subpixel at survey zoom. Retain their coverage as they recede.
+            if(t.h<148&&(t.kind==WILLOW||t.kind==STEMS)){
+                billboard(t,t.y,t.h,t.lean,pack(t.tint,.89*(1-smooth(60,148,t.h))));
+            }
+        }
+    }
+    private void billboard(Plant t,double y,double h,double lean,float c){
+        TextureRegion tile=sprite[t.kind];
+        corner(0,t.x,y,c,tile.getU(),tile.getV2());
+        corner(5,t.x+t.w,y,c,tile.getU2(),tile.getV2());
+        corner(10,t.x+t.w+lean,y+h,c,tile.getU2(),tile.getV());
+        corner(15,t.x+lean,y+h,c,tile.getU(),tile.getV());
+        p.batch.draw(sheet,strip,0,20,p.indices,0,6);
+    }
+    private void corner(int i,double x,double y,float color,float u,float v){
+        strip[i]=(float)x;strip[i+1]=(float)y;strip[i+2]=color;strip[i+3]=u;strip[i+4]=v;
+    }
+}
