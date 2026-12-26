@@ -1,8 +1,0 @@
-<module rename-to="ushu">
-  <inherits name="com.badlogic.gdx.backends.gdx_backends_gwt"/>
-  <source path="ushu"/>
-  <entry-point class="ru.eljah.ushu.web.WebLauncher"/>
-  <set-configuration-property name="gdx.assetpath" value="../core/src/main/resources"/>
-  <set-configuration-property name="gdx.assetoutputpath" value="target/site"/>
-  <collapse-property name="user.agent" values="*"/>
-</module>
