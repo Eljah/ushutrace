@@ -89,3 +89,7 @@ h3{font:700 21px/1.35 Georgia,serif;letter-spacing:-.35px}
 @media(max-width:550px){:root{--pad:16px}.sub{display:none}header{padding:0 13px}.layers{top:10px;left:10px;right:10px;justify-content:space-around}.layers button{font-size:13px;padding:9px 4px;flex-grow:1}.zoom{top:69px;right:11px}.zoom button{width:37px;height:37px}.legend{left:10px;width:190px;padding:8px 10px;bottom:39px}.legend strong,#woodRow,.legend .stack{font-size:11px}.legend .stack{gap:2px}.legend .stack .chip{flex:none}.legend .stack{font-size:10px;line-height:1.2}.epochs{gap:9px;padding:8px 12px}.epochs>div:first-of-type{min-width:88px}.epochs strong{font-size:14px}#play{width:39px;height:39px}#attribution{font-size:9px}h3{font-size:19px}.flex small,.key{font-size:11px}.metrics strong{font-size:17px}.metrics{font-size:11px}#profile,#cross{height:141px}}
 
 @media(max-width:440px){.layers button{font-size:clamp(10px,3.1vw,13px);padding:8px 1px}.layers{gap:1px}}
+
+#structure{font:600 13px system-ui,sans-serif;color:var(--ink);background:#edf3ea;width:100%;max-width:100%;cursor:pointer;padding:7px 9px;margin-top:10px;border:1px solid #c8d8cf;border-radius:7px}
+#obstacle{margin-top:6px}
+#obstacle[hidden]{display:none}

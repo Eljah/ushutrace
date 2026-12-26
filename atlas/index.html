@@ -64,10 +64,14 @@
       <a id="coords" target="_blank" rel="noopener" title="Открыть точку на OpenStreetMap"></a>
       <div class="metrics">
         <div>Ширина<strong id="width">—</strong></div>
-        <div>Расход<strong id="flux">—</strong></div>
+        <div>Расход · 1 мая<strong id="flux">—</strong></div>
         <div>Рельеф на оси<strong id="dem">—</strong></div>
       </div>
       <p id="quality"></p>
+      <select id="structure" aria-label="Перейти к плотине или мосту">
+        <option value="" disabled>Мельница и мосты</option>
+      </select>
+      <small id="obstacle" hidden></small>
     </div>
     <div class="section">
       <div class="flex"><h3>Поперечник</h3><button class="link" id="export" title="Скачать все 17 ячеек поперечника для выбранной эпохи">Скачать CSV ↓</button></div>
@@ -88,7 +92,9 @@
       <a class="launch" id="launch" href="../">На воду отсюда <span>→</span></a>
       <small>Игра выберет ближайший доступный старт.</small>
     </div>
+    <p class="note">Сценарий высокой воды 1 мая даёт 20 м³/с в устье. Основа оценки — <a href="https://open-meteo.com/en/docs/flood-api" target="_blank" rel="noopener">GloFAS / Open-Meteo ↗</a> за 1997–2020 годы.</p>
     <p class="note">На поперечнике взгляд направлен по течению. Глубины и скорости рассчитаны для песчаного русла. Для навигации нужны натурные промеры. На общем плане русло показано шире, цвет передаёт среднее по сечению.</p>
+    <p class="note">Створы мостов и Мельницы взяты из OSM. Тёмные точки показывают модельные сваи. Их размеры, расположение и форма гряды заданы сценарием. Скорость усреднена по всей ширине полосы, включая опору.</p>
     <p class="note">Деревья расставлены по сценарию. Переключатель скрывает их на карте и сохраняет влияние на расчёт потока.</p>
     <p class="note">Ширина сглажена для расчёта. Источник указан для ближайшей вершины OSM. <a href="https://github.com/Eljah/ushutrace/blob/main/hydro/data/width.csv" target="_blank" rel="noopener">Исходные оценки ширины в 3 505 точках ↗</a></p>
   </section>
