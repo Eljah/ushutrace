@@ -54,7 +54,8 @@ final class HullArt {
                 double x=(col*2./nx-1)*l.a;
                 verts[n++]=(float)boat.x(x,f+station,l.z);
                 verts[n++]=(float)boat.y(x,f+station,l.z);
-                verts[n++]=com.badlogic.gdx.graphics.Color.WHITE_FLOAT_BITS;
+                verts[n++]=blended?DepthInk.packed(boat.depth(x,f+station,l.z)-(bare?0:.12)):
+                        com.badlogic.gdx.graphics.Color.WHITE_FLOAT_BITS;
                 if(blended){
                     verts[n++]=(float)x;
                     verts[n++]=(float)f;

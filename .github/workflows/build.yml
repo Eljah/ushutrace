@@ -35,6 +35,8 @@ jobs:
           grep -q "ushu-pcm" web/target/site/ushu/*.cache.js
           grep -q 'assets/type.fnt:' web/target/site/assets/assets.txt
           grep -q 'assets/yushut.bin:' web/target/site/assets/assets.txt
+          test -s web/target/site/sprites/index.html
+          cmp web/src/main/site/sprites/laysan.png web/target/site/sprites/laysan.png
           test -s web/target/site/atlas/index.html
           test -s web/target/site/atlas/data/river.bin
           for n in {0..8}; do

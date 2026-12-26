@@ -25,7 +25,8 @@ final class PaddlerArt implements Disposable {
         int i=(int)Math.floor(yaw/STEP+.5);
         return (i%COUNT+COUNT)%COUNT;
     }
-    void draw(Paint p,boolean head,int id,double x,double y,double k,double yaw,double roll,double stretch){
+    void draw(Paint p,boolean head,int id,double x,double y,double k,double yaw,double roll,double stretch,
+              double depth,double slope){
         int tile=head?56:40,cols=head?36:51,top=head?0:1344;
         double step=Turn.angle(yaw);
         int a=(int)step,b=(a+1)%COUNT;
@@ -53,7 +54,7 @@ final class PaddlerArt implements Disposable {
             int q=v*5;
             vertices[q]=(float)(x+u*w*cs-m*h*sn);
             vertices[q+1]=(float)(y+u*w*sn+m*h*cs);
-            vertices[q+2]=Color.WHITE_FLOAT_BITS;
+            vertices[q+2]=blend?DepthInk.packed(depth+m*slope):Color.WHITE_FLOAT_BITS;
             vertices[q+3]=blend?u:ux+u*sx;
             vertices[q+4]=blend?m:uy-m*sy;
         }

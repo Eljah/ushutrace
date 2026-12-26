@@ -11,13 +11,14 @@ final class Raft {
     private final Crew crew;
     private final PaddlerArt art=new PaddlerArt();
     private final HullArt hull=new HullArt();
-    void dispose(){art.dispose();hull.dispose();}
+    private final DepthInk ink;
+    void dispose(){art.dispose();hull.dispose();ink.dispose();}
     final double[] headX=new double[6],headY=new double[6];
     private final int[] order=new int[9];
     private static final int OUTLINE=0x252938;
 
     Raft(RiverView view,Crew crew){
-        this.view=view; this.crew=crew; p=view.p; b=view.b;
+        this.view=view; this.crew=crew; p=view.p; b=view.b; ink=new DepthInk(p);
     }
     double x(double a,double f,double z){
         return view.x(b.worldX(a,f,z),b.worldY(a,f,z),b.worldZ(a,f,z));
@@ -25,19 +26,24 @@ final class Raft {
     double y(double a,double f,double z){
         return view.y(b.worldX(a,f,z),b.worldY(a,f,z),b.worldZ(a,f,z));
     }
+    double depth(double a,double f,double z){
+        return DepthInk.distance(view.forward(b.worldX(a,f,z),b.worldY(a,f,z)),b.worldZ(a,f,z));
+    }
+    double depth(RowPose.Point q){return depth(q.x,q.y,q.z);}
     void bar(double a,double f,double z,double u,double v,double w,double width,int c) {
+        bar(a,f,z,u,v,w,width,c,c==OUTLINE?0:.012);
+    }
+    // Separate nested ink, fill and highlight surfaces to avoid depth fighting.
+    void bar(double a,double f,double z,double u,double v,double w,double width,int c,double lift){
         double h=view.k(b.worldX(a,f,z),b.worldY(a,f,z),b.worldZ(a,f,z))*width;
         double x1=x(a,f,z),y1=y(a,f,z),x2=x(u,v,w),y2=y(u,v,w);
-        p.line(x1,y1,x2,y2,h,c,1);
-        p.oval(x1,y1,h*.5,h*.5,c,1);
-        p.oval(x2,y2,h*.5,h*.5,c,1);
+        ink.line(x1,y1,depth(a,f,z)-lift,x2,y2,depth(u,v,w)-lift,h*.5,c);
     }
     void bead(double a,double f,double z,double w,double h,int c) {
         double k=view.k(b.worldX(a,f,z),b.worldY(a,f,z),b.worldZ(a,f,z));
-        p.oval(x(a,f,z),y(a,f,z),w*k,h*k,c,1);
+        ink.oval(x(a,f,z),y(a,f,z),depth(a,f,z)-(c==OUTLINE?.074:.093),w*k,h*k,c);
     }
     private double wake;
-    private boolean studio;
     private void ripples(){
         // Contact strip follows the two curved waterlines. Its strength follows
         // velocity relative to the current, so a drifting boat leaves no foam.
@@ -68,8 +74,10 @@ final class Raft {
         }
     }
     void draw(boolean studio){
-        this.studio=studio;
-        if(!studio)ripples();
+        if(!studio){
+            ripples();
+            for(int i=0;i<6;i++)if(b.busy(i))splash(i);
+        }
         double angle=b.yaw-view.yaw;
         hull.draw(this,p,-1,0,angle);
         if(!studio){
@@ -83,7 +91,9 @@ final class Raft {
                 }
             }
         }
-        // Cargo is part of the depth order, so a broadside view hides the far legs.
+        // Coarse back-to-front order keeps translucent edges smooth. The depth
+        // test resolves overlaps between different limbs and different paddlers.
+        ink.begin();
         for(int i=0;i<order.length;i++){
             int j=i;
             while(j>0&&depth(order[j-1])<depth(i)){order[j]=order[j-1];j--;}
@@ -93,6 +103,7 @@ final class Raft {
             if(i<6)paddler(i);
             else hull.draw(this,p,i-6,(7-i)*1.29,angle);
         }
+        ink.end();
     }
     double depth(int i){
         double a=i<6?Boat.seatX(i):0,f=i<6?Boat.seatY(i):(7-i)*1.29;
@@ -108,11 +119,6 @@ final class Raft {
         RowPose r=art.poses[i];
         r.update(b,i,id,view.now);
         double a=r.hip.x,f=r.hip.y,yaw=b.yaw-view.yaw;
-        // Projected depth determines whether the hands pass behind the vest.
-        double sin=Math.sin(yaw),cos=Math.cos(yaw);
-        boolean front=cos<-.15;
-        boolean near=sin*r.side>.30;
-        if(front)torso(r,id,yaw);
         for(int sign=-1;sign<=1;sign+=2){
             double k=a+sign*.152;
             bar(a+sign*.096,f,.54,k,f+.33,.60,.183,OUTLINE);
@@ -124,36 +130,18 @@ final class Raft {
             bar(k+.027*sign,f+.13,.37,k+.053*sign,f+.27,.37,.084,0x634d42);
             bead(k+.03*sign,f+.227,.41,.043,.016,0xf0af5c);
         }
-        if(!front&&near)arm(r.in,coat,skin);
-        if(!front&&!near){
-            arm(r.in,coat,skin);
-            oar(r,i);
-            arm(r.out,coat,skin);
-        }
-        if(!front)torso(r,id,yaw);
-        if(front||near){
-            oar(r,i);
-            if(front)arm(r.in,coat,skin);
-            arm(r.out,coat,skin);
-        }
-        // Keep both hands wrapped around the solid grip. The upper one can
-        // pass behind a life jacket, but must never float in front of it.
-        if(front||near||ahead(r.out.hand,r.neck,sin,cos))
-            glove(r.out.hand,skin);
-        if(front||ahead(r.in.hand,r.neck,sin,cos))
-            glove(r.in.hand,skin);
+        torso(r,id,yaw);
+        oar(r,i);
+        arm(r.in,coat,skin);
+        arm(r.out,coat,skin);
 
         RowPose.Point h=r.head;
         double scale=view.k(b.worldX(h.x,h.y,h.z),b.worldY(h.x,h.y,h.z),b.worldZ(h.x,h.y,h.z));
         double angle=yaw+r.look;
         headX[i]=x(h.x,h.y,h.z);headY[i]=y(h.x,h.y,h.z);
         if(Math.cos(angle)<0)hair(id,r);
-        art.draw(p,true,id,headX[i],headY[i],scale,angle,r.roll-b.roll,1);
+        art.draw(p,true,id,headX[i],headY[i],scale,angle,r.roll-b.roll,1,depth(h)-.105,0);
         if(Math.cos(angle)>=0)hair(id,r);
-    }
-
-    boolean ahead(RowPose.Point a,RowPose.Point b,double sn,double cs){
-        return (a.x-b.x)*sn-(a.y-b.y)*cs+.83*(a.z-b.z)>0;
     }
 
     void torso(RowPose r,int id,double yaw){
@@ -164,7 +152,8 @@ final class Raft {
         double up=y(n.x,n.y,n.z)-y(a.x,a.y,a.z);
         double roll=-Math.atan2(right,Math.max(up,.19*scale));
         double stretch=.57+.43*Math.min(1.52,Math.sqrt(right*right+up*up)/(.36*scale));
-        art.draw(p,false,id,x(u,v,w),y(u,v,w),scale,yaw+r.twist,roll,stretch);
+        art.draw(p,false,id,x(u,v,w),y(u,v,w),scale,yaw+r.twist,roll,stretch,
+            depth(u,v,w)-.075,(depth(n)-depth(a))*.65);
     }
 
     void arm(RowPose.Arm a,int coat,int skin){
@@ -173,9 +162,9 @@ final class Raft {
         bar(root.x,root.y,root.z,e.x,e.y,e.z,.161,OUTLINE);
         bar(e.x,e.y,e.z,h.x,h.y,h.z,.136,OUTLINE);
         bar(root.x,root.y,root.z,e.x,e.y,e.z,.131,shade);
-        bar(root.x,root.y,root.z+.017,e.x,e.y,e.z+.018,.105,coat);
+        bar(root.x,root.y,root.z+.017,e.x,e.y,e.z+.018,.105,coat,.027);
         bar(e.x,e.y,e.z,h.x,h.y,h.z,.110,shade);
-        bar(e.x,e.y,e.z+.018,h.x,h.y,h.z+.015,.082,light);
+        bar(e.x,e.y,e.z+.018,h.x,h.y,h.z+.015,.082,light,.027);
         bead(h.x*.79+e.x*.21,h.y*.79+e.y*.21,h.z*.79+e.z*.21,.069,.064,OUTLINE);
         glove(h,skin);
     }
@@ -188,23 +177,29 @@ final class Raft {
     // The centre of the blade and the directed shaft agree with the two wrists.
     void oar(RowPose r,int i){
         RowPose.Point l=r.blade,top=r.in.hand,d=r.axis;
-        bar(l.x,l.y,l.z,top.x,top.y,top.z,.052,OUTLINE);
-        bar(l.x,l.y,l.z,top.x,top.y,top.z,.027,0xc5d5d4);
+        double ax=l.x+d.x*.225,ay=l.y+d.y*.225,az=l.z+d.z*.225;
+        bar(ax,ay,az,top.x,top.y,top.z,.052,OUTLINE);
+        bar(ax,ay,az,top.x,top.y,top.z,.027,0xc5d5d4);
         bar(top.x-.085,top.y,top.z,top.x+.085,top.y,top.z,.053,OUTLINE);
         double dx=d.x*.233,dy=d.y*.233,dz=d.z*.233;
         double wet=Math.min(1,Math.max(0,(.11-b.worldZ(l.x,l.y,l.z))/.22));
         int c=mix(0xffbe39,0x986335,wet);
-        bar(l.x+dx,l.y+dy,l.z+dz,l.x-dx,l.y-dy,l.z-dz,.17,0x5a3a37);
-        bar(l.x+dx,l.y+dy,l.z+dz,l.x-dx,l.y-dy,l.z-dz,.139,c);
-        bar(l.x+dx,l.y+dy,l.z+dz,l.x-dx,l.y-dy,l.z-dz,.036,mix(c,0xfff6d0,.45));
-        if(wet>0&&b.busy(i)&&!studio){
+        bar(l.x+dx,l.y+dy,l.z+dz,l.x-dx,l.y-dy,l.z-dz,.17,0x5a3a37,.022);
+        bar(l.x+dx,l.y+dy,l.z+dz,l.x-dx,l.y-dy,l.z-dz,.139,c,.038);
+        bar(l.x+dx,l.y+dy,l.z+dz,l.x-dx,l.y-dy,l.z-dz,.036,mix(c,0xfff6d0,.45),.053);
+    }
+
+    void splash(int i){
+        double lx=b.bladeX(i),ly=b.bladeY(i),lz=b.bladeZ(i);
+        double wet=Math.min(1,Math.max(0,(.11-b.worldZ(lx,ly,lz))/.22));
+        if(wet>0){
             for(int j=0;j<7;j++){
                 double t=(view.now*3.5+i*.372+j*.142857)%1;
-                double u=l.x+r.side*t*(.12+.048*j),v=l.y+t*.046*(j-2);
+                double u=lx+((i&1)==0?-1:1)*t*(.12+.048*j),v=ly+t*.046*(j-2);
                 double z=.03+.70*t*(1-t)*wet;
                 p.oval(x(u,v,z),y(u,v,z),view.zoom*.035,view.zoom*.023,0xffefcc,(1-t)*wet);
             }
-            p.oval(x(l.x,l.y,.028),y(l.x,l.y,.028),view.zoom*.168,view.zoom*.036,0xfff4d7,.60*wet);
+            p.oval(x(lx,ly,.028),y(lx,ly,.028),view.zoom*.168,view.zoom*.036,0xfff4d7,.60*wet);
         }
     }
 

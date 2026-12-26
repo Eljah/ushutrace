@@ -15,4 +15,6 @@ void main(){
                         basis.z*x+basis.w*y,basis.z*y-basis.w*x);
     sampleUV=centres+clamp(projected*scale,-limits.xyxy,limits.xyxy);
     gl_Position=u_projTrans*a_position;
+    // High/low bytes in the sprite tint. Interpolate the decoded depth per vertex.
+    gl_Position.z=2.0*dot(a_color.rg,vec2(256.0,1.0))/257.0-1.0;
 }
