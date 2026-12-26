@@ -1,0 +1,65 @@
+package ru.eljah.ushu.web;
+
+import com.badlogic.gdx.ApplicationListener;
+import com.badlogic.gdx.Files;
+import com.badlogic.gdx.backends.gwt.GwtApplication;
+import com.badlogic.gdx.backends.gwt.GwtApplicationConfiguration;
+import com.badlogic.gdx.backends.gwt.GwtFileHandle;
+import com.badlogic.gdx.backends.gwt.GwtFiles;
+import com.badlogic.gdx.backends.gwt.preloader.Blob;
+import com.badlogic.gdx.backends.gwt.preloader.Preloader.PreloaderCallback;
+import com.badlogic.gdx.backends.gwt.preloader.Preloader.PreloaderState;
+import com.badlogic.gdx.files.FileHandle;
+import com.google.gwt.dom.client.Document;
+import com.google.gwt.dom.client.Element;
+import com.google.gwt.user.client.ui.Label;
+import com.google.gwt.user.client.ui.Widget;
+import ru.eljah.ushu.UshuGame;
+
+public final class WebLauncher extends GwtApplication {
+    @Override public GwtApplicationConfiguration getConfig() {
+        GwtApplicationConfiguration cfg = new GwtApplicationConfiguration(true);
+        cfg.padHorizontal = cfg.padVertical = 0;
+        cfg.useAccelerometer = false;
+        cfg.antialiasing = true;
+        return cfg;
+    }
+    @Override public ApplicationListener createApplicationListener() {
+        return new UshuGame(new BrowserMic());
+    }
+
+    /** GWT normally opens the MP3 URL again for playback, even after preloading it. */
+    @Override protected Files createFiles() {
+        return new GwtFiles(getPreloader()) {
+            @Override public FileHandle internal(String path) {
+                Blob clip = preloader.audio.get(path);
+                if (clip == null || !path.endsWith(".mp3")) return super.internal(path);
+                final String url = "data:audio/mpeg;base64," + clip.toBase64();
+                return new GwtFileHandle(preloader, path, FileType.Internal) {
+                    @Override public String getAssetUrl() { return url; }
+                };
+            }
+        };
+    }
+
+    @Override public Widget getNoWebGLSupportWidget() {
+        Document.get().getElementById("launch").removeFromParent();
+        return new Label("Игра требует WebGL. Включите аппаратное ускорение в настройках браузера.");
+    }
+
+    @Override public PreloaderCallback getPreloaderCallback() {
+        final Element launch = Document.get().getElementById("launch");
+        final Element progress = Document.get().getElementById("stream");
+        return new PreloaderCallback() {
+            private boolean failed;
+            @Override public void error(String file) {
+                failed = true;
+                Document.get().getElementById("status").setInnerText("Не удалось загрузить игру. Обновите страницу.");
+            }
+            @Override public void update(PreloaderState state) {
+                progress.setPropertyDouble("value", state.getProgress());
+                if (state.hasEnded() && !failed) launch.removeFromParent();
+            }
+        };
+    }
+}

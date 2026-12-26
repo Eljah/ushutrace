@@ -1,0 +1,53 @@
+name: Build UshuTrace
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Install Android SDK components
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.1"
+      - name: Test core and build desktop, web, APK and iOS Java launcher
+        run: mvn -B -ntp clean verify -Pweb,android,ios
+      - name: Check web files and APK contents
+        run: |
+          test -s web/target/site/ushu/ushu.nocache.js
+          grep -q "ushu-pcm" web/target/site/ushu/*.cache.js
+          grep -q 'assets/type.fnt:' web/target/site/assets/assets.txt
+          unzip -Z1 android/target/ushutrace-debug.apk > /tmp/apk-files
+          grep -qx 'classes.dex' /tmp/apk-files
+          grep -qx 'assets/assets/type.png' /tmp/apk-files
+          grep -qx 'lib/arm64-v8a/libgdx.so' /tmp/apk-files
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ushu-desktop
+          path: desktop/target/ushutrace.jar
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ushu-web
+          path: web/target/site/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ushu-android
+          path: android/target/ushutrace-debug.apk
+          if-no-files-found: error

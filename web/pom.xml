@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>ru.eljah</groupId><artifactId>ushutrace</artifactId><version>0.1.0-SNAPSHOT</version>
+  </parent>
+  <artifactId>ushutrace-web</artifactId>
+  <properties>
+    <gwt.version>2.11.0</gwt.version>
+    <gwt.optimize>4</gwt.optimize>
+    <gwt.workers>2</gwt.workers>
+  </properties>
+  <dependencies>
+    <dependency><groupId>ru.eljah</groupId><artifactId>ushutrace-core</artifactId></dependency>
+    <dependency>
+      <groupId>com.badlogicgames.gdx</groupId><artifactId>gdx-backend-gwt</artifactId><version>${gdx.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.badlogicgames.gdx</groupId><artifactId>gdx-backend-gwt</artifactId><version>${gdx.version}</version>
+      <classifier>sources</classifier>
+    </dependency>
+    <dependency>
+      <groupId>com.badlogicgames.gdx</groupId><artifactId>gdx</artifactId><version>${gdx.version}</version>
+      <classifier>sources</classifier>
+    </dependency>
+    <dependency>
+      <groupId>org.gwtproject</groupId><artifactId>gwt-dev</artifactId><version>${gwt.version}</version>
+      <exclusions>
+        <exclusion><groupId>org.eclipse.jetty</groupId><artifactId>*</artifactId></exclusion>
+        <exclusion><groupId>net.sourceforge.htmlunit</groupId><artifactId>*</artifactId></exclusion>
+      </exclusions>
+    </dependency>
+  </dependencies>
+  <build>
+    <plugins>
+      <plugin>
+        <artifactId>maven-antrun-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>gwt</id><phase>package</phase><goals><goal>run</goal></goals>
+            <configuration>
+              <target>
+                <mkdir dir="target/site"/>
+                <copy todir="target/site"><fileset dir="src/main/site"/></copy>
+                <java classname="com.google.gwt.dev.Compiler" fork="true" failonerror="true"
+                      dir="${project.basedir}" maxmemory="2304m">
+                  <classpath>
+                    <pathelement location="src/main/java"/>
+                    <pathelement location="../core/src/main/java"/>
+                    <path refid="maven.runtime.classpath"/>
+                  </classpath>
+                  <jvmarg value="-Dfile.encoding=UTF-8"/>
+                  <arg value="-war"/><arg value="target/site"/>
+                  <arg value="-workDir"/><arg value="target/work"/>
+                  <arg value="-localWorkers"/><arg value="${gwt.workers}"/>
+                  <arg value="-optimize"/><arg value="${gwt.optimize}"/>
+                  <arg value="-sourceLevel"/><arg value="1.8"/>
+                  <arg value="ru.eljah.Ushu"/>
+                </java>
+              </target>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

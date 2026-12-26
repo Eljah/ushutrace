@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>ru.eljah</groupId><artifactId>ushutrace</artifactId><version>0.1.0-SNAPSHOT</version>
+  </parent>
+  <artifactId>ushutrace-ios</artifactId>
+  <properties><robovm.version>2.3.23</robovm.version></properties>
+  <dependencies>
+    <dependency><groupId>ru.eljah</groupId><artifactId>ushutrace-core</artifactId></dependency>
+    <dependency>
+      <groupId>com.badlogicgames.gdx</groupId><artifactId>gdx-backend-robovm</artifactId><version>${gdx.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.badlogicgames.gdx</groupId><artifactId>gdx-platform</artifactId>
+      <version>${gdx.version}</version><classifier>natives-ios</classifier>
+    </dependency>
+    <dependency>
+      <groupId>com.mobidevelop.robovm</groupId><artifactId>robovm-rt</artifactId><version>${robovm.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.mobidevelop.robovm</groupId><artifactId>robovm-objc</artifactId><version>${robovm.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.mobidevelop.robovm</groupId><artifactId>robovm-cocoatouch</artifactId><version>${robovm.version}</version>
+    </dependency>
+  </dependencies>
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>com.mobidevelop.robovm</groupId><artifactId>robovm-maven-plugin</artifactId>
+        <version>${robovm.version}</version>
+        <configuration>
+          <configFile>${project.basedir}/robovm.xml</configFile>
+          <os>ios</os>
+          <archs>arm64</archs>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

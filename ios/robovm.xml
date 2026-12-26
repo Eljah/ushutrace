@@ -1,0 +1,22 @@
+<config>
+  <executableName>UshuTrace</executableName>
+  <mainClass>ru.eljah.ushu.ios.IosLauncher</mainClass>
+  <os>ios</os>
+  <target>ios</target>
+  <iosInfoPList>Info.plist</iosInfoPList>
+  <resources>
+    <resource><directory>../core/src/main/resources</directory></resource>
+  </resources>
+  <forceLinkClasses>
+    <pattern>com.badlogic.gdx.scenes.scene2d.ui.*</pattern>
+    <pattern>com.badlogic.gdx.graphics.g2d.*</pattern>
+    <pattern>com.badlogic.gdx.backends.iosrobovm.objectal.*</pattern>
+    <pattern>java.util.ArrayList</pattern>
+  </forceLinkClasses>
+  <frameworks>
+    <framework>UIKit</framework><framework>CoreGraphics</framework>
+    <framework>OpenGLES</framework><framework>GLKit</framework>
+    <framework>AudioToolbox</framework><framework>AVFoundation</framework>
+    <framework>OpenAL</framework><framework>QuartzCore</framework>
+  </frameworks>
+</config>
