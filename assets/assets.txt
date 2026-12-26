@@ -10,6 +10,7 @@ b:assets/water.vert:assets/water-fb53b7ef84c8d5dffeb30f74cb4154df.vert:661:appli
 b:assets/banks.vert:assets/banks-da6280013473ac97109cf6a91b629af0.vert:254:application/unknown:1
 i:assets/brush.png:assets/brush-43764783dc454139a209f8d48435a2e1.png:22975:image/png:1
 i:assets/paddlers.png:assets/paddlers-cb6467ad125b043d2a7ee861e0056dfc.png:1919712:image/png:1
+i:assets/laysan-legs.png:assets/laysan-legs-b141d8dd1dce6b770cea56411700b4d2.png:2316674:image/png:1
 b:assets/cel.vert:assets/cel-2a26e6f14c8cc8f6c9090e8c44fdb0f0.vert:493:application/unknown:1
 b:assets/water.frag:assets/water-4d78e6b56150751d859faf9565acce59.frag:5259:application/unknown:1
 i:assets/friends.jpg:assets/friends-edfb7ce6fc16cb7b7803a3a724711017.jpg:429310:image/jpeg:1
@@ -18,13 +19,16 @@ i:assets/laysan-head.png:assets/laysan-head-42fdaaeb437fd3fcf0898b9175ead154.png
 a:assets/splash.mp3:assets/splash-ff871f28f67ccc165c63ff109c113c52.mp3:20523:audio/mpeg:1
 a:assets/paddle.mp3:assets/paddle-2e148d3b4a64c75735872db170695409.mp3:12112:audio/mpeg:1
 i:assets/type.png:assets/type-8578b6d53a5424f1bbf6ffd1d6e1228a.png:75722:image/png:1
+i:assets/laysan-seams.png:assets/laysan-seams-a98cd17d84f2cbc504a7ee9d93bb5607.png:1532194:image/png:1
 i:assets/laysan-arms.png:assets/laysan-arms-091421da1fc7ad9cc3a4d8722d230df2.png:1508511:image/png:1
 i:assets/laysan-vest.png:assets/laysan-vest-4eaf1adc975c8585602928f0a4498996.png:1743620:image/png:1
 i:assets/may.jpg:assets/may-9e837c2e90254470b145594db94ca1b2.jpg:1053803:image/jpeg:1
 b:assets/turn.frag:assets/turn-8fe395ab31d833644da7e1150dcafc8c.frag:533:application/unknown:1
 i:assets/packs.png:assets/packs-c0ff73c48d0c3e4faf7619bf4ec27a40.png:1626108:image/png:1
+b:assets/vest.frag:assets/vest-84fb253712bc3fac1b71d49ee02940c2.frag:536:application/unknown:1
 b:assets/banks.frag:assets/banks-4100a93ab39afa91182e7e0f5fb8c004.frag:1103:application/unknown:1
 b:assets/yushut.bin:assets/yushut-bdd6bb0b4ec3c14511a246e9b17f31ca.bin:3422360:application/octet-stream:1
+b:assets/vest.vert:assets/vest-c982490e3fe16af6d6dd48c24a19da6e.vert:523:application/unknown:1
 i:assets/may-banks.png:assets/may-banks-816eaad1d440874c872050b0516fe383.png:1512894:image/png:1
 t:com/badlogic/gdx/graphics/g3d/particles/particles.fragment.glsl:particles.fragment-b90524761fdf09b0a836056d590c30b8.glsl:820:application/unknown:1
 t:com/badlogic/gdx/graphics/g3d/particles/particles.vertex.glsl:particles.vertex-f25b8b2fae10b9bfa09bfdd484923148.glsl:2886:application/unknown:1
