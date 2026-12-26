@@ -84,4 +84,28 @@ public class RowPoseTest {
             assertEquals((i+PaddlerArt.COUNT)%PaddlerArt.COUNT,PaddlerArt.index(i*PaddlerArt.STEP));
         assertEquals(PaddlerArt.index(-.002),PaddlerArt.index(2*PI+.002));
     }
+
+    @Test public void recliningAndFatigueRespectBothGripsOnEverySeat(){
+        RowPose pose=new RowPose();
+        for(int i=0;i<6;i++){
+            for(int id=0;id<Crew.TEAM.length;id++)for(int day=1;day<=3;day++){
+                for(int frame=0;frame<24;frame++){
+                    double t=frame*.25;
+                    pose.solve(i,id,t,Boat.seatX(i)+(i%2==0?-.54:.54),Boat.seatY(i)+.18,-.07);
+                    double x=pose.blade.x,y=pose.blade.y,z=pose.blade.z;
+                    pose.expression(id,day,t,day==3);
+                    check(pose);
+                    assertEquals(x,pose.blade.x,0);
+                    assertEquals(y,pose.blade.y,0);
+                    assertEquals(z,pose.blade.z,0);
+                    if(id==1&&day==2){
+                        pose.recline(t);
+                        check(pose);
+                        assertTrue(pose.head.z<1&&pose.head.y<pose.hip.y);
+                        assertTrue(pose.blade.z>0);
+                    }
+                }
+            }
+        }
+    }
 }

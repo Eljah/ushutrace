@@ -40,7 +40,8 @@ public final class WebLauncher extends GwtApplication {
                 Window.Location.getParameter("zoom"),Window.Location.getParameter("side"),
                 Window.Location.getParameter("seconds"));
         }
-        return game;
+        return game.openView(Window.Location.getParameter("view"),Window.Location.getParameter("mode"),
+                Window.Location.getParameter("hero"));
     }
 
     /** GWT normally opens the MP3 URL again for playback, even after preloading it. */

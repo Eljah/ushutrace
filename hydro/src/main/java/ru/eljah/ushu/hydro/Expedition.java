@@ -10,9 +10,10 @@ import static java.lang.Math.*;
 public final class Expedition {
     static final int M=17,EPOCHS=8;
     static final int MAGIC=0x55534832;
-    private final Valley v;
+    final Valley v;
     private final Path atlas,output;
-    private final double[] wood;
+    final double[] wood;
+    final Structures structures;
     private final List<String> log=new ArrayList<>(),objects=new ArrayList<>();
     private double[] finalBed;
 
@@ -27,6 +28,7 @@ public final class Expedition {
         output=target;
         atlas=Files.createDirectories(output.resolve("atlas/data"));
         tile.shade(atlas.resolve("relief.jpg"));
+        structures=Structures.read(v,M,data.resolve("structures.csv"));
         wood=new double[v.n*M];
         inventory(data.resolve("wood.csv"));
     }
@@ -69,9 +71,10 @@ public final class Expedition {
         Files.writeString(atlas.resolve("meta.json"),"""
             {"n":%d,"across":%d,"epochs":%d,"step":%d,"seconds":%d,
              "bounds":[%s,%s,%s,%s],"start":%.0f,
+             "structures":[%s],
              "wood":[%s]}
             """.formatted(v.n,M,EPOCHS,Valley.STEP,Morph.EPOCH_SECONDS,Terrain.W,Terrain.S,Terrain.E,Terrain.NORTH,
-                         Valley.START,String.join(",\n",objects)));
+                         Valley.START,structures.json(),String.join(",\n",objects)));
         ByteBuffer stations=le(v.n*11*4);
         for(int i=0;i<v.n;i++){
             for(double a:new double[]{v.lon[i],v.lat[i],v.width[i],v.dem[i],v.left[i],v.right[i],v.level[i],
@@ -80,7 +83,7 @@ public final class Expedition {
         Files.write(atlas.resolve("river.bin"),stations.array());
         log.add("scenario,epoch,seconds,sediment_in_m3,sediment_out_m3,eroded_m3,deposited_m3,residual_m3,max_flux_error_m3s,max_Froude,max_head_error_m,limited_transfers,clipped_cross_cells,dry_cells,depth_max_m,speed_max_ms");
         for(boolean mapped:new boolean[]{true,false}){
-            Morph.run(v.s,v.width,v.curvature,v.level,v.left,v.right,v.q,M,EPOCHS,mapped?wood:null,
+            Morph.runSteps(v.s,v.width,v.curvature,v.level,v.left,v.right,v.q,v.referenceQ,M,EPOCHS,mapped?wood:null,structures,Morph.SUBSTEPS,
                 frame->{
                     try {save(frame,mapped);} catch(IOException ex){throw new UncheckedIOException(ex);}
                 });

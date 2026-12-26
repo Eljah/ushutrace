@@ -32,7 +32,7 @@ await p.addInitScript(()=>{
 });
 const tick=async(ms=0)=>{let before=await p.evaluate(dt=>{advance(dt);return orbitQA.frames},ms); await p.waitForFunction(n=>orbitQA.frames>n,before,{timeout:6000});};
 const status=async()=>await p.evaluate(()=>orbitQA);
-await p.goto("http://127.0.0.1:"+process.env.PORT+"/?view=boat");
+await p.goto("http://127.0.0.1:"+process.env.PORT+"/?view=boat&mode=game");
 await p.waitForFunction(()=>window.orbitQA.frames>2,undefined,{timeout:16000});
 console.log("build",js,"initial",await status());
 const glInfo=await p.evaluate(()=>{let c=Array.from(document.querySelectorAll("canvas")).map(el=>el.getContext("webgl")).find(v=>v); return {bits:c.getParameter(c.DEPTH_BITS),error:c.getError()};});

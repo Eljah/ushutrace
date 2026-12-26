@@ -6,7 +6,10 @@ import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 
 /** Painted layers use the very same projected joints and depth as the original crew. */
 final class Illustration {
-    private final Texture head=Paint.texture("laysan-head.png"), seams=Paint.texture("laysan-seams.png"),
+    private final Texture[] heads=new Texture[Crew.TEAM.length];
+    private int id;
+    private boolean resting;
+    private final Texture seams=Paint.texture("laysan-seams.png"),
         arms=Paint.texture("laysan-arms.png");
     final VestArt jacket=new VestArt();
     final LegArt legs;
@@ -32,7 +35,27 @@ final class Illustration {
         this.raft=raft; this.p=p; legs=new LegArt(raft,this);
         if(!cel.isCompiled())throw new IllegalStateException(cel.getLog());
     }
-    void dispose(){head.dispose();jacket.dispose();legs.dispose();arms.dispose();seams.dispose();cel.dispose();}
+    void dispose(){
+        for(Texture head:heads)if(head!=null)head.dispose();
+        jacket.dispose();legs.dispose();arms.dispose();seams.dispose();cel.dispose();
+    }
+    int person(){return id;}
+    void select(int person,boolean resting){
+        id=person;
+        this.resting=resting;
+        if(heads[id]==null)heads[id]=Paint.texture(HeadSheets.FILES[id]);
+    }
+    static void colour(ShaderProgram program,String name,int rgb){
+        program.setUniformf(name,((rgb>>16)&255)/255f,((rgb>>8)&255)/255f,(rgb&255)/255f);
+    }
+    private void material(Texture sheet){
+        // The shader's garment mask leaves skin, ink, highlights and boots untouched.
+        int tone=0;
+        if(sheet==arms||sheet==seams)tone=id==0?0:Crew.TEAM[id].coat;
+        else if(sheet==heads[id]&&resting)tone=0x7395c3;
+        colour(cel,"fabric",tone);
+        cel.setUniformf("chill",sheet==heads[id]&&resting?1f:0f);
+    }
     static double smooth(double x){
         x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);
     }
@@ -46,7 +69,8 @@ final class Illustration {
             (float)(.5*w*mirror/sheet.getWidth()),-.5f*h/sheet.getHeight());
     }
     private void face(String key,int i,double mirror){
-        tile(key,head,i%3*418,i/3*418,418,418,mirror);
+        int[] b=HeadSheets.RECTS[id][i];
+        tile(key,heads[id],b[0],b[1],b[2],b[3],mirror);
     }
     private void part(String key,int i,double mirror){
         int[] box=SLEEVES[i];
@@ -75,17 +99,37 @@ final class Illustration {
                 v[j+3]=a;v[j+4]=(float)b;
             }
         }
+        material(sheet);
         p.batch.draw(sheet,v,0,rows*10,strips,0,(rows-1)*6);
         p.batch.setShader(null);
     }
     void head(double x,double y,double scale,double yaw,double roll,double depth){
         double f=folded(yaw,8);
-        int i=Math.min(7,(int)f);
-        double mirror=Math.sin(yaw)<0?-1:1;
+        // Hold the linework of one cel. Blending independent drawings
+        // produces two sets of glasses, eyes and mouths in the in-betweens.
+        int i=(int)Math.floor(f+.5);
+        double mirror=i==0||i==8||Math.sin(yaw)>=0?1:-1;
         p.batch.setShader(cel);
-        face("part0",i,i==0?1:mirror);face("part1",i+1,i==7?1:mirror);
-        cel.setUniformf("weights",(float)smooth((f-i-.39)/.22),0);
-        quad(head,x,y,.526*scale,.520*scale,Math.cos(roll),Math.sin(roll),depth,depth);
+        face("part0",i,mirror);face("part1",i,mirror);
+        cel.setUniformf("weights",0f,0f);
+        quad(heads[id],x,y,.526*scale,.520*scale,Math.cos(roll),Math.sin(roll),depth,depth);
+    }
+    void badge(double x,double y,double scale,double yaw,double roll,double stretch,double depth,double slope){
+        // Left chest on the front half of the turn. Foreshorten around the seam
+        // and let the near sleeve and paddle cover the patch.
+        double facing=-Math.cos(yaw);
+        if(facing<.09||scale<38)return;
+        int[] b=Paint.GEAR[id];
+        double h=(id==2||id==1?.128:.104)*scale;
+        double w=h*b[2]/b[3]*smooth((facing-.09)/.67);
+        double dx=(.15*Math.sin(yaw)+.072*facing)*scale,dy=-.042*stretch*scale;
+        double cs=Math.cos(roll),sn=Math.sin(roll);
+        p.batch.setShader(cel);
+        tile("part0",p.gear,b[0],b[1],b[2],b[3],1);
+        tile("part1",p.gear,b[0],b[1],b[2],b[3],1);
+        cel.setUniformf("weights",0f,0f);
+        double z=depth-.021-slope*.106,dz=slope*.77*h/(.61*stretch*scale);
+        quad(p.gear,x+cs*dx-sn*dy,y+sn*dx+cs*dy,w,h,cs,sn,z-dz,z+dz);
     }
     private double x(RowPose.Point pt){return raft.x(pt.x,pt.y,pt.z);}
     private double y(RowPose.Point pt){return raft.y(pt.x,pt.y,pt.z);}

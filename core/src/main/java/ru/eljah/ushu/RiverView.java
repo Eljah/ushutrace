@@ -15,6 +15,7 @@ final class RiverView {
     final Boat b;
     final Raft raft;
     private final MayBanks banks;
+    private final Windfall logs;
     ShaderProgram water;
     double camera,base,zoom,now,yaw;
     private double sn,cs,offsetX;
@@ -35,6 +36,7 @@ final class RiverView {
         this.p=p; this.race=race; r=race.river; b=race.boat;
         raft=new Raft(this,crew);
         banks=new MayBanks(this);
+        logs=new Windfall(this);
         water=new ShaderProgram(Gdx.files.internal("assets/water.vert"),Gdx.files.internal("assets/water.frag"));
         if(!water.isCompiled()){
             Gdx.app.error("Water",water.getLog()); water.dispose(); water=null;
@@ -84,7 +86,7 @@ final class RiverView {
         double a=focus?Boat.seatX(seat):0,f=focus?Boat.seatY(seat):0;
         double cx=raft.x(a,f,focus?.74:.53),cy=raft.y(a,f,focus?.74:.53);
         offsetX=midX-cx;base=midY-cy;
-        raft.solo=focus;raft.drawn=illustrated;
+        raft.focusSeat=seat;raft.solo=focus;raft.drawn=illustrated;
         raft.draw(true);
         offsetX=0;
     }
@@ -116,16 +118,11 @@ final class RiverView {
         surface(foot,top);
         motes(dt);
         banks.canopy();
-        // Keep the next gate readable through branches on a tight bend.
-        for(int i=Race.STATIONS.length-1;i>=0;i--){
-            int t=Race.STATIONS[i];
-            if(t>top||t<foot) continue;
-            double a=race.centre(i),d=race.half(i);
-            buoy(a-d,t,i,true); buoy(a+d,t,i,false);
-        }
+        logs.draw(foot,top,false);
         float fog=pack(weather.horizon,weather==Weather.FOG?.76:weather==Weather.RAIN?.38:.20),clear=pack(weather.horizon,0);
         p.gradient(0,p.h*.66,p.w,p.h*.66,p.w,p.h,0,p.h,clear,clear,fog,fog);
         raft.draw(false);
+        logs.draw(foot,top,true);
         Atmosphere.draw(p,weather,now);
     }
 
@@ -201,23 +198,5 @@ final class RiverView {
             }
         }
     }
-    private void buoy(double wx,double station,int i,boolean left) {
-        double e=r.east(wx,station),n=r.north(wx,station);
-        double sc=k(e,n,0),a=x(e,n,0),s=y(e,n,0)+Math.sin(now*3+wx)*sc*.026;
-        if(s>p.h-145&&Math.abs(a-p.w*.5)<200) sc=Math.min(sc,Math.max(0,(p.h-86-s)/1.8));
-        if(sc<4) return;
-        int c=i<race.next?0x859897:left?0xff6847:0x76e8ae;
-        double d=left?-1:1;
-        p.oval(a,s-.07*sc,.34*sc,.12*sc,0x09292e,.55);
-        p.line(a,s,a,s+1.75*sc,.065*sc,0xfff2cd,1);
-        p.oval(a,s,.25*sc,.14*sc,c,1);
-        p.oval(a,s+.09*sc,.16*sc,.066*sc,0xffedca,1);
-        double h=s+1.74*sc;
-        p.quad(a,h,a+sc*d*.94,h+sc*(.06*Math.sin(now*4)-.25),a,h-.54*sc,a,h,c,1);
-        if(i==race.next&&left&&h<p.h-117){
-            p.box(a-23,h+4,46,30,13,INK,.92);
-            p.mid(""+(i+1),a,h+19,20,IVORY);
-        }
-    }
-    void dispose(){ banks.dispose(); raft.dispose(); if(water!=null) water.dispose(); }
+    void dispose(){ logs.dispose(); banks.dispose(); raft.dispose(); if(water!=null) water.dispose(); }
 }

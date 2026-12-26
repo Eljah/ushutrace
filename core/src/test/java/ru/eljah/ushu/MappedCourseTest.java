@@ -6,7 +6,7 @@ import ru.eljah.ushu.sim.GeoRiver;
 import static org.junit.Assert.*;
 
 public class MappedCourseTest {
-    private static GeoRiver open(double start) throws IOException {
+    static GeoRiver open(double start) throws IOException {
         try(InputStream in=MappedCourseTest.class.getResourceAsStream("/assets/yushut.bin");
             ByteArrayOutputStream bytes=new ByteArrayOutputStream()){
             assertNotNull(in);
@@ -44,7 +44,7 @@ public class MappedCourseTest {
     }
 
     @Test public void mappedFinish() throws Exception {
-        Race race=new Race(open(GeoRiver.START));
+        Race race=new Race(open(GeoRiver.START),TreeGapTest.inventory());
         Pilot pilot=new Pilot();
         for(int i=0;i<6;i++){
             Crew.Friend f=Crew.TEAM[i];
@@ -55,9 +55,9 @@ public class MappedCourseTest {
             pilot.steer(race);
             race.step(1.0/60);
         }
-        System.out.println("Mochalishche: "+race.station+" m, "+race.hits+" gates, "+race.penalty()+" penalty, "+race.time+" s");
+        System.out.println("Mochalishche: "+race.station+" m, "+race.hits+" of "+race.gaps.length+" log gaps, "+race.penalty()+" penalty, "+race.time+" s");
         assertTrue(race.done);
-        assertEquals(20,race.hits);
+        assertEquals(race.gaps.length,race.hits);
         assertEquals(0,race.penalty());
         assertEquals(0,race.rescues);
     }

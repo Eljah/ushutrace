@@ -14,7 +14,9 @@ final class Raft {
     private final DepthInk ink;
     private Illustration painting;
     double studyTime;
-    boolean drawn,solo;
+    boolean drawn=true,solo;
+    int focusSeat;
+    private boolean underway;
     Crew comparison;
     final StudyStroke stroke=new StudyStroke();
     double pose(double phase,boolean reverse){
@@ -92,6 +94,7 @@ final class Raft {
         }
     }
     void draw(boolean studio){
+        underway=!studio;
         if(!studio){
             ripples();
             for(int i=0;i<6;i++)if(b.busy(i))splash(i);
@@ -134,14 +137,23 @@ final class Raft {
 
     void paddler(int i){
         int id=(comparison==null?crew:comparison).seats[i];
-        if(solo&&id!=0)return;
+        if(solo&&i!=focusSeat)return;
         int skin=COMPLEXION[id],coat=Crew.TEAM[id].coat;
-        boolean painted=drawn&&id==0;
+        boolean painted=drawn;
         if(painted&&painting==null)painting=new Illustration(this,p);
         RowPose r=art.poses[i];
         if(comparison==null)r.update(b,i,id,view.now);
+        Expedition days=view.race.trip;
+        boolean onTrip=underway&&days.active;
+        boolean resting=onTrip&&days.out(id);
+        if(resting)r.recline(view.now);
+        else if(onTrip)r.expression(id,days.day,view.now,days.exhausted(id));
         double a=r.hip.x,f=r.hip.y,yaw=b.yaw-view.yaw;
-        if(painted)painting.legs.draw(i,yaw,comparison==null?view.now:studyTime);
+        if(painted){
+            painting.select(id,resting);
+            double clock=comparison==null?view.now:studyTime;
+            painting.legs.draw(i,yaw,resting?4.8:clock+id*4.17);
+        }
         else for(int sign=-1;sign<=1;sign+=2){
             double k=a+sign*.152;
             bar(a+sign*.096,f,.54,k,f+.33,.60,.183,OUTLINE);
@@ -181,7 +193,7 @@ final class Raft {
         // translucent fringe. The depth test still protects the nearer arm.
         painting.arm(r,true,yaw);
         painting.arm(r,false,yaw);
-        torso(r,0,yaw);
+        torso(r,painting.person(),yaw);
     }
 
     void torso(RowPose r,int id,double yaw){
@@ -192,13 +204,16 @@ final class Raft {
         double up=y(n.x,n.y,n.z)-y(a.x,a.y,a.z);
         double roll=-Math.atan2(right,Math.max(up,.19*scale));
         double stretch=.57+.43*Math.min(1.52,Math.sqrt(right*right+up*up)/(.36*scale));
-        if(drawn&&id==0){
+        if(drawn){
             // Smooth the point at which a nearly end-on spine used to hit
             // the hard pitch limit. Keep the anchor at the hip/neck midpoint.
             double gap=up-.19*scale;
             roll=-Math.atan2(right,.5*(up+.19*scale+Math.sqrt(gap*gap+.0016*scale*scale)));
-            painting.jacket.draw(p,r,x(u,v,w),y(u,v,w),scale,yaw+r.twist,roll,stretch,
-                depth(u,v,w)-.075,(depth(n)-depth(a))*.65);
+            double base=depth(u,v,w)-.075,slope=(depth(n)-depth(a))*.65;
+            double cx=x(u,v,w),cy=y(u,v,w);
+            double fit=scale*(1+(Crew.TEAM[id].kg-60)*.002);
+            painting.jacket.draw(p,r,id,cx,cy,fit,yaw+r.twist,roll,stretch,base,slope);
+            painting.badge(cx,cy,fit,yaw+r.twist,roll,stretch,base,slope);
             return;
         }
         art.draw(p,false,id,x(u,v,w),y(u,v,w),scale,yaw+r.twist,roll,stretch,

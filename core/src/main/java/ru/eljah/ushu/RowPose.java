@@ -58,6 +58,34 @@ final class RowPose {
         axis.unit();
         return true;
     }
+    // The blade is parked across the lap during an incapacitated shift.
+    // Keep both grips on that shaft and solve the arms as in an ordinary stroke.
+    void recline(double now){
+        double x=hip.x,y=hip.y,s=side;
+        double breath=.008*sin(now*1.7);
+        twist=.10*s;look=-s*.25;roll=-s*.31;power=lag=0;
+        neck.set(x-.07*s,y-.399,.788+breath);
+        head.set(x-.122*s,y-.546,.90+breath);
+        out.root.set(neck.x+.202*s,neck.y-.020,neck.z);
+        in.root.set(neck.x-.202*s,neck.y+.020,neck.z);
+        blade.set(x+s*1.135,y+.047,.687);
+        axis.set(-s,-.1,.049);axis.unit();
+        out.hand.along(blade,axis,LOWER);in.hand.along(blade,axis,TOP);
+        out.bend(s,0);in.bend(-s,0);
+    }
+
+    void expression(int id,int day,double now,boolean exhausted){
+        // Move the head alone, leaving the computed paddle path unchanged.
+        double fatigue=(id==2&&day==2)||exhausted?1:
+            (id==4&&day==2)||(id==0&&day==3)?.48:0;
+        double nod=.5+.5*sin(now*(id==4?3.9:1.56)+id);
+        head.z-=fatigue*(.045+.028*nod);
+        head.y+=fatigue*.044;
+        roll+=side*fatigue*(.11+.10*nod);
+        if(id==5||id==7||id==8)look+=.18*sin(now*1.36+id);
+        if(id==6&&day==3)head.z+=.016;
+    }
+
     void update(Boat boat,int seat,int id,double now) {
         solve(seat,id,now,boat.bladeX(seat),boat.bladeY(seat),boat.bladeZ(seat));
     }

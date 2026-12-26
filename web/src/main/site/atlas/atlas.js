@@ -11,7 +11,7 @@
                 'Sentinel-2 · один снимок','Sentinel-2 · пара снимков'];
   const layers=[
     {title:'Глубина, м',max:2,palette:['#96ddcd','#36bcbc','#237d9b','#33487c','#28164c']},
-    {title:'Скорость, м/с',max:1.5,palette:['#155466','#178f88','#b1cc74','#f29a43','#a6301a']},
+    {title:'Скорость, м/с',max:2,palette:['#155466','#178f88','#b1cc74','#f29a43','#a6301a']},
     {title:'Ширина по ближайшей точке OSM',palette:['#8c634d','#e5a334','#a575ba','#287aa1','#11613f']},
     {title:'Дно, мм · размыв / намыв',max:50,palette:['#6b3195','#396da6','#f7efce','#e5a547','#af4524']}
   ];
@@ -130,6 +130,11 @@
     $('epoch').max=meta.epochs;
     for(let e=0;e<=meta.epochs;e++){
       const label=document.createElement('span');label.textContent=e;$('ticks').appendChild(label);
+    }
+    meta.structures=meta.structures||[];
+    $('structure').hidden=!meta.structures.length;
+    for(const site of meta.structures){
+      $('structure').add(new Option(fmt(site.s/1000,2)+' км · '+site.label,site.i));
     }
     meta.wood=meta.wood||[];
     const models=meta.wood.filter(t=>t.kind==='model').length, observed=meta.wood.length-models;
@@ -276,6 +281,23 @@
       }
     }
   }
+  const structureAt=i=>meta.structures.find(site=>site.i===i);
+  function openFraction(site,k){
+    const f=site.diameter/(2*at(site.i,2));
+    let open=1;
+    for(const c of site.centres)open-=m*Math.max(0,Math.min(c+f,(k+1)/m)-Math.max(c-f,k/m));
+    return clamp(open,0,1);
+  }
+  function drawPiles(g){
+    for(const site of meta.structures){
+      const i=site.i,w=at(i,2)*scale;
+      if(w<24||!site.centres.length)continue;
+      const x=mX(ex[i]),y=mY(ey[i]),dx=nx[i]*scale,dy=ny[i]*scale;
+      for(const c of site.centres){
+        dot(g,x+dx*(c-.5),y+dy*(c-.5),Math.max(2,site.diameter*scale*.5),'#30282a','#fff6d6',1.4);
+      }
+    }
+  }
   function drawMap(){
     const g=ctx(map);
     backdrop(g);drawChannel(g);
@@ -313,6 +335,7 @@
       const side=x>mapW-142?-1:1;
       label(g,(Math.abs(dist(selected)-98685)<60?'Мочалище':fmt(dist(selected)/1000,2)+' км'),x+side*13,y,side>0?'left':'right',accent);
     }
+    drawPiles(g);
     ruler(g);
     $('out').disabled=scale<=minimum;$('in').disabled=scale>=maximum();
   }
@@ -337,6 +360,16 @@
       const z=max*ix/2;
       line(g,xLeft,Y(z),w-xRight,Y(z),ix?'#ffffff9e':ink);
       g.fillStyle=muted;g.fillText(ix===0?'0 м':fmt(z),xLeft-6,Y(z));
+    }
+    const site=structureAt(selected);
+    if(site){
+      for(const c of site.centres){
+        const px=xLeft+dx*m*c,pw=Math.max(2,dx*m*site.diameter/at(selected,2));
+        const d=depth(selected,Math.floor(c*m));
+        g.fillStyle='#30282a';
+        g.fillRect(px-pw/2,top-5,pw,Y(d)-top+5);
+        dot(g,px,top-5,3.4,'#30282a','#fff6d6',1);
+      }
     }
     const x=xLeft+dx*(j+.5);
     line(g,x,top-5,x,bottom+3,'#fff7e3',3);
@@ -390,6 +423,15 @@
     $('flux').textContent=fmt(at(i,7),2)+' м³/с';
     $('dem').textContent=fmt(at(i,3))+' м';
     $('quality').innerHTML='<i class="chip" style="--color:'+layers[2].palette[q]+'"></i>Ширина · '+grades[q];
+    const site=structureAt(i);
+    $('structure').value=site?i:'';
+    $('obstacle').hidden=!site;
+    if(site){
+      const description=site.type==='mill'?'Гряда, понижение шириной '+fmt(site.slotWidth)+' м и сваи справа':
+        'Створ моста, опоры поперёк потока';
+      $('obstacle').textContent=site.type==='pontoon'?'Понтон, стационарные опоры не заданы.':
+        description+'. По сценарию '+site.centres.length+' × '+fmt(site.diameter,2)+' м.';
+    }
     $('prev').disabled=i===0;$('next').disabled=i===n-1;
     crossSection();longitudinal();queueMap();
   }
@@ -422,20 +464,20 @@
   function hover(x,y){
     const tip=$('tip'),pos=nearest(x,y),tree=treeAt(x,y);
     if(!pos.near&&!tree){tip.hidden=true;return;}
-    const i=tree?tree.i:pos.i,k=tree?tree.j:pos.k;
+    const i=tree?tree.i:pos.i,k=tree?tree.j:pos.k,site=structureAt(i);
     tip.hidden=false;
-    tip.textContent=(tree?tree.label+' · ':at(i,2)*scale<16?'Ось · ':'')+fmt(dist(i)/1000,3)+' км · '+fmt(depth(i,k),2)+' м · '+fmt(speed(i,k),2)+' м/с';
+    tip.textContent=(tree?tree.label+' · ':site?site.label+' · ':at(i,2)*scale<16?'Ось · ':'')+fmt(dist(i)/1000,3)+' км · '+fmt(depth(i,k),2)+' м · '+fmt(speed(i,k),2)+' м/с';
     tip.style.left=clamp(x+13,5,mapW-tip.offsetWidth-5)+'px';
     tip.style.top=clamp(y-tip.offsetHeight-8,5,mapH-tip.offsetHeight-5)+'px';
   }
   function exportSection(){
-    const i=selected,s=dist(i),rows=['station_m,axis_lat,axis_lon,epoch,time_s,cell_from_left,from_left_m,width_m,source,depth_m,along_ms,right_ms,speed_ms,surface_m,bed_m,bed_change_mm,discharge_m3s'];
+    const i=selected,s=dist(i),site=structureAt(i),rows=['station_m,axis_lat,axis_lon,epoch,time_s,cell_from_left,from_left_m,width_m,source,depth_m,along_ms,right_ms,speed_ms,surface_m,bed_m,bed_change_mm,discharge_m3s,structure_type,osm_id,open_fraction'];
     for(let k=0;k<m;k++){
       const p=base(i,k);
       rows.push([s.toFixed(3),at(i,1).toFixed(6),at(i,0).toFixed(6),epoch,epoch*meta.seconds,k+1,
         (at(i,2)*(k+.5)/m).toFixed(3),at(i,2).toFixed(3),['MODEL','INTERPOLATED','S2_MIXED','S2_SINGLE','S2_CONFIRMED'][grade(i)],
         depth(i,k).toFixed(3),frame[p+1]/1000,frame[p+2]/1000,speed(i,k).toFixed(3),
-        levels[i].toFixed(3),(levels[i]-depth(i,k)).toFixed(3),Math.round(bed(i,k)),at(i,7).toFixed(3)].join(','));
+        levels[i].toFixed(3),(levels[i]-depth(i,k)).toFixed(3),Math.round(bed(i,k)),at(i,7).toFixed(3),site?site.type:'',site?site.osm:'',site?openFraction(site,k).toFixed(5):'1'].join(','));
     }
     const link=document.createElement('a');
     link.href=URL.createObjectURL(new Blob([rows.join('\r\n')+'\r\n'],{type:'text/csv;charset=utf-8'}));
@@ -445,6 +487,13 @@
   }
   function events(){
     $('export').onclick=exportSection;
+    $('structure').onchange=()=>{
+      const i=+$('structure').value,site=structureAt(i);
+      if(!site)return;
+      $('tip').hidden=true;
+      layer=1;legend();
+      pick(i,Math.floor(m*(site.type==='mill'?site.slot:.5)));focus();
+    };
     for(const btn of document.querySelectorAll('[data-layer]'))btn.onclick=()=>{
       layer=+btn.dataset.layer;legend();crossSection();queueMap();
     };

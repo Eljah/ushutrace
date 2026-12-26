@@ -8,11 +8,13 @@ import static java.lang.Math.*;
 /** Resample a directed OSM centreline by chainage without bridging neighbouring oxbows. */
 final class Valley {
     static final int STEP=5;
+    // Bed calibration and the May 1 flow are distinct. See docs/hydrology.md.
+    static final double REFERENCE_MOUTH=13, MAY_MOUTH=20;
     static final double BRIDGE=98684.807, START=98710;
     static final String[] QUALITY={"MODEL","INTERPOLATED","S2_MIXED","S2_SINGLE","S2_CONFIRMED"};
     final int n;
     final double length;
-    final double[] lon,lat,s,width,dem,level,left,right,heading,curvature,q;
+    final double[] lon,lat,s,width,dem,level,left,right,heading,curvature,q,referenceQ;
     final int[] quality;
     final List<Node> nodes;
     record Node(long id,double lat,double lon,double station,double width,int quality) {}
@@ -45,7 +47,7 @@ final class Valley {
         n=(int)ceil(length/STEP)+1;
         lon=new double[n];lat=new double[n];s=new double[n];width=new double[n];
         heading=new double[n];curvature=new double[n];quality=new int[n];
-        left=new double[n];right=new double[n];q=new double[n];dem=new double[n];
+        left=new double[n];right=new double[n];q=new double[n];referenceQ=new double[n];dem=new double[n];
         int k=0;
         for(int i=0;i<n;i++){
             s[i]=min(length,STEP*i);
@@ -57,7 +59,8 @@ final class Valley {
             width[i]=a.width+(b.width-a.width)*f;
             quality[i]=f<.5?a.quality:b.quality;
             dem[i]=tile.sample(lon[i],lat[i]);
-            q[i]=flow(s[i],length);
+            referenceQ[i]=flow(s[i],length,REFERENCE_MOUTH);
+            q[i]=flow(s[i],length,MAY_MOUTH);
         }
         // Suppress isolated subpixel constrictions. Keep raw values and grades in width.csv.
         double[] original=width.clone();
@@ -96,8 +99,8 @@ final class Valley {
     }
 
     /** Proxy for lateral inflow. Basin-area anchor at the 18 km gauge, not an observation. */
-    static double flow(double s,double length){
-        double end=13,reference=end*1070/1200,control=length-18000;
+    static double flow(double s,double length,double end){
+        double reference=end*1070/1200,control=length-18000;
         return s<control?.15+(reference-.15)*s/control:reference+(end-reference)*(s-control)/18000;
     }
 

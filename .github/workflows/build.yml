@@ -50,7 +50,7 @@ jobs:
           grep -qx 'assets/assets/yushut.bin' /tmp/apk-files
           grep -qx 'assets/assets/type.png' /tmp/apk-files
           grep -qx 'lib/arm64-v8a/libgdx.so' /tmp/apk-files
-          for asset in hull.png packs.png paddlers.png may.jpg may-banks.png laysan-{head,vest,arms,seams,legs}.png vest.vert vest.frag {banks,turn,water,cel}.{vert,frag}; do
+          for asset in wood.json windfall.png hull.png packs.png paddlers.png may.jpg may-banks.png gear.png {bulat,anya,egor,ildar,zila,gleb,aida,golnaz}-head.png laysan-{head,vest,arms,seams,legs}.png vest.vert vest.frag {banks,turn,water,cel}.{vert,frag}; do
             entry=$(grep -F "assets/$asset:" web/target/site/assets/assets.txt | cut -d: -f3)
             grep -Fxq "assets/assets/$asset" /tmp/apk-files
             cmp "core/src/main/resources/assets/$asset" "web/target/site/assets/$entry"

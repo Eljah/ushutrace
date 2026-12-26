@@ -10,8 +10,12 @@ import static com.badlogic.gdx.Input.Keys.*;
 final class Comparison {
     static final int OPEN=-1,BACK_TO_GAME=-2;
     private static final int BOTH=-3,ORIGINAL=-4,PAINTED=-5,FRAMING=-6,FLIP=-7,
-        PLAY=-8,FORWARD=-9,REVERSE=-10,SPIN=-11,SEAT=-12;
-    private int layout=BOTH,seat=1,slider=-1,orbit=-1;
+        PLAY=-8,FORWARD=-9,REVERSE=-10,SPIN=-11,SEAT=-12,PREV=-14,NEXT=-15;
+    private int layout=BOTH,seat=1,slider=-1,orbit=-1,hero;
+    private final int[] original=new int[6];
+    void selectHero(String s){
+        hero=(int)Math.max(0,Math.min(Crew.TEAM.length-1,number(s,0)));
+    }
     private double phase=.25,angle=Math.PI*.77,lastX,t,legTime;
     private boolean reverse,focus=true,playing=true,spinning=true,prepared,previousStyle;
     private double left,right,sliderY;
@@ -38,7 +42,12 @@ final class Comparison {
     void enter(RiverView v,Crew temp){
         previousStyle=v.raft.drawn;cast=temp;
         v.raft.comparison=cast;
-        cast.choose(seat,0);
+        System.arraycopy(cast.seats,0,original,0,6);
+        arrange(v);
+    }
+    private void arrange(RiverView v){
+        System.arraycopy(original,0,cast.seats,0,6);
+        cast.choose(seat,hero);
         cast.configure(v.b);
         prepared=false;
     }
@@ -61,13 +70,15 @@ final class Comparison {
             case PLAY:playing=!playing;break;
             case FORWARD: case REVERSE:reverse=id==REVERSE;prepared=false;break;
             case SPIN:spinning=!spinning;break;
-            case SEAT:
-                seat=1-seat;cast.choose(seat,0);cast.configure(v.b);prepared=false;
-                break;
+            case SEAT:seat=1-seat;arrange(v);break;
+            case PREV:case NEXT:
+                hero=(hero+(id==NEXT?1:Crew.TEAM.length-1))%Crew.TEAM.length;
+                arrange(v);break;
         }
     }
     void key(int key,RiverView v){
         if(key==SPACE)action(PLAY,v);
+        if(key==COMMA||key==PERIOD)action(key==COMMA?PREV:NEXT,v);
         if(key==Z)action(FRAMING,v);
         if(key==B)action(layout==PAINTED?ORIGINAL:PAINTED,v);
         if(key==NUM_1)action(ORIGINAL,v);
@@ -130,7 +141,7 @@ final class Comparison {
         Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST);
         double labelWidth=art?158:136;
         p.box(x+14,y+h-50,labelWidth,37,13,INK,.94);
-        p.mid(art?"Рисунок":"В игре",x+14+labelWidth*.5,y+h-31,21,art?GOLD:IVORY);
+        p.mid(art?"Рисунок":"Эскиз",x+14+labelWidth*.5,y+h-31,21,art?GOLD:IVORY);
     }
     void render(UshuGame g,Paint p,RiverView v){
         if(!prepared){t=v.raft.pose(phase,reverse);prepared=true;}
@@ -142,19 +153,21 @@ final class Comparison {
         p.rect(0,0,w,h,0x0f282d,1);
         if(tall){
             bottom=320;
-            p.text("Ләйсән",28,h-65,49,IVORY);
-            p.text("Потяни для поворота",30,h-118,27,MINT);
+            g.button(PREV,"<",22,h-136,73,110,false);
+            p.mid(Crew.TEAM[hero].name,190,h-80,36,IVORY);
+            g.button(NEXT,">",283,h-136,71,110,false);
             g.button(FRAMING,focus?"Весь катамаран":"Крупный план",w-709,h-136,409,110,false);
             g.button(UshuGame.RETURN,"Назад",w-280,h-136,258,110,false);
             double width=(w-2*pad-32)/3;
             g.button(BOTH,"Рядом",pad,h-256,width,100,layout==BOTH);
-            g.button(ORIGINAL,"В игре",pad+width+16,h-256,width,100,layout==ORIGINAL);
+            g.button(ORIGINAL,"Эскиз",pad+width+16,h-256,width,100,layout==ORIGINAL);
             g.button(PAINTED,"Рисунок",pad+2*width+32,h-256,width,100,layout==PAINTED);
         }else{
-            p.text("Ләйсән",pad+6,top+36,32,IVORY);
-            p.text("Потяни для поворота",pad+6,top+6,17,MINT);
+            g.button(PREV,"<",pad,top-1,43,53,false);
+            p.mid(Crew.TEAM[hero].name,pad+105,top+27,26,IVORY);
+            g.button(NEXT,">",pad+166,top-1,43,53,false);
             g.button(BOTH,"Рядом",c-297,top-1,110,53,layout==BOTH);
-            g.button(ORIGINAL,"В игре",c-179,top-1,114,53,layout==ORIGINAL);
+            g.button(ORIGINAL,"Эскиз",c-179,top-1,114,53,layout==ORIGINAL);
             g.button(PAINTED,"Рисунок",c-57,top-1,134,53,layout==PAINTED);
             g.button(FRAMING,focus?"Весь катамаран":"Крупный план",c+95,top-1,217,53,false);
             g.button(UshuGame.RETURN,"Назад",w-166,top-1,142,53,false);

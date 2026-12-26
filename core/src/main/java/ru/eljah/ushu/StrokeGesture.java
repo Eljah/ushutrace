@@ -2,7 +2,7 @@ package ru.eljah.ushu;
 
 /** A pull towards the player moves the blade aft. Lateral motion follows screen left/right. */
 final class StrokeGesture {
-    private static final int SIZE=96;
+    static final int SIZE=96;
     final double[] x=new double[SIZE],y=new double[SIZE];
     final double[] outward=new double[SIZE],forward=new double[SIZE];
     int target=-1,n;
@@ -38,7 +38,7 @@ final class StrokeGesture {
                     double side=(seat&1)==0?-1:1;
                     outward[i]=.66+side*(x[i]-x[0])/134.;
                 }
-                race.boat.stroke(seat,outward,forward,n,Math.max(.01,duration));
+                race.gesture(seat,outward,forward,n,Math.max(.01,duration));
             }
         }
         target=-1;

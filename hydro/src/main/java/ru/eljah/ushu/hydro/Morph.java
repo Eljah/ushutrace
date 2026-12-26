@@ -50,9 +50,24 @@ public final class Morph {
     static void runSteps(double[] s, double[] width, double[] curvature, double[] level,
                          double[] leftRelief, double[] rightRelief, double[] discharge,
                          int across, int epochs, double[] wood, int steps, Consumer<Frame> sink) {
+        runSteps(s,width,curvature,level,leftRelief,rightRelief,discharge,across,epochs,wood,null,steps,sink);
+    }
+
+    static void runSteps(double[] s, double[] width, double[] curvature, double[] level,
+                         double[] leftRelief, double[] rightRelief, double[] discharge,
+                         int across, int epochs, double[] wood, Structures works, int steps, Consumer<Frame> sink) {
         Objects.requireNonNull(sink);
+        runSteps(s,width,curvature,level,leftRelief,rightRelief,discharge,discharge,
+                across,epochs,wood,works,steps,sink);
+    }
+
+    // referenceQ generates a common initial bed. Seasonal discharge changes
+    // the stage and transport without excavating the river before epoch zero.
+    static void runSteps(double[] s, double[] width, double[] curvature, double[] level,
+                         double[] leftRelief, double[] rightRelief, double[] discharge, double[] referenceQ,
+                         int across, int epochs, double[] wood, Structures works, int steps, Consumer<Frame> sink) {
         if (epochs < 0 || steps < 1) throw new IllegalArgumentException("Incorrect epoch or subdivision count");
-        Morph model = new Morph(s, width, curvature, level, leftRelief, rightRelief, discharge, across, wood);
+        Morph model = new Morph(s, width, curvature, level, leftRelief, rightRelief, discharge, referenceQ, across, wood, works);
         model.hydraulics();
         sink.accept(model.snapshot(0));
         for (int epoch = 1; epoch <= epochs; epoch++) {
@@ -69,18 +84,20 @@ public final class Morph {
     private final double[] surface, bed, initial, depth, u, v, area, inverseN, capacity;
     private final double[] fraction, upstream, rhs, edge, diagonal;
     private final double tailWater;
+    private final double[] open, loss;
+    private final boolean[] fixed;
     private double feed, export, eroded, deposited;
     private double maxFluxError, maxHeadError, maxFroude;
     private int clipped, dry;
     private long limited;
 
     private Morph(double[] s, double[] width, double[] k, double[] level,
-                  double[] left, double[] right, double[] discharge, int strips, double[] wood) {
+                  double[] left, double[] right, double[] discharge, double[] referenceQ, int strips, double[] wood, Structures works) {
         this.n = s.length;
         this.m = strips;
         if (n < 2 || m < 3 || (long) n*m > Integer.MAX_VALUE)
             throw new IllegalArgumentException("Expected at least two sections and three strips");
-        for (double[] a : new double[][]{width, k, level, left, right, discharge})
+        for (double[] a : new double[][]{width, k, level, left, right, discharge, referenceQ})
             if (a.length != n) throw new IllegalArgumentException("Station count mismatch");
         int cells = n*m;
         if (wood != null && wood.length != cells)
@@ -90,13 +107,14 @@ public final class Morph {
                 !Double.isFinite(k[i]) || !Double.isFinite(level[i]) ||
                 !Double.isFinite(width[i]) || width[i] <= 0 ||
                 !Double.isFinite(discharge[i]) || discharge[i] <= 0 ||
+                !Double.isFinite(referenceQ[i]) || referenceQ[i] <= 0 ||
                 Double.isInfinite(left[i]) || Double.isInfinite(right[i]))
                 throw new IllegalArgumentException("Invalid input for station " + i);
         }
         this.s = s;
         this.b = width;
         this.q = discharge;
-        tailWater = level[n-1];
+        double outletSlope = 0;
         ds = new double[n];
         dn = new double[n];
         curvature = new double[n];
@@ -131,12 +149,54 @@ public final class Morph {
             while (low < i-1 && s[low] < s[i]-500) low++;
             while (high < n-1 && s[high] < s[i]+500) high++;
             double slope = clamp((level[low]-level[high])/(s[high]-s[low]), .00012, .0035);
-            seedSection(i, level[i], slope, left[i], right[i], wood);
+            seedSection(i, level[i], slope, referenceQ[i], left[i], right[i], wood);
+            if(i==n-1)outletSlope=slope;
+        }
+        tailWater = q[n-1]==referenceQ[n-1] ? level[n-1] : normalStage(outletSlope);
+        if(works==null)works=new Structures(n,m);
+        if(works.across!=m || works.loss.length!=n)throw new IllegalArgumentException("Structure grid");
+        open=works.open;
+        loss=works.loss;
+        fixed=new boolean[cells];
+        for(int p=0;p<cells;p++){
+            // Keep velocities as full-strip averages so that the public grid
+            // still satisfies sum(B/m * depth * along) = Q with sub-cell piers.
+            inverseN[p]*=open[p]/works.resistance[p];
+            if(Double.isFinite(works.sillDepth[p])){
+                bed[p]=Math.max(bed[p],level[p/m]-works.sillDepth[p]);
+                fixed[p]=true;
+            }
+            if(open[p]<=1e-8)fixed[p]=true;
+            if(!fixed[p])area[p]*=open[p];
         }
         initial = bed.clone();
     }
 
-    private void seedSection(int i, double level, double slope, double left, double right, double[] wood) {
+    /** Normal-depth outflow boundary on the unchanged reference profile.
+     * A simultaneous water level in the Ilet is not known. */
+    private double normalStage(double slope){
+        int start=(n-1)*m;
+        double lo=bed[start],hi=surface[n-1]+1;
+        for(int p=start;p<bed.length;p++)lo=Math.min(lo,bed[p]);
+        double target=q[n-1]/Math.sqrt(slope);
+        // Increase upper bound before bisecting so the method works for
+        // rising as well as falling water on the same bed.
+        boolean bracket=false;
+        for(int trial=0;trial<100;trial++){
+            double z=bracket?(lo+hi)*.5:hi, k=0;
+            for(int p=start;p<bed.length;p++){
+                double h=Math.max(0,z-bed[p]);
+                k+=dn[n-1]*h*Math.cbrt(h*h)*inverseN[p];
+            }
+            if(k>=target){hi=z;bracket=true;}
+            else if(bracket)lo=z;
+            else hi+=hi-lo;
+            if(bracket && hi-lo<1e-11)return (hi+lo)*.5;
+        }
+        throw new ArithmeticException("Cannot bracket outlet level");
+    }
+
+    private void seedSection(int i, double level, double slope, double referenceQ, double left, double right, double[] wood) {
         double total = 0;
         double turn = Math.tanh(bend[i]*b[i]);
         for (int j = 0; j < m; j++) {
@@ -155,7 +215,7 @@ public final class Morph {
             inverseN[p] = factor / (1+4*blockage);
             bed[p] = shape;
         }
-        double h = Math.pow(q[i]/(Math.sqrt(slope)*total), .6);
+        double h = Math.pow(referenceQ/(Math.sqrt(slope)*total), .6);
         for (int j = i*m; j < (i+1)*m; j++) bed[j] = level-h*bed[j];
     }
 
@@ -170,9 +230,9 @@ public final class Morph {
             double k = 0, areaWet = 0, breadth = 0;
             for (int p = start; p < end; p++) {
                 double h = depth[p] = Math.max(0, surface[i]-bed[p]);
-                if (h > 0) breadth += dn[i]; else dry++;
+                if (h > 0) breadth += dn[i]*open[p]; else dry++;
                 u[p] = Math.cbrt(h*h)*inverseN[p];
-                areaWet += dn[i]*h;
+                areaWet += dn[i]*h*open[p];
                 k += dn[i]*h*u[p];
             }
             if (!(k > 0 && Double.isFinite(k))) throw new ArithmeticException("No wet conveyance at " + i);
@@ -180,7 +240,8 @@ public final class Morph {
             double fr = q[i]/areaWet/Math.sqrt(G*areaWet/breadth);
             maxFroude = Math.max(maxFroude, fr);
             if (i < n-1) {
-                double imbalance = surface[i]-surface[i+1]-(s[i+1]-s[i])*rate*rate;
+                double imbalance = surface[i]-surface[i+1]-(s[i+1]-s[i])*rate*rate
+                    - minorLoss(i,areaWet);
                 maxHeadError = Math.max(maxHeadError, Math.abs(imbalance));
             }
             double sum = 0;
@@ -202,7 +263,8 @@ public final class Morph {
                 double cross = x[j]*widthGradient[i]*u[p] - q[i]*df/(depth[p]*metric(i,x[j]));
                 v[p] = clamp(cross, -.65*u[p], .65*u[p]);
                 if (cross != v[p]) clipped++;
-                capacity[p] = bedLoad(depth[p], Math.sqrt(u[p]*u[p]+v[p]*v[p]));
+                capacity[p] = fixed[p] ? 0 : open[p]*bedLoad(depth[p],
+                        Math.sqrt(u[p]*u[p]+v[p]*v[p])/open[p]);
             }
         }
     }
@@ -216,17 +278,28 @@ public final class Morph {
         return .015*speed*D50*Math.pow(D50/h,.2)*excess*Math.sqrt(excess);
     }
 
-    /** Solve eta_i - eta_(i+1) = ds (Q / K(eta_i))^2 by safeguarded Newton iteration. */
+    private double minorLoss(int i,double wetArea){
+        if(loss[i]==0)return 0;
+        double velocity=q[i]/wetArea;
+        return loss[i]*velocity*velocity/(2*G);
+    }
+
+    /** Solve eta_i - eta_(i+1) = ds (Q / K)^2 + zeta (Q / A_open)^2 / (2g). */
     private double solveStage(int i) {
         int start = i*m, end = start+m;
         double downstream = surface[i+1], distance = s[i+1]-s[i];
         double lo = downstream, hi = Double.POSITIVE_INFINITY;
         double z = Math.max(downstream, surface[i]);
         for (int iteration = 0; iteration < 64; iteration++) {
-            double k = 0, dk = 0;
+            double k = 0, dk = 0, wetArea = 0, breadth = 0;
             for (int p = start; p < end; p++) {
                 double h = z-bed[p];
                 if (h > 0) {
+                    if(loss[i]>0){
+                        double w=dn[i]*open[p];
+                        wetArea+=w*h;
+                        breadth+=w;
+                    }
                     double f = Math.cbrt(h*h)*inverseN[p]*dn[i];
                     k += h*f;
                     dk += (5.0/3)*f;
@@ -238,10 +311,12 @@ public final class Morph {
                 continue;
             }
             double loss = distance*(q[i]/k)*(q[i]/k);
-            double residual = z-downstream-loss;
+            double local = minorLoss(i,wetArea);
+            double residual = z-downstream-loss-local;
             if (Math.abs(residual) < 1e-10) return z;
             if (residual > 0) hi = z; else lo = z;
-            double target = z - residual/(1 + 2*loss*dk/k);
+            double derivative = 1 + 2*loss*dk/k + (local>0 ? 2*local*breadth/wetArea : 0);
+            double target = z - residual/derivative;
             z = (target > lo && target < hi) ? target
                     : (Double.isFinite(hi) ? .5*(lo+hi) : lo+.05);
         }
@@ -260,7 +335,9 @@ public final class Morph {
                 double incoming = i == 0 ? capacity[p]*width : upstream[j];
                 double length = Math.max(3, u[p]*depth[p]/SETTLING);
                 double target = capacity[p]*width;
-                double change = (target-incoming)*(-Math.expm1(-ds[i]/length));
+                // Immutable crest cells pass the incoming solids to the next
+                // mobile cell without lending or absorbing bed material.
+                double change = fixed[p] ? 0 : (target-incoming)*(-Math.expm1(-ds[i]/length));
                 double maxChange = solidArea*(.003+.035*depth[p])/dt;
                 if (Math.abs(change) > maxChange) {
                     limited++;
@@ -275,6 +352,7 @@ public final class Morph {
             // Relative transverse drift + inward near-bed spiral transport.
             for (int j = 1; j < m; j++) {
                 int p = start+j;
+                if(fixed[p-1] || fixed[p]){edge[j]=0; continue;}
                 double face = ds[i]*metric(i, (double)j/m-.5);
                 double h = .5*(depth[p-1]+depth[p]);
                 double tilt = .5*(drift(i,j-1)+drift(i,j)) + clamp(7*h*bend[i], -.40, .40);

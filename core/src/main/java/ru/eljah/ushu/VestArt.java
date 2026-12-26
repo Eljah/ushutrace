@@ -65,7 +65,7 @@ final class VestArt {
         double w=WIDTH[row]*(1-(row==2?.105:.055)*sine*sine);
         return .5*w*(col==1?.745*sine:col-1);
     }
-    void draw(Paint p,RowPose pose,double x,double y,double scale,double yaw,double roll,
+    void draw(Paint p,RowPose pose,int id,double x,double y,double scale,double yaw,double roll,
               double stretch,double depth,double slope){
         double f=Illustration.folded(yaw,4),sine=Math.sin(yaw);
         int a=Math.min(3,(int)f);
@@ -87,6 +87,8 @@ final class VestArt {
             }
         }
         p.batch.setShader(shader);
+        Illustration.colour(shader,"fabric",id==0?0:Crew.TEAM[id].coat);
+        Illustration.colour(shader,"flotation",id==0?0:Crew.TEAM[id].vest);
         shader.setUniform4fv("atlasU[0]",u,0,u.length);
         shader.setUniform4fv("atlasV[0]",v,0,v.length);
         shader.setUniformf("weights",(float)Illustration.smooth(f-a),(float)Illustration.smooth(pose.power));

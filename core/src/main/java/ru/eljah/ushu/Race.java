@@ -4,61 +4,103 @@ import ru.eljah.ushu.sim.Boat;
 import ru.eljah.ushu.sim.River;
 import ru.eljah.ushu.sim.Flow;
 
-/** Gate positions use transverse fractions, not pixels. The centre of the frame is scored. */
+/** A 600 m reach with passable log gaps and a finish independent of the last log. */
 final class Race {
-    static final int[] STATIONS = {13,48,78,112,142,168,204,232,267,292,322,352,388,417,449,482,513,547,579,600};
-    static final double[] OFFSET = {0,.11,-.09,-.14,.12,0,.08,-.16,.07,-.06,.10,-.13,.10,-.08,.11,-.14,.04,.18,-.10,0};
+    final TreeGap[] gaps;
+    final Expedition trip=new Expedition();
     final Flow river;
     final Boat boat;
     double station;
     Race(){this(new River());}
-    Race(Flow flow){river=flow;boat=new Boat(flow);}
+    Race(Flow flow){this(flow,null);}
+    Race(Flow flow,String inventory){
+        river=flow;boat=new Boat(flow);gaps=TreeGap.layout(flow,inventory);
+    }
     double time,flash;
-    int next,hits,rescues;
+    int next,hits,rescues,treeContacts;
+    private boolean touched;
     String message="";
     boolean done;
 
     void start(Crew crew) {
+        trip.reset();
         crew.configure(boat);
         station=time=flash=0;
-        next=hits=rescues=0;
+        next=hits=rescues=treeContacts=0;
+        touched=false;
         done=false;
     }
-    double centre(int n){
-        double y=STATIONS[n];
-        return river.center(y)+river.width(y)*OFFSET[n];
+    void startTrip(Crew crew){
+        start(crew);
+        trip.launch(crew,boat);
     }
-    double half(int n) {
-        if(n==STATIONS.length-1) return river.width(STATIONS[n])*.5;
-        return Math.min(river.width(STATIONS[n])*.30, (n==0?4:3.35)*
-            Math.sqrt(1+Math.pow((river.center(STATIONS[n]+1)-river.center(STATIONS[n]-1))*.5,2)));
+    void resumeTrip(Crew crew){
+        if(trip.camp)trip.launch(crew,boat);
     }
-    int penalty(){ return (next-hits)*10+boat.contacts*5+rescues*20; }
+    double centre(int n){return (gaps[n].left+gaps[n].right)*.5;}
+    double half(int n){return (gaps[n].right-gaps[n].left)*.5;}
+    boolean lineOfSight(double x,double s){return TreeGap.clearRay(river,boat.x,boat.y,station,x,s);}
+    boolean visible(int n){return n>=0&&n<gaps.length&&lineOfSight(centre(n),gaps[n].s);}
+
+    // Follow open water until the next gap can actually be seen from the boat.
+    double aim(double look){
+        double c=river.center(station+look);
+        if(next>=gaps.length)return c;
+        double s=gaps[next].s,d=s-station;
+        if(d>=24||!visible(next))return c;
+        double t=Math.min(1,(24-d)/12)*Math.min(1,(d+4)/8);
+        return c+(centre(next)-river.center(s))*t;
+    }
+    int penalty(){return treeContacts*10+boat.contacts*5+rescues*20;}
     void say(String s){ message=s; flash=1.6; }
-    void rescue(){ boat.rescue(); station=boat.station; rescues++; say("Снялись с мели   +20 с"); }
+    void rescue(){ trip.clearOrders(); boat.rescue(); station=boat.station; rescues++; say("Снялись с мели   +20 с"); }
     void step(double dt){
-        if(done) return;
-        double x=river.offset(boat.x,boat.y,station),y=station;
+        if(!(dt>0)||Double.isInfinite(dt))return;
+        int n=(int)Math.ceil(dt*30);
+        for(int i=0;i<n&&!done&&!trip.camp;i++)advance(dt/n);
+    }
+    private void advance(double dt){
+        if(trip.active)trip.beforeStep(this);
         int contacts=boat.contacts;
         boat.step(dt);
         station=boat.station;
         time+=dt;
+        if(trip.active)trip.afterStep(this);
         flash=Math.max(0,flash-dt);
         if(contacts!=boat.contacts) say("Касание берега   +5 с");
         if(station < -14){ rescue(); return; }
-        if(station>=STATIONS[next]){
-            double k=(STATIONS[next]-y)/Math.max(1e-9,station-y);
-            if(Math.abs(x+(river.offset(boat.x,boat.y,station)-x)*k-centre(next))<=half(next)) {
-                hits++;
-                say("Ворота "+(next+1)+"   ·   Чисто!");
-            } else say("Мимо ворот   +10 с");
-            done=++next==STATIONS.length;
+        if(next<gaps.length){
+            TreeGap g=gaps[next];
+            if(!touched&&Math.abs(station-g.s)<7&&g.touches(boat)){
+                touched=true;
+                treeContacts++;
+                boat.vx*=.38;boat.vy*=.38;
+                say("Задели ствол   +10 с");
+            }
+            if(station>=g.s+3.6){
+                if(!touched){
+                    hits++;
+                    say(g.overhead()?"Прошли под стволом!":"Прошли между деревьями!");
+                }
+                next++;
+                touched=false;
+            }
         }
+        done=station>=River.LENGTH;
     }
     static boolean includes(int target,int seat){
         return target==seat||target==8||target==6+(seat&1);
     }
     void command(int target, boolean back){
-        for(int i=0;i<6;i++) if(includes(target,i)) boat.stroke(i,back);
+        if(done)return;
+        for(int i=0;i<6;i++)if(includes(target,i)){
+            if(trip.active)trip.order(this,i,back,null,null,0,0);
+            else boat.stroke(i,back);
+        }
+    }
+    void gesture(int seat,double[] outward,double[] along,int count,double seconds){
+        if(done)return;
+        if(trip.active)trip.order(this,seat,false,outward,along,count,seconds);
+        else boat.stroke(seat,outward,along,count,seconds);
     }
 }

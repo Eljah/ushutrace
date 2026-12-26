@@ -12,8 +12,13 @@ final class Paint implements Disposable {
     final PolygonSpriteBatch batch = new PolygonSpriteBatch(12000,16000,null);
     final Matrix4 projection = new Matrix4();
     final BitmapFont face = font("type"), brush = font("brush");
-    final Texture cover=texture("may.jpg"), portraits=texture("friends.jpg"), white;
-    final TextureRegion[] heads = new TextureRegion[9];
+    final Texture cover=texture("may.jpg"), portraits=texture("friends.jpg"), gear=texture("gear.png"), white;
+    final TextureRegion[] heads = new TextureRegion[9], badges=new TextureRegion[9];
+    static final int[][] GEAR={
+        {131,52,169,376},{478,53,285,362},{866,59,299,339},
+        {126,459,214,363},{477,464,288,366},{870,462,283,371},
+        {106,865,252,349},{464,886,315,297},{887,869,262,339}
+    };
     final float[] vertices=new float[20];
     final short[] indices={0,1,2,2,3,0};
     static final int IVORY=0xfff1d2, GOLD=0xffc059, INK=0x123335, MINT=0xa9e2c9;
@@ -21,6 +26,8 @@ final class Paint implements Disposable {
 
     Paint(){
         for(int i=0;i<9;i++) {
+            int[] b=GEAR[i];
+            badges[i]=new TextureRegion(gear,b[0],b[1],b[2],b[3]);
             heads[i]=new TextureRegion(portraits,i%3*300+2,i/3*300+2,296,296);
         }
         white=texture("pixel.png");
@@ -110,6 +117,6 @@ final class Paint implements Disposable {
     void end(){ batch.end(); }
     @Override public void dispose(){
         batch.dispose(); face.dispose(); brush.dispose();
-        cover.dispose(); portraits.dispose(); white.dispose();
+        cover.dispose(); portraits.dispose(); gear.dispose(); white.dispose();
     }
 }
