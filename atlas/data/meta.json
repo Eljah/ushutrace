@@ -1,4 +1,4 @@
-{"n":28052,"across":17,"epochs":8,"step":5,"seconds":1800,
+{"n":28052,"across":17,"epochs":144,"snapshots":[0, 1, 6, 48, 96, 144],"step":5,"seconds":1800,
  "bounds":[48.001,56.11,48.999,56.81],"start":98710,
  "structures":[{"i":4072,"s":20358.56600778581,"osm":218863693,"type":"bridge","label":"Автомост 88К-021","centres":[0.2, 0.8],"diameter":0.32,"slot":0.0,"slotWidth":0.0,"loss":0.11469036000735011},
 {"i":7212,"s":36061.28625238511,"osm":1084269522,"type":"bridge","label":"Мост на грунтовой дороге","centres":[0.25, 0.75],"diameter":0.3,"slot":0.0,"slotWidth":0.0,"loss":0.06583733840928081},

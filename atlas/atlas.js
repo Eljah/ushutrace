@@ -5,26 +5,52 @@
   const clamp = (x, lo, hi) => Math.max(lo,Math.min(hi,x));
   const fmt = (x,d=1) => x.toFixed(d).replace('.',',');
   const signed = (x,d=1) => (x>0?'+':'')+fmt(x,d);
-  const map=$('map'),cross=$('cross'),profile=$('profile');
+  const map=$('map'),cross=$('cross'),profile=$('profile'),long=$('long');
   const ink='#153e3b', muted='#526960', rule='#d9e0d7', accent='#b4471a', orange='#ef832b';
   const grades=['Модельная оценка','Интерполяция','Sentinel-2 · слабый сигнал',
                 'Sentinel-2 · один снимок','Sentinel-2 · пара снимков'];
   const layers=[
-    {title:'Глубина, м',max:2,palette:['#96ddcd','#36bcbc','#237d9b','#33487c','#28164c']},
+    {title:'Глубина, м',max:3,palette:['#96ddcd','#36bcbc','#237d9b','#33487c','#28164c']},
     {title:'Скорость, м/с',max:2,palette:['#155466','#178f88','#b1cc74','#f29a43','#a6301a']},
     {title:'Ширина по ближайшей точке OSM',palette:['#8c634d','#e5a334','#a575ba','#287aa1','#11613f']},
-    {title:'Дно, мм · размыв / намыв',max:50,palette:['#6b3195','#396da6','#f7efce','#e5a547','#af4524']}
+    {title:'Дно, мм · размыв / намыв',max:500,palette:['#6b3195','#396da6','#f7efce','#e5a547','#af4524']}
   ];
+  const epochs=[0,1,6,48,96,144], times=['Старт','30 мин','3 ч','24 ч','48 ч','72 ч'];
+  const methods=['Маннинг и кривизна','Мейнорд','Алтунин','Мейнорд с нижней границей','Сооружение'];
+  const layerKeys=['depth','speed','width','bed'];
   const frames=new Map(), terrain=new Image();
-  let meta,n,m,data,frame,levels,reference,initialSurface,selected,j,layer=0,epoch=0,requested=0,timer=0;
+  let meta,n,m,data,frame,levels,reference,initialLevels,scour,averages,peaks,peakStrips,selected,j,layer=0,epoch=0,requested=0,timer=0;
   let worldWidth,worldHeight,ex,ey,nx,ny,stationMin,stationMax,zmin,zmax;
   let mx=0,my=0,scale=1,minimum=1,mapW,mapH,fitBottom,renderQueued=false;
   const at=(i,c)=>data[i*11+c],dist=i=>at(i,10),grade=i=>at(i,8);
-  const base=(i,k)=>(i*m+k)*3;
+  const base=(i,k)=>(i*m+k)*4;
+  const surface=i=>levels[3*i], leftToe=i=>levels[3*i+1], rightToe=i=>levels[3*i+2];
+  // Banks retreat outwards. The interior edges keep their original offsets from the OSM axis.
+  const width=i=>at(i,2)+leftToe(i)+rightToe(i);
+  const edge=(i,k)=>at(i,2)*(k/m-.5)+(k===0?-leftToe(i):k===m?rightToe(i):0);
+  const centreOffset=(i,k)=>(edge(i,k)+edge(i,k+1))/2;
+  const stripWidth=(i,k)=>edge(i,k+1)-edge(i,k);
+  const fraction=(i,k)=>centreOffset(i,k)/at(i,2);
+  const strip=(i,y)=>clamp(Math.floor(m*(y/at(i,2)+.5)),0,m-1);
+  const method=(i,k)=>scour[i*7+k];
   const depth=(i,k)=>frame[base(i,k)]/1000;
   const speed=(i,k)=>Math.hypot(frame[base(i,k)+1],frame[base(i,k)+2])/1000;
-  // Bed elevation = water surface - depth. Both change independently over time.
-  const bed=(i,k)=>1000*(levels[i]-initialSurface[i])-(frame[base(i,k)]-reference[base(i,k)]);
+  // The solver exports the actual change in bed elevation, including dry strips.
+  const bed=(i,k)=>frame[base(i,k)+3];
+  function average(i,from,to,measure=depth){
+    let sum=0;
+    for(let k=from;k<to;k++)sum+=measure(i,k)*stripWidth(i,k);
+    return sum/(edge(i,to)-edge(i,from));
+  }
+  function updateProfiles(){
+    averages=new Float64Array(n);peaks=new Float64Array(n);peakStrips=new Uint8Array(n);
+    for(let i=0;i<n;i++){
+      averages[i]=average(i,0,m);
+      for(let k=0;k<m;k++)if(depth(i,k)>peaks[i]){
+        peaks[i]=depth(i,k);peakStrips[i]=k;
+      }
+    }
+  }
   const cell=(i,k)=>layer===0?depth(i,k):layer===1?speed(i,k):layer===3?bed(i,k):grade(i);
   const mX=x=>(x-mx)*scale+mapW/2,mY=y=>(y-my)*scale+mapH/2;
   const wX=x=>mx+(x-mapW/2)/scale,wY=y=>my+(y-mapH/2)/scale;
@@ -61,12 +87,12 @@
       $('legend').innerHTML='<div class="stack">'+grades.map((v,i)=>'<div><i class="chip" style="--color:'+l.palette[i]+'"></i>'+v+'</div>').join('')+'</div>';
     } else {
       $('legend').innerHTML='<strong>'+l.title+'</strong><div class="ramp"></div><div class="flex"><span>0</span><span>'+fmt(l.max/2,2)+'</span><span>≥ '+fmt(l.max)+'</span></div>';
-      if(layer===3)$('legend').querySelector('.flex').innerHTML='<span>≤ −50</span><span>0</span><span>≥ +50</span>';
+      if(layer===3)$('legend').querySelector('.flex').innerHTML='<span>≤ −500</span><span>0</span><span>≥ +500</span>';
       $('legend').querySelector('.ramp').style.background='linear-gradient(to right,'+l.palette.join(',')+')';
     }
   }
   async function load(url){
-    const r=await fetch('data/'+url);
+    const r=await fetch(url);
     if(!r.ok) throw Error(url+' · HTTP '+r.status);
     return r;
   }
@@ -79,7 +105,7 @@
     return a;
   }
   function getFrame(e){
-    if(!frames.has(e))frames.set(e,Promise.all([binary('e'+e+'.bin',Int16Array,n*m*3),binary('z'+e+'.bin',Float32Array,n)]).catch(err=>{frames.delete(e);throw err;}));
+    if(!frames.has(e))frames.set(e,Promise.all([binary('flow/e'+e+'.bin',Int16Array,n*m*4),binary('flow/z'+e+'.bin',Float32Array,n*3)]).catch(err=>{frames.delete(e);throw err;}));
     return frames.get(e);
   }
   function stop(){
@@ -91,24 +117,32 @@
   }
   async function setEpoch(e){
     const seq=++requested;
-    $('epoch').value=e;
+    $('epoch').value=epochs.indexOf(e);
     $('epochLabel').textContent='Загрузка…';
     try {
       const values=await getFrame(e);
       if(seq!==requested)return;
       [frame,levels]=values;epoch=e;
       $('loading').hidden=true;
-      $('epochLabel').textContent=e===0?'Начало':'Эпоха '+e+' / '+meta.epochs;
-      const minutes=Math.round(meta.seconds*e/60);
-      $('duration').textContent=Math.floor(minutes/60)+' ч '+String(minutes%60).padStart(2,'0')+' мин';
+      updateProfiles();
+      if(j==null)j=peakStrips[selected];
+      const ix=epochs.indexOf(e);
+      $('epochLabel').textContent=times[ix];
+      $('duration').textContent='Эпоха '+e;
+      $('epoch').setAttribute('aria-valuetext',times[ix]);
+      [...$('ticks').children].forEach((btn,k)=>btn.setAttribute('aria-pressed',String(k===ix)));
       $('tip').hidden=true; refresh();
     } catch(err){if(seq===requested)fail(err);}
   }
   async function init(){
-    meta=await (await load('meta.json')).json();
-    n=meta.n;m=meta.across;j=Math.floor(m/2);
-    if(!Number.isInteger(n)||!Number.isInteger(m)||n<2||m<2)throw Error('Неверная геометрия');
-    [data,[reference,initialSurface]]=await Promise.all([binary('river.bin',Float32Array,n*11),getFrame(0)]);
+    meta=await (await load('data/meta.json')).json();
+    n=meta.n;m=meta.across;
+    if(!Number.isInteger(n)||n<2||m!==17)throw Error('Неверная геометрия');
+    const args=new URLSearchParams(location.search);
+    const initial=args.has('e')&&epochs.includes(+args.get('e'))?+args.get('e'):144;
+    [data,scour,[reference,initialLevels]]=await Promise.all([binary('data/river.bin',Float32Array,n*11),
+      binary('flow/scour.bin',Float32Array,n*7),getFrame(0),getFrame(initial)]);
+    long.setAttribute('aria-valuemax',n-1);
     const [west,south,east,north]=meta.bounds;
     const kx=111320*Math.cos((north+south)*Math.PI/360);
     worldWidth=(east-west)*kx;worldHeight=(north-south)*111320;
@@ -122,17 +156,20 @@
       zmin=Math.min(zmin,at(i,3),at(i,6));zmax=Math.max(zmax,at(i,3),at(i,6));
     }
     zmin=Math.floor(zmin/10)*10;zmax=Math.max(zmin+10,Math.ceil(zmax/10)*10);
-    $('region').textContent='Марий Эл  ·  '+fmt(dist(n-1)/1000,2)+' км';
-    const args=new URLSearchParams(location.search);
+    $('region').textContent='Марий Эл  ·  '+fmt(dist(n-1)/1000,2)+' км  ·  шаг '+meta.step+' м';
     const s=args.get('s');
-    layer=Math.max(0,['depth','speed','width','bed'].indexOf(args.get('layer')));
-    selected=stationByDistance(s!==null&&Number.isFinite(+s)?+s:meta.start);
-    $('epoch').max=meta.epochs;
-    for(let e=0;e<=meta.epochs;e++){
-      const label=document.createElement('span');label.textContent=e;$('ticks').appendChild(label);
+    layer=Math.max(0,layerKeys.indexOf(args.get('layer')));
+    selected=stationByDistance(s!==null&&Number.isFinite(+s)?+s:108960);
+    if(args.has('j')&&Number.isInteger(+args.get('j')))j=clamp(+args.get('j')-1,0,m-1);
+    $('epoch').max=epochs.length-1;
+    epochs.forEach((e,k)=>{
+      const label=document.createElement('button');label.textContent=times[k];
+      label.onclick=()=>{stop();setEpoch(e);};$('ticks').appendChild(label);
+    });
+    for(const [s,name] of [[108960,'Крутая излучина'],[109615,'Отмель'],[111670,'Пологий изгиб']]){
+      $('structure').add(new Option(fmt(s/1000,3)+' км · '+name,stationByDistance(s)));
     }
     meta.structures=meta.structures||[];
-    $('structure').hidden=!meta.structures.length;
     for(const site of meta.structures){
       $('structure').add(new Option(fmt(site.s/1000,2)+' км · '+site.label,site.i));
     }
@@ -142,9 +179,9 @@
     if(!meta.wood.length){$('wood').disabled=true;$('wood').checked=false;$('woodText').textContent='Нет отмеченных завалов';}
     fit();legend();
     terrain.onload=queueMap;terrain.src='data/relief.jpg';
-    await setEpoch(meta.epochs);
+    await setEpoch(initial);
     if(!frame)return;
-    if(s!==null)focus();
+    if(s!==null&&args.get('view')!=='river')focus();
     events();
     new ResizeObserver(()=>{
       const old=scale/minimum;
@@ -169,12 +206,12 @@
     my=(stationMax[1]+stationMin[1])/2+(fitBottom-72)/(2*scale);
     queueMap();
   }
-  function maximum(){return Math.min(42,Math.min(mapW,mapH)/10);}
+  function maximum(){return Math.min(70,Math.min(mapW,mapH)/6);}
   function centre(){
     mx=ex[selected];my=ey[selected];queueMap();
   }
   function focus(){
-    scale=clamp(Math.min(mapW,mapH)/(at(selected,2)*3.8),minimum,maximum());
+    scale=clamp(Math.min(mapW,mapH)/(width(selected)*3.8),minimum,maximum());
     centre();
   }
   function zoom(f,x=mapW/2,y=mapH/2){
@@ -182,6 +219,7 @@
     scale=clamp(scale*f,minimum,maximum());
     if(scale<=minimum)fit();
     else {mx=wx-(x-mapW/2)/scale;my=wy-(y-mapH/2)/scale;queueMap();}
+    syncUrl();
   }
   function queueMap(){
     if(renderQueued||!frame)return;
@@ -235,11 +273,11 @@
       g.closePath();g.fillStyle=ink;g.fill();
     }
   }
-  function meanColor(i){
-    if(layer===2)return color(grade(i));
-    let sum=0;
-    for(let k=0;k<m;k++)sum+=cell(i,k);
-    return color(sum/m);
+  function meanColor(a,b){
+    if(layer===2)return color(grade(a));
+    let total=0;
+    for(let i=a;i<b;i++)total+=layer===0?averages[i]:average(i,0,m,cell);
+    return color(total/(b-a));
   }
   // At basin scale the line is widened. Close up, each band is one model cell across the channel.
   function drawChannel(g){
@@ -256,20 +294,21 @@
     for(let a=0;a<n-1;a+=stride){
       const b=Math.min(n-1,a+stride),ax=mX(ex[a]),ay=mY(ey[a]),bx=mX(ex[b]),by=mY(ey[b]);
       if(Math.max(ax,bx)<-pad||Math.min(ax,bx)>mapW+pad||Math.max(ay,by)<-pad||Math.min(ay,by)>mapH+pad)continue;
-      const w=scale*at(a,2);
-      if(w<7&&thin){line(g,ax,ay,bx,by,meanColor(a),Math.max(w,2.9));continue;}
+      const w=scale*width(a);
+      if(w<7&&thin){line(g,ax,ay,bx,by,meanColor(a,b),Math.max(w,3.1));continue;}
       const na=nx[a]*scale,nb=nx[b]*scale,ma=ny[a]*scale,mb=ny[b]*scale;
       for(let k=0;k<m;k++){
-        const f=k/m-.5,t=(k+1)/m-.5;
+        const l=edge(a,k)/at(a,2),r=edge(a,k+1)/at(a,2);
+        const L=edge(b,k)/at(b,2),R=edge(b,k+1)/at(b,2);
         g.beginPath();
-        g.moveTo(ax+f*na,ay+f*ma);g.lineTo(bx+f*nb,by+f*mb);
-        g.lineTo(bx+t*nb,by+t*mb);g.lineTo(ax+t*na,ay+t*ma);
+        g.moveTo(ax+l*na,ay+l*ma);g.lineTo(bx+L*nb,by+L*mb);
+        g.lineTo(bx+R*nb,by+R*mb);g.lineTo(ax+r*na,ay+r*ma);
         g.closePath();
         g.fillStyle=g.strokeStyle=color(cell(a,k));g.lineWidth=.78;g.fill();g.stroke();
       }
       if(layer===1&&w>55&&a%Math.max(1,Math.ceil(45/(scale*meta.step)))===0){
         for(let k=2;k<m;k+=4){
-          const f=(k+.5)/m-.5;
+          const f=fraction(a,k);
           const p=base(a,k),dir=at(a,9)+Math.atan2(frame[p+2],frame[p+1]);
           if(speed(a,k)<.002)continue;
           const len=clamp(12*speed(a,k),6,17);
@@ -310,7 +349,7 @@
       dot(g,a,b,4,ink);label(g,name,a+10*sign,b,sign===1?'left':'right');
     }
     if($('wood').checked)for(const tree of meta.wood){
-      const i=tree.i,f=(tree.j+.5)/m-.5;
+      const i=tree.i,f=fraction(i,tree.j);
       const a=mX(ex[i]+nx[i]*f),b=mY(ey[i]+ny[i]*f);
       if(a<0||a>mapW||b<0||b>mapH)continue;
       const size=clamp(.12+4*scale,.14,1);
@@ -319,16 +358,23 @@
       line(g,-6,5,6,-5,tree.kind==='model'?'#ab5d21':'#64192b',2.8+1/Math.sqrt(size));
       g.restore();
     }
-    const w=at(selected,2)*scale;
+    const w=width(selected)*scale;
+    $('sample').hidden=w<=21||x<0||x>mapW||y<0||y>mapH;
+    $('sample').textContent='№ '+(j+1)+' · '+fmt(depth(selected,j),3)+' м';
     if(w>21){
       const dx=nx[selected]*scale,dy=ny[selected]*scale;
-      const f=(j+.5)/m-.5;
-      line(g,x-dx*.5,y-dy*.5,x+dx*.5,y+dy*.5,'#fffffe',4);
-      line(g,x-dx*.5,y-dy*.5,x+dx*.5,y+dy*.5,accent,1.8);
+      const f=fraction(selected,j),l=edge(selected,0)/at(selected,2),r=edge(selected,m)/at(selected,2);
+      line(g,x+dx*l,y+dy*l,x+dx*r,y+dy*r,'#fffffe',4);
+      line(g,x+dx*l,y+dy*l,x+dx*r,y+dy*r,accent,1.8);
       dot(g,x+dx*f,y+dy*f,5,orange);
-      if(w>81){
-        const t=.5+15/w;
-        label(g,'Л',x-dx*t,y-dy*t,'center');label(g,'П',x+dx*t,y+dy*t,'center');
+      if(w>51){
+        const t=15/(scale*at(selected,2));
+        label(g,'Л',x+dx*(l-t),y+dy*(l-t),'center');label(g,'П',x+dx*(r+t),y+dy*(r+t),'center');
+        g.save();g.translate(x,y);g.rotate(at(selected,9));
+        for(const [c,weight] of [['white',4],[ink,2]]){
+          line(g,0,-9,0,-31,c,weight);line(g,0,-31,5,-25,c,weight);line(g,0,-31,-5,-25,c,weight);
+        }
+        g.restore();
       }
     } else {
       dot(g,x,y,7,orange,'#fffcf1',2.8);
@@ -341,51 +387,129 @@
   }
   const xLeft=40,xRight=12;
   function crossSection(){
-    const g=ctx(cross),w=cross.clientWidth,h=cross.clientHeight;
-    const top=19,bottom=h-25,dx=(w-xLeft-xRight)/m;
-    let max=.15;
-    for(let k=0;k<m;k++)max=Math.max(max,depth(selected,k));
+    const g=ctx(cross),w=cross.clientWidth,h=cross.clientHeight,i=selected;
+    const top=12,bottom=h-9,last=w-xRight;
+    const X=y=>xLeft+(y-edge(i,0))/width(i)*(last-xLeft);
+    let max=Math.max(.15,peaks[i]);
+    for(let k=0;k<m;k++)max=Math.max(max,reference[base(i,k)]/1000);
     max=Math.ceil(max*5)*.2;
     const Y=z=>top+(bottom-top)*z/max;
-    g.fillStyle='#ecdfc6';g.fillRect(xLeft,top,dx*m,bottom-top);
-    for(let k=0;k<m;k++){
-      const a=xLeft+dx*k,d=depth(selected,k);
-      g.fillStyle=color(cell(selected,k));
-      g.fillRect(a,top,dx+.4,Y(d)-top);
-      line(g,a,Y(d),a+dx,Y(d),'#7a633f',1.5);
-      if(k>0)line(g,a,Y(d),a,Y(depth(selected,k-1)),'#7a633f',1.25);
+    g.fillStyle='#f0e5ce';g.fillRect(xLeft,top,last-xLeft,bottom-top);
+    function trace(initial){
+      g.beginPath();
+      for(let k=0;k<m;k++){
+        const x=X(initial?at(i,2)*((k+.5)/m-.5):centreOffset(i,k));
+        const y=Y(initial?reference[base(i,k)]/1000:depth(i,k));
+        g.lineTo(x,y);
+      }
+      g.lineWidth=initial?1.8:2.5;g.strokeStyle=initial?accent:'#08756d';
+      if(initial)g.setLineDash([4,4]);g.stroke();g.setLineDash([]);
+      if(!initial){
+        g.lineTo(X(centreOffset(i,m-1)),top);g.lineTo(X(centreOffset(i,0)),top);
+        g.fillStyle='#9be0d89c';g.fill();
+      }
     }
-    g.textAlign='right';g.font='12px system-ui, sans-serif';
-    for(let ix=0;ix<=2;ix++){
-      const z=max*ix/2;
-      line(g,xLeft,Y(z),w-xRight,Y(z),ix?'#ffffff9e':ink);
-      g.fillStyle=muted;g.fillText(ix===0?'0 м':fmt(z),xLeft-6,Y(z));
+    trace(false);
+    g.textAlign='right';g.fillStyle=muted;
+    for(let t=0;t<=4;t++){
+      const z=max*t/4;
+      line(g,xLeft,Y(z),last,Y(z),t?'#1c5d502c':'#186761');
+      g.fillText(t?fmt(z,2):'0 м',xLeft-5,Y(z));
     }
-    const site=structureAt(selected);
+    if(epoch)trace(true);
+    for(let k=0;k<m;k++)dot(g,X(centreOffset(i,k)),Y(depth(i,k)),2.45,'#08756d','#08756d',.5);
+    const site=structureAt(i);
     if(site){
       for(const c of site.centres){
-        const px=xLeft+dx*m*c,pw=Math.max(2,dx*m*site.diameter/at(selected,2));
-        const d=depth(selected,Math.floor(c*m));
-        g.fillStyle='#30282a';
+        const px=X((c-.5)*at(i,2)),pw=Math.max(2,(last-xLeft)*site.diameter/width(i));
+        const d=depth(i,Math.floor(c*m));g.fillStyle='#30282a';
         g.fillRect(px-pw/2,top-5,pw,Y(d)-top+5);
         dot(g,px,top-5,3.4,'#30282a','#fff6d6',1);
       }
     }
-    const x=xLeft+dx*(j+.5);
-    line(g,x,top-5,x,bottom+3,'#fff7e3',3);
-    line(g,x,top-5,x,bottom+3,accent,1.6);
-    dot(g,x,Y(depth(selected,j)),4,orange);
-    g.font='12px system-ui, sans-serif';g.fillStyle=muted;
-    g.textAlign='left';g.fillText('Левый · 0 м',xLeft,h-9);
-    g.textAlign='right';g.fillText('Правый · '+fmt(at(selected,2))+' м',w-xRight,h-9);
-    g.textAlign='center';g.fillText(fmt(at(selected,2)*.5),xLeft+dx*m/2,h-9);
-    const i=base(selected,j),offset=at(selected,2)*(j+.5)/m;
+    const x=X(centreOffset(i,j)),y=Y(depth(i,j));
+    line(g,x,top-5,x,bottom+3,accent,1.5);dot(g,x,y,4.8,orange);
+    const tx=clamp(x,xLeft+36,last-36),ty=y>48?y-21:y+21;
+    g.fillStyle=ink;g.fillRect(tx-33,ty-10,66,20);
+    g.font='bold 12px system-ui';g.textAlign='center';g.fillStyle='white';
+    g.fillText(fmt(depth(i,j),3)+' м',tx,ty);
+    const p=base(i,j),offset=centreOffset(i,j)-edge(i,0);
     $('offset').textContent=fmt(offset,2)+' м';
-    $('depth').textContent=fmt(depth(selected,j),3)+' м';
-    $('speed').textContent=fmt(speed(selected,j),3)+' м/с';
-    $('vectors').textContent='Вдоль '+fmt(frame[i+1]/1000,3)+' · вправо '+signed(frame[i+2]/1000,3)+' м/с';
-    const dz=frame[i]-reference[i],change=Math.round(bed(selected,j));
-    $('delta').textContent=epoch?'Глубина '+signed(dz,0)+' мм · '+(change>0?'намыв ':change<0?'размыв ':'дно ')+Math.abs(change)+' мм':'Исходное состояние';
+    $('cellNo').textContent='№ '+(j+1)+' слева';
+    $('depth').textContent=fmt(depth(i,j),3)+' м';
+    $('speed').textContent=fmt(speed(i,j),3)+' м/с';
+    cross.setAttribute('aria-valuenow',j+1);
+    cross.setAttribute('aria-valuetext','Полоса '+(j+1)+', глубина '+fmt(depth(i,j),3)+' м');
+    $('selectedStage').textContent=epoch?'Через '+times[epochs.indexOf(epoch)]:'Старт';
+    $('initial').hidden=!epoch;
+    $('vectors').textContent='Вдоль '+fmt(frame[p+1]/1000,3)+' · вправо '+signed(frame[p+2]/1000,3)+' м/с';
+    const dz=frame[p]-reference[p],change=bed(i,j);
+    $('delta').textContent=epoch?'Глубина '+signed(dz,0)+' мм · '+(change>0?'намыв ':change<0?'размыв ':'дно ')+Math.abs(change)+' мм':'До первого шага переноса песка';
+  }
+  function summary(){
+    const i=selected,mid=Math.floor(m/2),left=average(i,0,mid),right=average(i,mid+1,m);
+    const k=method(i,0),turn=Math.abs(k)*at(i,2)>=.1,diff=k>0?left-right:right-left;
+    $('left').textContent='Левый'+(turn?(k>0?' · внешний':' · внутренний'):'');
+    $('right').textContent='Правый'+(turn?(k>0?' · внутренний':' · внешний'):'');
+    $('leftMean').textContent=fmt(left,3)+' м';$('rightMean').textContent=fmt(right,3)+' м';
+    $('peakDepth').textContent=fmt(peaks[i],3)+' м';
+    $('bendInfo').textContent=(turn?(k>0?'Правый':'Левый')+' поворот. '+
+      (Math.abs(diff)<.0005?'Обе половины одинаковой глубины.':'Снаружи в среднем '+
+      (diff>0?'глубже':'мельче')+' на '+fmt(Math.abs(diff)*100,1)+' см.'):'Средняя глубина '+fmt(averages[i],3)+' м.')+
+      ' Максимум в полосе '+(peakStrips[i]+1)+'.';
+    const code=method(i,1),box=$('estimate');
+    box.textContent=methods[code];
+    if(code>=1&&code<=3){
+      box.textContent+=' · оценка максимума всей излучины до расчёта '+fmt(method(i,2),2)+
+        ' м. Радиус '+fmt(method(i,3),0)+' м. Выше поворота ширина '+fmt(method(i,4))+
+        ' м, средняя глубина '+fmt(method(i,5),2)+' м. ';
+      const target=stationByDistance(method(i,6));
+      if(target!==i){
+        const btn=document.createElement('button');btn.className='link';
+        btn.textContent='К центру поправки · '+fmt(dist(target)/1000,3)+' км ↗';
+        btn.onclick=()=>{pick(target,peakStrips[target]);focus();};box.appendChild(btn);
+      }
+    }else box.textContent+=' · без эмпирической оценки максимума.';
+  }
+  // Every section contributes, even when the entire river is shown within a few hundred pixels.
+  function depthCourse(){
+    const g=ctx(long),w=long.clientWidth,h=long.clientHeight,last=dist(n-1);
+    const W=Math.max(1,Math.floor(w-xLeft-xRight)),top=12,bottom=h-21;
+    const bins=Math.min(n,W),means=new Float64Array(bins),maxima=new Float64Array(bins);
+    let max=.1;
+    for(let b=0;b<bins;b++){
+      const from=Math.floor(b*n/bins),to=Math.floor((b+1)*n/bins);
+      for(let i=from;i<to;i++){
+        means[b]+=averages[i];
+        maxima[b]=Math.max(maxima[b],peaks[i]);
+      }
+      means[b]/=to-from;max=Math.max(max,maxima[b]);
+    }
+    max=Math.ceil(max*2)/2;
+    const X=d=>xLeft+W*d/last,Y=z=>top+(bottom-top)*z/max;
+    g.textAlign='right';g.fillStyle=muted;
+    for(const z of [0,max/2,max]){
+      line(g,xLeft,Y(z),xLeft+W,Y(z));
+      g.fillText(z?fmt(z,2):'0 м',xLeft-6,Y(z));
+    }
+    for(const [values,c] of [[maxima,'#274582'],[means,'#008477']]){
+      g.beginPath();
+      for(let k=0;k<bins;k++)g.lineTo(xLeft+(k+.5)*W/bins,Y(values[k]));
+      g.strokeStyle=c;g.lineWidth=1.45;g.stroke();
+      g.lineTo(xLeft+W,top);g.lineTo(xLeft,top);g.fillStyle=c+'1a';g.fill();
+    }
+    const x=X(dist(selected));
+    line(g,x,top-6,x,bottom+1,accent,1.7);
+    dot(g,x,Y(peaks[selected]),4,'#274582');dot(g,x,Y(averages[selected]),4,orange);
+    const dt=nice(last/(W/88));
+    for(let d=0;d<last;d+=dt){
+      if(X(d)>xLeft+W-75)break;
+      if(d&&X(d)<xLeft+45)continue;
+      g.textAlign=d?'center':'left';g.fillStyle=muted;g.fillText(d/1000+(d?'':' км'),X(d),h-8);
+    }
+    g.textAlign='right';g.fillStyle=muted;g.fillText(fmt(last/1000,2)+' км',xLeft+W,h-8);
+    $('marker').textContent=fmt(dist(selected)/1000,3)+' км · в среднем '+fmt(averages[selected],2)+' м · максимум '+fmt(peaks[selected],2)+' м';
+    long.setAttribute('aria-valuenow',selected);long.setAttribute('aria-valuetext',$('marker').textContent);
   }
   function longitudinal(){
     const g=ctx(profile),w=profile.clientWidth,h=profile.clientHeight;
@@ -398,8 +522,8 @@
     const stride=Math.max(1,Math.floor(n/w/5));
     for(const kind of [0,1]){
       g.beginPath();
-      for(let i=0;i<n;i+=stride)g.lineTo(X(i),Y(kind?levels[i]:at(i,3)));
-      g.lineTo(X(n-1),Y(kind?levels[n-1]:at(n-1,3)));
+      for(let i=0;i<n;i+=stride)g.lineTo(X(i),Y(kind?surface(i):at(i,3)));
+      g.lineTo(X(n-1),Y(kind?surface(n-1):at(n-1,3)));
       g.strokeStyle=kind?'#21788e':'#94764e';g.lineWidth=kind?2:1.15;g.stroke();
       if(kind===0){
         g.lineTo(X(n-1),bottom);g.lineTo(X(0),bottom);g.closePath();
@@ -407,26 +531,37 @@
       }
     }
     const x=X(selected);
-    line(g,x,top-3,x,bottom,accent,1.5);dot(g,x,Y(levels[selected]),4,orange);
+    line(g,x,top-3,x,bottom,accent,1.5);dot(g,x,Y(surface(selected)),4,orange);
     g.fillStyle=muted;g.textAlign='left';g.fillText('0 км',xLeft,h-8);
     g.textAlign='center';g.fillText(fmt(last/2000,1),X(Math.floor(n/2)),h-8);
     g.textAlign='right';g.fillText(fmt(last/1000,2)+' км',w-xRight,h-8);
-    $('banks').textContent='Вода '+fmt(levels[selected],2)+' м · берега к оси, Л / П '+signed(at(selected,4))+' / '+signed(at(selected,5))+' м';
+    $('banks').textContent='Вода '+fmt(surface(selected),2)+' м · берега к оси, Л / П '+signed(at(selected,4))+' / '+signed(at(selected,5))+' м';
+  }
+  let urlTimer;
+  function syncUrl(){
+    // Debounce continuous scrubbing: browsers throttle frequent history writes.
+    clearTimeout(urlTimer);
+    urlTimer=setTimeout(()=>{
+      const params=new URLSearchParams({s:Math.round(dist(selected)),j:j+1,e:epoch,layer:layerKeys[layer]});
+      if(scale<=minimum*1.01)params.set('view','river');
+      if(location.search!=='?'+params)history.replaceState(null,'','?'+params);
+    },120);
   }
   function refresh(){
     const i=selected,d=dist(i),lon=at(i,0),lat=at(i,1),q=grade(i);
-    $('distance').textContent=fmt(d/1000,3)+' км';
+    if(document.activeElement!==$('distance'))$('distance').value=fmt(d/1000,3);
     $('coords').textContent=lat.toFixed(6)+'° с. ш.  ·  '+lon.toFixed(6)+'° в. д. ↗';
     $('coords').href='https://www.openstreetmap.org/?mlat='+lat+'&mlon='+lon+'#map=18/'+lat+'/'+lon;
     $('launch').href='../?s='+Math.round(d);
     $('depthStudy').href='depth/?s='+Math.round(d)+'&seed=1&stage=final';
     $('bend').href='bends/?s='+Math.round(d);
-    $('width').textContent=fmt(at(i,2))+' м';
+    $('bankStudy').href='banks/?s='+Math.round(d)+'&e=48';
+    $('width').textContent=fmt(width(i),2)+' м';
     $('flux').textContent=fmt(at(i,7),2)+' м³/с';
-    $('dem').textContent=fmt(at(i,3))+' м';
+    $('dem').textContent='Рельеф на оси '+fmt(at(i,3))+' м · ширина на старте '+fmt(at(i,2),2)+' м';
     $('quality').innerHTML='<i class="chip" style="--color:'+layers[2].palette[q]+'"></i>Ширина · '+grades[q];
     const site=structureAt(i);
-    $('structure').value=site?i:'';
+    $('structure').value=[...$('structure').options].some(o=>o.value&&+o.value===i)?i:'';
     $('obstacle').hidden=!site;
     if(site){
       const description=site.type==='mill'?'Гряда, понижение шириной '+fmt(site.slotWidth)+' м и сваи справа':
@@ -435,7 +570,7 @@
         description+'. По сценарию '+site.centres.length+' × '+fmt(site.diameter,2)+' м.';
     }
     $('prev').disabled=i===0;$('next').disabled=i===n-1;
-    crossSection();longitudinal();queueMap();
+    crossSection();summary();longitudinal();depthCourse();queueMap();syncUrl();
   }
   function pick(i,k){
     selected=clamp(i,0,n-1);if(k!=null)j=clamp(k,0,m-1);
@@ -449,15 +584,15 @@
       const dx=wx-ex[a],dy=wy-ey[a],d=dx*dx+dy*dy;
       if(d<best){best=d;i=a;}
     }
-    const width=at(i,2),f=((wx-ex[i])*nx[i]+(wy-ey[i])*ny[i])/(width*width);
-    const k=width*scale<16?Math.floor(m/2):clamp(Math.floor(m*(f+.5)),0,m-1);
-    return {i,k,near:Math.sqrt(best)*scale<Math.max(14,width*scale*.55+meta.step*scale*.5)};
+    const offset=((wx-ex[i])*nx[i]+(wy-ey[i])*ny[i])/at(i,2);
+    const k=width(i)*scale<16?Math.floor(m/2):strip(i,offset);
+    return {i,k,near:Math.sqrt(best)*scale<Math.max(14,Math.hypot(edge(i,offset<0?0:m),meta.step*.5)*scale+3)};
   }
   function treeAt(x,y){
     if(!$('wood').checked)return null;
     let selectedTree=null,minimum=clamp(3+scale*50,3,9);
     for(const t of meta.wood){
-      const i=t.i,f=(t.j+.5)/m-.5;
+      const i=t.i,f=fraction(i,t.j);
       const d=Math.hypot(x-mX(ex[i]+nx[i]*f),y-mY(ey[i]+ny[i]*f));
       if(d<minimum){selectedTree=t;minimum=d;}
     }
@@ -468,47 +603,82 @@
     if(!pos.near&&!tree){tip.hidden=true;return;}
     const i=tree?tree.i:pos.i,k=tree?tree.j:pos.k,site=structureAt(i);
     tip.hidden=false;
-    tip.textContent=(tree?tree.label+' · ':site?site.label+' · ':at(i,2)*scale<16?'Ось · ':'')+fmt(dist(i)/1000,3)+' км · '+fmt(depth(i,k),2)+' м · '+fmt(speed(i,k),2)+' м/с';
+    const thin=width(i)*scale<16&&!tree;
+    tip.textContent=(tree?tree.label+' · ':site?site.label+' · ':'')+fmt(dist(i)/1000,3)+' км · '+
+      (thin?'средняя '+fmt(averages[i],2)+' м · макс. '+fmt(peaks[i],2)+' м':fmt(depth(i,k),3)+' м · '+fmt(speed(i,k),2)+' м/с');
     tip.style.left=clamp(x+13,5,mapW-tip.offsetWidth-5)+'px';
     tip.style.top=clamp(y-tip.offsetHeight-8,5,mapH-tip.offsetHeight-5)+'px';
   }
+  const methodColumns='curvature_inv_m,model,bend_estimate_m,radius_m,upstream_width_m,upstream_depth_m,anchor_station_m';
+  function modelRow(i){
+    const code=method(i,1);
+    return [method(i,0),['manning','maynord','altunin','maynord_lower_bound','structure'][code],
+      ...[2,3,4,5,6].map(k=>code>0&&code<4?method(i,k).toFixed(4):'')];
+  }
+  function exportRiver(){
+    const cols=Array.from({length:m},(_,i)=>'h'+(i+1)+'_m');
+    const rows=['station_m,axis_lat,axis_lon,epoch,time_s,discharge_m3s,surface_m,width_m,left_toe_m,right_toe_m,mean_m,max_m,max_strip,left_mean_m,right_mean_m,'+methodColumns+','+cols.join(',')];
+    for(let i=0;i<n;i++){
+      const row=[dist(i).toFixed(3),at(i,1).toFixed(6),at(i,0).toFixed(6),epoch,epoch*meta.seconds,at(i,7).toFixed(3),
+        surface(i).toFixed(4),width(i).toFixed(4),leftToe(i).toFixed(4),rightToe(i).toFixed(4),
+        averages[i].toFixed(4),peaks[i].toFixed(3),peakStrips[i]+1,average(i,0,8).toFixed(4),average(i,9,m).toFixed(4),...modelRow(i)];
+      for(let k=0;k<m;k++)row.push(depth(i,k).toFixed(3));
+      rows.push(row.join(','));
+    }
+    download(rows,'river');
+  }
   function exportSection(){
-    const i=selected,s=dist(i),site=structureAt(i),rows=['station_m,axis_lat,axis_lon,epoch,time_s,cell_from_left,from_left_m,width_m,source,depth_m,along_ms,right_ms,speed_ms,surface_m,bed_m,bed_change_mm,discharge_m3s,structure_type,osm_id,open_fraction'];
+    const i=selected,s=dist(i),site=structureAt(i),rows=['station_m,axis_lat,axis_lon,epoch,time_s,cell_from_left,from_left_m,width_m,source,depth_m,along_ms,right_ms,speed_ms,surface_m,bed_m,bed_change_mm,discharge_m3s,structure_type,osm_id,open_fraction,strip_width_m,from_axis_m,depth_start_m,'+methodColumns];
     for(let k=0;k<m;k++){
       const p=base(i,k);
       rows.push([s.toFixed(3),at(i,1).toFixed(6),at(i,0).toFixed(6),epoch,epoch*meta.seconds,k+1,
-        (at(i,2)*(k+.5)/m).toFixed(3),at(i,2).toFixed(3),['MODEL','INTERPOLATED','S2_MIXED','S2_SINGLE','S2_CONFIRMED'][grade(i)],
+        (centreOffset(i,k)-edge(i,0)).toFixed(3),width(i).toFixed(3),['MODEL','INTERPOLATED','S2_MIXED','S2_SINGLE','S2_CONFIRMED'][grade(i)],
         depth(i,k).toFixed(3),frame[p+1]/1000,frame[p+2]/1000,speed(i,k).toFixed(3),
-        levels[i].toFixed(3),(levels[i]-depth(i,k)).toFixed(3),Math.round(bed(i,k)),at(i,7).toFixed(3),site?site.type:'',site?site.osm:'',site?openFraction(site,k).toFixed(5):'1'].join(','));
+        surface(i).toFixed(3),(initialLevels[3*i]-reference[p]/1000+bed(i,k)/1000).toFixed(3),bed(i,k),at(i,7).toFixed(3),site?site.type:'',site?site.osm:'',site?openFraction(site,k).toFixed(5):'1',
+        stripWidth(i,k).toFixed(4),centreOffset(i,k).toFixed(4),(reference[p]/1000).toFixed(3),...modelRow(i)].join(','));
     }
+    download(rows,Math.round(s)+'m');
+  }
+  function download(rows,key){
     const link=document.createElement('a');
     link.href=URL.createObjectURL(new Blob([rows.join('\r\n')+'\r\n'],{type:'text/csv;charset=utf-8'}));
-    link.download='yushut-'+Math.round(s)+'m-e'+epoch+'.csv';
+    link.download='yushut-'+key+'-e'+epoch+'.csv';
     link.click();
     setTimeout(()=>URL.revokeObjectURL(link.href),3000);
   }
   function events(){
     $('export').onclick=exportSection;
+    $('allCsv').onclick=exportRiver;
+    $('distance').onchange=e=>{
+      const t=e.target.value.trim().replace(',','.');
+      pick(t&&Number.isFinite(+t)?stationByDistance(1000*+t):selected);
+      e.target.value=fmt(dist(selected)/1000,3);focus();
+    };
+    $('distance').onkeydown=e=>{if(e.key==='Enter')e.target.blur();};
     $('structure').onchange=()=>{
       const i=+$('structure').value,site=structureAt(i);
-      if(!site)return;
+      if(!site){pick(i,peakStrips[i]);focus();return;}
       $('tip').hidden=true;
       layer=1;legend();
       pick(i,Math.floor(m*(site.type==='mill'?site.slot:.5)));focus();
     };
     for(const btn of document.querySelectorAll('[data-layer]'))btn.onclick=()=>{
-      layer=+btn.dataset.layer;legend();crossSection();queueMap();
+      layer=+btn.dataset.layer;legend();queueMap();syncUrl();
     };
     $('wood').onchange=()=>{$('tip').hidden=true;queueMap();};
-    $('fit').onclick=fit;$('focus').onclick=focus;
+    $('fit').onclick=()=>{fit();syncUrl();};$('focus').onclick=()=>{focus();syncUrl();};
     $('in').onclick=()=>{centre();zoom(2.35);};$('out').onclick=()=>zoom(1/2.35);
     $('prev').onclick=()=>pick(selected-1);$('next').onclick=()=>pick(selected+1);
-    $('epoch').oninput=e=>{stop();setEpoch(+e.target.value);};
+    $('epoch').oninput=e=>{stop();setEpoch(epochs[+e.target.value]);};
     $('play').onclick=()=>{
       if(timer){stop();return;}
       $('play').classList.add('playing');$('play').title='Пауза';$('play').setAttribute('aria-label','Пауза');
-      const tick=()=>{if(epoch>=meta.epochs){stop();return;}if(+$('epoch').value===epoch)setEpoch(epoch+1);};
-      timer=setInterval(tick,1300);setEpoch(epoch===meta.epochs?0:epoch+1);
+      const tick=()=>{
+        const k=epochs.indexOf(epoch);
+        if(k===epochs.length-1&&+$('epoch').value===k){stop();return;}
+        if(+$('epoch').value===k)setEpoch(epochs[k+1]);
+      };
+      timer=setInterval(tick,1500);setEpoch(epochs[(epochs.indexOf(epoch)+1)%epochs.length]);
     };
     const pos=(evt,elem)=>{const r=elem.getBoundingClientRect();return [evt.clientX-r.left,evt.clientY-r.top];};
     const pointers=new Map();
@@ -539,6 +709,7 @@
       if(pointers.size){previous=gesture();return;}
       if(!moved){
         const p=pos(e,map),loc=nearest(...p),tree=treeAt(...p);
+        if(!tree&&!loc.near)return;
         selected=tree?tree.i:loc.i;j=tree?tree.j:loc.k;
         refresh();
         if(e.pointerType!=='mouse'&&tree)hover(...p);
@@ -546,27 +717,28 @@
     };
     map.onpointercancel=e=>{pointers.delete(e.pointerId);moved=true;if(pointers.size)previous=gesture();};
     map.onpointerleave=()=>{$('tip').hidden=true;};
-    map.ondblclick=focus;
+    map.ondblclick=()=>{focus();syncUrl();};
     map.addEventListener('wheel',e=>{
       e.preventDefault();$('tip').hidden=true;zoom(Math.exp(clamp(-e.deltaY*.0035,-1,1)),...pos(e,map));
     },{passive:false});
     map.onkeydown=e=>{
       if(e.key==='+'||e.key==='=')$('in').click();
       else if(e.key==='-')$('out').click();
-      else if(e.key==='Home')fit();else return;e.preventDefault();
+      else if(e.key==='Home')$('fit').click();else return;
+      e.preventDefault();
     };
-    for(const elem of [profile,cross]){
+    for(const elem of [profile,long,cross]){
       const change=e=>{
         const f=clamp((pos(e,elem)[0]-xLeft)/(elem.clientWidth-xLeft-xRight),0,1);
-        if(elem===profile)pick(stationByDistance(dist(n-1)*f));
-        else {j=Math.min(m-1,Math.floor(f*m));crossSection();queueMap();}
+        if(elem!==cross)pick(stationByDistance(dist(n-1)*f));
+        else {j=strip(selected,edge(selected,0)+f*width(selected));crossSection();queueMap();syncUrl();}
       };
       elem.onpointerdown=e=>{elem.setPointerCapture(e.pointerId);change(e);};
       elem.onpointermove=e=>{if(elem.hasPointerCapture(e.pointerId))change(e);};
       elem.onkeydown=e=>{
         if(!['ArrowRight','ArrowLeft'].includes(e.key))return;
         e.preventDefault();const d=e.key==='ArrowRight'?1:-1;
-        if(elem===profile)pick(selected+d);else pick(selected,j+d);
+        if(elem!==cross)pick(selected+d);else pick(selected,j+d);
       };
     }
   }

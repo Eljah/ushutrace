@@ -6,15 +6,15 @@
   <meta name="theme-color" content="#123e3d">
   <title>Юшут · Атлас русла</title>
   <link rel="icon" type="image/svg+xml" href="../ushut.svg">
-  <link rel="stylesheet" href="style.css?v=depth1">
-  <script defer src="atlas.js?v=depth1"></script>
+  <link rel="stylesheet" href="style.css?v=flow2">
+  <script defer src="atlas.js?v=flow2"></script>
 </head>
 <body>
 <header>
   <img alt="" src="../ushut.svg" width="38" height="38">
   <h1>Юшут</h1><span class="sub">Атлас русла</span>
   <span class="region" id="region">Марий Эл</span>
-  <nav><a id="depthStudy" href="depth/" title="Сравнить три варианта дна после циклов высокой и низкой воды">Глубины</a><a id="bend" href="bends/">Излучины</a><a href="https://github.com/Eljah/ushutrace/blob/main/docs/hydrology.md" target="_blank" rel="noopener">Методика ↗</a><a href="../">В игру →</a></nav>
+  <nav><a href="https://github.com/Eljah/ushutrace/blob/main/docs/river-atlas.md" target="_blank" rel="noopener">Методика ↗</a><a href="../">В игру →</a></nav>
 </header>
 <main>
   <section class="geo" aria-label="Карта и время">
@@ -27,7 +27,7 @@
         <button data-layer="2" aria-pressed="false" title="Источник оценки ширины">Источник ширины</button>
       </div>
       <div class="zoom card">
-        <button id="fit" title="Показать всю реку" aria-label="Показать всю реку"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg></button>
+        <button id="fit" title="Показать всю реку">Вся река</button>
         <button id="in" title="Приблизить" aria-label="Приблизить">+</button>
         <button id="out" title="Отдалить" aria-label="Отдалить">−</button>
       </div>
@@ -39,14 +39,24 @@
         <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors · ODbL</a> · <a href="https://www.mapzen.com/blog/terrain-tile-service/">Mapzen Terrain Tiles</a> · USGS SRTM/GMTED<br>
         Contains modified Copernicus Sentinel data (2026)
       </div>
+      <output id="sample" hidden></output>
       <div id="tip" role="status" hidden></div>
       <div id="loading" role="status">Загружаем расчёт…</div>
+    </div>
+    <div class="transect">
+      <div class="flex">
+        <h3>Глубина вдоль реки</h3>
+        <span id="peakKeys"><i></i>Максимум <i></i>Средняя</span>
+        <button class="link" id="allCsv" title="Скачать средние и максимальные глубины всех створов">Вся река · CSV ↓</button>
+      </div>
+      <canvas id="long" role="slider" aria-valuemin="0" aria-label="Профиль глубин всей реки. Перетащите метку, чтобы сменить створ" tabindex="0"></canvas>
+      <div id="marker"></div>
     </div>
     <div class="epochs">
       <button id="play" title="Показать смену эпох" aria-label="Показать смену эпох"></button>
       <div><strong id="epochLabel">Эпоха</strong><small id="duration">Время модели</small></div>
       <div class="slider">
-        <input type="range" id="epoch" min="0" max="8" aria-label="Эпоха моделирования">
+        <input type="range" id="epoch" min="0" max="5" aria-label="Момент расчёта">
         <div id="ticks"></div>
       </div>
     </div>
@@ -54,34 +64,42 @@
   <section class="details">
     <div class="place">
       <div class="flex">
-        <h2>От истока по OSM</h2>
+        <h2>По оси реки от истока</h2>
         <button id="focus" class="link">Приблизить ↗</button>
       </div>
       <div class="flex">
-        <strong class="distance" id="distance">— км</strong>
+        <label class="distance"><input id="distance" aria-label="Километры от начала оси OSM" inputmode="decimal"> км</label>
         <div class="arrows"><button id="prev" title="Выше по течению" aria-label="Предыдущее сечение">←</button><button id="next" title="Ниже по течению" aria-label="Следующее сечение">→</button></div>
       </div>
-      <a id="coords" target="_blank" rel="noopener" title="Открыть точку на OpenStreetMap"></a>
-      <div class="metrics">
-        <div>Ширина<strong id="width">—</strong></div>
-        <div>Расход · 1 мая<strong id="flux">—</strong></div>
-        <div>Рельеф на оси<strong id="dem">—</strong></div>
-      </div>
-      <p id="quality"></p>
-      <select id="structure" aria-label="Перейти к плотине или мосту">
-        <option value="" disabled>Мельница и мосты</option>
+      <select id="structure" aria-label="Выбрать излучину или сооружение">
+        <option value="" disabled>Излучины, Мельница и мосты</option>
       </select>
       <small id="obstacle" hidden></small>
     </div>
     <div class="section">
-      <div class="flex"><h3>Поперечник</h3><button class="link" id="export" title="Скачать все 17 ячеек поперечника для выбранной эпохи">Скачать CSV ↓</button></div>
-      <canvas id="cross" tabindex="0" aria-label="Профиль глубин по ширине. Выберите ячейку мышью или стрелками."></canvas>
-      <div class="metrics">
-        <div>От левого края<strong id="offset">—</strong></div>
+      <div class="flex"><h3>Поперечник</h3><button class="link" id="export" title="Скачать все 17 ячеек поперечника для выбранной эпохи">Створ · CSV ↓</button></div>
+      <div class="flex" id="sides"><span id="left"></span><span id="width"></span><span id="right"></span></div>
+      <canvas id="cross" tabindex="0" role="slider" aria-valuemin="1" aria-valuemax="17" aria-label="Глубины поперёк русла. Выберите полосу мышью или стрелками"></canvas>
+      <div class="flex" id="crossKey"><span id="selectedStage"></span><span id="initial">Старт</span></div>
+      <div class="metrics" id="reading">
+        <div><span id="cellNo">От левого края</span><strong id="offset">—</strong></div>
         <div>Глубина<strong id="depth">—</strong></div>
         <div>Скорость<strong id="speed">—</strong></div>
       </div>
       <small id="vectors"></small><small id="delta"></small>
+      <div class="metrics" id="halves">
+        <div>Слева в среднем<strong id="leftMean">—</strong></div>
+        <div>Справа в среднем<strong id="rightMean">—</strong></div>
+        <div>Максимум<strong id="peakDepth">—</strong></div>
+      </div>
+      <p id="bendInfo"></p>
+      <small id="estimate"></small>
+    </div>
+    <div class="section">
+      <div class="flex"><h3>Участок реки</h3><span id="flux"></span></div>
+      <a id="coords" target="_blank" rel="noopener" title="Открыть точку на OpenStreetMap"></a>
+      <p id="quality"></p>
+      <small id="dem"></small>
     </div>
     <div class="section">
       <div class="flex"><h3>Профиль высот</h3><div class="key"><i></i>Рельеф <i></i>Вода</div></div>
@@ -90,13 +108,16 @@
     </div>
     <div class="start">
       <a class="launch" id="launch" href="../">На воду отсюда <span>→</span></a>
-      <small>Игра выберет ближайший доступный старт.</small>
+      <small>Игра выберет ближайший доступный старт и использует отдельное поле течения за 4 часа.</small>
     </div>
-    <p class="note">Сценарий высокой воды 1 мая даёт 20 м³/с в устье. Основа оценки — <a href="https://open-meteo.com/en/docs/flood-api" target="_blank" rel="noopener">GloFAS / Open-Meteo ↗</a> за 1997–2020 годы.</p>
-    <p class="note">На поперечнике взгляд направлен по течению. Глубины и скорости рассчитаны для песчаного русла. Для навигации нужны натурные промеры. На общем плане русло показано шире, цвет передаёт среднее по сечению.</p>
+    <p class="note">По всей реке рассчитаны 28 052 створа с шагом 5 м, по 17 полос в каждом. На графике один пиксель объединяет несколько створов. Синяя линия показывает наибольшую глубину в этой группе, зелёная — среднее из средних глубин. Подпись под графиком показывает значения в выбранной точке.</p>
+    <p class="note">Средние слева и справа рассчитаны с учётом ширины полос, без центральной. Первая полоса у левого берега. Смещение на поперечнике отсчитывается от левого края.</p>
+    <p class="note">Все срезы соответствуют одной высокой воде. За три цикла расход в устье трижды падает до 3 м³/с и возвращается к 20 м³/с. Основа оценки для 1 мая — <a href="https://open-meteo.com/en/docs/flood-api" target="_blank" rel="noopener">GloFAS / Open-Meteo ↗</a> за 1997–2020 годы.</p>
+    <p class="note">На поперечнике взгляд направлен по течению. Линия старта и текущий профиль отсчитаны от своих уровней воды. Глубины и скорости рассчитаны для песчаного русла. Для навигации нужны натурные промеры. На общем плане русло показано шире, цвет передаёт среднее по сечению.</p>
     <p class="note">Створы мостов и Мельницы взяты из OSM. Тёмные точки показывают модельные сваи. Их размеры, расположение и форма гряды заданы сценарием. Скорость усреднена по всей ширине полосы, включая опору.</p>
     <p class="note">Деревья расставлены по сценарию. Переключатель скрывает их на карте и сохраняет влияние на расчёт потока.</p>
     <p class="note">Ширина сглажена для расчёта. Источник указан для ближайшей вершины OSM. <a href="https://github.com/Eljah/ushutrace/blob/main/hydro/data/width.csv" target="_blank" rel="noopener">Исходные оценки ширины в 3 505 точках ↗</a></p>
+    <p class="note">Предыдущие эксперименты · <a id="depthStudy" href="depth/">Три профиля</a> · <a id="bend" href="bends/">Излучины</a> · <a id="bankStudy" href="banks/">Берега</a></p>
   </section>
 </main>
 <noscript>Чтобы открыть атлас, включите JavaScript.</noscript>
