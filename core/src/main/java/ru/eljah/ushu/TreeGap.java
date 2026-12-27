@@ -11,7 +11,12 @@ final class TreeGap {
     static final double REACH=42;
     final double s,left,right,height;
     final boolean wood,fromLeft;
-    private final double x,y,ux,uy,half;
+    private final double x,y,ux,uy;
+    // The scenario height is the underside at the centre. The
+    // trunk rests in a fork on the high side and slopes down to the other bank.
+    static final double OVERHEAD_RADIUS=.17;
+    final double portEnd,starboardEnd;
+    private final double rise,normalRadius;
     final FallenTree port,starboard;
     double first,last;
     private Flood.Piece[] deposits;
@@ -34,14 +39,26 @@ final class TreeGap {
         this.wood=wood;this.fromLeft=fromLeft;
         x=f.east((left+right)*.5,s);y=f.north((left+right)*.5,s);
         double dx=f.east(right,s)-x,dy=f.north(right,s)-y;
-        half=sqrt(dx*dx+dy*dy);
+        double half=sqrt(dx*dx+dy*dy);
         ux=dx/half;uy=dy/half;
+        double mid=(left+right)*.5;
+        portEnd=f.left(s)-.56-mid;
+        starboardEnd=f.right(s)+.56-mid;
+        double lowRun=fromLeft?starboardEnd:-portEnd;
+        double slope=.092+.034*noise((int)round(f.origin()+s)*157);
+        rise=overhead()?(fromLeft?-1:1)*min(slope,(height-.16)/lowRun):0;
+        normalRadius=OVERHEAD_RADIUS*sqrt(1+rise*rise);
         this.port=port!=null?port:new FallenTree(f,s,left,true,overhead());
         this.starboard=starboard!=null?starboard:new FallenTree(f,s,right,false,overhead());
         first=min(s,min(this.port.rootStation,this.starboard.rootStation));
         last=max(s,max(this.port.rootStation,this.starboard.rootStation));
     }
     boolean overhead(){return height>0;}
+    // Signed distances from the middle of the opening along this cross-section.
+    double clearance(double cross){return height+cross*rise;}
+    double axisZ(double cross){return clearance(cross)+normalRadius;}
+    double axisX(double cross){return x+ux*cross;}
+    double axisY(double cross){return y+uy*cross;}
 
     boolean touches(Boat b){return resolve(b,0);}
 
@@ -59,10 +76,14 @@ final class TreeGap {
             double a=Boat.seatX(i),d=Boat.seatY(i);
             double px=b.worldX(a,d,1.57),py=b.worldY(a,d,1.57),pz=b.worldZ(a,d,1.57);
             double dx=px-x,dy=py-y,cross=dx*ux+dy*uy,along=dy*ux-dx*uy;
-            if(abs(cross)>half+.4||abs(along)>.40||pz<height)continue;
+            if(cross<portEnd||cross>starboardEnd||pz<clearance(cross))continue;
+            // Width of the round timber at the top of this paddler's head.
+            double level=max(0,(axisZ(cross)-pz)/normalRadius);
+            double reach=.18+OVERHEAD_RADIUS*sqrt(max(0,1-level*level));
+            if(abs(along)>=reach)continue;
             hit=true;
             double sign=along<0?-1:1;
-            if(dt>0)b.block(px,py,pz,-uy*sign,ux*sign,.40-abs(along),dt);
+            if(dt>0)b.block(px,py,pz,-uy*sign,ux*sign,reach-abs(along),dt);
         }
         return hit;
     }

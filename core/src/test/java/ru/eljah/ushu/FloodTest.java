@@ -4,6 +4,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import org.junit.Test;
+import ru.eljah.ushu.sim.Boat;
+import ru.eljah.ushu.sim.Flow;
 import static org.junit.Assert.*;
 import static java.lang.Math.*;
 
@@ -65,18 +67,18 @@ public class FloodTest {
             assertTrue(c.day>0&&c.day<=17);
             assertEquals(c.full.rootX,c.cut.rootX,.001);
             assertEquals(c.full.rootY,c.cut.rootY,.001);
-            assertTrue(c.full.length>c.cut.length+3);
+            assertTrue(c.full.length>c.cut.length);
+            assertTrue(c.cut.tipZ+c.cut.rad(1)>0);
             assertEquals(2,c.cut.end);
             assertEquals(0,c.cut.tilt,0);
         }
-        assertTrue(f.cleared>0);
         int cuts=0;
         for(Flood.Piece p:f.pieces){
-            assertTrue(p.tree.length>=.799);
+            assertTrue(p.tree.length>0);
             assertTrue(p.tree.drift&&p.tree.old);
             if(p.saw){cuts++;assertEquals(2,p.tree.end);}
         }
-        assertEquals(f.saws,cuts);assertTrue(cuts>0);
+        assertEquals(f.saws,cuts);
         assertEquals(f.pieces.length,last.wood.length/3+cuts-f.cleared);
     }
 
@@ -93,29 +95,76 @@ public class FloodTest {
         assertFalse(panel.select(UshuGame.DEMO));
     }
 
-    @Test public void anchoredSpillAndTransportedWoodBothBlockTheBoat()throws Exception{
+    @Test public void justTenPercentClearanceOnlyWhereTheJamWasCut()throws Exception{
         Race r=race();
-        Flood.Closure c=r.flood.closures[0];
-        TreeGap g=r.gaps[c.index];
-        r.boat.station=g.s;
-        r.boat.x=r.river.east((g.left+g.right)*.5,g.s);
-        r.boat.y=r.river.north((g.left+g.right)*.5,g.s);
-        r.boat.rescue();
-        assertFalse(g.touches(r.boat));
-        assertTrue(c.full.contact(r.boat,-1,0)||c.full.contact(r.boat,1,0));
-        for(Flood.Piece p:r.flood.pieces)if(p.saw){
+        Flow f=r.river;
+        TreeGap[] before=Flood.anchors(f,TreeGapTest.inventory());
+        assertEquals(2.40,Boat.BEAM,1e-9);
+        for(int i=0;i<before.length;i++){
+            TreeGap g=r.gaps[i];
+            Flood.Closure cut=null;
+            for(Flood.Closure c:r.flood.closures)if(c.index==i)cut=c;
+            if(cut==null){
+                assertEquals(before[i].left,g.left,0);
+                assertEquals(before[i].right,g.right,0);
+                continue;
+            }
+            Flood.fell(before,f,cut,false);
+            assertTrue(before[i].right-before[i].left<Boat.BEAM);
+            double left=f.offset(g.port.tipX,g.port.tipY,g.s)+g.port.rad(1);
+            double right=f.offset(g.starboard.tipX,g.starboard.tipY,g.s)-g.starboard.rad(1);
+            assertEquals(g.left,left,1e-8);
+            assertEquals(g.right,right,1e-8);
+            assertEquals(Boat.BEAM*1.10,right-left,1e-8);
+            double mid=(left+right)*.5;
+            r.boat.station=g.s;
+            r.boat.x=f.east(mid,g.s);r.boat.y=f.north(mid,g.s);
+            r.boat.rescue();
+            for(double delta:new double[]{0,-.11,.11,-.15,.15}){
+                r.boat.x=f.east(mid+delta,g.s);r.boat.y=f.north(mid+delta,g.s);
+                assertTrue(before[i].touches(r.boat));
+                assertEquals(abs(delta)>.12,g.touches(r.boat));
+            }
+        }
+    }
+
+    @Test public void looseCrossLogCutDoesNotRoundOutwards()throws Exception{
+        Flow f=race().river;
+        FloodBake model=new FloodBake();
+        FloodBake.Log m=new FloodBake.Log(71000,8,.175);
+        m.s=10;
+        m.x=f.east(f.center(m.s),m.s);m.y=f.north(f.center(m.s),m.s);
+        m.sn=cos(f.direction(m.s));m.cs=-sin(f.direction(m.s));
+        double[] cut=model.interval(m);
+        assertNotNull(cut);
+        double[] edge=new double[2];
+        for(int i=0;i<2;i++){
+            double x=round(m.east(cut[i])*1000)*.001,y=round(m.north(cut[i])*1000)*.001;
+            double s=f.station(x,y,m.s);
+            edge[i]=f.offset(x,y,s)-f.center(s)+(1-2*i)*m.r*FallenTree.driftTaper(m.id);
+        }
+        assertTrue(edge[1]-edge[0]<=Boat.BEAM*1.10);
+        assertEquals(Boat.BEAM*1.10,edge[1]-edge[0],.002);
+    }
+
+    @Test public void uncutTransportedWoodStillBlocksTheBoat()throws Exception{
+        Race r=race();
+        for(Flood.Piece p:r.flood.pieces)if(p.tree.seed==71009){
+            assertFalse(p.saw);
             FallenTree log=p.tree;
             r.boat.station=p.s;
             r.boat.x=log.x(.5);r.boat.y=log.y(.5);
             r.boat.rescue();
             // Put the centre of the right pontoon exactly over this piece.
-            r.boat.x+=log.x(.5)-r.boat.worldX(.89,0,.14);
-            r.boat.y+=log.y(.5)-r.boat.worldY(.89,0,.14);
+            r.boat.x+=log.x(.5)-r.boat.worldX(Boat.PONTOON_OFFSET,0,.14);
+            r.boat.y+=log.y(.5)-r.boat.worldY(Boat.PONTOON_OFFSET,0,.14);
             assertTrue(log.contact(r.boat,1,0));
             assertTrue(r.gaps[Flood.nearest(r.gaps,p.s)].touches(r.boat));
             r.resolve(r.boat,0);
             assertTrue(r.onWood());
+            return;
         }
+        fail("Missing driftwood at 321 m");
     }
 
     @Test public void physicalPassageWithoutPortage()throws Exception{

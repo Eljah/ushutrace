@@ -51,7 +51,11 @@ final class Illustration {
     private void material(Texture sheet){
         // The shader's garment mask leaves skin, ink, highlights and boots untouched.
         int tone=0;
-        if(sheet==arms||sheet==seams)tone=id==0?0:Crew.TEAM[id].coat;
+        cel.setUniformf("trousers",LegArt.STYLE[id],legs.part);
+        if(legs.part!=0){
+            tone=LegArt.FABRIC[id];
+            colour(cel,"trim",LegArt.TRIM[id]);
+        }else if(sheet==arms||sheet==seams)tone=id==0?0:Crew.TEAM[id].coat;
         else if(sheet==heads[id]&&resting)tone=0x7395c3;
         colour(cel,"fabric",tone);
         cel.setUniformf("chill",sheet==heads[id]&&resting?1f:0f);

@@ -1,5 +1,7 @@
 package ru.eljah.ushu;
 
+import static ru.eljah.ushu.Language.t;
+
 import ru.eljah.ushu.sim.Flow;
 import static java.lang.Math.*;
 import static ru.eljah.ushu.Paint.*;
@@ -11,7 +13,7 @@ final class StageBrief {
     private static final String[] NAMES={"Мочалище","За поворотом","Связки","Мельница"};
     private static final String[][] NOTES={
         {"Отработай табан и короткий гребок.","Смотри, как течение сносит корму.",
-         "У второго завала есть верхний ствол.","Проведи под ним оба баллона."},
+         "Попробуй грести одним бортом.","Дай корме место для разворота."},
         {"Внутренний берег скроет часть завала.","Сначала покажется только конец дерева.",
          "До поворота оставь запас для манёвра.","Проверь, кто выбыл из экипажа."},
         {"За первым просветом будет следующий.","Начинай разворот, когда выйдет корма.",
@@ -29,11 +31,11 @@ final class StageBrief {
     private double v(double a,double s){return cy+k*dy(a,s);}
     private static String decimal(double n){
         int t=(int)round(n*10);
-        return t/10+","+t%10;
+        return t/10+Language.decimal()+t%10;
     }
     static String km(double m){
         int t=(int)round(m);
-        return t/1000+","+(t%1000<100?"0":"")+(t%1000<10?"0":"")+t%1000;
+        return t/1000+Language.decimal()+(t%1000<100?"0":"")+(t%1000<10?"0":"")+t%1000;
     }
     private void chart(Paint p,Race r,double a,double b,double w,double h,double scale){
         int count=(int)r.length();
@@ -78,16 +80,16 @@ final class StageBrief {
             for(double d:m.piles)p.oval(u(d,m.s),v(d,m.s),3.5,3.5,0x692f1a,1);
             double tx=u(m.left,m.s),ty=v(m.left,m.s);
             p.line(a+82,ty,tx-3,ty,1,IVORY,.64);
-            p.text("Гряда",a+17,ty,18,IVORY);
+            p.text(t("Гряда"),a+17,ty,18,IVORY);
         }
         p.oval(u(0,0),v(0,0),7*scale,7*scale,GOLD,1);
         p.oval(u(0,count),v(0,count),7*scale,7*scale,MINT,1);
-        if(r.flood!=null)p.text("Старт",u(0,0)+16*scale,v(0,0)-10*scale,18*scale,GOLD);
-        else p.mid("Старт",u(0,0),v(0,0)-22*scale,18*scale,GOLD);
-        if(r.stage==0)p.text("Финиш",u(0,count)+16*scale,v(0,count),18*scale,MINT);
-        else p.mid(r.mill==null?"Стоянка":"Выход",u(0,count),v(0,count)+22,18,MINT);
+        if(r.flood!=null)p.text(t("Старт"),u(0,0)+16*scale,v(0,0)-10*scale,18*scale,GOLD);
+        else p.mid(t("Старт"),u(0,0),v(0,0)-22*scale,18*scale,GOLD);
+        if(r.stage==0)p.text(t("Финиш"),u(0,count)+16*scale,v(0,count),18*scale,MINT);
+        else p.mid(r.mill==null?t("Стоянка"):t("Выход"),u(0,count),v(0,count)+22,18,MINT);
         p.line(a+18,b+26*scale,a+18+k*20,b+26*scale,3*scale,IVORY,.8);
-        p.text("20 м",a+18,b+43*scale,15*scale,IVORY);
+        p.text(t("20 м"),a+18,b+43*scale,15*scale,IVORY);
     }
     private static int depthColour(double h){
         return h<.75?mix(0xffcf89,0x71dfc5,h/.75):mix(0x71dfc5,0x205384,(h-.75)/1.35);
@@ -122,7 +124,7 @@ final class StageBrief {
     }
     private static String metres(double value){
         int n=(int)round(value*100);
-        return n/100+","+(n%100<10?"0":"")+n%100+" м";
+        return n/100+Language.decimal()+(n%100<10?"0":"")+n%100+t(" м");
     }
     void bends(UshuGame g,Paint p,Race r,float best){
         boolean tall=p.h>p.w*1.26;
@@ -130,10 +132,10 @@ final class StageBrief {
         // height together, within the space available for the whole brief.
         double z=tall?min(1.8,(p.h-80)/1248):1;
         double a=p.w*.5-495,top=p.h*.5+(tall?624*z:310);
-        p.text(r.flood==null?"Крутые излучины":"После половодья",a,top-17*z,tall?47:40,IVORY);
-        p.text(km(r.river.origin())+" км    ·    600 м",a+(tall?443:432),top-17*z,tall?31:23,MINT);
+        p.textFit(r.flood==null?t("Крутые излучины"):t("После половодья"),a,top-17*z,tall?47:40,IVORY,420);
+        p.text(km(r.river.origin())+t(" км    ·    600 м"),a+(tall?443:432),top-17*z,tall?31:23,MINT);
         double exit=tall?190:146;
-        g.button(EXIT,"В меню",a+990-exit,top-45*z,exit,55*z,false);
+        g.button(EXIT,t("В меню"),a+990-exit,top-45*z,exit,55*z,false);
         double base=top-(tall?645*z:592);
         chart(p,r,a,base,tall?990:414,tall?570*z:510,z);
         double q=tall?a:a+454,w=tall?990:536,y=tall?base-55*z:top-105;
@@ -141,60 +143,60 @@ final class StageBrief {
             flood.panel(g,p,r,best,q,y,w,z);
             return;
         }
-        p.text("Пять поворотов   ·   "+r.gaps.length+" завалов",q,y,26*z,GOLD);
-        p.text("Поворот",q,y-54*z,18*z,MINT);
-        p.mid("Градусы",q+w*.47,y-54*z,18*z,MINT);
-        p.mid("Внутри",q+w*.70,y-54*z,18*z,MINT);
-        p.mid("Снаружи",q+w*.91,y-54*z,18*z,MINT);
+        p.textFit(t("Пять поворотов   ·   ")+r.gaps.length+t(" завалов"),q,y,26*z,GOLD,w);
+        p.text(t("Поворот"),q,y-54*z,18*z,MINT);
+        p.mid(t("Градусы"),q+w*.47,y-54*z,18*z,MINT);
+        p.mid(t("Внутри"),q+w*.70,y-54*z,18*z,MINT);
+        p.mid(t("Снаружи"),q+w*.91,y-54*z,18*z,MINT);
         for(int i=0;i<BendCourse.APEX.length;i++){
             int s=BendCourse.APEX[i];
             double line=y-(95+i*42)*z,t=BendCourse.turn(f,s);
             p.rect(q,line+20*z,w,z,MINT,.20);
             p.mid(""+(i+1),q+6*z,line,20*z,GOLD);
-            p.text(s+" м",q+27*z,line,19*z,IVORY);
-            p.text(t>0?"вправо":"влево",q+.209*w,line,19*z,IVORY);
+            p.text(s+t(" м"),q+27*z,line,19*z,IVORY);
+            p.textFit(t>0?t("вправо"):t("влево"),q+.209*w,line,19*z,IVORY,w*.18);
             p.mid(""+round(abs(t)),q+w*.47,line,20*z,IVORY);
             p.mid(metres(BendCourse.depth(f,s,t>0)),q+w*.70,line,20*z,0xffcf89);
             p.mid(metres(BendCourse.depth(f,s,t<0)),q+w*.91,line,20*z,MINT);
         }
-        p.text("На карте песочная полоса отмечает мель.",q,y-317*z,21*z,IVORY);
-        p.text("Оставь корме место для разворота.",q,y-350*z,21*z,IVORY);
-        if(best>0)p.text("Лучшее время   "+(int)best/60+" мин "+(int)best%60+" с",q,y-397*z,19*z,GOLD);
-        g.button(UshuGame.DEMO,"С рулевым",q,y-486*z,w*.43,65*z,false);
-        g.button(CREW,"На воду",q+w*.46,y-486*z,w*.54,65*z,true);
+        p.textFit(t("На карте песочная полоса отмечает мель."),q,y-317*z,21*z,IVORY,w);
+        p.textFit(t("Оставь корме место для разворота."),q,y-350*z,21*z,IVORY,w);
+        if(best>0)p.text(t("Лучшее время   ")+(int)best/60+t(" мин ")+(int)best%60+t(" с"),q,y-397*z,19*z,GOLD);
+        g.button(UshuGame.DEMO,t("С рулевым"),q,y-486*z,w*.43,65*z,false);
+        g.button(CREW,t("На воду"),q+w*.46,y-486*z,w*.54,65*z,true);
     }
     void render(UshuGame g,Paint p,Race r){
         boolean tall=p.h>p.w*1.26;
         int stage=r.stage;
         double a=p.w*.5-495,top=p.h*.5+(tall?630:309);
-        String banner=r.practice?"ТРЕНИРОВКА":stage==4?"ФИНАЛ  /  ДЕНЬ 3":"ДЕНЬ "+stage+"  /  3";
-        p.text(banner,a,top-11,23,GOLD);
-        p.text(km(r.river.origin())+" км   ·   "+(int)r.length()+" м",a+310,top-11,21,MINT);
-        g.button(EXIT,"В меню",a+844,top-39,146,55,false);
+        String banner=r.practice?t("ТРЕНИРОВКА"):stage==4?t("ФИНАЛ  /  ДЕНЬ 3"):t("ДЕНЬ ")+stage+"  /  3";
+        p.textFit(banner,a,top-11,23,GOLD,298);
+        p.text(km(r.river.origin())+t(" км   ·   ")+(int)r.length()+t(" м"),a+310,top-11,21,MINT);
+        g.button(EXIT,t("В меню"),a+844,top-39,146,55,false);
         double height=tall?575:510,base=top-69-height;
         chart(p,r,a,base,tall?990:401,height,1);
         double q=tall?a:a+445,y=tall?base-60:top-87,w=tall?990:545;
         double scale=tall?1.12:1;
         for(int i=0;i<4;i++)p.box(q+i*w/4,y-4,w/4-7,6,3,i<stage-1?MINT:i==stage-1?GOLD:0x375456,1);
-        p.text(NAMES[stage-1],q,y-58*scale,49*scale,IVORY);
-        String key=r.mill==null?r.gaps.length+(r.gaps.length==4?" прохода":" проходов")
-                :"Проран "+decimal(r.mill.right-r.mill.left)+" м";
-        p.text(key+"   ·   "+(r.mill==null?"до порога":"до гряды")+" "+
-            (r.mill==null?km(MillTrial.CREST-r.river.origin())+" км":(int)r.mill.s+" м"),q,y-109*scale,22*scale,GOLD);
+        p.textFit(t(NAMES[stage-1]),q,y-58*scale,49*scale,IVORY,w);
+        String key=r.mill==null?r.gaps.length+(r.gaps.length==4?t(" прохода"):t(" проходов"))
+                :t("Проран ")+decimal(r.mill.right-r.mill.left)+t(" м");
+        p.text(key+"   ·   "+(r.mill==null?t("до порога"):t("до гряды"))+" "+
+            (r.mill==null?km(MillTrial.CREST-r.river.origin())+t(" км"):(int)r.mill.s+t(" м")),q,y-109*scale,22*scale,GOLD);
         for(int i=0;i<4;i++){
             double t=y-(163+i*34+(i>1?24:0))*scale;
             if((i&1)==0)p.oval(q+5,t,4,4,GOLD,1);
-            p.text(NOTES[stage-1][i],q+22,t,22*scale,IVORY);
+            p.textFit(t(NOTES[stage-1][i]),q+22,t,22*scale,IVORY,w-25);
         }
-        String note=r.practice?"Без зачёта. Команды выполняются сразу.":
-            r.mill!=null?"Попытку можно повторить с этой стоянки.":
-            stage==1?"Три участка по 200 м, затем порог.":"Пройдено "+(stage-1)*200+" м   ·   Штраф "+r.penalty()+" с";
-        p.text(note,q,y-324*scale,20*scale,MINT);
+        String note=r.practice?t("Без зачёта. Команды выполняются сразу."):
+            r.mill!=null?t("Попытку можно повторить с этой стоянки."):
+            stage==1?t("Три участка по 200 м, затем порог."):t("Пройдено ")+(stage-1)*200+t(" м   ·   Штраф ")+r.penalty()+t(" с");
+        p.textFit(note,q,y-324*scale,20*scale,MINT,w);
         double controls=top-(tall?1240:578);
         if(r.practice){
-            g.button(TripPanel.GUIDE,"С рулевым",q,controls+82,w*.49,59,false);
-            g.button(VOICE,"Голос",q+w*.51,controls+82,w*.49,59,false);
-        }else g.button(VOICE,"Проверить голосовые команды",q,controls+82,w,59,false);
-        g.button(CREW,r.practice?"К порогу":"Экипаж и старт",q,controls,w,67,true);
+            g.button(TripPanel.GUIDE,t("С рулевым"),q,controls+82,w*.49,59,false);
+            g.button(VOICE,t("Голос"),q+w*.51,controls+82,w*.49,59,false);
+        }else g.button(VOICE,t("Проверить голосовые команды"),q,controls+82,w,59,false);
+        g.button(CREW,r.practice?t("К порогу"):t("Экипаж и старт"),q,controls,w,67,true);
     }
 }

@@ -1,13 +1,15 @@
 package ru.eljah.ushu;
 
 import ru.eljah.ushu.sim.Boat;
+import ru.eljah.ushu.sim.FootPush;
 import static java.lang.Math.*;
 
 /** A seated leg, solved in boat metres without any camera or stroke state. */
 final class LegPose {
-    static final double THIGH=.335, SHIN=.295;
+    static final double THIGH=FootPush.THIGH, SHIN=FootPush.SHIN;
     final RowPose.Point hip=new RowPose.Point(), knee=new RowPose.Point(), ankle=new RowPose.Point();
-    double toeYaw;
+    static final double TOE=FootPush.TOE, SOLE=FootPush.SOLE;
+    double toeYaw,turn;
 
     // Slow departure, brief hold, slower return. Both seams have zero velocity.
     private static double shift(double t,double duration){
@@ -18,6 +20,7 @@ final class LegPose {
     }
 
     void solve(int seat,int sign,double seconds){
+        turn=0;
         double a=Boat.seatX(seat),f=Boat.seatY(seat);
         boolean outside=sign*a>0;
         // The two feet take turns. Long rests are perfectly still, including at
@@ -31,7 +34,7 @@ final class LegPose {
         double hx=.096,kx=outside?.222:.183,ax=outside?.358+.018*reach:.205;
         double ay=outside?.17+.243*reach:.387-.101*reach;
         double az=outside?.344+.033*lift:.516+.024*lift;
-        hip.set(a+sign*hx,f,.566);
+        hip.set(a+sign*hx,f,FootPush.HIP);
         ankle.set(a+sign*ax,f+ay,az);
         toeYaw=sign*(outside?.19-.13*reach:.038+.032*reach);
 
@@ -43,5 +46,39 @@ final class LegPose {
         double along=(d2+thigh2-shin2)/(2*d2);
         double across=sqrt(max(0,thigh2/d2-along*along));
         knee.set(a+sign*kx,f+ay*along-dz*across,hip.z+dz*along+ay*across);
+    }
+
+    /** Lift both feet clear of the tube, swing with the pelvis, then hold
+     * their combined sole midpoint on a fixed point of bark as the raft moves. */
+    void push(Boat b,RowPose pose,int seat,int sign){
+        FootPush p=b.push(seat);
+        if(!p.active())return;
+        double t=p.feet(),angle=p.bearing();
+        turn=p.turn()*angle;
+        double cs=cos(turn),sn=sin(turn);
+        double idleX=ankle.x-hip.x,idleY=ankle.y-hip.y;
+        double bendX=knee.x-hip.x,bendY=knee.y-hip.y,bendZ=knee.z-hip.z;
+        hip.set(pose.hip.x+sign*.096*cs,pose.hip.y-sign*.096*sn,pose.hip.z+.021);
+        double ax=hip.x+idleX*cs+idleY*sn,ay=hip.y-idleX*sn+idleY*cs;
+        double ankleX=p.targetX(b)-p.soleOffset()*sin(angle)+sign*.096*cos(angle);
+        double ankleY=p.targetY(b)-p.soleOffset()*cos(angle)-sign*.096*sin(angle);
+        double dx=ax+t*(ankleX-ax)-hip.x,dy=ay+t*(ankleY-ay)-hip.y;
+        double dz=ankle.z+t*(p.targetZ(b)+SOLE-ankle.z)+.72*t*(1-t)-hip.z;
+        double d=max(.0001,sqrt(dx*dx+dy*dy+dz*dz));
+        dx/=d;dy/=d;dz/=d;
+        d=max(.11,min(THIGH+SHIN-.002,d));
+        ankle.set(hip.x+dx*d,hip.y+dy*d,hip.z+dz*d);
+        toeYaw=turn+toeYaw*(1-t);
+
+        // Two-link IK with an upward knee pole. Blend from the original
+        // knee so that an idle leg adjustment never pops at the transition.
+        double x=(bendX*cs+bendY*sn)*(1-t)+t*(.15*sn+.046*sign*cs);
+        double y=(bendY*cs-bendX*sn)*(1-t)+t*(.15*cs-.046*sign*sn);
+        double z=bendZ*(1-t)+.39*t;
+        double proj=x*dx+y*dy+z*dz;
+        x-=proj*dx;y-=proj*dy;z-=proj*dz;
+        double m=(d*d+THIGH*THIGH-SHIN*SHIN)/(2*d);
+        double scale=sqrt(max(0,THIGH*THIGH-m*m)/max(1e-12,x*x+y*y+z*z));
+        knee.set(hip.x+dx*m+x*scale,hip.y+dy*m+y*scale,hip.z+dz*m+z*scale);
     }
 }

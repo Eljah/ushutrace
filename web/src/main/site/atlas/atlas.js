@@ -1,22 +1,23 @@
 'use strict';
 // This viewer only reads the exported model frames. Coordinates are Y-down on the map.
 (() => {
+  const {t:tr,lang}=window.ushut;
   const $ = id => document.getElementById(id);
   const clamp = (x, lo, hi) => Math.max(lo,Math.min(hi,x));
-  const fmt = (x,d=1) => x.toFixed(d).replace('.',',');
+  const fmt = (x,d=1) => lang==='en'?x.toFixed(d):x.toFixed(d).replace('.',',');
   const signed = (x,d=1) => (x>0?'+':'')+fmt(x,d);
   const map=$('map'),cross=$('cross'),profile=$('profile'),long=$('long');
   const ink='#153e3b', muted='#526960', rule='#d9e0d7', accent='#b4471a', orange='#ef832b';
-  const grades=['Модельная оценка','Интерполяция','Sentinel-2 · слабый сигнал',
-                'Sentinel-2 · один снимок','Sentinel-2 · пара снимков'];
+  const grades=[tr('Модельная оценка'),tr('Интерполяция'),tr('Sentinel-2 · слабый сигнал'),
+                tr('Sentinel-2 · один снимок'),tr('Sentinel-2 · пара снимков')];
   const layers=[
-    {title:'Глубина, м',max:3,palette:['#96ddcd','#36bcbc','#237d9b','#33487c','#28164c']},
-    {title:'Скорость, м/с',max:2,palette:['#155466','#178f88','#b1cc74','#f29a43','#a6301a']},
-    {title:'Ширина по ближайшей точке OSM',palette:['#8c634d','#e5a334','#a575ba','#287aa1','#11613f']},
-    {title:'Дно, мм · размыв / намыв',max:500,palette:['#6b3195','#396da6','#f7efce','#e5a547','#af4524']}
+    {title:tr('Глубина, м'),max:3,palette:['#96ddcd','#36bcbc','#237d9b','#33487c','#28164c']},
+    {title:tr('Скорость, м/с'),max:2,palette:['#155466','#178f88','#b1cc74','#f29a43','#a6301a']},
+    {title:tr('Ширина по ближайшей точке OSM'),palette:['#8c634d','#e5a334','#a575ba','#287aa1','#11613f']},
+    {title:tr('Дно, мм · размыв / намыв'),max:500,palette:['#6b3195','#396da6','#f7efce','#e5a547','#af4524']}
   ];
-  const epochs=[0,1,6,48,96,144], times=['Старт','30 мин','3 ч','24 ч','48 ч','72 ч'];
-  const methods=['Маннинг и кривизна','Мейнорд','Алтунин','Мейнорд с нижней границей','Сооружение'];
+  const epochs=[0,1,6,48,96,144], times=[tr('Старт'),tr('30 мин'),tr('3 ч'),tr('24 ч'),tr('48 ч'),tr('72 ч')];
+  const methods=[tr('Маннинг и кривизна'),tr('Мейнорд'),tr('Алтунин'),tr('Мейнорд с нижней границей'),tr('Сооружение')];
   const layerKeys=['depth','speed','width','bed'];
   const frames=new Map(), terrain=new Image();
   let meta,n,m,data,frame,levels,reference,initialLevels,scour,averages,peaks,peakStrips,selected,j,layer=0,epoch=0,requested=0,timer=0;
@@ -98,7 +99,7 @@
   }
   async function binary(url,Type,size){
     const buf=await (await load(url)).arrayBuffer();
-    if(buf.byteLength!==size*Type.BYTES_PER_ELEMENT)throw Error('Размер файла '+url+' не совпадает с сеткой');
+    if(buf.byteLength!==size*Type.BYTES_PER_ELEMENT)throw Error(tr('Размер файла ')+url+tr(' не совпадает с сеткой'));
     if(new Uint8Array(new Uint16Array([1]).buffer)[0]===1)return new Type(buf);
     const v=new DataView(buf),a=new Type(size);
     for(let k=0;k<size;k++)a[k]=Type===Int16Array?v.getInt16(k*2,true):v.getFloat32(k*4,true);
@@ -109,16 +110,16 @@
     return frames.get(e);
   }
   function stop(){
-    clearInterval(timer);timer=0;$('play').classList.remove('playing');$('play').setAttribute('aria-label','Показать смену эпох');
-    $('play').title='Показать смену эпох';
+    clearInterval(timer);timer=0;$('play').classList.remove('playing');$('play').setAttribute('aria-label',tr('Показать смену эпох'));
+    $('play').title=tr('Показать смену эпох');
   }
   function fail(err){
-    stop();$('loading').hidden=false;$('loading').textContent='Не удалось открыть расчёт. '+err.message;
+    stop();$('loading').hidden=false;$('loading').textContent=tr('Не удалось открыть расчёт. ')+err.message;
   }
   async function setEpoch(e){
     const seq=++requested;
     $('epoch').value=epochs.indexOf(e);
-    $('epochLabel').textContent='Загрузка…';
+    $('epochLabel').textContent=tr('Загрузка…');
     try {
       const values=await getFrame(e);
       if(seq!==requested)return;
@@ -128,7 +129,7 @@
       if(j==null)j=peakStrips[selected];
       const ix=epochs.indexOf(e);
       $('epochLabel').textContent=times[ix];
-      $('duration').textContent='Эпоха '+e;
+      $('duration').textContent=tr('Эпоха ')+e;
       $('epoch').setAttribute('aria-valuetext',times[ix]);
       [...$('ticks').children].forEach((btn,k)=>btn.setAttribute('aria-pressed',String(k===ix)));
       $('tip').hidden=true; refresh();
@@ -137,7 +138,7 @@
   async function init(){
     meta=await (await load('data/meta.json')).json();
     n=meta.n;m=meta.across;
-    if(!Number.isInteger(n)||n<2||m!==17)throw Error('Неверная геометрия');
+    if(!Number.isInteger(n)||n<2||m!==17)throw Error(tr('Неверная геометрия'));
     const args=new URLSearchParams(location.search);
     const initial=args.has('e')&&epochs.includes(+args.get('e'))?+args.get('e'):144;
     [data,scour,[reference,initialLevels]]=await Promise.all([binary('data/river.bin',Float32Array,n*11),
@@ -156,7 +157,7 @@
       zmin=Math.min(zmin,at(i,3),at(i,6));zmax=Math.max(zmax,at(i,3),at(i,6));
     }
     zmin=Math.floor(zmin/10)*10;zmax=Math.max(zmin+10,Math.ceil(zmax/10)*10);
-    $('region').textContent='Марий Эл  ·  '+fmt(dist(n-1)/1000,2)+' км  ·  шаг '+meta.step+' м';
+    $('region').textContent=tr('Марий Эл  ·  ')+fmt(dist(n-1)/1000,2)+tr(' км  ·  шаг ')+meta.step+tr(' м');
     const s=args.get('s');
     layer=Math.max(0,layerKeys.indexOf(args.get('layer')));
     selected=stationByDistance(s!==null&&Number.isFinite(+s)?+s:108960);
@@ -166,17 +167,17 @@
       const label=document.createElement('button');label.textContent=times[k];
       label.onclick=()=>{stop();setEpoch(e);};$('ticks').appendChild(label);
     });
-    for(const [s,name] of [[108960,'Крутая излучина'],[109615,'Отмель'],[111670,'Пологий изгиб']]){
-      $('structure').add(new Option(fmt(s/1000,3)+' км · '+name,stationByDistance(s)));
+    for(const [s,name] of [[108960,tr('Крутая излучина')],[109615,tr('Отмель')],[111670,tr('Пологий изгиб')]]){
+      $('structure').add(new Option(fmt(s/1000,3)+tr(' км · ')+name,stationByDistance(s)));
     }
     meta.structures=meta.structures||[];
     for(const site of meta.structures){
-      $('structure').add(new Option(fmt(site.s/1000,2)+' км · '+site.label,site.i));
+      $('structure').add(new Option(fmt(site.s/1000,2)+tr(' км · ')+tr(site.label),site.i));
     }
     meta.wood=meta.wood||[];
     const models=meta.wood.filter(t=>t.kind==='model').length, observed=meta.wood.length-models;
-    $('woodText').textContent=models?('Сценарий · '+models+' деревьев'+(observed?', отмечено · '+observed:'')):'Деревья · '+observed+' набл.';
-    if(!meta.wood.length){$('wood').disabled=true;$('wood').checked=false;$('woodText').textContent='Нет отмеченных завалов';}
+    $('woodText').textContent=models?(tr('Сценарий · ')+models+tr(' деревьев')+(observed?tr(', отмечено · ')+observed:'')):tr('Деревья · ')+observed+tr(' набл.');
+    if(!meta.wood.length){$('wood').disabled=true;$('wood').checked=false;$('woodText').textContent=tr('Нет отмеченных завалов');}
     fit();legend();
     terrain.onload=queueMap;terrain.src='data/relief.jpg';
     await setEpoch(initial);
@@ -265,10 +266,10 @@
     for(const [c,w] of [['#fbfdee',4],[ink,1.7]]){
       line(g,x,y,x1,y,c,w);line(g,x,y-6,x,y+2,c,w);line(g,x1,y-6,x1,y+2,c,w);
     }
-    g.font='600 12px system-ui';label(g,(len>=1000?len/1000+' км':len+' м'),x,y-16,'right');
+    g.font='600 12px system-ui';label(g,(len>=1000?len/1000+tr(' км'):len+tr(' м')),x,y-16,'right');
     if(mapH>355){
       const a=mapW-39,b=mapW<=550?241:194;
-      label(g,'С',a,b-21,'center');
+      label(g,tr('С'),a,b-21,'center');
       g.beginPath();g.moveTo(a,b-12);g.lineTo(a-7,b+10);g.lineTo(a,b+5);g.lineTo(a+7,b+10);
       g.closePath();g.fillStyle=ink;g.fill();
     }
@@ -342,7 +343,7 @@
     backdrop(g);drawChannel(g);
     const x=mX(ex[selected]),y=mY(ey[selected]);
     g.font='bold 13px system-ui, sans-serif';
-    for(const [d,name,side] of [[0,'Исток',-1],[98684.8,'Мочалище',1],[121106.9,'Мельница',1],[dist(n-1),'Илеть',1]]){
+    for(const [d,name,side] of [[0,tr('Исток'),-1],[98684.8,tr('Мочалище'),1],[121106.9,tr('Мельница'),1],[dist(n-1),tr('Илеть'),1]]){
       const i=stationByDistance(d),a=mX(ex[i]),b=mY(ey[i]);
       if(Math.hypot(x-a,y-b)<25||a<0||a>mapW||b<0||b>mapH)continue;
       const sign=(a>mapW-105?-1:a<105?1:side);
@@ -360,7 +361,7 @@
     }
     const w=width(selected)*scale;
     $('sample').hidden=w<=21||x<0||x>mapW||y<0||y>mapH;
-    $('sample').textContent='№ '+(j+1)+' · '+fmt(depth(selected,j),3)+' м';
+    $('sample').textContent='№ '+(j+1)+' · '+fmt(depth(selected,j),3)+tr(' м');
     if(w>21){
       const dx=nx[selected]*scale,dy=ny[selected]*scale;
       const f=fraction(selected,j),l=edge(selected,0)/at(selected,2),r=edge(selected,m)/at(selected,2);
@@ -369,7 +370,7 @@
       dot(g,x+dx*f,y+dy*f,5,orange);
       if(w>51){
         const t=15/(scale*at(selected,2));
-        label(g,'Л',x+dx*(l-t),y+dy*(l-t),'center');label(g,'П',x+dx*(r+t),y+dy*(r+t),'center');
+        label(g,tr('Л'),x+dx*(l-t),y+dy*(l-t),'center');label(g,tr('П'),x+dx*(r+t),y+dy*(r+t),'center');
         g.save();g.translate(x,y);g.rotate(at(selected,9));
         for(const [c,weight] of [['white',4],[ink,2]]){
           line(g,0,-9,0,-31,c,weight);line(g,0,-31,5,-25,c,weight);line(g,0,-31,-5,-25,c,weight);
@@ -379,7 +380,7 @@
     } else {
       dot(g,x,y,7,orange,'#fffcf1',2.8);
       const side=x>mapW-142?-1:1;
-      label(g,(Math.abs(dist(selected)-98685)<60?'Мочалище':fmt(dist(selected)/1000,2)+' км'),x+side*13,y,side>0?'left':'right',accent);
+      label(g,(Math.abs(dist(selected)-98685)<60?tr('Мочалище'):fmt(dist(selected)/1000,2)+tr(' км')),x+side*13,y,side>0?'left':'right',accent);
     }
     drawPiles(g);
     ruler(g);
@@ -414,7 +415,7 @@
     for(let t=0;t<=4;t++){
       const z=max*t/4;
       line(g,xLeft,Y(z),last,Y(z),t?'#1c5d502c':'#186761');
-      g.fillText(t?fmt(z,2):'0 м',xLeft-5,Y(z));
+      g.fillText(t?fmt(z,2):tr('0 м'),xLeft-5,Y(z));
     }
     if(epoch)trace(true);
     for(let k=0;k<m;k++)dot(g,X(centreOffset(i,k)),Y(depth(i,k)),2.45,'#08756d','#08756d',.5);
@@ -432,44 +433,44 @@
     const tx=clamp(x,xLeft+36,last-36),ty=y>48?y-21:y+21;
     g.fillStyle=ink;g.fillRect(tx-33,ty-10,66,20);
     g.font='bold 12px system-ui';g.textAlign='center';g.fillStyle='white';
-    g.fillText(fmt(depth(i,j),3)+' м',tx,ty);
+    g.fillText(fmt(depth(i,j),3)+tr(' м'),tx,ty);
     const p=base(i,j),offset=centreOffset(i,j)-edge(i,0);
-    $('offset').textContent=fmt(offset,2)+' м';
-    $('cellNo').textContent='№ '+(j+1)+' слева';
-    $('depth').textContent=fmt(depth(i,j),3)+' м';
-    $('speed').textContent=fmt(speed(i,j),3)+' м/с';
+    $('offset').textContent=fmt(offset,2)+tr(' м');
+    $('cellNo').textContent='№ '+(j+1)+tr(' слева');
+    $('depth').textContent=fmt(depth(i,j),3)+tr(' м');
+    $('speed').textContent=fmt(speed(i,j),3)+tr(' м/с');
     cross.setAttribute('aria-valuenow',j+1);
-    cross.setAttribute('aria-valuetext','Полоса '+(j+1)+', глубина '+fmt(depth(i,j),3)+' м');
-    $('selectedStage').textContent=epoch?'Через '+times[epochs.indexOf(epoch)]:'Старт';
+    cross.setAttribute('aria-valuetext',tr('Полоса ')+(j+1)+tr(', глубина ')+fmt(depth(i,j),3)+tr(' м'));
+    $('selectedStage').textContent=epoch?tr('Через ')+times[epochs.indexOf(epoch)]:tr('Старт');
     $('initial').hidden=!epoch;
-    $('vectors').textContent='Вдоль '+fmt(frame[p+1]/1000,3)+' · вправо '+signed(frame[p+2]/1000,3)+' м/с';
+    $('vectors').textContent=tr('Вдоль ')+fmt(frame[p+1]/1000,3)+tr(' · вправо ')+signed(frame[p+2]/1000,3)+tr(' м/с');
     const dz=frame[p]-reference[p],change=bed(i,j);
-    $('delta').textContent=epoch?'Глубина '+signed(dz,0)+' мм · '+(change>0?'намыв ':change<0?'размыв ':'дно ')+Math.abs(change)+' мм':'До первого шага переноса песка';
+    $('delta').textContent=epoch?tr('Глубина ')+signed(dz,0)+tr(' мм · ')+(change>0?tr('намыв '):change<0?tr('размыв '):tr('дно '))+Math.abs(change)+tr(' мм'):tr('До первого шага переноса песка');
   }
   function summary(){
     const i=selected,mid=Math.floor(m/2),left=average(i,0,mid),right=average(i,mid+1,m);
     const k=method(i,0),turn=Math.abs(k)*at(i,2)>=.1,diff=k>0?left-right:right-left;
-    $('left').textContent='Левый'+(turn?(k>0?' · внешний':' · внутренний'):'');
-    $('right').textContent='Правый'+(turn?(k>0?' · внутренний':' · внешний'):'');
-    $('leftMean').textContent=fmt(left,3)+' м';$('rightMean').textContent=fmt(right,3)+' м';
-    $('peakDepth').textContent=fmt(peaks[i],3)+' м';
-    $('bendInfo').textContent=(turn?(k>0?'Правый':'Левый')+' поворот. '+
-      (Math.abs(diff)<.0005?'Обе половины одинаковой глубины.':'Снаружи в среднем '+
-      (diff>0?'глубже':'мельче')+' на '+fmt(Math.abs(diff)*100,1)+' см.'):'Средняя глубина '+fmt(averages[i],3)+' м.')+
-      ' Максимум в полосе '+(peakStrips[i]+1)+'.';
+    $('left').textContent=tr('Левый')+(turn?(k>0?tr(' · внешний'):tr(' · внутренний')):'');
+    $('right').textContent=tr('Правый')+(turn?(k>0?tr(' · внутренний'):tr(' · внешний')):'');
+    $('leftMean').textContent=fmt(left,3)+tr(' м');$('rightMean').textContent=fmt(right,3)+tr(' м');
+    $('peakDepth').textContent=fmt(peaks[i],3)+tr(' м');
+    $('bendInfo').textContent=(turn?(k>0?tr('Правый'):tr('Левый'))+tr(' поворот. ')+
+      (Math.abs(diff)<.0005?tr('Обе половины одинаковой глубины.'):tr('Снаружи в среднем ')+
+      (diff>0?tr('глубже'):tr('мельче'))+tr(' на ')+fmt(Math.abs(diff)*100,1)+tr(' см.')):tr('Средняя глубина ')+fmt(averages[i],3)+tr(' м.'))+
+      tr(' Максимум в полосе ')+(peakStrips[i]+1)+'.';
     const code=method(i,1),box=$('estimate');
     box.textContent=methods[code];
     if(code>=1&&code<=3){
-      box.textContent+=' · оценка максимума всей излучины до расчёта '+fmt(method(i,2),2)+
-        ' м. Радиус '+fmt(method(i,3),0)+' м. Выше поворота ширина '+fmt(method(i,4))+
-        ' м, средняя глубина '+fmt(method(i,5),2)+' м. ';
+      box.textContent+=tr(' · оценка максимума всей излучины до расчёта ')+fmt(method(i,2),2)+
+        tr(' м. Радиус ')+fmt(method(i,3),0)+tr(' м. Выше поворота ширина ')+fmt(method(i,4))+
+        tr(' м, средняя глубина ')+fmt(method(i,5),2)+tr(' м. ');
       const target=stationByDistance(method(i,6));
       if(target!==i){
         const btn=document.createElement('button');btn.className='link';
-        btn.textContent='К центру поправки · '+fmt(dist(target)/1000,3)+' км ↗';
+        btn.textContent=tr('К центру поправки · ')+fmt(dist(target)/1000,3)+tr(' км ↗');
         btn.onclick=()=>{pick(target,peakStrips[target]);focus();};box.appendChild(btn);
       }
-    }else box.textContent+=' · без эмпирической оценки максимума.';
+    }else box.textContent+=tr(' · без эмпирической оценки максимума.');
   }
   // Every section contributes, even when the entire river is shown within a few hundred pixels.
   function depthCourse(){
@@ -490,7 +491,7 @@
     g.textAlign='right';g.fillStyle=muted;
     for(const z of [0,max/2,max]){
       line(g,xLeft,Y(z),xLeft+W,Y(z));
-      g.fillText(z?fmt(z,2):'0 м',xLeft-6,Y(z));
+      g.fillText(z?fmt(z,2):tr('0 м'),xLeft-6,Y(z));
     }
     for(const [values,c] of [[maxima,'#274582'],[means,'#008477']]){
       g.beginPath();
@@ -505,10 +506,10 @@
     for(let d=0;d<last;d+=dt){
       if(X(d)>xLeft+W-75)break;
       if(d&&X(d)<xLeft+45)continue;
-      g.textAlign=d?'center':'left';g.fillStyle=muted;g.fillText(d/1000+(d?'':' км'),X(d),h-8);
+      g.textAlign=d?'center':'left';g.fillStyle=muted;g.fillText(d/1000+(d?'':tr(' км')),X(d),h-8);
     }
-    g.textAlign='right';g.fillStyle=muted;g.fillText(fmt(last/1000,2)+' км',xLeft+W,h-8);
-    $('marker').textContent=fmt(dist(selected)/1000,3)+' км · в среднем '+fmt(averages[selected],2)+' м · максимум '+fmt(peaks[selected],2)+' м';
+    g.textAlign='right';g.fillStyle=muted;g.fillText(fmt(last/1000,2)+tr(' км'),xLeft+W,h-8);
+    $('marker').textContent=fmt(dist(selected)/1000,3)+tr(' км · в среднем ')+fmt(averages[selected],2)+tr(' м · максимум ')+fmt(peaks[selected],2)+tr(' м');
     long.setAttribute('aria-valuenow',selected);long.setAttribute('aria-valuetext',$('marker').textContent);
   }
   function longitudinal(){
@@ -517,7 +518,7 @@
     const X=i=>xLeft+(w-xLeft-xRight)*dist(i)/last,Y=z=>top+(bottom-top)*(zmax-z)/(zmax-zmin);
     g.textAlign='right';g.font='12px system-ui, sans-serif';g.fillStyle=muted;
     for(const z of [zmin,(zmin+zmax)/2,zmax]){
-      line(g,xLeft,Y(z),w-xRight,Y(z));g.fillText(fmt(z,0)+(z===zmax?' м':''),xLeft-5,Y(z));
+      line(g,xLeft,Y(z),w-xRight,Y(z));g.fillText(fmt(z,0)+(z===zmax?tr(' м'):''),xLeft-5,Y(z));
     }
     const stride=Math.max(1,Math.floor(n/w/5));
     for(const kind of [0,1]){
@@ -532,17 +533,17 @@
     }
     const x=X(selected);
     line(g,x,top-3,x,bottom,accent,1.5);dot(g,x,Y(surface(selected)),4,orange);
-    g.fillStyle=muted;g.textAlign='left';g.fillText('0 км',xLeft,h-8);
+    g.fillStyle=muted;g.textAlign='left';g.fillText(tr('0 км'),xLeft,h-8);
     g.textAlign='center';g.fillText(fmt(last/2000,1),X(Math.floor(n/2)),h-8);
-    g.textAlign='right';g.fillText(fmt(last/1000,2)+' км',w-xRight,h-8);
-    $('banks').textContent='Вода '+fmt(surface(selected),2)+' м · берега к оси, Л / П '+signed(at(selected,4))+' / '+signed(at(selected,5))+' м';
+    g.textAlign='right';g.fillText(fmt(last/1000,2)+tr(' км'),w-xRight,h-8);
+    $('banks').textContent=tr('Вода ')+fmt(surface(selected),2)+tr(' м · берега к оси, Л / П ')+signed(at(selected,4))+' / '+signed(at(selected,5))+tr(' м');
   }
   let urlTimer;
   function syncUrl(){
     // Debounce continuous scrubbing: browsers throttle frequent history writes.
     clearTimeout(urlTimer);
     urlTimer=setTimeout(()=>{
-      const params=new URLSearchParams({s:Math.round(dist(selected)),j:j+1,e:epoch,layer:layerKeys[layer]});
+      const params=new URLSearchParams({lang,s:Math.round(dist(selected)),j:j+1,e:epoch,layer:layerKeys[layer]});
       if(scale<=minimum*1.01)params.set('view','river');
       if(location.search!=='?'+params)history.replaceState(null,'','?'+params);
     },120);
@@ -550,24 +551,24 @@
   function refresh(){
     const i=selected,d=dist(i),lon=at(i,0),lat=at(i,1),q=grade(i);
     if(document.activeElement!==$('distance'))$('distance').value=fmt(d/1000,3);
-    $('coords').textContent=lat.toFixed(6)+'° с. ш.  ·  '+lon.toFixed(6)+'° в. д. ↗';
+    $('coords').textContent=lat.toFixed(6)+tr('° с. ш.  ·  ')+lon.toFixed(6)+tr('° в. д. ↗');
     $('coords').href='https://www.openstreetmap.org/?mlat='+lat+'&mlon='+lon+'#map=18/'+lat+'/'+lon;
-    $('launch').href='../?s='+Math.round(d);
-    $('depthStudy').href='depth/?s='+Math.round(d)+'&seed=1&stage=final';
-    $('bend').href='bends/?s='+Math.round(d);
-    $('bankStudy').href='banks/?s='+Math.round(d)+'&e=48';
-    $('width').textContent=fmt(width(i),2)+' м';
-    $('flux').textContent=fmt(at(i,7),2)+' м³/с';
-    $('dem').textContent='Рельеф на оси '+fmt(at(i,3))+' м · ширина на старте '+fmt(at(i,2),2)+' м';
-    $('quality').innerHTML='<i class="chip" style="--color:'+layers[2].palette[q]+'"></i>Ширина · '+grades[q];
+    $('launch').href='../?s='+Math.round(d)+'&lang='+lang;
+    $('depthStudy').href='depth/?s='+Math.round(d)+'&seed=1&stage=final'+'&lang='+lang;
+    $('bend').href='bends/?s='+Math.round(d)+'&lang='+lang;
+    $('bankStudy').href='banks/?s='+Math.round(d)+'&e=48'+'&lang='+lang;
+    $('width').textContent=fmt(width(i),2)+tr(' м');
+    $('flux').textContent=fmt(at(i,7),2)+tr(' м³/с');
+    $('dem').textContent=tr('Рельеф на оси ')+fmt(at(i,3))+tr(' м · ширина на старте ')+fmt(at(i,2),2)+tr(' м');
+    $('quality').innerHTML='<i class="chip" style="--color:'+layers[2].palette[q]+'"></i>'+tr('Ширина · ')+grades[q];
     const site=structureAt(i);
     $('structure').value=[...$('structure').options].some(o=>o.value&&+o.value===i)?i:'';
     $('obstacle').hidden=!site;
     if(site){
-      const description=site.type==='mill'?'Гряда, понижение шириной '+fmt(site.slotWidth)+' м и сваи справа':
-        'Створ моста, опоры поперёк потока';
-      $('obstacle').textContent=site.type==='pontoon'?'Понтон, стационарные опоры не заданы.':
-        description+'. По сценарию '+site.centres.length+' × '+fmt(site.diameter,2)+' м.';
+      const description=site.type==='mill'?tr('Гряда, понижение шириной ')+fmt(site.slotWidth)+tr(' м и сваи справа'):
+        tr('Створ моста, опоры поперёк потока');
+      $('obstacle').textContent=site.type==='pontoon'?tr('Понтон, стационарные опоры не заданы.'):
+        description+tr('. По сценарию ')+site.centres.length+' × '+fmt(site.diameter,2)+tr(' м.');
     }
     $('prev').disabled=i===0;$('next').disabled=i===n-1;
     crossSection();summary();longitudinal();depthCourse();queueMap();syncUrl();
@@ -604,8 +605,8 @@
     const i=tree?tree.i:pos.i,k=tree?tree.j:pos.k,site=structureAt(i);
     tip.hidden=false;
     const thin=width(i)*scale<16&&!tree;
-    tip.textContent=(tree?tree.label+' · ':site?site.label+' · ':'')+fmt(dist(i)/1000,3)+' км · '+
-      (thin?'средняя '+fmt(averages[i],2)+' м · макс. '+fmt(peaks[i],2)+' м':fmt(depth(i,k),3)+' м · '+fmt(speed(i,k),2)+' м/с');
+    tip.textContent=(tree?tr(tree.label)+' · ':site?tr(site.label)+' · ':'')+fmt(dist(i)/1000,3)+tr(' км · ')+
+      (thin?tr('средняя ')+fmt(averages[i],2)+tr(' м · макс. ')+fmt(peaks[i],2)+tr(' м'):fmt(depth(i,k),3)+tr(' м · ')+fmt(speed(i,k),2)+tr(' м/с'));
     tip.style.left=clamp(x+13,5,mapW-tip.offsetWidth-5)+'px';
     tip.style.top=clamp(y-tip.offsetHeight-8,5,mapH-tip.offsetHeight-5)+'px';
   }
@@ -672,7 +673,7 @@
     $('epoch').oninput=e=>{stop();setEpoch(epochs[+e.target.value]);};
     $('play').onclick=()=>{
       if(timer){stop();return;}
-      $('play').classList.add('playing');$('play').title='Пауза';$('play').setAttribute('aria-label','Пауза');
+      $('play').classList.add('playing');$('play').title=tr('Пауза');$('play').setAttribute('aria-label',tr('Пауза'));
       const tick=()=>{
         const k=epochs.indexOf(epoch);
         if(k===epochs.length-1&&+$('epoch').value===k){stop();return;}

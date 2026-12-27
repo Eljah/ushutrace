@@ -10,10 +10,10 @@ final class Inertia {
         mass = cx = cy = cz = 0;
         for (int j = 0; j < 9; j++) i[j] = 0;
         // Two thin shells, axis along the boat.
-        double r2 = .31 * .31;
+        double r2 = Boat.PONTOON_RADIUS * Boat.PONTOON_RADIUS;
         double cross = 4.8 * 4.8 / 12 + .5 * r2;
         for (int side = -1; side <= 1; side += 2) {
-            add(32, side * .89, 0, .14, cross, r2, cross);
+            add(32, side * Boat.PONTOON_OFFSET, 0, .14, cross, r2, cross);
         }
         box(52, 0, 0, .28, 1.9, 3.6, .2);
         for (int k = 0; k < 6; k++) {

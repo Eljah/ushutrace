@@ -4,10 +4,10 @@ body{margin:0;background:#f6f5ec;color:var(--ink);font:15px/1.45 system-ui,sans-
 .wrap{max-width:1270px;width:94%;margin:auto}
 header{background:var(--ink);color:#fffcf2}
 header .wrap,nav,.title,.tools,.row,.step,.legend,#stages,header span,.tools label{display:flex;align-items:center;gap:12px}
-header .wrap{padding:12px 0}
+header .wrap{padding:12px 0;flex-wrap:wrap}
 header strong{font:700 27px Georgia,serif}
 header span{border-left:1px solid #7fa8a0;padding-left:12px}
-nav{margin-left:auto;font-size:14px;gap:20px}
+nav{margin-left:auto;flex-wrap:wrap;font-size:14px;gap:20px}
 a,#csv{color:#07685f;text-underline-offset:3px}
 nav a{color:#fff9da;text-decoration:none}
 nav a:hover,#csv:hover{text-decoration:underline}

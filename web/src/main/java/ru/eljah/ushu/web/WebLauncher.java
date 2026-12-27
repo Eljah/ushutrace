@@ -25,6 +25,10 @@ public final class WebLauncher extends GwtApplication {
         cfg.antialiasing = true;
         return cfg;
     }
+    private static native String language() /*-{ return $wnd.ushut.lang; }-*/;
+    private static native void changeLanguage(String code) /*-{ $wnd.ushut.select(code); }-*/;
+    private static native String translate(String text) /*-{ return $wnd.ushut.t(text); }-*/;
+
     @Override public ApplicationListener createApplicationListener() {
         String param=Window.Location.getParameter("s");
         double station=ru.eljah.ushu.sim.GeoRiver.START;
@@ -40,6 +44,7 @@ public final class WebLauncher extends GwtApplication {
                 Window.Location.getParameter("zoom"),Window.Location.getParameter("side"),
                 Window.Location.getParameter("seconds"));
         }
+        game.language(language(),WebLauncher::changeLanguage);
         return game.openView(Window.Location.getParameter("view"),Window.Location.getParameter("mode"),
                 Window.Location.getParameter("hero"));
     }
@@ -60,7 +65,7 @@ public final class WebLauncher extends GwtApplication {
 
     @Override public Widget getNoWebGLSupportWidget() {
         Document.get().getElementById("launch").removeFromParent();
-        return new Label("Игра требует WebGL. Включите аппаратное ускорение в настройках браузера.");
+        return new Label(translate("Игра требует WebGL. Включите аппаратное ускорение в настройках браузера."));
     }
 
     @Override public PreloaderCallback getPreloaderCallback() {
@@ -70,7 +75,7 @@ public final class WebLauncher extends GwtApplication {
             private boolean failed;
             @Override public void error(String file) {
                 failed = true;
-                Document.get().getElementById("status").setInnerText("Не удалось загрузить игру. Обновите страницу.");
+                Document.get().getElementById("status").setInnerText(translate("Не удалось загрузить игру. Обновите страницу."));
             }
             @Override public void update(PreloaderState state) {
                 progress.setPropertyDouble("value", state.getProgress());

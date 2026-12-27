@@ -1,6 +1,7 @@
 package ru.eljah.ushu.voice;
 
 import com.badlogic.gdx.Gdx;
+import static ru.eljah.ushu.Language.t;
 import com.badlogic.gdx.Preferences;
 import java.util.Arrays;
 
@@ -77,6 +78,20 @@ public final class Voice {
     public boolean active() { return stream != null; }
     public boolean listening() { return active() && training < 0; }
     public int training() { return training; }
+    /** Labels also serve as persistent template keys, so keep them in Tatar. */
+    public String meaning(int i) {
+        int group=i/2;
+        return t(group<6?names[group]:group==6?"Слева":group==7?"Справа":"Все гребцы")
+                +t(i%2==0?" вперёд":" назад");
+    }
+    public String displayStatus() {
+        if(status.startsWith("Записано "))return t("Записано ")+status.substring("Записано ".length());
+        if(status.startsWith("Скажите «"))return t("Скажите «")+status.substring("Скажите «".length());
+        if(stream!=null&&training<0&&status.indexOf(' ')>0){
+            for(int i=0;i<COUNT;i++)if(status.equals(label(i)))return meaning(i);
+        }
+        return t(status);
+    }
     public String status() { return status; }
     public float level() { return active() ? stream.vad.level : 0; }
 

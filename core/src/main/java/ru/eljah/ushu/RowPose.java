@@ -1,6 +1,7 @@
 package ru.eljah.ushu;
 
 import ru.eljah.ushu.sim.Boat;
+import ru.eljah.ushu.sim.FootPush;
 import static java.lang.Math.*;
 
 /** Articulated character in boat coordinates. The simulation drives the blade,
@@ -22,11 +23,15 @@ final class RowPose {
         final Point root=new Point(),elbow=new Point(),hand=new Point();
         // Solve two circles in the reach plane. A low, outboard pole keeps the
         // bend on the correct side in both forward and reverse strokes.
-        void bend(double sign,double power){
+        void bend(double sign,double power){ bend(sign,power,0,0); }
+        void bend(double sign,double power,double yaw,double brace){
             double dx=hand.x-root.x,dy=hand.y-root.y,dz=hand.z-root.z;
             double d=max(.001,sqrt(dx*dx+dy*dy+dz*dz));
             dx/=d;dy/=d;dz/=d;
-            double x=.66*sign,y=-.54,z=-.88+.22*power;
+            // Tuck the elbow behind the ribs while the hand passes the hip.
+            // Otherwise the wrist and pole can align and flip the elbow.
+            double tuck=4*brace*(1-brace),side=(.66-.58*tuck)*sign,back=.54+.45*tuck;
+            double x=side*cos(yaw)-back*sin(yaw),y=-back*cos(yaw)-side*sin(yaw),z=-.88+.22*power+.66*brace;
             double proj=dx*x+dy*y+dz*z;
             x-=dx*proj;y-=dy*proj;z-=dz*proj;
             double m=(d*d+UPPER_ARM*UPPER_ARM-FOREARM*FOREARM)/(2*d);
@@ -87,7 +92,69 @@ final class RowPose {
     }
 
     void update(Boat boat,int seat,int id,double now) {
-        solve(seat,id,now,boat.bladeX(seat),boat.bladeY(seat),boat.bladeZ(seat));
+        FootPush push=boat.push(seat);
+        if(!push.active()){
+            solve(seat,id,now,boat.bladeX(seat),boat.bladeY(seat),boat.bladeZ(seat));
+            return;
+        }
+        double lift=push.stow(),initial=1-lift;
+        // During a change from a planted blade, lift out of the water before
+        // sweeping inboard. The paddle returns from the rail to the idle pose.
+        double u=boat.bladeX(seat),v=boat.bladeY(seat),z=boat.bladeZ(seat);
+        if(push.stowing()){
+            u+=initial*(push.bladeX()-u);v+=initial*(push.bladeY()-v);z+=initial*(push.bladeZ()-z);
+        }
+        solve(seat,id,now,u,v,z,now,1-lift);
+        pushOff(boat,seat,push);
+    }
+
+    // The hips slide along the saddle towards the catch, the palms brace on
+    // the frame, then the chest leans away as the two legs straighten.
+    private void pushOff(Boat b,int seat,FootPush p){
+        double a=Boat.seatX(seat),f=Boat.seatY(seat),angle=p.bearing();
+        double turn=p.turn(),drive=p.extension(),stow=p.stow(),lookAt=p.look();
+        double sn=sin(angle),cs=cos(angle);
+        double slide=p.slide(b);
+        hip.set(a+sn*slide*turn,f+cs*slide*turn,.545);
+        twist+=(angle-twist)*turn;
+        look+=(angle-look)*lookAt;
+        roll*=1-lookAt;
+        lag*=1-turn;
+        double lean=.048-.212*drive;
+        double dx=(neck.x-a)*(1-turn)+sn*lean*turn;
+        double dy=(neck.y-f)*(1-turn)+cs*lean*turn;
+        double height=sqrt(max(.06,.49*.49-dx*dx-dy*dy));
+        neck.set(hip.x+dx,hip.y+dy,neck.z+(hip.z+height-neck.z)*turn);
+        head.set(head.x+(neck.x+.119*sn-head.x)*lookAt,
+            head.y+(neck.y+.119*cs-head.y)*lookAt,head.z+(neck.z+.153-head.z)*lookAt);
+        double right=cos(twist),bow=sin(twist);
+        double rx=side*.203*right,ry=-side*.203*bow;
+        out.root.set(neck.x+rx,neck.y+ry,neck.z-.046*power*(1-turn));
+        in.root.set(neck.x-rx,neck.y-ry,neck.z+.018*power*(1-turn));
+        // Rigid 1.49 m shaft laid along the inner rail, not attached to a
+        // wrist during the push. Keep the blade out of the knees' path.
+        blade.set(blade.x+(a-side*.29-blade.x)*stow,blade.y+(f+.68-blade.y)*stow,
+            blade.z+(.501-blade.z)*stow+1.42*stow*(1-stow));
+        axis.set(axis.x*(1-stow),axis.y*(1-stow)-stow,axis.z*(1-stow));axis.unit();
+        brace(out,LOWER,side,right,bow,stow,turn*angle);
+        brace(in,TOP,-side,right,bow,stow,turn*angle);
+    }
+
+    private void brace(Arm arm,double grip,double sign,double right,double bow,double release,double yaw){
+        Point wrist=arm.hand,shoulder=arm.root;
+        // The upper hand lets go first. Guide the shaft to the rail with
+        // the lower hand while reaching back for a solid brace.
+        double follow=(grip==LOWER?1:.4)*(1-release);
+        wrist.set(wrist.x+follow*(blade.x+axis.x*grip-wrist.x),
+            wrist.y+follow*(blade.y+axis.y*grip-wrist.y),
+            wrist.z+follow*(blade.z+axis.z*grip-wrist.z));
+        wrist.set(wrist.x+(hip.x+sign*.251*right-.128*bow-wrist.x)*release,
+            wrist.y+(hip.y-sign*.251*bow-.128*right-wrist.y)*release,
+            wrist.z+(.565-wrist.z)*release);
+        double dx=wrist.x-shoulder.x,dy=wrist.y-shoulder.y,dz=wrist.z-shoulder.z;
+        double reach=(UPPER_ARM+FOREARM-.008)/sqrt(max(.00001,dx*dx+dy*dy+dz*dz));
+        if(reach<1)wrist.set(shoulder.x+dx*reach,shoulder.y+dy*reach,shoulder.z+dz*reach);
+        arm.bend(sign,power*(1-release),yaw,release);
     }
 
     void solve(int seat,int id,double now,double u,double v,double z){

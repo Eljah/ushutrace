@@ -1,5 +1,7 @@
 package ru.eljah.ushu;
 
+import static ru.eljah.ushu.Language.t;
+
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.glutils.HdpiUtils;
@@ -141,7 +143,7 @@ final class Comparison {
         Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST);
         double labelWidth=art?158:136;
         p.box(x+14,y+h-50,labelWidth,37,13,INK,.94);
-        p.mid(art?"Рисунок":"Эскиз",x+14+labelWidth*.5,y+h-31,21,art?GOLD:IVORY);
+        p.mid(art?t("Рисунок"):t("Эскиз"),x+14+labelWidth*.5,y+h-31,21,art?GOLD:IVORY);
     }
     void render(UshuGame g,Paint p,RiverView v){
         if(!prepared){t=v.raft.pose(phase,reverse);prepared=true;}
@@ -154,23 +156,23 @@ final class Comparison {
         if(tall){
             bottom=320;
             g.button(PREV,"<",22,h-136,73,110,false);
-            p.mid(Crew.TEAM[hero].name,190,h-80,36,IVORY);
+            p.mid(t(Crew.TEAM[hero].name),190,h-80,36,IVORY);
             g.button(NEXT,">",283,h-136,71,110,false);
-            g.button(FRAMING,focus?"Весь катамаран":"Крупный план",w-709,h-136,409,110,false);
-            g.button(UshuGame.RETURN,"Назад",w-280,h-136,258,110,false);
+            g.button(FRAMING,focus?t("Весь катамаран"):t("Крупный план"),w-709,h-136,409,110,false);
+            g.button(UshuGame.RETURN,t("Назад"),w-280,h-136,258,110,false);
             double width=(w-2*pad-32)/3;
-            g.button(BOTH,"Рядом",pad,h-256,width,100,layout==BOTH);
-            g.button(ORIGINAL,"Эскиз",pad+width+16,h-256,width,100,layout==ORIGINAL);
-            g.button(PAINTED,"Рисунок",pad+2*width+32,h-256,width,100,layout==PAINTED);
+            g.button(BOTH,t("Рядом"),pad,h-256,width,100,layout==BOTH);
+            g.button(ORIGINAL,t("Эскиз"),pad+width+16,h-256,width,100,layout==ORIGINAL);
+            g.button(PAINTED,t("Рисунок"),pad+2*width+32,h-256,width,100,layout==PAINTED);
         }else{
             g.button(PREV,"<",pad,top-1,43,53,false);
-            p.mid(Crew.TEAM[hero].name,pad+105,top+27,26,IVORY);
+            p.mid(t(Crew.TEAM[hero].name),pad+105,top+27,26,IVORY);
             g.button(NEXT,">",pad+166,top-1,43,53,false);
-            g.button(BOTH,"Рядом",c-297,top-1,110,53,layout==BOTH);
-            g.button(ORIGINAL,"Эскиз",c-179,top-1,114,53,layout==ORIGINAL);
-            g.button(PAINTED,"Рисунок",c-57,top-1,134,53,layout==PAINTED);
-            g.button(FRAMING,focus?"Весь катамаран":"Крупный план",c+95,top-1,217,53,false);
-            g.button(UshuGame.RETURN,"Назад",w-166,top-1,142,53,false);
+            g.button(BOTH,t("Рядом"),c-297,top-1,110,53,layout==BOTH);
+            g.button(ORIGINAL,t("Эскиз"),c-179,top-1,114,53,layout==ORIGINAL);
+            g.button(PAINTED,t("Рисунок"),c-57,top-1,134,53,layout==PAINTED);
+            g.button(FRAMING,focus?t("Весь катамаран"):t("Крупный план"),c+95,top-1,217,53,false);
+            g.button(UshuGame.RETURN,t("Назад"),w-166,top-1,142,53,false);
         }
         double H=h-bottom-(tall?276:92);
         if(layout==BOTH){
@@ -182,25 +184,25 @@ final class Comparison {
         if(tall){
             left=202;right=w-42;sliderY=262;
             p.text((int)Math.round(phase*100)+" %",36,sliderY,36,IVORY);
-            g.button(PLAY,playing?"Пауза":"Пуск",22,122,253,91,true);
-            g.button(FORWARD,"Гребок",290,122,253,91,!reverse);
-            g.button(REVERSE,"Табан",558,122,210,91,reverse);
-            g.button(BACK_TO_GAME,"На реку",783,122,w-805,91,false);
-            g.button(SPIN,spinning?"Стоп поворот":"Вращать",22,16,326,91,false);
-            g.button(FLIP,"Угол "+deg+"  +180",363,16,321,91,false);
-            g.button(SEAT,seat==1?"Сесть слева":"Сесть справа",699,16,w-721,91,false);
+            g.button(PLAY,playing?t("Пауза"):t("Пуск"),22,122,253,91,true);
+            g.button(FORWARD,t("Гребок"),290,122,253,91,!reverse);
+            g.button(REVERSE,t("Табан"),558,122,210,91,reverse);
+            g.button(BACK_TO_GAME,t("На реку"),783,122,w-805,91,false);
+            g.button(SPIN,spinning?t("Стоп поворот"):t("Вращать"),22,16,326,91,false);
+            g.button(FLIP,t("Угол ")+deg+"  +180",363,16,321,91,false);
+            g.button(SEAT,seat==1?t("Сесть слева"):t("Сесть справа"),699,16,w-721,91,false);
         }else{
-            g.button(FLIP,"Разворот",w-174,89,150,43,false);
-            p.text("Угол "+deg+" / 360",w-339,110,19,MINT);
-            p.text("Фаза "+(int)Math.round(phase*100)+" %",pad+5,110,21,IVORY);
+            g.button(FLIP,t("Разворот"),w-174,89,150,43,false);
+            p.text(t("Угол ")+deg+" / 360",w-339,110,19,MINT);
+            p.text(t("Фаза ")+(int)Math.round(phase*100)+" %",pad+5,110,21,IVORY);
             left=171;right=w-370;sliderY=110;
             double x=c-515;
-            g.button(PLAY,playing?"Пауза":"Пуск",x,19,127,55,true);
-            g.button(FORWARD,"Гребок",x+137,19,127,55,!reverse);
-            g.button(REVERSE,"Табан",x+272,19,116,55,reverse);
-            g.button(SPIN,spinning?"Стоп поворот":"Вращать",x+405,19,205,55,false);
-            g.button(SEAT,seat==1?"Сесть слева":"Сесть справа",x+619,19,215,55,false);
-            g.button(BACK_TO_GAME,"На реку",x+856,19,174,55,false);
+            g.button(PLAY,playing?t("Пауза"):t("Пуск"),x,19,127,55,true);
+            g.button(FORWARD,t("Гребок"),x+137,19,127,55,!reverse);
+            g.button(REVERSE,t("Табан"),x+272,19,116,55,reverse);
+            g.button(SPIN,spinning?t("Стоп поворот"):t("Вращать"),x+405,19,205,55,false);
+            g.button(SEAT,seat==1?t("Сесть слева"):t("Сесть справа"),x+619,19,215,55,false);
+            g.button(BACK_TO_GAME,t("На реку"),x+856,19,174,55,false);
         }
         double sx=left+(right-left)*phase,r=tall?23:12;
         p.line(left,sliderY,right,sliderY,r*.5,0x477376,1);

@@ -1,5 +1,7 @@
 package ru.eljah.ushu;
 
+import static ru.eljah.ushu.Language.t;
+
 import com.badlogic.gdx.*;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.utils.TimeUtils;
@@ -83,8 +85,19 @@ public final class UshuGame extends ApplicationAdapter {
         study.selectHero(hero);
         return this;
     }
+    private String initialLanguage;
+    public interface LanguageListener { void selected(String code); }
+    private LanguageListener listener;
+    public UshuGame language(String code,LanguageListener onChange){
+        initialLanguage=code;
+        listener=onChange;
+        return this;
+    }
+
     @Override public void create(){
         prefs=Gdx.app.getPreferences("UshutRace1");
+        Language.load(Gdx.files.internal("assets/labels.txt").readString("UTF-8"));
+        Language.select(initialLanguage==null?prefs.getString("language","ru"):initialLanguage);
         crew=new Crew(prefs);
         voice=new Voice(mic);
         voice.setNames(crew.names());
@@ -269,7 +282,16 @@ public final class UshuGame extends ApplicationAdapter {
     private void takeOver(){
         if(demo){ demo=false; race.say("Теперь ты за рулём"); }
     }
+    private static final int LANGUAGE=-210;
     private void act(int id) {
+        if(id>=LANGUAGE&&id<LANGUAGE+Language.NAMES.length){
+            Language.select(Language.code(id-LANGUAGE));
+            prefs.putString("language",Language.code()).flush();
+            if(listener!=null)listener.selected(Language.code());
+            heard="";
+            buttons=0;
+            return;
+        }
         if(id==FLOOD){
             if(floodRace==null)floodRace=Race.flood(mapData,inventory,
                     Gdx.files.internal("assets/flood.json").readString("UTF-8"));
@@ -369,7 +391,7 @@ public final class UshuGame extends ApplicationAdapter {
                 double s=page==Page.PAUSE?race.station:0;
                 double d=page==Page.PAUSE?reach.offset(race.boat.x,race.boat.y,s):reach.center(s);
                 Gdx.net.openURI(host+"atlas/?s="+Math.round(reach.origin()+s)+"&j="+
-                    reach.atlasStrip(d,s)+"&e="+GeoRiver.EPOCH);
+                    reach.atlasStrip(d,s)+"&e="+GeoRiver.EPOCH+"&lang="+Language.code());
                 break;
             case TAKE: takeOver(); break;
             case HOME: to(Page.TITLE); break;
@@ -442,7 +464,7 @@ public final class UshuGame extends ApplicationAdapter {
     private void update(double dt){
         int cmd=voice.update();
         if(cmd>=0){
-            heard=voice.label(cmd);
+            heard=voice.meaning(cmd);
             fade=2;
             if(page==Page.RUN){
                 takeOver();race.command(cmd/2,(cmd&1)!=0);race.say(heard);
@@ -559,45 +581,50 @@ public final class UshuGame extends ApplicationAdapter {
         boolean hover=mx>=x&&mx<x+width&&my>=y&&my<y+height;
         p.box(x,y-3,width,height,15,0x0b1e24,.48);
         p.box(x,y,width,height,15,bright?(hover?0xffd282:GOLD):(hover?0x336059:0x204547),.99);
-        p.mid(text,x+width*.5,y+height*.51,Math.min(height*.46,Math.min(height>85?37:26,width*1.48/text.length())),bright?INK:IVORY);
+        p.midFit(text,x+width*.5,y+height*.51,Math.min(height*.46,Math.min(height>85?37:26,width*1.48/text.length())),bright?INK:IVORY,width-14);
     }
     private void title(){
         float dark=pack(0x0c2328,.64),clear=pack(0x0c2328,0);
         p.gradient(0,0,w*.56,0,w*.56,h,0,h,dark,clear,clear,dark);
         double x=w*.073,y=h*.5;
-        p.text("МАРИЙ ЭЛ     /     МАЙ",x+4,y+265,18,GOLD);
+        p.text(t("МАРИЙ ЭЛ     /     МАЙ"),x+4,y+265,18,GOLD);
         p.tint(0xffffff,1);
         p.batch.draw(p.title,(float)x,(float)(y+66),465,186);
         int m=(int)race.river.origin();
-        String km=m/1000+","+(m%1000<100?"0":"")+(m%1000<10?"0":"")+m%1000;
-        p.text((m==GeoRiver.START?"Мочалище":"Старт")+"   ·   "+km+" км",x+4,y+52,25,IVORY);
-        button(TripPanel.PLAN,"Три дня до Мельницы",x,y-48,306,64,true);
-        button(PLAY,"Быстрый сплав",x+317,y-48,237,64,false);
-        button(TRAIN,"Порог Мельница",x+317,y-117,237,53,false);
-        button(LOCAL,"Три дня здесь",x+317,y-180,237,53,false);
-        button(EDIT,"Экипаж",x,y-117,148,53,false);
-        button(MIC,"Голос",x+158,y-117,148,53,false);
-        button(HELP,"Как грести",x,y-180,148,53,false);
-        button(INSPECT,"Осмотр 360",x+158,y-180,148,53,false);
-        button(DEMO,"Смотреть сплав",x,y-243,306,53,false);
-        button(BENDS,"Крутые излучины",x+317,y-243,237,53,false);
-        button(ATLAS,"Атлас реки",x,y-306,306,53,false);
-        button(FLOOD,"После половодья",x+317,y-306,237,53,false);
+        String km=m/1000+Language.decimal()+(m%1000<100?"0":"")+(m%1000<10?"0":"")+m%1000;
+        p.text((m==GeoRiver.START?t("Мочалище"):t("Старт"))+"   ·   "+km+t(" км"),x+4,y+52,25,IVORY);
+        button(TripPanel.PLAN,t("Три дня до Мельницы"),x,y-48,306,64,true);
+        button(PLAY,t("Быстрый сплав"),x+317,y-48,237,64,false);
+        button(TRAIN,t("Порог Мельница"),x+317,y-117,237,53,false);
+        button(LOCAL,t("Три дня здесь"),x+317,y-180,237,53,false);
+        button(EDIT,t("Экипаж"),x,y-117,148,53,false);
+        button(MIC,t("Голос"),x+158,y-117,148,53,false);
+        button(HELP,t("Как грести"),x,y-180,148,53,false);
+        button(INSPECT,t("Осмотр 360"),x+158,y-180,148,53,false);
+        button(DEMO,t("Смотреть сплав"),x,y-243,306,53,false);
+        button(BENDS,t("Крутые излучины"),x+317,y-243,237,53,false);
+        button(ATLAS,t("Атлас реки"),x,y-306,306,53,false);
+        button(FLOOD,t("После половодья"),x+317,y-306,237,53,false);
         p.box(w-588,9,579,32,12,INK,.82);
         p.text("(c) OpenStreetMap contributors   ·   Copernicus Sentinel 2026   ·   Mapzen / USGS",w-577,25,14,IVORY);
         skySelector();
+        languageBar(w-448,h-176);
         float best=prefs.getFloat(recordKey,0);
-        if(best>0)p.text("Лучшее время   "+time(best),x+3,y-332,19,MINT);
+        if(best>0)p.text(t("Лучшее время   ")+time(best),x+3,y-332,19,MINT);
         for(int i=0;i<38;i++){
             double a=(i*497+now*8)%w,b=(i*173+now*11+Math.sin(now+i)*8)%h;
             if(a>x+330)p.oval(a,b,2.2,1.6,0xffda87,.38+.32*Math.sin(now*2+i));
         }
     }
+    private void languageBar(double x,double y){
+        for(int i=0;i<Language.NAMES.length;i++)
+            button(LANGUAGE+i,Language.NAMES[i],x+i*107,y,101,44,Language.index()==i);
+    }
     private void skySelector(){
         double x=w-310,y=h-119;
         p.box(x,y,284,95,20,INK,.94);
-        p.text("Погода",x+20,y+70,17,MINT);
-        p.mid(view.weather.label,x+208,y+70,20,IVORY);
+        p.text(t("Погода"),x+20,y+70,17,MINT);
+        p.mid(t(view.weather.label),x+208,y+70,20,IVORY);
         for(Weather sky:Weather.values()){
             double u=x+14+sky.ordinal()*65;
             if(sky==view.weather)p.box(u,y+10,59,42,12,0x3b6563,1);
@@ -617,33 +644,33 @@ public final class UshuGame extends ApplicationAdapter {
         }
         view.orbit(rehearsal,angle);
         int deg=(int)Math.round(Turn.angle(angle)*360/Turn.COUNT)%360;
-        p.text("Катамаран",42,h-54,35,IVORY);
-        p.text("Потяни, чтобы повернуть",43,h-92,19,MINT);
+        p.text(t("Катамаран"),42,h-54,35,IVORY);
+        p.text(t("Потяни, чтобы повернуть"),43,h-92,19,MINT);
         p.mid(deg+" / 360",x,h-44,22,GOLD);
-        button(Comparison.OPEN,"Сравнить",w-366,h-80,170,52,false);
-        button(RETURN,"Назад",w-183,h-80,140,52,false);
-        button(SPIN,spinning?"Остановить поворот":"Вращать",x-453,26,259,56,false);
-        button(MOVE,"Грести",x-182,26,150,56,!reverse);
-        button(REVERSE,"Табанить",x-20,26,164,56,reverse);
-        button(STEP,still?"Продолжить греблю":"Пауза гребли",x+156,26,290,56,false);
+        button(Comparison.OPEN,t("Сравнить"),w-366,h-80,170,52,false);
+        button(RETURN,t("Назад"),w-183,h-80,140,52,false);
+        button(SPIN,spinning?t("Остановить поворот"):t("Вращать"),x-453,26,259,56,false);
+        button(MOVE,t("Грести"),x-182,26,150,56,!reverse);
+        button(REVERSE,t("Табанить"),x-20,26,164,56,reverse);
+        button(STEP,still?t("Продолжить греблю"):t("Пауза гребли"),x+156,26,290,56,false);
     }
     private void heading(String name){
         p.text(name,w*.5-491,h*.5+300,44,IVORY);
-        button(RETURN,"Назад",w*.5+354,h*.5+272,136,52,false);
+        button(RETURN,t("Назад"),w*.5+354,h*.5+272,136,52,false);
     }
     private void team(){
         double x=w*.5-490,y=h*.5;
-        heading("Собери экипаж");
-        p.text("1   Выбери место",x,y+228,24,GOLD);
-        p.text("2   Посади гребца или поменяй двоих местами",x+415,y+228,23,GOLD);
-        p.mid("Левый борт",x+90,y+178,20,MINT);
-        p.mid("Правый борт",x+278,y+178,20,MINT);
+        heading(t("Собери экипаж"));
+        p.text(t("1   Выбери место"),x,y+228,24,GOLD);
+        p.textFit(t("2   Посади гребца или поменяй двоих местами"),x+415,y+228,23,GOLD,570);
+        p.mid(t("Левый борт"),x+90,y+178,20,MINT);
+        p.mid(t("Правый борт"),x+278,y+178,20,MINT);
         for(int i=0;i<6;i++){
             double u=x+i%2*188,l=y+63-i/2*109;
             p.box(u,l,179,92,13,i==seat?GOLD:0x265054,.96);
             p.image(p.heads[crew.seats[i]],u+8,l+17,58,58,0xffffff,1);
-            p.text(crew.at(i).name,u+72,l+58,21,i==seat?INK:IVORY);
-            p.text(i<2?"Нос":i<4?"Центр":"Корма",u+72,l+30,16,i==seat?INK:MINT);
+            p.text(t(crew.at(i).name),u+72,l+58,21,i==seat?INK:IVORY);
+            p.text(i<2?t("Нос"):i<4?t("Центр"):t("Корма"),u+72,l+30,16,i==seat?INK:MINT);
             hit(30+i,u,l,179,92);
         }
         for(int i=0;i<9;i++){
@@ -653,58 +680,60 @@ public final class UshuGame extends ApplicationAdapter {
             boolean selected=place==seat;
             p.box(u,l,181,106,12,selected?GOLD:place<0?0x182f35:0x285254,1);
             p.image(p.heads[i],u+7,l+15,76,76,0xffffff,1);
-            p.text(c.name,u+89,l+75,20,selected?INK:IVORY);
-            p.text(c.age+(c.age==21?" год":c.age>=22&&c.age<=24?" года":" лет"),u+89,l+49,16,selected?INK:MINT);
-            p.text(place<0?"Запас":"Место "+(place+1),u+89,l+24,16,selected?INK:MINT);
+            p.text(t(c.name),u+89,l+75,20,selected?INK:IVORY);
+            p.text(c.age+(c.age==21?t(" год"):c.age>=22&&c.age<=24?t(" года"):t(" лет")),u+89,l+49,16,selected?INK:MINT);
+            p.text(place<0?t("Запас"):t("Место ")+(place+1),u+89,l+24,16,selected?INK:MINT);
             hit(50+i,u,l,181,106);
         }
         Crew.Friend c=crew.at(seat);
-        p.text(c.role+"   ·   "+c.trips+" "+(c.trips==1?"сплав":c.trips<5?"сплава":"сплавов"),x,y-196,25,GOLD);
-        p.text(c.detail,x,y-236,23,IVORY);
-        p.text(c.kg+" кг      Сила "+c.power+"%      Техника "+c.skill+"%",x,y-278,21,MINT);
-        button(PLAY,"На воду",x+712,y-293,266,68,true);
+        p.text(t(c.role)+"   ·   "+c.trips+" "+(c.trips==1?t("сплав"):c.trips<5?t("сплава"):t("сплавов")),x,y-196,25,GOLD);
+        p.textFit(t(c.detail),x,y-236,23,IVORY,960);
+        p.text(c.kg+t(" кг      Сила ")+c.power+t("%      Техника ")+c.skill+"%",x,y-278,21,MINT);
+        button(PLAY,t("На воду"),x+712,y-293,266,68,true);
     }
     private void microphone(){
         double x=w*.5-490,y=h*.5;
-        heading("Голосовые команды");
-        p.text("Выбери фразу, нажми «Записать» и произнеси её. Можно обучить только нужные команды.",x,y+234,21,IVORY);
-        p.text("Распознавание работает на устройстве. Образцы сохраняются здесь же.",x,y+198,19,MINT);
+        heading(t("Голосовые команды"));
+        p.textFit(t("Выбери фразу, нажми «Записать» и произнеси её. Можно обучить только нужные команды."),x,y+234,21,IVORY,976);
+        p.textFit(t("Распознавание работает на устройстве. Образцы сохраняются здесь же."),x,y+198,19,MINT,976);
         for(int cell=0;cell<18;cell++){
             int id=(cell+12)%18;
             double u=x+(cell/6)*330,v=y+120-(cell%6)*53;
             p.box(u,v,319,46,11,id==phrase?GOLD:0x235054,1);
             p.oval(u+21,v+23,6,6,voice.trained(id)?0x53c486:id==phrase?0xaa7533:0x557473,1);
-            p.text(voice.label(id),u+41,v+23,22,id==phrase?INK:IVORY);
+            boolean nativeText="tt".equals(Language.code());
+            p.textFit(voice.label(id),u+41,v+(nativeText?23:31),nativeText?22:19,id==phrase?INK:IVORY,266);
+            if(!nativeText)p.textFit(voice.meaning(id),u+41,v+11,14,id==phrase?INK:MINT,266);
             hit(100+id,u,v,319,46);
         }
-        p.text(fade>0&&!heard.isEmpty()?"Распознано   "+heard:voice.status(),x,y-192,23,IVORY);
-        p.text("Записано   "+voice.count()+" / 18",x+751,y-192,21,MINT);
+        p.text(fade>0&&!heard.isEmpty()?t("Распознано   ")+heard:voice.displayStatus(),x,y-192,23,IVORY);
+        p.textFit(t("Записано   ")+voice.count()+" / 18",x+751,y-192,21,MINT,226);
         p.rect(x,y-220,978,5,0x355b58,1);
         p.rect(x,y-220,978*voice.level(),5,GOLD,1);
-        button(RECORD,voice.training()>=0?"Отменить":"Записать",x,y-307,300,62,true);
-        button(TEST,voice.listening()?"Остановить":"Проверить",x+315,y-307,305,62,false);
-        button(CLEAR,"Стереть эту фразу",x+635,y-307,343,62,false);
+        button(RECORD,voice.training()>=0?t("Отменить"):t("Записать"),x,y-307,300,62,true);
+        button(TEST,voice.listening()?t("Остановить"):t("Проверить"),x+315,y-307,305,62,false);
+        button(CLEAR,t("Стереть эту фразу"),x+635,y-307,343,62,false);
     }
     private void instructions(){
-        heading("Как грести");
+        heading(t("Как грести"));
         double x=w*.5-490,y=h*.5;
         String[] lines={
-            "К корме — гребок вперёд, к носу — табан. Быстрее жест — сильнее гребок.",
-            "Л и П — глубина и скорость воды под каждым баллоном. На мели песок тормозит лодку.",
-            "Коснись гребца, чтобы опустить весло в воду. Коснись ещё раз, чтобы поднять.",
-            "Короткий жест — одному. Вдоль борта — троим. Между баллонами — всем.",
-            "За носом или кормой веди весло вбок. Чтобы погасить поворот, греби другим бортом.",
-            "Упёрся в ствол — табань, разворачивайся к просвету. Ствол +10 с, берег +5 с.",
-            "В меню «Голос» запиши фразы. На воде включи микрофон кнопкой «Голос».",
-            "W / S — все вперёд и назад. A / D — левый и правый борт. Q / E — табанить.",
-            "1–6 — по одному, с Shift — табанить. Стрелки — ход и разворот. Z — масштаб.",
-            "Пробел — вперёд. P — пауза. M — микрофон. R — вернуться на струю за 20 с."};
+            t("К корме — гребок вперёд, к носу — табан. Быстрее жест — сильнее гребок."),
+            t("Л и П — глубина и скорость воды под каждым баллоном. На мели песок тормозит лодку."),
+            t("Коснись гребца, чтобы опустить весло в воду. Коснись ещё раз, чтобы поднять."),
+            t("Короткий жест — одному. Вдоль борта — троим. Между баллонами — всем."),
+            t("За носом или кормой веди весло вбок. Чтобы погасить поворот, греби другим бортом."),
+            t("Прижало к бревну — ближний гребец оттолкнётся ногами. Ствол +10 с, берег +5 с."),
+            t("В меню «Голос» запиши фразы. На воде включи микрофон кнопкой «Голос»."),
+            t("W / S — все вперёд и назад. A / D — левый и правый борт. Q / E — табанить."),
+            t("1–6 — по одному, с Shift — табанить. Стрелки — ход и разворот. Z — масштаб."),
+            t("Пробел — вперёд. P — пауза. M — микрофон. R — вернуться на струю за 20 с.")};
         for(int i=0;i<lines.length;i++){
             double v=y+212-i*48;
             p.oval(x+5,v,4,4,GOLD,1);
-            p.text(lines[i],x+24,v,21.8,i<7?IVORY:MINT);
+            p.textFit(lines[i],x+24,v,21.8,i<7?IVORY:MINT,950);
         }
-        button(RETURN,back==Page.PAUSE?"К паузе":"Понятно",x,y-319,240,60,true);
+        button(RETURN,back==Page.PAUSE?t("К паузе"):t("Понятно"),x,y-319,240,60,true);
     }
     private static String time(double seconds){
         int t=(int)seconds,s=t%60;
@@ -712,37 +741,37 @@ public final class UshuGame extends ApplicationAdapter {
     }
     private static String hundredths(double metres){
         int v=(int)Math.round(100*metres);
-        return v/100+","+(v%100<10?"0":"")+v%100;
+        return v/100+Language.decimal()+(v%100<10?"0":"")+v%100;
     }
     // The central sightline stays open even at the minimum 1080-unit width.
     // Stack readouts below the right-hand controls without adding hit targets.
     private void instruments(Boat b,double x,double top){
         double d=Math.max(0,race.river.distance(race.station)),total=race.river.distance(race.length());
-        String progress=race.gaps.length==0?"Без завалов":"Чисто "+race.hits+" / "+race.gaps.length;
-        if(race.mill!=null)progress=race.mill.cleared?"Выровняй курс":race.station<race.mill.s?
-            "Гряда · "+(int)Math.ceil(race.mill.s-race.station)+" м":"Проведи корму";
+        String progress=race.gaps.length==0?t("Без завалов"):t("Чисто ")+race.hits+" / "+race.gaps.length;
+        if(race.mill!=null)progress=race.mill.cleared?t("Выровняй курс"):race.station<race.mill.s?
+            t("Гряда · ")+(int)Math.ceil(race.mill.s-race.station)+t(" м"):t("Проведи корму");
         p.box(x,top-72,285,72,14,INK,.80);
-        p.text((int)d+" / "+(int)total+" м",x+13,top-18,19,IVORY);
-        p.mid(progress,x+202,top-18,18,GOLD);
+        p.text((int)d+" / "+(int)total+t(" м"),x+13,top-18,19,IVORY);
+        p.midFit(progress,x+202,top-18,18,GOLD,150);
         p.rect(x+13,top-38,259,4,0x476057,1);
         p.rect(x+13,top-38,259*Math.min(1,d/total),4,GOLD,1);
         p.rect(x+142,top-65,1,20,MINT,.56);
         for(int side=-1;side<=1;side+=2){
             Boat.Sounding s=b.sounding(side);
             double centre=x+143+side*69.5;
-            p.mid((side<0?"Л ":"П ")+hundredths(s.minDepth)+" м",centre-34,top-55,16,s.minDepth<.25?GOLD:IVORY);
-            p.mid(hundredths(s.meanSpeed)+" м/с",centre+34,top-55,16,MINT);
+            p.mid((side<0?t("Л "):t("П "))+hundredths(s.minDepth)+t(" м"),centre-34,top-55,16,s.minDepth<.25?GOLD:IVORY);
+            p.mid(hundredths(s.meanSpeed)+t(" м/с"),centre+34,top-55,16,MINT);
         }
         double bottom=top-72;
         if(voice.active()||voice.count()>0&&!voice.status().equals("Микрофон выключен")){
             bottom-=45;
             p.box(x,bottom,285,38,12,INK,.84);
-            p.text(voice.status(),x+12,bottom+19,15,MINT);
+            p.textFit(voice.displayStatus(),x+12,bottom+19,15,MINT,260);
             p.rect(x+12,bottom+3,260*voice.level(),3,GOLD,1);
         }
         if(b.grounded()){
             p.box(x+119,bottom-43,166,36,12,INK,.9);
-            p.mid("Касание дна",x+202,bottom-25,19,GOLD);
+            p.midFit(t("Касание дна"),x+202,bottom-25,19,GOLD,154);
         }
     }
     private void hud(){
@@ -751,29 +780,29 @@ public final class UshuGame extends ApplicationAdapter {
         p.box(22,top,260,55,16,INK,.93);
         int kph=(int)Math.round(Math.sqrt(b.vx*b.vx+b.vy*b.vy)*36);
         p.text(time(race.time),43,top+28,24,IVORY);
-        p.text(kph/10+","+kph%10+" км/ч",153,top+28,21,MINT);
+        p.textFit(kph/10+Language.decimal()+kph%10+t(" км/ч"),153,top+28,21,MINT,118);
         instruments(b,w-306,top-8);
-        button(LISTEN,voice.listening()?"Выкл.":"Голос",w-306,top,102,55,voice.listening());
+        button(LISTEN,voice.listening()?t("Выкл."):t("Голос"),w-306,top,102,55,voice.listening());
         button(ZOOM,view.zoomLabel(),w-194,top,57,55,false);
-        button(PAUSE,"Пауза",w-127,top,106,55,false);
-        if(demo) button(TAKE,"Взять управление",mid-147,18,294,64,true);
+        button(PAUSE,t("Пауза"),w-127,top,106,55,false);
+        if(demo) button(TAKE,t("Взять управление"),mid-147,18,294,64,true);
         else if(race.flash>0){
-            p.box(w-336,97,314,47,15,INK,.90);p.mid(race.message,w-179,121,20,GOLD);
+            p.box(w-336,97,314,47,15,INK,.90);p.midFit(t(race.message),w-179,121,20,GOLD,300);
         }
         else if(race.onWood()){
             p.box(mid-220,96,440,39,12,INK,.92);
-            p.mid("Табань и выводи нос к просвету",mid,116,20,GOLD);
+            p.midFit(t("Гребок у ствола — толчок ногами"),mid,116,20,GOLD,420);
         }
         // Heading relative to the ground, independent of the bend-following camera.
         double rate=Math.toDegrees(b.yawRate());
         int tenth=(int)Math.round(Math.abs(rate)*10);
-        String turn=tenth==0?"Прямо":(rate>0?"Вправо ":"Влево ")+tenth/10+","+tenth%10+" град/с";
+        String turn=tenth==0?t("Прямо"):(rate>0?t("Вправо "):t("Влево "))+tenth/10+Language.decimal()+tenth%10+t(" град/с");
         p.box(22,top-45,260,38,12,INK,.90);
-        p.mid(turn,race.penalty()>0?111:152,top-26,17,IVORY);
-        if(race.penalty()>0)p.mid("+"+race.penalty()+" с",238,top-26,17,GOLD);
+        p.midFit(turn,race.penalty()>0?111:152,top-26,17,IVORY,176);
+        if(race.penalty()>0)p.mid("+"+race.penalty()+t(" с"),238,top-26,17,GOLD);
         if(race.time<7&&!demo&&!view.close&&race.flash<=0&&!race.onWood()) {
             p.box(mid-263,96,526,39,12,INK,.85);
-            p.mid("Клик по гребцу — опустить или поднять весло",mid,116,20,IVORY);
+            p.midFit(t("Клик по гребцу — опустить или поднять весло"),mid,116,20,IVORY,506);
         }
         map();
         for(int i=0;i<6;i++)if(b.planted(i)){
@@ -782,9 +811,9 @@ public final class UshuGame extends ApplicationAdapter {
             p.oval(px,py,8,8,0x5ddaff,1);
             p.line(px-4,py,px+4,py,3,INK,1);
         }
-        button(STYLE,view.raft.drawn?"Рисунок":"Эскиз",22,h-424,152,44,view.raft.drawn);
+        button(STYLE,view.raft.drawn?t("Рисунок"):t("Эскиз"),22,h-424,152,44,view.raft.drawn);
         if(race.trip.active){
-            button(TripPanel.LOG,"День "+race.trip.day+"   ·   Журнал",22,h-484,202,48,true);
+            button(TripPanel.LOG,t("День ")+race.trip.day+t("   ·   Журнал"),22,h-484,202,48,true);
             for(int i=0;i<6;i++){
                 int id=crew.seats[i];
                 boolean off=race.trip.out(id);
@@ -798,11 +827,11 @@ public final class UshuGame extends ApplicationAdapter {
         p.box(22,wy,152,44,14,INK,.86);
         hit(CLIMATE,22,wy,152,44);
         Atmosphere.icon(p,view.weather,47,wy+22,29);
-        p.mid(view.weather.label,116,wy+22,17,IVORY);
+        p.midFit(t(view.weather.label),116,wy+22,17,IVORY,102);
         for(int group=6;group<=(demo?7:8);group++){
             double a=group==8?mid:group==6?139:w-139;
             p.box(a-115,18,230,64,18,INK,.87);
-            p.mid(group==8?"Все":group==6?"Левый борт":"Правый борт",a,55,22,IVORY);
+            p.mid(group==8?t("Все"):group==6?t("Левый борт"):t("Правый борт"),a,55,22,IVORY);
             int n=group==8?6:3;
             for(int i=0;i<n;i++){
                 int seatIndex=group==8?i:i*2+(group&1);
@@ -816,9 +845,9 @@ public final class UshuGame extends ApplicationAdapter {
                 p.oval(view.raft.headX[i],view.raft.headY[i]+29,5,5,GOLD,1);
             double a=g.x[g.n-1],v=g.y[g.n-1];
             p.oval(a,v,7,7,GOLD,1);
-            String who=g.target<6?crew.at(g.target).name:g.target==6?"Левый борт":g.target==7?"Правый борт":"Все шестеро";
+            String who=g.target<6?t(crew.at(g.target).name):g.target==6?t("Левый борт"):g.target==7?t("Правый борт"):t("Все шестеро");
             double label=Math.max(82,Math.min(w-82,a)),ly=v+75>h?v-50:v+50;
-            p.box(label-79,ly-19,158,38,13,INK,.94);p.mid(who,label,ly,19,GOLD);
+            p.box(label-79,ly-19,158,38,13,INK,.94);p.midFit(who,label,ly,19,GOLD,150);
         }
     }
     private final double[] miniX=new double[90],miniY=new double[90];
@@ -856,7 +885,6 @@ public final class UshuGame extends ApplicationAdapter {
                 p.line(miniX[j],miniY[j],miniX[j+1],miniY[j+1],6,0x392924,1);
                 p.line(miniX[j],miniY[j],miniX[j+1],miniY[j+1],3,0xd88e55,1);
             }
-            if(gap.overhead())p.oval((miniX[87]+miniX[88])*.5,(miniY[87]+miniY[88])*.5,2.1,2.1,MINT,1);
         }
         if(race.flood!=null)for(Flood.Piece m:race.flood.pieces){
             if(m.last<race.station||m.first>race.station+TreeGap.REACH)continue;
@@ -875,23 +903,24 @@ public final class UshuGame extends ApplicationAdapter {
         p.rect(0,0,w,h,0x092326,.56);
         p.box(x-287,y-286,574,572,32,INK,.97);
         if(page==Page.PAUSE){
-            p.mid("Пауза",x,y+211,44,IVORY);
-            button(RESUME,"Продолжить",x-211,y+99,422,66,true);
-            button(HELP,"Как грести",x-211,y+25,204,58,false);
-            button(MIC,"Голос",x+7,y+25,204,58,false);
-            button(RESCUE,race.mill!=null?"Завершить попытку":"Вернуться на струю   +20 с",x-211,y-52,422,58,false);
-            button(RESET,race.mill!=null?"Повторить со стоянки":"Начать заново",x-211,y-129,422,58,false);
-            button(HOME,"В меню",x-211,y-206,204,58,false);
-            button(AUDIO,audible?"Звук вкл.":"Звук выкл.",x+7,y-206,204,58,false);
-            button(ATLAS,"Атлас здесь   ·   "+StageBrief.km(race.river.origin()+race.station)+" км",x-211,y-267,422,45,false);
+            p.mid(t("Пауза"),x,y+243,40,IVORY);
+            languageBar(x-211,y+175);
+            button(RESUME,t("Продолжить"),x-211,y+99,422,66,true);
+            button(HELP,t("Как грести"),x-211,y+25,204,58,false);
+            button(MIC,t("Голос"),x+7,y+25,204,58,false);
+            button(RESCUE,race.mill!=null?t("Завершить попытку"):t("Вернуться на струю   +20 с"),x-211,y-52,422,58,false);
+            button(RESET,race.mill!=null?t("Повторить со стоянки"):t("Начать заново"),x-211,y-129,422,58,false);
+            button(HOME,t("В меню"),x-211,y-206,204,58,false);
+            button(AUDIO,audible?t("Звук вкл."):t("Звук выкл."),x+7,y-206,204,58,false);
+            button(ATLAS,t("Атлас здесь   ·   ")+StageBrief.km(race.river.origin()+race.station)+t(" км"),x-211,y-267,422,45,false);
         } else {
-            p.mid(race.trip.active?"Три дня пройдены":"Финиш",x,y+210,44,IVORY);
+            p.midFit(race.trip.active?t("Три дня пройдены"):t("Финиш"),x,y+210,44,IVORY,544);
             p.mid(time(race.time+race.penalty()),x,y+121,69,GOLD);
-            p.mid("Время "+time(race.time)+"    ·    Штраф "+race.penalty()+" с",x,y+51,24,IVORY);
-            p.mid("Завалы "+race.treeContacts+"   ·   Берег "+race.boat.contacts+"   ·   Чисто "+race.hits,x,y+4,22,MINT);
-            p.mid(assisted?"Демонстрация вне зачёта":"Лучшее время   "+time(record),x,y-55,24,IVORY);
-            button(PLAY,"Ещё раз",x-211,y-154,422,64,true);
-            button(HOME,"В меню",x-211,y-231,422,58,false);
+            p.mid(t("Время ")+time(race.time)+t("    ·    Штраф ")+race.penalty()+t(" с"),x,y+51,24,IVORY);
+            p.midFit(t("Завалы ")+race.treeContacts+t("   ·   Берег ")+race.boat.contacts+t("   ·   Чисто ")+race.hits,x,y+4,22,MINT,544);
+            p.mid(assisted?t("Демонстрация вне зачёта"):t("Лучшее время   ")+time(record),x,y-55,24,IVORY);
+            button(PLAY,t("Ещё раз"),x-211,y-154,422,64,true);
+            button(HOME,t("В меню"),x-211,y-231,422,58,false);
         }
     }
     @Override public void pause(){

@@ -12,7 +12,7 @@ public final class BakeFont {
         BufferedImage pixel=new BufferedImage(2,2,BufferedImage.TYPE_INT_RGB);
         for(int i=0;i<4;i++) pixel.setRGB(i%2,i/2,0xffffff);
         ImageIO.write(pixel,"png",new File(OUT,"pixel.png"));
-        String chars = "ЁёҖҗҢңӘәӨөҮүҺһ«»·—–…";
+        String chars = "ЁёҖҗҢңӘәӨөҮүҺһӰӱӦӧҤҥ°²Üüšäö«»·—–…";
         for (char i = 32; i <= 126; i++) chars += i;
         for (char i = 'А'; i <= 'я'; i++) chars += i;
         write("type", args[0], chars, 46);

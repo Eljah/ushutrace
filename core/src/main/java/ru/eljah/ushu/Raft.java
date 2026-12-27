@@ -10,6 +10,8 @@ final class Raft {
     private final RiverView view;
     private final Crew crew;
     private final PaddlerArt art=new PaddlerArt();
+    private final LegPose leg=new LegPose();
+    private final RowPose.Point handle=new RowPose.Point();
     private final HullArt hull=new HullArt();
     private final DepthInk ink;
     private Illustration painting;
@@ -102,13 +104,13 @@ final class Raft {
         underway=!studio;
         if(!studio){
             ripples();
-            for(int i=0;i<6;i++)if(b.busy(i))splash(i);
+            for(int i=0;i<6;i++)if(b.busy(i)&&!b.push(i).active())splash(i);
         }
         double angle=b.yaw-view.yaw;
         hull.draw(this,p,-1,0,angle);
         if(!studio){
             for(int side=-1;side<=1;side+=2){
-                double u=side*.89;
+                double u=side*Boat.PONTOON_OFFSET;
                 for(int i=0;i<10;i++){
                     double offset=(i-4.5)*.044;
                     double f=-2.29+.064*Math.cos(i+view.now*3)+.15*Math.abs(offset);
@@ -152,23 +154,14 @@ final class Raft {
         boolean onTrip=underway&&days.active;
         boolean resting=onTrip&&days.out(id);
         if(resting)r.recline(view.now);
-        else if(onTrip)r.expression(id,days.day,view.now,days.exhausted(id));
-        double a=r.hip.x,f=r.hip.y,yaw=b.yaw-view.yaw;
-        if(painted){
-            painting.select(id,resting);
-            double clock=comparison==null?view.now:studyTime;
-            painting.legs.draw(i,yaw,resting?4.8:clock+id*4.17);
-        }
-        else for(int sign=-1;sign<=1;sign+=2){
-            double k=a+sign*.152;
-            bar(a+sign*.096,f,.54,k,f+.33,.60,.183,OUTLINE);
-            bar(a+sign*.096,f,.54,k,f+.33,.61,.15,0x43506a);
-            bar(a+sign*.139,f+.11,.626,k,f+.30,.688,.037,0x5e7291);
-            bar(k,f+.33,.59,k+.027*sign,f+.16,.346,.143,OUTLINE);
-            bar(k,f+.33,.59,k+.027*sign,f+.16,.346,.110,0x344059);
-            bar(k+.027*sign,f+.13,.34,k+.053*sign,f+.27,.34,.123,OUTLINE);
-            bar(k+.027*sign,f+.13,.37,k+.053*sign,f+.27,.37,.084,0x634d42);
-            bead(k+.03*sign,f+.227,.41,.043,.016,0xf0af5c);
+        else if(onTrip&&!b.push(i).active())r.expression(id,days.day,view.now,days.exhausted(id));
+        double yaw=b.yaw-view.yaw,clock=comparison==null?view.now:studyTime;
+        if(painted)painting.select(id,resting);
+        for(int sign=-1;sign<=1;sign+=2){
+            leg.solve(i,sign,resting?4.8:clock+id*4.17);
+            if(underway&&!resting)leg.push(b,r,i,sign);
+            if(painted)painting.legs.draw(leg,yaw,sign);
+            else sketchLeg(id);
         }
         if(painted){
             oar(r,i);
@@ -191,6 +184,25 @@ final class Raft {
         if(Math.cos(angle)<0)hair(id,r);
         art.draw(p,true,id,headX[i],headY[i],scale,angle,r.roll-b.roll,1,depth(h)-.105,0);
         if(Math.cos(angle)>=0)hair(id,r);
+    }
+
+    private void sketchLeg(int id){
+        RowPose.Point h=leg.hip,k=leg.knee,a=leg.ankle;
+        double fit=LegArt.FIT[id],x=a.x+LegPose.TOE*Math.sin(leg.toeYaw),y=a.y+LegPose.TOE*Math.cos(leg.toeYaw);
+        int cloth=LegArt.FABRIC[id],style=LegArt.STYLE[id],trim=LegArt.TRIM[id];
+        bar(h.x,h.y,h.z,k.x,k.y,k.z,.183*fit,OUTLINE);
+        bar(h.x,h.y,h.z,k.x,k.y,k.z,.15*fit,cloth,.014);
+        if(style==1)bar(h.x*.75+k.x*.25,h.y*.75+k.y*.25,h.z*.75+k.z*.25+.055,
+            k.x,k.y,k.z+.055,.035,trim,.032);
+        bar(k.x,k.y,k.z,a.x,a.y,a.z,.143*fit,OUTLINE);
+        bar(k.x,k.y,k.z,a.x,a.y,a.z,.110*fit,mix(OUTLINE,cloth,.77),.014);
+        if(style==2)bar(h.x*.6+k.x*.4,h.y*.6+k.y*.4,h.z*.6+k.z*.4+.06,
+            h.x*.38+k.x*.62,h.y*.38+k.y*.62,h.z*.38+k.z*.62+.06,.095,trim,.044);
+        if(style==3)bead(k.x,k.y,k.z+.01,.089,.074,trim);
+        if(style==4)bead(k.x*.2+a.x*.8,k.y*.2+a.y*.8,k.z*.2+a.z*.8,.068,.027,trim);
+        bar(a.x,a.y,a.z-.035,x,y,a.z-.035,.123,OUTLINE);
+        bar(a.x,a.y,a.z-.015,x,y,a.z-.015,.084,0x634d42,.014);
+        bead((a.x+x)*.5,(a.y+y)*.5,a.z+.035,.043,.016,0xf0af5c);
     }
 
     void paintedTorso(RowPose r,double yaw){
@@ -243,9 +255,10 @@ final class Raft {
         bead(h.x+.021,h.y,h.z+.033,.021,.016,mix(skin,0xffffcd,.53));
     }
 
-    // The centre of the blade and the directed shaft agree with the two wrists.
+    // Derive the handle from the rigid shaft, even after both hands let go.
     void oar(RowPose r,int i){
-        RowPose.Point l=r.blade,top=r.in.hand,d=r.axis;
+        RowPose.Point l=r.blade,top=handle,d=r.axis;
+        top.along(l,d,RowPose.TOP);
         double ax=l.x+d.x*.225,ay=l.y+d.y*.225,az=l.z+d.z*.225;
         bar(ax,ay,az,top.x,top.y,top.z,.052,OUTLINE);
         bar(ax,ay,az,top.x,top.y,top.z,.027,0xc5d5d4);

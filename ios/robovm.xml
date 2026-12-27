@@ -6,6 +6,7 @@
   <iosInfoPList>Info.plist</iosInfoPList>
   <resources>
     <resource><directory>../core/src/main/resources</directory></resource>
+    <resource><directory>locale</directory></resource>
   </resources>
   <forceLinkClasses>
     <pattern>com.badlogic.gdx.scenes.scene2d.ui.*</pattern>

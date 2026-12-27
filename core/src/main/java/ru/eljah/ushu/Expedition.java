@@ -239,7 +239,8 @@ final class Expedition {
     void order(Race race,int seat,boolean back,double[] xs,double[] ys,int count,double duration){
         int id=roster[seat];
         Order o=queue[seat];
-        if(camp||out(id)||o.waiting&&o.brace==0||race.boat.stroking(seat)&&!o.independent&&count==0)return;
+        if(camp||out(id)||o.waiting&&o.brace==0)return;
+        if((race.boat.stroking(seat)||race.boat.push(seat).active())&&!o.independent&&count==0)return;
         o.brace=0;
         if(count==0){
             count=4;
@@ -309,6 +310,7 @@ final class Expedition {
         for(int i=0;i<6;i++){
             Order o=queue[i];
             if(!o.waiting||race.time+1e-9<o.due)continue;
+            if(b.push(i).active())continue;
             if(o.brace!=0){
                 if(!out(roster[i])){
                     b.plant(i,o.brace>0);

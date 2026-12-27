@@ -7,7 +7,7 @@ import ru.eljah.ushu.UshuGame;
 public final class DesktopLauncher {
     public static void main(String[] args) {
         Lwjgl3ApplicationConfiguration cfg = new Lwjgl3ApplicationConfiguration();
-        cfg.setTitle("Юшут");
+        cfg.setTitle("ÜšütRace · ӰшӱтРейс");
         cfg.setWindowedMode(1280, 720);
         cfg.setWindowSizeLimits(640, 360, -1, -1);
         cfg.setBackBufferConfig(8, 8, 8, 8, 16, 0, 4);

@@ -33,7 +33,7 @@ public final class FloodBake {
         peak=PointBar.peak(f);
     }
 
-    private static final class Log {
+    static final class Log {
         final int id;
         final double length,r,draft;
         double x,y,s,sn,cs,vx,vy,omega,travel,pivot=Double.NaN,contact;
@@ -207,7 +207,8 @@ public final class FloodBake {
     }
 
     private void piece(Log m,double a,double b,boolean saw){
-        if(abs(a-b)*m.length<.8)return;
+        if(round(m.east(a)*1000)==round(m.east(b)*1000)&&
+           round(m.north(a)*1000)==round(m.north(b)*1000))return;
         if(saw)saws++;
         if(pieces.length()!=0)pieces.append(",\n");
         double t=(a+b)*.5,s=f.station(m.east(t),m.north(t),m.s);
@@ -216,23 +217,43 @@ public final class FloodBake {
             pieces.append(',').append(round(v*1000));
         pieces.append(saw?",1]":",0]");
     }
-    // Sweep a navigable envelope through the existing openings. Remove only
-    // the obstructing interval. Both retained pieces face their respective cuts.
-    private void clear(Log m){
-        int n=(int)ceil(m.length/.05),lo=n+1,hi=-1;
-        for(int i=0;i<=n;i++){
-            double t=(double)i/n-.5,x=m.east(t),y=m.north(t);
-            double s=f.station(x,y,m.s),d=f.offset(x,y,s);
-            TreeGap g=gaps[Flood.nearest(gaps,s)];
-            double a=max(0,1-abs(g.s-s)/16);
-            double centre=f.center(s)+a*((g.left+g.right)*.5-f.center(g.s));
-            double turn=abs(sin(f.direction(s+6)-f.direction(s-6)));
-            if(abs(d-centre)<2.75+m.r+turn*.95){lo=min(i,lo);hi=i;}
+    // Measure the bark edge at exactly the millimetre coordinates stored
+    // in the asset. A cut piece has the narrow end facing the opening.
+    private boolean obstructs(Log m,double t){
+        double x=round(m.east(t)*1000)*.001,y=round(m.north(t)*1000)*.001;
+        double s=f.station(x,y,m.s),d=f.offset(x,y,s);
+        TreeGap g=gaps[Flood.nearest(gaps,s)];
+        double a=max(0,1-abs(g.s-s)/16);
+        double centre=f.center(s)+a*((g.left+g.right)*.5-f.center(g.s));
+        double tip=round(m.r*1000)*.001*FallenTree.driftTaper(m.id);
+        return abs(d-centre)-tip<=Flood.CUT_WIDTH*.5;
+    }
+    // Bracket both crossings at 5 cm resolution, then keep the last
+    // millimetre on the inside. Rounding outwards would widen the cut.
+    private double edge(Log m,double inside,double outside){
+        if(abs(outside)>.5)return inside;
+        for(int i=0;i<24;i++){
+            double a=(inside+outside)*.5;
+            if(obstructs(m,a))inside=a;
+            else outside=a;
         }
-        if(hi<0){piece(m,-.5,.5,false);return;}
+        return inside;
+    }
+    double[] interval(Log m){
+        int n=(int)ceil(m.length/.05),lo=n+1,hi=-1;
+        for(int i=0;i<=n;i++)if(obstructs(m,(double)i/n-.5)){
+            lo=min(i,lo);hi=i;
+        }
+        if(hi<0)return null;
+        return new double[]{edge(m,(double)lo/n-.5,(lo-1.)/n-.5),
+                            edge(m,(double)hi/n-.5,(hi+1.)/n-.5)};
+    }
+    private void clear(Log m){
+        double[] hit=interval(m);
+        if(hit==null){piece(m,-.5,.5,false);return;}
         cleared++;
-        piece(m,-.5,max(-.5,(lo-1.)/n-.5),true);
-        piece(m,.5,min(.5,(hi+1.)/n-.5),true);
+        piece(m,-.5,hit[0],true);
+        piece(m,.5,hit[1],true);
     }
     String run(){
         StringBuilder out=new StringBuilder("{\"origin\":"+PointBar.ORIGIN+",\"epoch\":"+GeoRiver.EPOCH+",\"days\":[\n");
@@ -248,6 +269,7 @@ public final class FloodBake {
             }else if(day%2==0)release(false);
             recordDay(out,day,logs.size()-start);
         }
+        for(Flood.Closure c:closures)Flood.fell(gaps,f,c,true);
         for(Log m:logs)clear(m);
         return out.append("],\n\"saws\":").append(saws).append(",\"cleared\":").append(cleared)
             .append(",\"pieces\":[\n").append(pieces).append("]}\n").toString();

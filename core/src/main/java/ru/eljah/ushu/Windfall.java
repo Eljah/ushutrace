@@ -6,17 +6,12 @@ import static java.lang.Math.*;
 
 /** Render the two physical snags separately from an optional suspended trunk. */
 final class Windfall {
-    private final RiverView view;
-    private final Paint p;
     private final FallenArt art;
     private Race race;
     private Flow river;
     private boolean[] highVisible;
-    private double labelX,labelY;
-    private String label;
 
     Windfall(RiverView v,MayBanks banks){
-        view=v;p=v.p;
         art=new FallenArt(v,banks);
         use(v.race);
     }
@@ -42,7 +37,6 @@ final class Windfall {
         return 0;
     }
     void low(double bottom,double top){
-        label=null;
         if(race.flood!=null)for(Flood.Piece piece:race.flood.pieces){
             if(piece.last<bottom||piece.first>top)continue;
             art.draw(piece.tree,piece.first<=race.station+3.2?0:exposed(piece.tree,piece.s));
@@ -57,13 +51,7 @@ final class Windfall {
             // Keep the training course's reveal rule. In the campaign one
             // broken tip may already be visible before the passage opens.
             if(!open&&race.stage==0)continue;
-            if(g.overhead()&&open){
-                highVisible[i]=true;
-                double x=river.east(g.left,s),y=river.north(g.left,s);
-                double a=river.east(g.right,s),b=river.north(g.right,s);
-                p.line(view.x(x,y,0),view.y(x,y,0),view.x(a,b,0),view.y(a,b,0),
-                    .45*view.k(x,y,0),0x0c2424,.20);
-            }
+            highVisible[i]=g.overhead()&&open;
             boolean clip=!near&&race.stage>0;
             art.draw(g.port,clip?exposed(g.port,s):0);
             art.draw(g.starboard,clip?exposed(g.starboard,s):0);
@@ -75,25 +63,7 @@ final class Windfall {
             TreeGap g=race.gaps[i];
             double s=g.s;
             if(s<bottom||s>top)continue;
-            double base=g.fromLeft?river.left(s)-.8:river.right(s)+.8;
-            double tip=g.fromLeft?g.right+.4:g.left-.4;
-            double far=g.fromLeft?river.right(s)+.35:river.left(s)-.35;
-            double z=g.height+.19;
-            double tx=river.east(tip,s),ty=river.north(tip,s);
-            art.suspended(river.east(far,s),river.north(far,s),.42,tx,ty,z,g.starboard,true);
-            art.suspended(river.east(base,s),river.north(base,s),z+.11,tx,ty,z,g.port,false);
-            if(i==race.next&&s>race.station+2&&s-race.station<=TreeGap.REACH){
-                double m=(g.left+g.right)*.5,x=river.east(m,s),y=river.north(m,s);
-                labelX=view.x(x,y,z);
-                labelY=view.y(x,y,z)+27;
-                if(labelY<p.h-108&&(labelX<p.w-378||labelY<p.h-216))label="Просвет "+round(g.height*100)+" см";
-            }
+            art.suspended(g);
         }
-    }
-
-    void clearance(){
-        if(label==null)return;
-        p.box(labelX-72,labelY-15,144,30,12,Paint.INK,.87);
-        p.mid(label,labelX,labelY,15,Paint.IVORY);
     }
 }

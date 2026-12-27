@@ -42,7 +42,9 @@ public class WindfallTest {
         assertEquals(0,r.next);
         assertEquals(10,r.penalty());
         double pinned=r.boat.y;
-        for(int i=0;i<240;i++){r.command(8,true);r.step(1./60);}
+        // A boot plant, extension and recovery can still be under way
+        // when reversing. Allow that cycle, then four seconds of back-paddling.
+        for(int i=0;i<324;i++){r.command(8,true);r.step(1./60);}
         assertTrue(r.boat.y<pinned-.7);
         assertFalse(r.onWood());
         assertEquals(0,r.rescues);

@@ -7,7 +7,18 @@ import static java.lang.Math.*;
 final class LegArt {
     private final Texture atlas=Paint.texture("laysan-legs.png");
     private final Illustration art;
-    private final LegPose leg=new LegPose();
+    // Keyed to Crew.TEAM, never the seat. Keep the painted folds, ink, boot
+    // laces and buckles. Vary the cut, fabric and stitched panels independently.
+    static final int[] FABRIC={
+        0x435675,0x86714e,0x754465,0x62704f,0x293a58,0x424568,0x975342,0x20546e,0x87855a
+    };
+    static final int[] TRIM={
+        0x51bcb2,0x554230,0xe4a068,0x323b32,0xf5dbb5,0xb08aa9,0x442e35,0x70d8e0,0x5e5938
+    };
+    static final double[] FIT={.96,1.08,1.02,1.04,.94,1.0,1.09,.91,1.05};
+    // 1 double side stripe, 2 cargo pocket, 3 reinforced knee, 4 ankle tape.
+    static final int[] STYLE={1,2,4,3,1,4,3,1,2};
+    int part;
     private final Raft raft;
     // Pixel rectangles, from heel view to toe view. Allow a transparent
     // sampling margin around each drawing without touching its neighbour.
@@ -38,16 +49,18 @@ final class LegArt {
         art.cel.setUniformf("weights",(float)Illustration.smooth(.5+(turn-col-.5)/band),0);
     }
 
-    private void cloth(RowPose.Point a,RowPose.Point b,int row,double yaw){
+    private void cloth(RowPose.Point a,RowPose.Point b,int row,double yaw,int sign){
         select(row,yaw);
         double ax=raft.x(a.x,a.y,a.z),ay=raft.y(a.x,a.y,a.z);
         double bx=raft.x(b.x,b.y,b.z),by=raft.y(b.x,b.y,b.z);
         double dx=bx-ax,dy=by-ay,len=max(.001,sqrt(dx*dx+dy*dy));
         double scale=raft.scale((a.x+b.x)*.5,(a.y+b.y)*.5,(a.z+b.z)*.5);
-        double width=(row==0?.198:.159)*scale,height=len+.83*width;
+        double width=(row==0?.198:.159)*scale*FIT[art.person()],height=len+.83*width;
         double radius=row==0?.066:.052;
+        part=(row+1)*sign;
         art.strip(atlas,(ax+bx)*.5,(ay+by)*.5,width,height,-dy/len,dx/len,
                   raft.depth(b)-radius,raft.depth(a)-radius,len/height);
+        part=0;
     }
     private void boot(RowPose.Point a,double angle){
         select(2,angle);
@@ -61,12 +74,9 @@ final class LegArt {
         double y=raft.y(a.x,a.y,a.z)+(.097-.5*height+.016*front)*scale;
         art.strip(atlas,x,y,width*scale,height*scale,1,0,z-.069,z-.027,1);
     }
-    void draw(int seat,double yaw,double time){
-        for(int sign=-1;sign<=1;sign+=2){
-            leg.solve(seat,sign,time);
-            boot(leg.ankle,yaw+leg.toeYaw);
-            cloth(leg.knee,leg.ankle,1,yaw);
-            cloth(leg.hip,leg.knee,0,yaw);
-        }
+    void draw(LegPose leg,double yaw,int sign){
+        boot(leg.ankle,yaw+leg.toeYaw);
+        cloth(leg.knee,leg.ankle,1,yaw+leg.turn,sign);
+        cloth(leg.hip,leg.knee,0,yaw+leg.turn,sign);
     }
 }

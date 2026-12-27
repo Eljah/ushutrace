@@ -167,7 +167,6 @@ final class RiverView {
         float fog=pack(weather.horizon,weather==Weather.FOG?.76:weather==Weather.RAIN?.38:.20),clear=pack(weather.horizon,0);
         p.gradient(0,p.h*.66,p.w,p.h*.66,p.w,p.h,0,p.h,clear,clear,fog,fog);
         Atmosphere.draw(p,weather,now);
-        if(race.mill==null)logs.clearance();
     }
 
     // The hydraulic grid is cell-centred. Include both actual banks and all 17 centres.

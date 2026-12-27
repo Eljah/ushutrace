@@ -2,12 +2,14 @@ package ru.eljah.ushu;
 
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
+import ru.eljah.ushu.sim.Boat;
 import ru.eljah.ushu.sim.Flow;
 import ru.eljah.ushu.sim.GeoRiver;
 import static java.lang.Math.*;
 
 /** Replay of the offline wood transport calculation on the atlas reach. */
 final class Flood {
+    static final double CUT_WIDTH=1.10*Boat.BEAM;
     static final String RECORD="flood-"+GeoRiver.EPOCH+"-"+PointBar.ORIGIN;
     static final int HIGH=PointBar.HIGH_DAYS, DAYS=PointBar.END_DAY;
     final Day[] days=new Day[DAYS];
@@ -17,15 +19,16 @@ final class Flood {
     private final TreeGap[] anchors;
 
     // A young, transverse fall can bridge a passage when the toe gives way.
-    // Both versions share the pivot. The upstream party removes the crown.
+    // A jam holds the tip near the surface. Preserve the same bank pivot
+    // and seed while retreating only the edge that blocks the opening.
     static final class Closure {
         final int day,index;
         final FallenTree full,cut;
         Closure(Flow f,TreeGap g,int index,FallenTree t,int day,double extra){
             this.day=day;this.index=index;
             double d=t.left?g.left:g.right;
-            full=new FallenTree(f,g.s,d,t.left,false,false,extra);
-            cut=new FallenTree(f,g.s,d,t.left,false,true);
+            full=new FallenTree(f,g.s,d,t.left,true,false,extra);
+            cut=new FallenTree(f,g.s,d,t.left,true,true,g.right-g.left-CUT_WIDTH);
         }
     }
     static Closure[] closures(Flow f,TreeGap[] gaps){
@@ -44,7 +47,7 @@ final class Flood {
                 if(exposure<1||outer<=0)continue;
                 double span=g.right-g.left;
                 double extra=min(span-.3,2*t.radius*(30+12*t.noise(301))-t.length);
-                if(span-extra>=3.2)continue;
+                if(span-extra>=CUT_WIDTH)continue;
                 list[n++]=new Closure(f,g,i,t,(int)ceil(HIGH/exposure),extra);
                 break;
             }
@@ -56,7 +59,9 @@ final class Flood {
     static void fell(TreeGap[] gaps,Flow f,Closure c,boolean clear){
         TreeGap g=gaps[c.index];
         FallenTree t=clear?c.cut:c.full;
-        gaps[c.index]=new TreeGap(f,g.s,g.left,g.right,g.height,g.wood,g.fromLeft,
+        // The painter and hull contacts both include the round end cap.
+        double edge=f.offset(t.tipX,t.tipY,g.s)+(t.left?1:-1)*t.rad(1);
+        gaps[c.index]=new TreeGap(f,g.s,t.left?edge:g.left,t.left?g.right:edge,g.height,g.wood,g.fromLeft,
             t.left?t:g.port,t.left?g.starboard:t);
     }
 

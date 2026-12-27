@@ -23,7 +23,7 @@ final class FallenArt {
     private final MayBanks banks;
     private int tint;
     private double ux,uy;
-    private final Bough[] boughs=new Bough[14];
+    private final Bough[] boughs=new Bough[FallenTree.MAX_BOUGHS];
     private int count;
 
     FallenArt(RiverView v,MayBanks banks){
@@ -49,14 +49,18 @@ final class FallenArt {
         return colour;
     }
 
-    // The wet limit follows the crown of the trunk. Underwater the ochre
-    // reflections of the surface become visible through the bark.
-    private float bark(double z,double radius){
-        double wet=1-smooth(-radius,radius,z);
-        double deep=smooth(-.03,.65,-z);
-        return pack(mix(tint,0x719ba3,.50*wet+.40*deep),1-.27*wet-.70*deep);
+    // A submerged section takes the colour of tea-brown water. Split
+    // the textured strip along the actual waterline so that a long trunk
+    // does not simply fade uniformly across its width.
+    private float underwater(double z,double radius){
+        double depth=smooth(0,.54,radius-z);
+        return pack(mix(tint,0x836745,.47+.4*depth),.66*(1-depth)+.035);
     }
-
+    private double waterline(double z,double radius,double vertical){
+        // The front of the round section occludes part of the waterline.
+        double h=max(-1,min(1,z/radius));
+        return max(-1,min(1,h+.34*vertical*sqrt(1-h*h)));
+    }
     private void strip(int row,double x,double y,double z,double r,double s,
                        double a,double b,double c,double q,double t){
         double x0=v.x(x,y,z),y0=v.y(x,y,z),x1=v.x(a,b,c),y1=v.y(a,b,c);
@@ -64,14 +68,29 @@ final class FallenArt {
         double inv=(dx<0?-1:1)/sqrt(dx*dx+dy*dy+.00001);
         double nx=dy*inv,ny=-dx*inv;
         double bound=row==0?83:row==1?76:row==2?80:68;
-        double left=r*v.k(x,y,z)*bound/BARK[row],right=q*v.k(a,b,c)*bound/BARK[row];
+        double k=r*v.k(x,y,z),l=q*v.k(a,b,c);
+        double left=k*bound/BARK[row],right=l*bound/BARK[row];
         double top=(AXIS[row]-bound)/wood.getHeight(),bottom=(AXIS[row]+bound)/wood.getHeight();
-        float ca=bark(z,r),cb=bark(c,q);
-        vertex(0,x0+nx*left,y0+ny*left,ca,s,bottom);
-        vertex(5,x1+nx*right,y1+ny*right,cb,t,bottom);
-        vertex(10,x1-nx*right,y1-ny*right,cb,t,top);
-        vertex(15,x0-nx*left,y0-ny*left,ca,s,top);
-        p.batch.draw(wood,vertices,0,20,p.indices,0,6);
+        double u=z>=r?left:z<=-r?-left:k*waterline(z,r,-ny);
+        double w=c>=q?right:c<=-q?-right:l*waterline(c,q,-ny);
+        double tu=(AXIS[row]+u/k*BARK[row])/wood.getHeight();
+        double tw=(AXIS[row]+w/l*BARK[row])/wood.getHeight();
+        if(z<r||c<q){
+            float ca=underwater(z,r),cb=underwater(c,q);
+            vertex(0,x0+nx*left,y0+ny*left,ca,s,bottom);
+            vertex(5,x1+nx*right,y1+ny*right,cb,t,bottom);
+            vertex(10,x1+nx*w,y1+ny*w,cb,t,tw);
+            vertex(15,x0+nx*u,y0+ny*u,ca,s,tu);
+            p.batch.draw(wood,vertices,0,20,p.indices,0,6);
+        }
+        if(z> -r||c> -q){
+            float ca=pack(tint,1);
+            vertex(0,x0+nx*u,y0+ny*u,ca,s,tu);
+            vertex(5,x1+nx*w,y1+ny*w,ca,t,tw);
+            vertex(10,x1-nx*right,y1-ny*right,ca,t,top);
+            vertex(15,x0-nx*left,y0-ny*left,ca,s,top);
+            p.batch.draw(wood,vertices,0,20,p.indices,0,6);
+        }
     }
     private void weathered(FallenTree t){
         if(!t.old||wear==null)return;
@@ -81,33 +100,55 @@ final class FallenArt {
         wear.setUniformf("section",(float)AXIS[row]/wood.getHeight(),(float)wood.getHeight()/BARK[row]);
     }
 
-    void suspended(double x,double y,double z,double a,double b,double c,FallenTree t,boolean support){
+    // A single sloping trunk. Both forks and both ends use the same
+    // axis as the six head contacts. Never mark its highest point.
+    void suspended(TreeGap g){
+        double near=g.fromLeft?g.portEnd:g.starboardEnd;
+        double far=g.fromLeft?g.starboardEnd:g.portEnd;
+        FallenTree t=g.fromLeft?g.port:g.starboard;
         tint=dry(t);
+        fork(g,t,near,true);
+        fork(g,t,far,false);
         weathered(t);
-        strip(ROW[t.species],x,y,z,support?.22:.19,support?.004:.13,a,b,c,.16,.995);
+        strip(ROW[t.species],g.axisX(near),g.axisY(near),g.axisZ(near),TreeGap.OVERHEAD_RADIUS,.08,
+            g.axisX(far),g.axisY(far),g.axisZ(far),TreeGap.OVERHEAD_RADIUS,.995);
         if(t.old&&wear!=null)p.batch.setShader(null);
+    }
+    private void fork(TreeGap g,FallenTree t,double d,boolean high){
+        double e=g.axisX(d),n=g.axisY(d),z=g.axisZ(d);
+        double back=(d<0?-1:1)*(high?1.37:.59),ledge=d+back;
+        double x=g.axisX(ledge),y=g.axisY(ledge);
+        double run=high?.87:.44;
+        int row=ROW[t.species];
+        strip(row,x,y,.13,.28,.003,e,n,z-.06,.14,.56);
+        // A splintered projecting fork cradles the stem above the bank.
+        double u=g.axisX(d+back*.32),h=g.axisY(d+back*.32);
+        strip(row,u,h,.68*z,.123,.36,g.axisX(d+back*.13),g.axisY(d+back*.13),z+run,.067,.99);
     }
 
     void draw(FallenTree t,double start){
         if(start>=1)return;
         double x=v.x(t.x(start),t.y(start),t.z(start)),y=v.y(t.x(start),t.y(start),t.z(start));
         double a=v.x(t.tipX,t.tipY,t.tipZ),b=v.y(t.tipX,t.tipY,t.tipZ);
-        double pad=2.6*max(v.k(t.x(start),t.y(start),t.z(start)),v.k(t.tipX,t.tipY,t.tipZ));
+        double pad=(t.hasCrown()?4.3:2.6)*max(v.k(t.x(start),t.y(start),t.z(start)),v.k(t.tipX,t.tipY,t.tipZ));
         if(min(x,a)>p.w+pad||max(x,a)<-pad||min(y,b)>p.h+pad||max(y,b)<-pad)return;
         ux=(t.tipX-t.rootX)/t.length;
         uy=(t.tipY-t.rootY)/t.length;
         tint=dry(t);
-        if(t.end==1&&start==0)stump(t);
-        double cut=t.end==1?min(.24,2.35*t.rad(1)/t.length):0;
-        double stop=1-cut;
-        double butt=t.end==1?min(.20,1.75*t.radius/t.length):0;
+        if(t.gnawedButt()&&start==0)stump(t);
+        // The saw removes the crown. Project the end grain up to the
+        // outer edge of the rounded collision cap, not its centre.
+        double width=t.sawCut()?sawWidth(t):0;
+        // Opposite a cut, the intact pointed crown reaches its own cap.
+        double stop=(t.sawCut()||t.hasCrown())?1+(1-width)*t.rad(1)/t.length:1;
+        double butt=t.gnawedButt()?min(.22,2.35*t.radius/t.length):0;
         int row=ROW[t.species];
-        double end=t.end==0&&!t.old?.995:.84+.08*t.noise(129);
+        double end=t.hasCrown()?(t.gnawedButt()?.93:.995):.84+.08*t.noise(129);
         double begin=t.roots?.004:max(.174,end-t.length/(43*t.radius));
         if(!t.roots&&t.end!=0)begin=min(begin,end-.19);
         shadow(t,start);
         if(t.jam)driftwood(t,start);
-        branches(t,max(start,butt),stop);
+        branches(t,max(start,butt));
         drawBranches(t,false);
         weathered(t);
         // Keep all projected pieces collinear while the bark disappears
@@ -126,7 +167,7 @@ final class FallenArt {
             gnaw(t,v.x(e,n,z),v.y(e,n,z),x,y,t.rad(butt)*v.k(e,n,z),1);
         }
         drawBranches(t,true);
-        if(t.end!=0)cutFace(t,stop);
+        if(t.sawCut())cutFace(t,stop,width);
         else if(t.old)broken(t,1,1);
         if(start==0&&t.drift)broken(t,0,-1);
         ripples(t,start);
@@ -204,40 +245,30 @@ final class FallenArt {
         }
     }
 
-    // World-space branches. Keep the whole spray inside the tree's half of
-    // the reach, even on a 45 degree diagonal or a short stump.
+    // Temporary projections. The same limb stays attached to the same
+    // place on the trunk as the camera moves or a bank hides the butt.
     private static final class Bough {
-        double x,y,z,dx,dy,dz,x0,y0,x1,y1,x2,y2,k,r;
-        boolean front,leaves;
+        FallenTree.Limb limb;
+        double x0,y0,x1,y1,z1,x2,y2,z2,k,r,fx,fy,fz;
+        boolean front;
     }
-    private void branches(FallenTree t,double start,double stop){
+    private void branches(FallenTree t,double start){
         count=0;
-        if(t.old||t.tilt>0)return;
-        int n=min(boughs.length,1+(int)(t.length*(.55+1.12*t.noise(150))));
-        n=max(5,t.end==2?n/2:n);
-        double vigor=.78+.22*t.noise(78);
-        boolean evergreen=t.species<2;
-        if(evergreen)n=min(boughs.length,max(n,4+(int)(1.6*t.length)));
-        for(int i=0;i<n;i++){
-            int id=740+i*21;
-            double u=.14+(stop-.23)*(i+t.noise(id))/n;
-            if(u<start||t.z(u)<-.28)continue;
-            double length=min((1-u)*t.length*.48,((evergreen?.96:.47)+1.54*t.noise(id+1))*vigor);
-            if(length<.27)continue;
-            double side=(i%2==0?1:-1)*length*(.6+.29*t.noise(id+2));
-            double reach=length*(.17+.38*t.noise(id+3));
+        for(FallenTree.Limb l:t.branches()){
+            if(l.u<start||max(l.z,l.z+l.dz)<-.22)continue;
             Bough b=boughs[count++];
-            b.x=t.x(u);b.y=t.y(u);b.z=t.z(u);
-            b.dx=ux*reach-uy*side;b.dy=uy*reach+ux*side;
-            b.dz=length*(.08+.55*t.noise(id+4));
-            b.x0=v.x(b.x,b.y,b.z);b.y0=v.y(b.x,b.y,b.z);
-            b.x1=v.x(b.x+b.dx*.52,b.y+b.dy*.52,b.z+b.dz*.32);
-            b.y1=v.y(b.x+b.dx*.52,b.y+b.dy*.52,b.z+b.dz*.32);
-            b.x2=v.x(b.x+b.dx,b.y+b.dy,b.z+b.dz);b.y2=v.y(b.x+b.dx,b.y+b.dy,b.z+b.dz);
-            b.k=v.k(b.x,b.y,b.z);
-            b.r=b.k*t.rad(u)*(.16+.24*t.noise(id+5));
-            b.front=v.forward(b.x+b.dx,b.y+b.dy)<v.forward(b.x,b.y);
-            b.leaves=(evergreen||t.noise(id+6)<vigor)&&b.z+b.dz>-.07;
+            b.limb=l;
+            b.x0=v.x(l.x,l.y,l.z);b.y0=v.y(l.x,l.y,l.z);
+            b.z1=l.z+l.dz*.37;b.z2=l.z+l.dz;
+            b.x1=v.x(l.x+l.dx*.52,l.y+l.dy*.52,b.z1);
+            b.y1=v.y(l.x+l.dx*.52,l.y+l.dy*.52,b.z1);
+            b.x2=v.x(l.x+l.dx,l.y+l.dy,b.z2);
+            b.y2=v.y(l.x+l.dx,l.y+l.dy,b.z2);
+            double x=l.x+.62*l.dx-ux*l.fork,y=l.y+.62*l.dy-uy*l.fork;
+            b.fz=l.z+.78*l.dz+.57*l.fork;
+            b.fx=v.x(x,y,b.fz);b.fy=v.y(x,y,b.fz);
+            b.k=v.k(l.x,l.y,l.z);b.r=b.k*l.r;
+            b.front=v.forward(l.x+l.dx,l.y+l.dy)<v.forward(l.x,l.y);
         }
     }
 
@@ -250,51 +281,71 @@ final class FallenArt {
         p.gradient(x+nx*r,y+ny*r,a+nx*q,b+ny*q,a-nx*q,b-ny*q,x-nx*r,y-ny*r,top,top,shade,shade);
     }
 
+    private void twig(double x,double y,double z,double a,double b,double h,double r,double q,int colour){
+        if(z*h<0){
+            double f=z/(z-h),u=x+(a-x)*f,w=y+(b-y)*f,k=r+(q-r)*f;
+            twig(x,y,z,u,w,0,r,k,colour);
+            twig(u,w,0,a,b,h,k,q,colour);
+        }else if(z+h<0){
+            wood(x,y,a,b,r,q,mix(colour,0x564030,.59),.54*smooth(-.38,0,(z+h)*.5));
+        }else wood(x,y,a,b,r,q,colour,1);
+    }
     private void drawBranches(FallenTree t,boolean front){
         int tone=t.species==2?0xe3c594:0xb5784a;
         for(int i=0;i<count;i++){
             Bough b=boughs[i];
             if(b.front!=front)continue;
-            double alpha=.42+.58*smooth(-.24,0,b.z);
-            wood(b.x0,b.y0,b.x1,b.y1,b.r,b.r*.65,tone,alpha);
-            wood(b.x1,b.y1,b.x2,b.y2,b.r*.76,b.r*.16,tone,alpha);
-            double x=v.x(b.x+b.dx*.59+ux*b.dz*.6,b.y+b.dy*.59+uy*b.dz*.6,b.z+b.dz*1.16);
-            double y=v.y(b.x+b.dx*.59+ux*b.dz*.6,b.y+b.dy*.59+uy*b.dz*.6,b.z+b.dz*1.16);
-            wood(b.x1,b.y1,x,y,b.r*.49,b.r*.06,tone,alpha);
-            // Catkins and just-opening buds, large enough to read at close zoom.
-            if(t.species>=2&&b.z+b.dz>0){
+            FallenTree.Limb l=b.limb;
+            twig(b.x0,b.y0,l.z,b.x1,b.y1,b.z1,b.r,b.r*.65,tone);
+            twig(b.x1,b.y1,b.z1,b.x2,b.y2,b.z2,b.r*.76,b.r*.16,tone);
+            twig(b.x1,b.y1,b.z1,b.fx,b.fy,b.fz,b.r*.51,b.r*.06,tone);
+            if(t.species<2)needles(t,b);
+            else{
+                // Catkins and just-opening buds on the dry tips.
                 double size=.042*b.k;
-                p.oval(x,y,size*.77,size*1.37,0x694127,1);
-                p.oval(x-size*.14,y+size*.29,size*.5,size*.85,0xc9b858,1);
-                p.oval(b.x2,b.y2,size*.75,size,0xd4ae54,1);
+                if(b.fz>0){
+                    p.oval(b.fx,b.fy,size*.77,size*1.37,0x694127,1);
+                    p.oval(b.fx-size*.14,b.fy+size*.29,size*.5,size*.85,0xc9b858,1);
+                }
+                if(b.z2>0)p.oval(b.x2,b.y2,size*.75,size,0xd4ae54,1);
             }
         }
+        // Batch all the canopy sprites together. Sprays grow on the main
+        // limb and its back fork; their roots stop at the water surface.
         for(int i=0;i<count;i++){
             Bough b=boughs[i];
-            if(b.front!=front||!b.leaves)continue;
-            double dx=b.x2-b.x0,dy=b.y2-b.y0;
-            double w=sqrt(dx*dx+dy*dy);
-            if(w<2)continue;
-            if(t.species<2)needles(t,b,i);
-            int c=mix(CROWN[t.species],0xf5de91,.07+.28*t.noise(156+i));
-            banks.spray(t.species,b.x0+.27*dx,b.y0+.27*dy,.81*dx,.81*dy,
-                w*(.63+.28*t.noise(231+i)),pack(c,.98));
+            if(b.front!=front)continue;
+            int id=b.limb.id;
+            int c=mix(CROWN[t.species],0xf5de91,.07+.28*t.noise(156+id));
+            double width=(t.species<2?.93:.76)+.28*t.noise(231+id);
+            spray(t,b.x0,b.y0,b.limb.z,b.x2,b.y2,b.z2,width,c);
+            spray(t,b.x1,b.y1,b.z1,b.fx,b.fy,b.fz,1.21*width,mix(c,0xe4ed96,.31));
+            spray(t,b.x0,b.y0,b.limb.z,b.x1,b.y1,b.z1,1.38*width,mix(c,0x698c50,.31));
         }
+    }
+    private void spray(FallenTree t,double x,double y,double z,double a,double b,double h,double w,int c){
+        if(h<=0)return;
+        double f=z<0?z/(z-h):.13;
+        double dx=(a-x)*(1-f),dy=(b-y)*(1-f);
+        double span=sqrt(dx*dx+dy*dy);
+        if(span<1.5)return;
+        banks.spray(t.species,a-dx,b-dy,dx*1.05,dy*1.05,w*span,pack(c,.99));
     }
 
     // Paired green shoots on the lit side of a fresh bough. Project the
     // tips in world space so they turn with the trunk when the camera turns.
-    private void needles(FallenTree t,Bough b,int i){
-        double span=min(.42,sqrt(b.dx*b.dx+b.dy*b.dy)*.32);
+    private void needles(FallenTree t,Bough b){
+        FallenTree.Limb l=b.limb;
+        double span=min(l.fork,min(.42,sqrt(l.dx*l.dx+l.dy*l.dy)*.32));
         int dark=t.species==0?0x26533c:0x204e42;
         for(int j=0;j<10;j++){
             double f=.21+.063*j;
-            double z=b.z+b.dz*f;
+            double z=l.z+l.dz*f;
             if(z<-.04)continue;
-            double x=b.x+b.dx*f,y=b.y+b.dy*f;
-            double q=t.noise(1400+i*10+j);
+            double x=l.x+l.dx*f,y=l.y+l.dy*f;
+            double q=t.noise(1400+l.id*10+j);
             double d=(j%2==0?1:-1)*span*(1.18-f)*(.62+.51*q);
-            double a=x+.20*b.dx+ux*d,h=y+.20*b.dy+uy*d,k=z+.19*b.dz+.09*q;
+            double a=x+.17*l.dx+ux*d,h=y+.17*l.dy+uy*d,k=z+.17*l.dz+.09*q;
             double r=b.k*span*.20;
             wood(v.x(x,y,z),v.y(x,y,z),v.x(a,h,k),v.y(a,h,k),r,r*.22,
                 mix(dark,0xabc65c,.13+.49*q),smooth(-.04,.08,z));
@@ -429,28 +480,25 @@ final class FallenArt {
             px=a;py=b;
         }
     }
-    private void cutFace(FallenTree t,double stop){
+    private double sawWidth(FallenTree t){
+        double dx=v.x(t.tipX,t.tipY,t.tipZ)-v.x(t.x(.87),t.y(.87),t.z(.87));
+        double dy=v.y(t.tipX,t.tipY,t.tipZ)-v.y(t.x(.87),t.y(.87),t.z(.87));
+        return min(.99,.18+.47*abs(dy)/sqrt(dx*dx+dy*dy+.0001)+.44*t.tilt/45);
+    }
+    private void cutFace(FallenTree t,double stop,double width){
         double a=v.x(t.x(stop),t.y(stop),t.z(stop)),b=v.y(t.x(stop),t.y(stop),t.z(stop));
-        double back=stop-.13;
-        double dx=a-v.x(t.x(back),t.y(back),t.z(back));
-        double dy=b-v.y(t.x(back),t.y(back),t.z(back));
+        double dx=a-v.x(t.x(.87),t.y(.87),t.z(.87));
+        double dy=b-v.y(t.x(.87),t.y(.87),t.z(.87));
         double inv=1/sqrt(dx*dx+dy*dy+.0001);
         dx*=inv;dy*=inv;
-        double radius=t.rad(stop)*v.k(t.x(stop),t.y(stop),t.z(stop));
-        double wet=smooth(-.39,.09,t.tipZ);
-        if(t.end==1){
-            double x=v.x(t.tipX,t.tipY,t.tipZ),y=v.y(t.tipX,t.tipY,t.tipZ);
-            gnaw(t,a,b,x,y,radius,.09+.90*wet);
-        }else{
-            double width=min(.99,.18+.47*abs(dy)+.44*t.tilt/45);
-            double alpha=.06+.94*wet;
-            ring(a,b,dx,dy,radius*1.14,width,0x492f24,alpha);
-            ring(a,b,dx,dy,radius*.96,width,0xffdb98,alpha);
-            ring(a,b,dx,dy,radius*.72,width,0xb77848,alpha);
-            ring(a,b,dx,dy,radius*.57,width,0xefba75,alpha);
-            ring(a,b,dx,dy,radius*.22,width,0x98592c,alpha);
-            p.line(a-dy*radius,b+dx*radius,a+.22*dx*radius,b+.22*dy*radius,
-                .084*radius,0x734029,alpha);
-        }
+        double radius=t.rad(1)*v.k(t.x(stop),t.y(stop),t.z(stop));
+        double alpha=.04+.96*smooth(-.28,.09,t.tipZ);
+        ring(a,b,dx,dy,radius,width,0x492f24,alpha);
+        ring(a,b,dx,dy,radius*.92,width,t.freshCut?0xffe3ac:0xb99d7b,alpha);
+        ring(a,b,dx,dy,radius*.72,width,t.freshCut?0xb77848:0x79624d,alpha);
+        ring(a,b,dx,dy,radius*.57,width,t.freshCut?0xefba75:0xad926f,alpha);
+        ring(a,b,dx,dy,radius*.22,width,t.freshCut?0x98592c:0x6e5140,alpha);
+        p.line(a-dy*radius,b+dx*radius,a+.22*dx*radius,b+.22*dy*radius,
+            .084*radius,0x734029,alpha);
     }
 }

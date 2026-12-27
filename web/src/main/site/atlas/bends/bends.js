@@ -1,7 +1,8 @@
 'use strict';
+const {tr,unit,locale,suffix,banks}=window.ushut.charts;
 const $=id=>document.getElementById(id), query=new URLSearchParams(location.search);
 const epochs=[0,8,48,96], grids=new Map();
-const fmt=(v,places=1)=>v.toLocaleString('ru-RU',{minimumFractionDigits:places,maximumFractionDigits:places});
+const fmt=(v,places=1)=>v.toLocaleString(locale,{minimumFractionDigits:places,maximumFractionDigits:places});
 const stations=28052, cells=17, base=0;
 let epoch=epochs.find(v=>String(v)===query.get('e')) ?? 8;
 let axis, rows, index, request=0;
@@ -49,7 +50,7 @@ function plot(depth,speed,initialD,initialV){
     trace(speed,initialV,168,-142,'#b54d26',false);
     svg+='<path d="M391 15V356" stroke="#637f78" stroke-dasharray="4 6"/>';
     for(let j=0;j<cells;j++){
-        svg+='<rect x="'+(68+38*j)+'" y="12" width="38" height="345" fill="transparent"><title>Ячейка '+(j+1)+' · '+fmt(speed[j],3)+' м/с · '+fmt(depth[j],3)+' м</title></rect>';
+        svg+='<rect x="'+(68+38*j)+'" y="12" width="38" height="345" fill="transparent"><title>' +tr('Ячейка')+' '+(j+1)+' · '+fmt(speed[j],3)+unit('м/с')+' · '+fmt(depth[j],3)+unit('м')+'</title></rect>';
     }
     $('plot').innerHTML=svg;
     document.querySelector('.key span:last-child').hidden=epoch===base;
@@ -57,41 +58,40 @@ function plot(depth,speed,initialD,initialV){
 function summary(){
     const r=rows.find(v=>+v.epoch===epoch), group=$('group').value, method=$('method').value;
     const get=k=>+r[group+'_'+k];
-    $('n').textContent=fmt(get('n'),0)+' створов · '+(epoch===0?'начальные условия':epoch/2+' ч расчёта')+' · доля створов, где с внешней стороны…';
+    $('n').textContent=tr('{0} створов · {1} · доля створов, где с внешней стороны…',fmt(get('n'),0),epoch===0?tr('начальные условия'):tr('{0} ч расчёта',epoch/2));
     const metrics=[['быстрее течение','speed_ms_outer_gt_fraction'],['больше глубина','depth_m_outer_gt_fraction'],
         ['больше уклон',method+'_slope_m_m_outer_gt_fraction'],
         ['все три сразу',method==='margin'?'outer_joint_fraction':'outer_joint_zero_shore_fraction']];
     $('shares').innerHTML=metrics.map(([label,key])=>{
         const percent=get(key)*100;
         if(!Number.isFinite(percent))throw Error(key);
-        return label+'<b>'+fmt(percent,2)+' %</b><i style="--p:'+percent+'%"></i>';
+        return tr(label)+'<b>'+fmt(percent,2)+' %</b><i style="--p:'+percent+'%"></i>';
     }).map(html=>'<div>'+html+'</div>').join('');
 }
 function render(){
     const s=field(0), width=field(1), k=field(2), stable=!!field(3), curved=Math.abs(k)>1e-9;
-    const outside=k>0?0:1, strong=Math.abs(k)*width>=.1;
+    const strong=Math.abs(k)*width>=.1;
     $('km').value=fmt(s/1000,3);
     $('line').value=index;
     $('prev').disabled=index===0;
     $('next').disabled=index===stations-1;
-    $('turn').textContent=curved?(k>0?'Правый':'Левый')+' поворот':'Прямой участок';
-    $('left').textContent='Левый'+(curved?(outside===0?' · внешний':' · внутренний'):' берег');
-    $('right').textContent='Правый'+(curved?(outside===1?' · внешний':' · внутренний'):' берег');
-    $('width').textContent=fmt(width)+' м';
-    $('type').textContent=curved?(stable?'Устойчивый':strong?'Переходный':'Слабый')+' изгиб · радиус '+fmt(1/Math.abs(k),0)+' м':'Внешняя сторона не определена';
+    $('turn').textContent=tr(curved?(k>0?'Правый поворот':'Левый поворот'):'Прямой участок');
+    banks(curved,k>0);
+    $('width').textContent=fmt(width)+unit('м');
+    $('type').textContent=curved?tr(stable?'Устойчивый изгиб':strong?'Переходный изгиб':'Слабый изгиб')+' · '+tr('радиус')+' '+fmt(1/Math.abs(k),0)+unit('м'):tr('Внешняя сторона не определена');
     const depth=series(epoch,0), speed=series(epoch,1);
     plot(depth,speed,series(base,0),series(base,1));
     const mean=a=>[0,9].map(start=>a.slice(start,start+8).reduce((v,w)=>v+w,0)/8);
     const margin=$('method').value==='margin', dx=width/cells;
     const slope=margin?[(depth[3]-depth[0])/(3*dx),(depth[13]-depth[16])/(3*dx)]:[depth[2]/(2.5*dx),depth[14]/(2.5*dx)];
     const table=[['Скорость, м/с',mean(speed)],['Глубина, м',mean(depth)],['Уклон, м/м',slope]];
-    $('values').innerHTML=table.map(([label,pair])=>'<tr><td>'+label+'</td>'+pair.map((v,i)=>
+    $('values').innerHTML=table.map(([label,pair])=>'<tr><td>'+tr(label)+'</td>'+pair.map((v,i)=>
         '<td class="'+(+v.toFixed(3)>+pair[1-i].toFixed(3)?'best':'')+'">'+fmt(v,3)+'</td>').join('')+'</tr>').join('');
-    $('detail').textContent='Слева и справа по ходу течения. Скорость и глубина усреднены по 8 ячейкам с каждой стороны. Средняя ячейка исключена.';
-    $('explain').textContent=margin?'Считаем, насколько дно опускается к середине русла. Минус означает, что у края глубже. Откос от суши до первой ячейки в сетку не попадает.':'Предполагаем нулевую глубину у кромки воды. Тогда уклон определяется глубиной в третьей ячейке. Это допущение, измерений берега здесь нет.';
-    $('atlas').href='../?s='+Math.round(s)+'&layer=speed';
-    $('banks').href='../banks/?s='+Math.round(s)+'&e='+(epoch||8);
-    history.replaceState(null,'','?s='+Math.round(s)+'&e='+epoch);
+    $('detail').textContent=tr('Слева и справа по ходу течения. Скорость и глубина усреднены по 8 ячейкам с каждой стороны. Средняя ячейка исключена.');
+    $('explain').textContent=tr(margin?'Считаем, насколько дно опускается к середине русла. Минус означает, что у края глубже. Откос от суши до первой ячейки в сетку не попадает.':'Предполагаем нулевую глубину у кромки воды. Тогда уклон определяется глубиной в третьей ячейке. Это допущение, измерений берега здесь нет.');
+    $('atlas').href='../?s='+Math.round(s)+'&layer=speed'+suffix;
+    $('banks').href='../banks/?s='+Math.round(s)+'&e='+(epoch||8)+suffix;
+    history.replaceState(null,'','?s='+Math.round(s)+'&e='+epoch+suffix);
     document.querySelectorAll('[data-s]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===s));
     document.querySelectorAll('[data-e]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.e===epoch));
     summary();
@@ -102,14 +102,14 @@ function message(text){
 }
 async function choose(n){
     const id=++request;
-    if(!grids.has(n))message('Загрузка поперечников…');
+    if(!grids.has(n))message(tr('Загрузка поперечников…'));
     try{
         if(!grids.has(n))grids.set(n,await grid(n));
         if(id!==request)return;
         epoch=n;
         message('');
         render();
-    }catch(e){if(id===request)message('Не удалось загрузить профиль. Выберите время ещё раз.');console.error(e)}
+    }catch(e){if(id===request)message(tr('Не удалось загрузить профиль. Выберите время ещё раз.'));console.error(e)}
 }
 async function init(){
     const [b,csv,zero,selected]=await Promise.all([data('axis.bin').then(r=>r.arrayBuffer()),data('bend-game.csv').then(r=>r.text()),grid(0),epoch?grid(epoch):null]);
@@ -134,4 +134,4 @@ async function init(){
     $('method').onchange=render;
 }
 document.querySelectorAll('[data-e]').forEach(b=>b.disabled=true);
-init().catch(e=>{message('Ошибка загрузки данных. Обновите страницу.');console.error(e)});
+init().catch(e=>{message(tr('Ошибка загрузки данных. Обновите страницу.'));console.error(e)});

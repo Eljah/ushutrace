@@ -7,6 +7,7 @@ package ru.eljah.ushu.sim;
  * positive roll lowers the starboard pontoon. Pass elapsed time in seconds.
  */
 public final class Boat {
+    public static final double PONTOON_OFFSET=.89, PONTOON_RADIUS=.31, BEAM=2*(PONTOON_OFFSET+PONTOON_RADIUS);
     private static final double G = 9.81, RHO = 1000;
     // Full-face braking and working-stroke effective area. See docs/paddle-brake.md.
     private static final double FACE_AREA = .0768, FACE_CD = 1.50, DRIVE_CDA = .05 * 1.25;
@@ -17,6 +18,7 @@ public final class Boat {
     private final Inertia body = new Inertia();
     private final double[] kg = new double[6], strength = new double[6], technique = new double[6];
     private final Paddle[] paddles = new Paddle[6];
+    private final FootPush[] feet = new FootPush[6];
 
     public double station, x, y, z, vx, vy, vz, yaw, pitch, roll;
     public int contacts;
@@ -36,12 +38,13 @@ public final class Boat {
             kg[i] = 72;
             strength[i] = technique[i] = 1;
             paddles[i] = new Paddle(i);
+            feet[i] = new FootPush(i);
         }
         body.rebuild(kg);
         reset();
     }
 
-    public static double seatX(int seat) { return (seat & 1) == 0 ? -.89 : .89; }
+    public static double seatX(int seat) { return (seat & 1) == 0 ? -PONTOON_OFFSET : PONTOON_OFFSET; }
     public static double seatY(int seat) { return (1 - seat / 2) * 1.35; }
 
     public void setCrew(int seat, double weightKg, double power, double skill) {
@@ -62,7 +65,7 @@ public final class Boat {
     /** Display only, reused per float. Forces always use individual slice velocities. */
     public Sounding sounding(int side) {
         Sounding reading = side < 0 ? port : starboard;
-        double a = side * .89, min = Double.MAX_VALUE, sum = 0;
+        double a = side * PONTOON_OFFSET, min = Double.MAX_VALUE, sum = 0;
         for (int i = 0; i < SLICES; i++) {
             double b = (i - (SLICES - 1) * .5) * DL;
             double px = worldX(a,b,.14), py = worldY(a,b,.14);
@@ -87,17 +90,32 @@ public final class Boat {
     public double worldX(double a, double b, double c) { return x + r00 * a + r01 * b + r02 * c; }
     public double worldY(double a, double b, double c) { return y + r10 * a + r11 * b + r12 * c; }
     public double worldZ(double a, double b, double c) { return z + r20 * a + r21 * b + r22 * c; }
+    double localX(double a,double b,double c){return r00*(a-x)+r10*(b-y)+r20*(c-z);}
+    double localY(double a,double b,double c){return r01*(a-x)+r11*(b-y)+r21*(c-z);}
+    double localZ(double a,double b,double c){return r02*(a-x)+r12*(b-y)+r22*(c-z);}
+    public FootPush push(int seat){return feet[seat];}
     public double bladeX(int i) { return paddles[i].x; }
     public double bladeY(int i) { return paddles[i].y; }
     public double bladeZ(int i) { return paddles[i].z; }
-    public boolean busy(int i) { return paddles[i].busy; }
+    public boolean busy(int i) { return paddles[i].busy || feet[i].active(); }
     public boolean planted(int i) { return paddles[i].planted; }
-    public void plant(int i,boolean down) { paddles[i].plant(down); }
+    public void plant(int i,boolean down) { if(!feet[i].active())paddles[i].plant(down); }
     public boolean stroking(int i) { return paddles[i].busy && !paddles[i].bracing(); }
-    public boolean stroke(int i, boolean reverse) { return paddles[i].start(reverse); }
+    public boolean stroke(int i, boolean reverse) {
+        if(feet[i].active())return false;
+        return feet[i].start(this,paddles[i],0,reverse?-1:1,1)||paddles[i].start(reverse);
+    }
 
     /** Offset from the seat in metres, positive outboard and forward respectively. */
     public boolean stroke(int i, double[] outward, double[] forward, int count, double duration) {
+        if(feet[i].active())return false;
+        if(feet[i].touching()&&count>=2&&count<=outward.length&&count<=forward.length&&duration>0){
+            double right=(outward[0]-outward[count-1])*Math.signum(seatX(i));
+            double bow=forward[0]-forward[count-1];
+            double distance=Math.sqrt(right*right+bow*bow);
+            if(distance>.035&&distance<Double.POSITIVE_INFINITY&&feet[i].start(this,paddles[i],right,bow,
+                    .55+.18*distance/duration))return true;
+        }
         return paddles[i].start(outward, forward, count, duration);
     }
 
@@ -109,6 +127,7 @@ public final class Boat {
     /** Rewind a preview without moving the hull or resetting the river. */
     public void restPaddles(){
         for(Paddle p:paddles) p.rest();
+        for(FootPush p:feet)p.reset();
     }
 
     public void reset() {
@@ -165,7 +184,7 @@ public final class Boat {
         for (int side = -1; side <= 1; side += 2) {
             for (int i = 0; i < SLICES; i++) {
                 double b = (i - (SLICES - 1) * .5) * DL;
-                double px = worldX(side * .89, b, .14), py = worldY(side * .89, b, .14);
+                double px = worldX(side * PONTOON_OFFSET, b, .14), py = worldY(side * PONTOON_OFFSET, b, .14);
                 double s = river.station(px,py,station), d = river.offset(px,py,s);
                 double radius = radius(b);
                 if (d < river.left(s) + radius || d > river.right(s) - radius) return -.17;
@@ -198,7 +217,7 @@ public final class Boat {
         fz = -G * body.mass;
         touching = grounded = false;
         for (int side = -1; side <= 1; side += 2) {
-            for (int i = 0; i < SLICES; i++) pontoon(side * .89, (i - (SLICES - 1) * .5) * DL);
+            for (int i = 0; i < SLICES; i++) pontoon(side * PONTOON_OFFSET, (i - (SLICES - 1) * .5) * DL);
         }
         if (touching) {
             if (clearTime >= .45) contacts++;
@@ -222,6 +241,7 @@ public final class Boat {
         lz += dt * tz;
         omega();
         if (obstacles != null) obstacles.resolve(this,dt);
+        for(int i=0;i<6;i++)feet[i].step(this,dt,strength[i],kg[i]);
         double a = qw - .5 * dt * (wx * qx + wy * qy + wz * qz);
         double b = qx + .5 * dt * (wx * qw + wy * qz - wz * qy);
         double c = qy + .5 * dt * (wy * qw + wz * qx - wx * qz);
@@ -279,6 +299,16 @@ public final class Boat {
         if(normal>0)impulse(a,b,c,-ny,nx,0,-.42*normal,.42*normal);
     }
 
+    /** Report only the fixed trunks that generated a lower-hull contact. */
+    public void woodContact(double ax,double ay,double az,double ar,double bx,double by,double bz,double br,
+                            double nx,double ny) {
+        for(FootPush p:feet)p.observe(this,ax,ay,az,ar,bx,by,bz,br,nx,ny);
+    }
+
+    double kick(double px,double py,double pz,double nx,double ny,double limit) {
+        return impulse(px-cx,py-cy,pz-cz,nx,ny,1.20,0,limit);
+    }
+
     // Inverse contact mass = 1/m + (r x n)^T I_world^-1 (r x n).
     private double impulse(double a,double b,double c,double nx,double ny,
                            double target,double lo,double hi) {
@@ -308,7 +338,7 @@ public final class Boat {
 
     private static double radius(double b) {
         double taper = Math.max(0, (Math.abs(b) - 1.8) / .6);
-        return .31 * Math.sqrt(1 - taper * taper);
+        return PONTOON_RADIUS * Math.sqrt(1 - taper * taper);
     }
 
     private void pontoon(double a, double b) {

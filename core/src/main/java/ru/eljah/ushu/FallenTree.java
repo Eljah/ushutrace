@@ -7,12 +7,16 @@ import static java.lang.Math.*;
 /** One fixed trunk, common to the painter and the contact solver. World metres,
  * root to tip. The published clear width is measured between the bark edges. */
 final class FallenTree {
-    final boolean left,roots,old,jam,drift;
+    static final int MAX_BOUGHS=22;
+    final boolean left,roots,old,jam,drift,freshCut;
     final int seed,species,end;
     final double angle,length,radius,rootX,rootY,rootZ,tipX,tipY,tipZ;
     final double rootStation,upX,upY,tilt;
     final double stumpX,stumpY,stumpZ;
     private final double taper,dx,dy,dz,invLen2;
+    private final double toGapX,toGapY;
+    private static final Limb[] BARE=new Limb[0];
+    private Limb[] limbs;
 
     FallenTree(Flow f,double s,double edge,boolean left,boolean support){
         this(f,s,edge,left,support,false);
@@ -23,7 +27,7 @@ final class FallenTree {
     }
     private FallenTree(Flow f,int id,double s,double x,double y,double a,double b,
                        double r,boolean saw){
-        seed=id;old=true;roots=false;jam=false;drift=true;
+        toGapX=toGapY=0;seed=id;freshCut=saw;old=true;roots=false;jam=false;drift=true;
         stumpX=stumpY=stumpZ=0;
         species=(int)(6*noise(7));end=saw?2:0;
         double heading=f.direction(s);
@@ -34,7 +38,7 @@ final class FallenTree {
         dx=a-x;dy=b-y;
         length=sqrt(dx*dx+dy*dy);
         angle=toDegrees(asin(min(1,abs((dx*upX+dy*upY)/length))));
-        radius=r;taper=.82+.15*noise(27);
+        radius=r;taper=driftTaper(id);
         tilt=0;
         double[] seat=TimberSeat.drift(f,this,s,density(seed));
         rootZ=seat[0];tipZ=seat[1];
@@ -47,11 +51,12 @@ final class FallenTree {
     // Extra uncut length is measured from the future cut on a transverse
     // bank fall. Keep the same root position, seed, bark and diameter.
     FallenTree(Flow f,double s,double edge,boolean left,boolean support,boolean saw,double extra){
-        this.left=left;drift=false;
+        this.left=left;drift=false;freshCut=saw;
         seed=(int)round((f.origin()+s)*10)*251+(left?1171:6563)+(int)round(edge*100);
         double cut=noise(11);
         end=saw?2:cut<.56?0:cut<.78?1:2;
-        old=noise(92)<.69;
+        // Leave some larger, recently fallen trees in broad channels too.
+        old=noise(92)<(f.width(s)>25?.62:.69);
         species=end==1?2+(int)(3*noise(7)):(int)((old?6:5)*noise(7));
         double heading=f.direction(s);
         upX=-sin(heading);upY=-cos(heading);
@@ -69,6 +74,7 @@ final class FallenTree {
         double ax=f.east(d+1,s)-tipX,ay=f.north(d+1,s)-tipY;
         double norm=max(.0001,sqrt(ax*ax+ay*ay));
         ax/=norm;ay/=norm;
+        toGapX=-sign*ax;toGapY=-sign*ay;
         int choice=(int)(noise(3)*6);
         double a=choice<2?0:(choice<4?30:45)*(choice%2==0?-1:1);
         double run=0,u=0,v=0,st=s;
@@ -138,6 +144,7 @@ final class FallenTree {
         invLen2=1/(dx*dx+dy*dy+dz*dz);
     }
 
+    static double driftTaper(int seed){return .82+.15*noise(seed,27);}
     /** Bulk density relative to water for a transported barkless log. */
     static double density(int seed){return .70+.26*noise(seed,26);}
     double noise(int n){return noise(seed,n);}
@@ -148,6 +155,53 @@ final class FallenTree {
         a=((a^(a>>>9))*13441+4391)&0xffffff;
         return (a^(a>>>13))/16777216.;
     }
+    boolean gnawedButt(){return end==1;}
+    boolean sawCut(){return end==2;}
+    boolean hasCrown(){return !old&&tilt==0&&!sawCut();}
+    // Per-tree crown in world metres. Only trees which enter the view
+    // allocate branches. A new cut removes the crown and clears side shoots.
+    Limb[] branches(){
+        if(old||tilt>0||freshCut)return BARE;
+        if(limbs==null){
+            int n=min(MAX_BOUGHS,(species<2?10:8)+(int)(length*(1.2+.62*noise(150))));
+            if(sawCut())n=max(4,n/2);
+            limbs=new Limb[n];
+            for(int i=0;i<n;i++)limbs[i]=new Limb(this,i,n);
+        }
+        return limbs;
+    }
+    static final class Limb {
+        final int id;
+        final double u,x,y,z,dx,dy,dz,r,fork;
+        Limb(FallenTree t,int i,int n){
+            id=i;
+            int seed=740+21*i;
+            double base=t.gnawedButt()?.25:t.species<2?.13:.23;
+            double last=t.sawCut()?.73:.95;
+            u=base+(last-base)*(i+.72*t.noise(seed))/n;
+            x=t.x(u);y=t.y(u);z=t.z(u);
+            // Dense, tapered whorls on conifers; longer ascending forks
+            // on alder, birch and willow. Some lower limbs dip under water.
+            boolean pine=t.species<2;
+            double crown=(u-base)/(last-base);
+            double shape=pine?1-.65*crown:.50+.50*sin(PI*crown);
+            double length=min(3.25,.43*t.length)*shape*(.64+.44*t.noise(seed+1));
+            if(t.sawCut())length*=.62;
+            double side=(i%2==0?1:-1)*length*(.58+.39*t.noise(seed+2));
+            double reach=length*((pine?.10:.34)+.31*t.noise(seed+3));
+            double ex=(t.dx*reach-t.dy*side)/t.length;
+            double ey=(t.dy*reach+t.dx*side)/t.length;
+            double room=(t.tipX-x)*t.toGapX+(t.tipY-y)*t.toGapY;
+            // Flexible branch tips must stay behind the solid end of the
+            // trunk, including when a diagonal tree points into the slot.
+            double excess=max(0,ex*t.toGapX+ey*t.toGapY-.72*room);
+            dx=ex-t.toGapX*excess;
+            dy=ey-t.toGapY*excess;
+            dz=length*(i%6==4?-.25:.21+.62*t.noise(seed+4));
+            r=t.rad(u)*(.18+.23*t.noise(seed+5));
+            fork=min(room*.45,length*(.18+.29*t.noise(seed+6)));
+        }
+    }
     double x(double t){return rootX+dx*t;}
     double y(double t){return rootY+dy*t;}
     double z(double t){return rootZ+dz*t;}
@@ -156,8 +210,8 @@ final class FallenTree {
     // Two tubes and the crossbars of the frame. Overlapping round sections
     // are at most 14 cm apart. Resolve only the deepest contact per member.
     boolean contact(Boat b,double side,double dt){
-        boolean hull=member(b,side*.89,0,.14,.31,0,2.09,15,dt);
-        return member(b,0,side*1.84,.25,.095,.89,0,9,dt)||hull;
+        boolean hull=member(b,side*Boat.PONTOON_OFFSET,0,.14,Boat.PONTOON_RADIUS,0,2.09,15,dt);
+        return member(b,0,side*1.84,.25,.095,Boat.PONTOON_OFFSET,0,9,dt)||hull;
     }
     private boolean member(Boat b,double lateral,double along,double z0,double r,
                            double width,double span,int sections,double dt){
@@ -191,6 +245,7 @@ final class FallenTree {
         }
         if(deepest<=0)return false;
         b.block(px,py,pz,nx,ny,deepest,dt);
+        b.woodContact(rootX,rootY,rootZ,radius,tipX,tipY,tipZ,rad(1),nx,ny);
         return true;
     }
 }

@@ -115,6 +115,20 @@ final class Paint implements Disposable {
     }
     void text(String s,double x,double y,double size,int c){ write(face,s,x,y,size,c,Align.left); }
     void mid(String s,double x,double y,double size,int c){ write(face,s,x,y,size,c,Align.center); }
+    private double fit(String s,double size,double width){
+        int advance=0;
+        for(int i=0;i<s.length();i++){
+            BitmapFont.Glyph g=face.getData().getGlyph(s.charAt(i));
+            if(g!=null)advance+=g.xadvance;
+        }
+        return advance==0?size:Math.min(size,46*width/advance);
+    }
+    void textFit(String s,double x,double y,double size,int c,double width){
+        text(s,x,y,fit(s,size,width),c);
+    }
+    void midFit(String s,double x,double y,double size,int c,double width){
+        mid(s,x,y,fit(s,size,width),c);
+    }
     void end(){ batch.end(); }
     @Override public void dispose(){
         batch.dispose(); face.dispose(); title.dispose();
