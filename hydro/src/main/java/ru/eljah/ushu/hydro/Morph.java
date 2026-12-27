@@ -100,6 +100,29 @@ public final class Morph {
         if(epochs<0||steps<1)throw new IllegalArgumentException("Invalid study interval");
         Morph model=new Morph(s,width,curvature,level,left,right,discharge,referenceQ,across,null,works,seed);
         model.hydraulics();
+        evolve(model,left,right,works,epochs,steps,hydrograph,sink);
+    }
+
+    /** Initialise the river once at the May stage, then evolve it without
+     * forcing the empirical maximum again at any later transport step. */
+    static void runRiver(Expedition exp,int epochs,int steps,EmpiricalScour scour,Consumer<MobileFrame> sink){
+        if(epochs<0||steps<1)throw new IllegalArgumentException("Invalid river interval");
+        Valley v=exp.v;
+        Morph model=new Morph(v.s,v.width,v.curvature,v.level,v.left,v.right,v.q,v.referenceQ,
+                Expedition.M,exp.wood,exp.structures,BendSeed.MODERATE);
+        model.hydraulics();
+        model.checkMobileFlow(0,0);
+        scour.apply(v,exp.structures,model.bend,model.inverseN,model.surface,model.depth,model.bed);
+        System.arraycopy(model.bed,0,model.initial,0,model.bed.length);
+        model.hydraulics();
+        double[] low=new double[v.n];
+        for(int i=0;i<v.n;i++)low[i]=Valley.flow(v.s[i],v.length,DepthStudy.LOW);
+        evolve(model,v.left,v.right,exp.structures,epochs,steps,
+            e->DepthStudy.mouth(e)==DepthStudy.LOW?low:DepthStudy.mouth(e)==Valley.MAY_MOUTH?v.q:v.referenceQ,sink);
+    }
+
+    private static void evolve(Morph model,double[] left,double[] right,Structures works,int epochs,int steps,
+                               java.util.function.IntFunction<double[]> hydrograph,Consumer<MobileFrame> sink){
         model.checkMobileFlow(0,0);
         model.enableBanks(left,right,works);
         sink.accept(model.mobileSnapshot(0,model.maxFroude,model.peakIndex,0));

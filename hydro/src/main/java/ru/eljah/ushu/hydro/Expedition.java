@@ -22,12 +22,15 @@ public final class Expedition {
         if(args.length!=2)throw new IllegalArgumentException("Expedition data target");
         new Expedition(Path.of(args[0]),Path.of(args[1])).build();
     }
+    // Numerical surveys need the identical inventory, without shading or game output.
+    Expedition(Path data)throws Exception{this(data,null);}
+
     Expedition(Path data,Path target)throws Exception{
         var tile=new Terrain(data.resolve("N56E048.hgt.gz"));
         v=new Valley(Valley.read(data.resolve("osm.csv"),data.resolve("width.csv")),tile);
         output=target;
-        atlas=Files.createDirectories(output.resolve("atlas/data"));
-        tile.shade(atlas.resolve("relief.jpg"));
+        atlas=target==null?null:Files.createDirectories(output.resolve("atlas/data"));
+        if(atlas!=null)tile.shade(atlas.resolve("relief.jpg"));
         structures=Structures.read(v,M,data.resolve("structures.csv"));
         wood=new double[v.n*M];
         inventory(data.resolve("wood.csv"));
