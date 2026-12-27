@@ -170,3 +170,9 @@ nav a:last-of-type{color:#ffce85}
   header h1{font-size:20px}nav a{max-width:74px;line-height:1.1}nav{gap:5px}
   h3{font-size:16px}.transect .flex{gap:5px;flex-wrap:wrap}
 }
+@media(max-width:410px){
+  .geo{grid-template-columns:minmax(0,1fr)}
+  .epochs{padding:6px;gap:5px}
+  #ticks button{white-space:normal;line-height:1.05;padding:2px}
+  #fit{font-size:10px;padding:2px}
+}
