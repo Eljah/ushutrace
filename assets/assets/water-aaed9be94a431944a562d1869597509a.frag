@@ -8,6 +8,7 @@ precision mediump float;
 varying vec4 info;       // fraction from left, depth, flow across and along in SI
 varying vec2 plane;      // transverse and downstream coordinates, metres
 varying vec3 sight;      // camera-space position and direction of sunlight
+varying float opacity;
 uniform float clock;
 uniform float weather;   // Weather.SUN, CLOUD, RAIN, FOG
 uniform sampler2D u_texture;
@@ -127,5 +128,5 @@ void main(){
         c=mix(beach,c,wet*mix(.66,1.,smoothstep(.07,.48,info.y)));
     }
     c=mix(c,vec3(.794,.807,.777),fog*(.075+.25*distanceLook));
-    gl_FragColor=vec4(c,1.)*texture2D(u_texture,vec2(.5,.5));
+    gl_FragColor=vec4(c,smoothstep(0.,1.,opacity))*texture2D(u_texture,vec2(.5,.5));
 }
