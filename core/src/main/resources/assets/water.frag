@@ -92,15 +92,17 @@ void main(){
     // only at a slant or on upward-facing facets of the little waves.
     vec3 amber=mix(vec3(.29,.237,.187),vec3(.38,.244,.157),sun);
     vec3 shallows=mix(vec3(.557,.483,.375),vec3(.788,.559,.315),sun);
-    float sand=1.-smoothstep(.09,.73,info.y+.09*(swell-.5));
+    float sand=1.-smoothstep(.09,.8,info.y+.09*(swell-.5));
     vec3 body=mix(amber,shallows,sand);
+    body*=1.-.16*smoothstep(.8,2.4,info.y);
     body*=1.-.46*wood;
     body*=1.-.31*rain;
     float shine=clamp(.062+.55*distanceLook+.56*shift+.107*line+.12*rain+.16*fog,.02,.965);
     vec3 c=mix(body,mix(sky,forest,wood),shine);
     c+=vec3(.055,.043,.032)*(swell-.5)+vec3(.05,.053,.05)*(fine-.5);
     // Cream-coloured painted facets, long thin foam and the sunny track.
-    float lace=smoothstep(.8,.91,stream)*(.055+.16*v.y)*(.48+.52*line);
+    float fast=smoothstep(.7,1.55,v.y);
+    float lace=smoothstep(.81-.12*fast,.92-.08*fast,stream)*(.03+.15*v.y)*(.48+.52*line);
     c+=vec3(.79,.81,.75)*lace;
     c+=vec3(.84,.80,.69)*.35*(1.-smoothstep(.0,.005,abs(edge+.009*shift-.003)));
     if(sun>.5){
@@ -113,6 +115,16 @@ void main(){
     if(rain>.5){
         float impact=rings(plane*1.3,v,t)+.62*rings(plane*2.1+13.1,v,t+1.71);
         c+=vec3(.67,.8,.89)*(.53*impact)*(1.-.68*distanceLook);
+    }
+    // Static sand ripples show through thin water. On exposed bars they
+    // replace moving reflections, foam and rain rings entirely.
+    if(info.y<.48){
+        float grain=valueNoise(plane*vec2(3.6,10.5));
+        float wet=smoothstep(.001,.07,info.y);
+        vec3 beach=mix(vec3(.65,.51,.37),vec3(.85,.68,.44),sun);
+        beach*=1.-.21*rain-.18*wet-.12*edge;
+        beach+=(grain-.5)*.12;
+        c=mix(beach,c,wet*mix(.66,1.,smoothstep(.07,.48,info.y)));
     }
     c=mix(c,vec3(.794,.807,.777),fog*(.075+.25*distanceLook));
     gl_FragColor=vec4(c,1.)*texture2D(u_texture,vec2(.5,.5));

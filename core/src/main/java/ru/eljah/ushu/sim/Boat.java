@@ -25,7 +25,7 @@ public final class Boat {
     private double cx, cy, cz, fx, fy, fz, tx, ty, tz;
     private double across, along;
     private double clearTime;
-    private boolean touching;
+    private boolean touching, grounded;
 
     public Boat(Flow river) {
         this.river = river;
@@ -50,6 +50,17 @@ public final class Boat {
     }
 
     public double mass() { return body.mass; }
+    /** At least one slice is supported by the bed. This is independent of a bank hit. */
+    public boolean grounded() { return grounded; }
+    /** Shallowest water along the indicated float at its current attitude, in metres. */
+    public double minDepth(int side) {
+        double a = side * .89, min = Double.MAX_VALUE;
+        for (int i = 0; i < SLICES; i++) {
+            double b = (i - (SLICES - 1) * .5) * DL;
+            min = Math.min(min, river.depth(worldX(a,b,.14), worldY(a,b,.14)));
+        }
+        return min;
+    }
     public double inertia(int row, int col) { return body.i[row * 3 + col]; }
 
     public double worldX(double a, double b, double c) { return x + r00 * a + r01 * b + r02 * c; }
@@ -88,20 +99,56 @@ public final class Boat {
     public void rescue() {
         station = Math.min(River.LENGTH, Math.max(0, river.station(x,y,station)));
         river.locate(station);
-        x = river.east(river.center(station),station);
-        y = river.north(river.center(station),station);
-        z = 0;
-        vx = river.vx(x, y);
-        vy = river.vy(x, y);
         vz = lx = ly = lz = 0;
         double angle = -.5 * river.direction(station);
         qw = Math.cos(angle);
         qx = qy = 0;
         qz = Math.sin(angle);
         rotation();
+        launch();
+        vx = river.vx(x, y);
+        vy = river.vy(x, y);
         clearTime = 1;
-        touching = false;
+        touching = grounded = false;
         restPaddles();
+    }
+
+    // A point bar can cover the centreline. Try the nearest offset with room
+    // for both floats, without giving the boat any downstream progress.
+    private void launch() {
+        double mid = river.center(station), best = mid;
+        double clearance = launchClearance(mid);
+        for (double d = .25; clearance < .01 && d < river.width(station) * .5; d += .25) {
+            for (int side = -1; side <= 1; side += 2) {
+                double offset = mid + side * d;
+                double candidate = launchClearance(offset);
+                if (candidate > clearance) {
+                    best = offset;
+                    clearance = candidate;
+                }
+            }
+        }
+        x = river.east(best,station);
+        y = river.north(best,station);
+        // Avoid an artificial spring impulse when the whole channel is shallow.
+        z = Math.max(0, -clearance);
+    }
+
+    private double launchClearance(double offset) {
+        x = river.east(offset,station);
+        y = river.north(offset,station);
+        double clearance = Double.MAX_VALUE;
+        for (int side = -1; side <= 1; side += 2) {
+            for (int i = 0; i < SLICES; i++) {
+                double b = (i - (SLICES - 1) * .5) * DL;
+                double px = worldX(side * .89, b, .14), py = worldY(side * .89, b, .14);
+                double s = river.station(px,py,station), d = river.offset(px,py,s);
+                double radius = radius(b);
+                if (d < river.left(s) + radius || d > river.right(s) - radius) return -.17;
+                clearance = Math.min(clearance, river.depth(px,py) + .14 - radius);
+            }
+        }
+        return clearance;
     }
 
     public void step(double seconds) {
@@ -118,7 +165,7 @@ public final class Boat {
         omega();
         fx = fy = tx = ty = tz = 0;
         fz = -G * body.mass;
-        touching = false;
+        touching = grounded = false;
         for (int side = -1; side <= 1; side += 2) {
             for (int i = 0; i < SLICES; i++) pontoon(side * .89, (i - (SLICES - 1) * .5) * DL);
         }
@@ -200,10 +247,14 @@ public final class Boat {
         tz += (px - cx) * b - (py - cy) * a;
     }
 
+    private static double radius(double b) {
+        double taper = Math.max(0, (Math.abs(b) - 1.8) / .6);
+        return .31 * Math.sqrt(1 - taper * taper);
+    }
+
     private void pontoon(double a, double b) {
         double px = worldX(a, b, .14), py = worldY(a, b, .14), pz = worldZ(a, b, .14);
-        double taper = Math.max(0, (Math.abs(b) - 1.8) / .6);
-        double radius = .31 * Math.sqrt(1 - taper * taper);
+        double radius = radius(b);
         double u = vx + wy * (pz - cz) - wz * (py - cy);
         double v = vy + wz * (px - cx) - wx * (pz - cz);
         double w = vz + wx * (py - cy) - wy * (px - cx);
@@ -223,6 +274,19 @@ public final class Boat {
         double level = Math.max(-radius, pz);
         double halfChord = Math.sqrt(Math.max(0, radius * radius - level * level));
         double area = radius * radius * Math.acos(level / radius) - level * halfChord;
+        double wetHeight = radius - level;
+        double depth = river.depth(px, py);
+        if (pz + depth < radius) {
+            // Subtract the part of the circular segment buried in sand.
+            double bottom = Math.max(-radius, pz + depth);
+            double buried = radius * radius * Math.acos(bottom / radius)
+                    - bottom * Math.sqrt(Math.max(0, radius * radius - bottom * bottom));
+            area = Math.max(0, area - buried);
+            wetHeight = bottom - level;
+            halfChord *= wetHeight / (radius - level);
+            bed(px, py, pz - radius, u - wy * radius, v + wx * radius, w, depth);
+            if (wetHeight <= 0) return;
+        }
         double buoyancy = RHO * G * area * DL;
         double vertical = buoyancy - RHO * (1 + .4 * Math.abs(w)) * 2 * halfChord * DL * w;
 
@@ -230,10 +294,30 @@ public final class Boat {
         double du = river.vx(px, py) - u, dv = river.vy(px, py) - v;
         double side = across * du - along * dv;
         double bow = along * du + across * dv;
-        double lateral = RHO * (radius - level) * DL * side * (.10 + .55 * Math.abs(side));
+        double lateral = RHO * wetHeight * DL * side * (.10 + .55 * Math.abs(side));
         double longitudinal = RHO * area * DL / 4.8 * bow * (.14 + .52 * Math.abs(bow));
         apply(px, py, pz, across * lateral + along * longitudinal,
                 across * longitudinal - along * lateral, vertical);
+    }
+
+    // Compliant sand contact at the keel of this slice. The bed is z = -depth.
+    // Only touching slices sample the slope. Bound it at the sand repose angle
+    // so the finite difference cannot turn a dry bank edge into a second wall.
+    private void bed(double px, double py, double pz, double u, double v, double w, double depth) {
+        double dx = (river.depth(px + .25, py) - river.depth(px - .25, py)) * 2;
+        double dy = (river.depth(px, py + .25) - river.depth(px, py - .25)) * 2;
+        double scale = Math.max(1, Math.sqrt(dx*dx + dy*dy) / .65);
+        double inv = 1 / Math.sqrt(dx*dx + dy*dy + scale*scale);
+        double nx = dx * inv, ny = dy * inv, nz = scale * inv;
+        double speed = nx * u + ny * v + nz * w;
+        // Spring and damping per metre of float, no adhesion on release.
+        double support = DL * (50000 * (-pz - depth) * nz - 2500 * speed);
+        if (support <= 0) return;
+        grounded = true;
+        double a = u - nx * speed, b = v - ny * speed, c = w - nz * speed;
+        double friction = -.32 * support / (.06 + Math.sqrt(a*a + b*b + c*c));
+        apply(px, py, pz, nx * support + a * friction,
+                ny * support + b * friction, nz * support + c * friction);
     }
 
     private void bank(double px, double py, double pz, double gap, double slope, int side,
@@ -253,8 +337,11 @@ public final class Boat {
     private void blade(int i, Paddle p) {
         if (p.dx == 0 && p.dy == 0) return;
         double px = worldX(p.x, p.y, p.z), py = worldY(p.x, p.y, p.z), pz = worldZ(p.x, p.y, p.z);
-        double wet = Math.max(0, Math.min(1, (.11 - pz) / .22));
-        if (wet == 0 || river.depth(px, py) == 0) return;
+        if (pz >= .11) return;
+        // Only the intersection of the 22 cm blade and the water column grips water.
+        double wet = Math.min(1, (.11 - pz) / .22);
+        wet -= Math.max(0, .11 - pz - river.depth(px, py)) / .22;
+        if (wet <= 0) return;
         double du = r00 * p.dx + r01 * p.dy, dv = r10 * p.dx + r11 * p.dy;
         double speed = Math.sqrt(du*du + dv*dv);
         if (speed < 1e-8) return;

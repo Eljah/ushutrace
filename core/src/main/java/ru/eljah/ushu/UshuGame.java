@@ -94,7 +94,7 @@ public final class UshuGame extends ApplicationAdapter {
         mapData=Gdx.files.internal("assets/yushut.bin").readBytes();
         inventory=Gdx.files.internal("assets/wood.json").readString("UTF-8");
         race=local=new Race(new GeoRiver(mapData,requested),inventory);
-        recordKey="slalom-may-"+(int)race.river.origin();
+        recordKey="slalom-atlas-"+GeoRiver.EPOCH+"-"+(int)race.river.origin();
         view=new RiverView(p,race,crew);
         view.weather=Weather.read(sky,Weather.read(prefs.getString("weather","sun"),Weather.SUN));
         resize(Gdx.graphics.getWidth(),Gdx.graphics.getHeight());
@@ -339,7 +339,11 @@ public final class UshuGame extends ApplicationAdapter {
             case DEMO: start(true); break;
             case ATLAS:
                 String host=Gdx.app.getType()==Application.ApplicationType.WebGL?"":"https://eljah.github.io/ushutrace/";
-                Gdx.net.openURI(host+"atlas/?s="+(int)race.river.origin());
+                GeoRiver reach=(GeoRiver)race.river;
+                double s=page==Page.PAUSE?race.station:0;
+                double d=page==Page.PAUSE?reach.offset(race.boat.x,race.boat.y,s):reach.center(s);
+                Gdx.net.openURI(host+"atlas/?s="+Math.round(reach.origin()+s)+"&j="+
+                    reach.atlasStrip(d,s)+"&e="+GeoRiver.EPOCH);
                 break;
             case TAKE: takeOver(); break;
             case HOME: to(Page.TITLE); break;
@@ -399,15 +403,14 @@ public final class UshuGame extends ApplicationAdapter {
             spinning=false;turnX=a;turnFinger=finger;return true;
         }
         if(page!=Page.RUN) return false;
-        int target=Math.abs(a-w*.5)<w*.14?8:a<w*.5?6:7;
-        double best=Math.pow(view.zoom*.5,2);
-        for(int i=0;i<6;i++){
-            double dx=view.raft.headX[i]-a,dy=view.raft.headY[i]-b;
-            double d=dx*dx+dy*dy;
-            if(d<best){ best=d; target=i; }
-        }
         takeOver();
-        touch[finger].begin(target,a,b,clock());
+        StrokeGesture g=touch[finger];
+        if(b>=18&&b<=82&&(Math.abs(a-139)<=115||Math.abs(a-w+139)<=115||Math.abs(a-w*.5)<=115)){
+            g.begin(Math.abs(a-w*.5)<=115?8:a<w*.5?6:7,a,b,clock());
+        }else{
+            g.beginWater(a,b,clock(),w*.5,view.base,view.zoom,view.camera,race.boat.yaw-view.yaw,
+                view.raft.headX,view.raft.headY);
+        }
         return true;
     }
     private void update(double dt){
@@ -472,7 +475,7 @@ public final class UshuGame extends ApplicationAdapter {
         sounds.update(race,audible&&!voice.active());
         if(race.done){
             double result=race.time+race.penalty();
-            String key=race.mill!=null?"campaign-mill-1":race.trip.active?"trip-"+recordKey:recordKey;
+            String key=race.mill!=null?"campaign-mill-atlas-"+GeoRiver.EPOCH:race.trip.active?"trip-"+recordKey:recordKey;
             record=prefs.getFloat(key,0f);
             if(!assisted&&(race.mill==null||race.mill.passed)&&(record==0||result<record)){
                 record=result;
@@ -652,10 +655,10 @@ public final class UshuGame extends ApplicationAdapter {
         heading("Как грести");
         double x=w*.5-490,y=h*.5;
         String[] lines={
-            "Веди палец по экрану вниз для гребка вперёд. Вверх — табанить.",
-            "Дуга задаёт путь лопасти. Чем быстрее жест, тем сильнее гребок.",
-            "Начни с головы гребца, чтобы командовать только им. Касание — один гребок.",
-            "Слева на воде работает левый борт, справа — правый. В центре гребут все.",
+            "К корме — гребок вперёд, к носу — табан. Быстрее жест — сильнее гребок.",
+            "Л и П — глубины под баллонами. На мели песок тормозит лодку и мешает грести.",
+            "Короткий жест у гребца — только ему. Касание головы — один гребок.",
+            "Веди вдоль борта для троих, между баллонами для всех. Дуга задаёт путь весла.",
             "Левый борт вперёд поворачивает вправо. Для резкого поворота правые табанят.",
             "Веди оба баллона в просвет. Касание ствола стоит 10 с, берега — 5 с.",
             "В меню «Голос» запиши фразы. На воде включи микрофон кнопкой «Голос».",
@@ -673,6 +676,23 @@ public final class UshuGame extends ApplicationAdapter {
         int t=(int)seconds,s=t%60;
         return t/60+":"+(s<10?"0":"")+s;
     }
+    private static String hundredths(double metres){
+        int v=(int)Math.round(100*metres);
+        return v/100+","+(v%100<10?"0":"")+v%100;
+    }
+    private void soundings(Boat b,double mid,double top){
+        Flow f=race.river;
+        double port=b.minDepth(-1),starboard=b.minDepth(1);
+        double u=f.vx(b.x,b.y),v=f.vy(b.x,b.y);
+        p.box(mid-174,top-45,348,38,12,INK,.9);
+        p.text("Л "+hundredths(port)+" м",mid-158,top-26,17,port<.25?GOLD:IVORY);
+        p.text("П "+hundredths(starboard)+" м",mid-68,top-26,17,starboard<.25?GOLD:IVORY);
+        p.text("Поток "+hundredths(Math.sqrt(u*u+v*v))+" м/с",mid+26,top-26,17,MINT);
+        if(b.grounded()){
+            p.box(mid-83,top-89,166,36,12,INK,.9);
+            p.mid("Касание дна",mid,top-71,19,GOLD);
+        }
+    }
     private void hud(){
         Boat b=race.boat;
         double mid=w*.5,top=h-75;
@@ -689,6 +709,7 @@ public final class UshuGame extends ApplicationAdapter {
         p.text(progress,mid+3,top+33,18,GOLD);
         p.rect(mid-148,top+10,296,4,0x476057,1);
         p.rect(mid-148,top+10,296*Math.min(1,d/total),4,GOLD,1);
+        soundings(b,mid,top);
         button(LISTEN,voice.listening()?"Выкл.":"Голос",w-306,top,102,55,voice.listening());
         button(ZOOM,view.zoomLabel(),w-194,top,57,55,false);
         button(PAUSE,"Пауза",w-127,top,106,55,false);
@@ -707,7 +728,7 @@ public final class UshuGame extends ApplicationAdapter {
         }
         if(race.time<7&&!demo&&!view.close&&race.flash<=0) {
             p.box(mid-263,96,526,39,12,INK,.85);
-            p.mid("Потяни вниз — гребок, вверх — табанить",mid,116,21,IVORY);
+            p.mid("К корме — гребок, к носу — табан",mid,116,21,IVORY);
         }
         map();
         button(STYLE,view.raft.drawn?"Рисунок":"Эскиз",22,h-424,152,44,view.raft.drawn);
@@ -744,9 +765,9 @@ public final class UshuGame extends ApplicationAdapter {
                 p.oval(view.raft.headX[i],view.raft.headY[i]+29,5,5,GOLD,1);
             double a=g.x[g.n-1],v=g.y[g.n-1];
             p.oval(a,v,7,7,GOLD,1);
-            if(g.target<6){
-                p.box(a-60,v+31,120,38,13,INK,.94);p.mid(crew.at(g.target).name,a,v+50,19,GOLD);
-            }
+            String who=g.target<6?crew.at(g.target).name:g.target==6?"Левый борт":g.target==7?"Правый борт":"Все шестеро";
+            double label=Math.max(82,Math.min(w-82,a)),ly=v+75>h?v-50:v+50;
+            p.box(label-79,ly-19,158,38,13,INK,.94);p.mid(who,label,ly,19,GOLD);
         }
     }
     private final double[] miniX=new double[90],miniY=new double[90];
@@ -796,6 +817,7 @@ public final class UshuGame extends ApplicationAdapter {
             button(RESET,race.mill!=null?"Повторить со стоянки":"Начать заново",x-211,y-129,422,58,false);
             button(HOME,"В меню",x-211,y-206,204,58,false);
             button(AUDIO,audible?"Звук вкл.":"Звук выкл.",x+7,y-206,204,58,false);
+            button(ATLAS,"Атлас здесь   ·   "+StageBrief.km(race.river.origin()+race.station)+" км",x-211,y-267,422,45,false);
         } else {
             p.mid(race.trip.active?"Три дня пройдены":"Финиш",x,y+210,44,IVORY);
             p.mid(time(race.time+race.penalty()),x,y+121,69,GOLD);

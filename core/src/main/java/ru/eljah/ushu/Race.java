@@ -104,8 +104,12 @@ final class Race {
         double c=river.center(station+look);
         if(next>=gaps.length)return c;
         double s=gaps[next].s,d=s-station;
-        if(d>=24||!visible(next))return c;
-        double t=Math.min(1,(24-d)/12)*Math.min(1,(d+4)/8);
+        // Allow for two seconds of advection while the crew responds and turns.
+        // Still withhold the opening's position until there is a clear line of sight.
+        double approach=24;
+        if(river instanceof GeoRiver)approach+=2*river.speed(river.offset(boat.x,boat.y,station),station);
+        if(d>=approach||!visible(next))return c;
+        double t=Math.min(1,(approach-d)/12)*Math.min(1,(d+4)/8);
         return c+(centre(next)-river.center(s))*t;
     }
     int penalty(){return previousPenalty+treeContacts*10+boat.contacts*5+rescues*20;}

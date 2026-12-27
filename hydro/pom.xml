@@ -26,6 +26,7 @@
                   <jvmarg value="-Djava.awt.headless=true"/>
                   <classpath><path refid="maven.runtime.classpath"/></classpath>
                   <arg value="data"/><arg value="target"/>
+                  <arg value="../web/src/main/site/atlas/flow"/>
                 </java>
               </target>
             </configuration>

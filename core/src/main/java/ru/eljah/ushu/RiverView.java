@@ -149,15 +149,18 @@ final class RiverView {
         double left=r.left(station),width=r.width(station);
         for(int i=0;i<=BANDS+1;i++){
             int offset=i*5;
-            double u=i==0?0:i==BANDS+1?1:(i-.5)/BANDS,wx=left+width*u;
+            // Bank retreat widens only the two outer strips, not the whole cross-section.
+            double wx=i==0?left:i==BANDS+1?r.right(station):r.stripCenter(i-1,station);
+            double u=(wx-left)/width;
             double e=r.east(wx,station),n=r.north(wx,station);
             v[offset]=(float)x(e,n,0);
             v[offset+1]=(float)y(e,n,0);
             // SpriteBatch uses an ABGR float with its low alpha bit cleared.
-            // 4 m, 2 m/s downstream, ±0.25 m/s across. No quantisation in the physics.
-            int across=2*waterByte(64+r.drift(wx,station)*256);
-            v[offset+2]=Color.toFloatBits(waterByte(u*255),waterByte(r.waterDepth(wx,station)*63.75),
-                waterByte(r.speed(wx,station)*127.5),Math.min(254,across));
+            // Encode sqrt(depth) to distinguish wet sand from a few cm of water.
+            // 0..4 m, 0..2.55 m/s downstream, -0.64..0.63 m/s across. See water.vert.
+            int across=2*waterByte(64+r.drift(wx,station)*100);
+            v[offset+2]=Color.toFloatBits(waterByte(u*255),waterByte(Math.sqrt(r.waterDepth(wx,station))*127.5),
+                waterByte(r.speed(wx,station)*100),Math.min(254,across));
             v[offset+3]=(float)wx;
             v[offset+4]=(float)station;
         }
@@ -199,6 +202,8 @@ final class RiverView {
                 continue;
             }
             double vx=r.drift(xx,yy),vy=r.speed(xx,yy);
+            // No moving glints or floating leaves on a dry point bar.
+            if(vy<.1 && r.waterDepth(xx,yy)<.01)continue;
             moteX[i]+=vx*dt; moteY[i]+=vy*dt;
             double e=r.east(xx,yy),n=r.north(xx,yy);
             double a=x(e,n,0),s=y(e,n,0),h=k(e,n,0),f=.5+.5*Math.sin(i*43+now*2.3);

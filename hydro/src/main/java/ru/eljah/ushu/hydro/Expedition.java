@@ -9,18 +9,16 @@ import static java.lang.Math.*;
 /** Shared static geography, four-hour control fields and game asset. RiverAtlas provides the map fields. */
 public final class Expedition {
     static final int M=17,EPOCHS=8;
-    static final int MAGIC=0x55534832;
     final Valley v;
     private final Path atlas,output;
     final double[] wood;
     final Structures structures;
     private final List<String> log=new ArrayList<>(),objects=new ArrayList<>();
-    private double[] finalBed;
 
     public static void main(String[] args) throws Exception {
         Locale.setDefault(Locale.ROOT);
-        if(args.length!=2)throw new IllegalArgumentException("Expedition data target");
-        new Expedition(Path.of(args[0]),Path.of(args[1])).build();
+        if(args.length!=3)throw new IllegalArgumentException("Expedition data target atlas-flow");
+        new Expedition(Path.of(args[0]),Path.of(args[1])).build(Path.of(args[2]));
     }
     // Numerical surveys need the identical inventory, without shading or game output.
     Expedition(Path data)throws Exception{this(data,null);}
@@ -68,7 +66,7 @@ public final class Expedition {
             }
         }
     }
-    private void build() throws Exception {
+    private void build(Path flow) throws Exception {
         System.out.printf("Axis %.3f m, %d x %d, level %.2f -> %.2f m, wood %d%n",
             v.length,v.n,M,v.level[0],v.level[v.n-1],objects.size());
         Files.writeString(atlas.resolve("meta.json"),"""
@@ -84,6 +82,7 @@ public final class Expedition {
                 v.q[i],v.quality[i],v.heading[i],v.s[i]})stations.putFloat((float)a);
         }
         Files.write(atlas.resolve("river.bin"),stations.array());
+        GameField.write(v,flow,output.resolve("yushut.bin"));
         Files.createDirectories(output.resolve("control"));
         log.add("scenario,epoch,seconds,sediment_in_m3,sediment_out_m3,eroded_m3,deposited_m3,residual_m3,max_flux_error_m3s,max_Froude,max_head_error_m,limited_transfers,clipped_cross_cells,dry_cells,depth_max_m,speed_max_ms");
         for(boolean mapped:new boolean[]{true,false}){
@@ -100,7 +99,7 @@ public final class Expedition {
         return (short)round(1000*value);
     }
     private void save(Morph.Frame f,boolean mapped)throws IOException {
-        String kind=mapped?"atlas":"game";
+        String kind=mapped?"control-wood":"control-bare";
         double maxDepth=0,maxSpeed=0;
         for(int k=0;k<v.n*M;k++){
             maxDepth=max(maxDepth,f.depth()[k]);maxSpeed=max(maxSpeed,hypot(f.along()[k],f.cross()[k]));
@@ -118,29 +117,6 @@ public final class Expedition {
             for(int k=0;k<v.n*M;k++)grid.putShort(mm(f.depth()[k])).putShort(mm(f.along()[k])).putShort(mm(f.cross()[k]));
             Files.write(output.resolve("control/e"+f.epoch()+".bin"),grid.array());
             Files.write(output.resolve("control/z"+f.epoch()+".bin"),water.array());
-            if(f.epoch()==EPOCHS)finalBed=f.bed();
-        } else if(f.epoch()==EPOCHS) {
-            // Positions are metric east/north increments at the local latitude, independent of map tiles.
-            ByteBuffer game=le(16+v.n*(20+6*M));
-            game.putInt(MAGIC).putInt(v.n).putInt(M).putInt(Valley.STEP);
-            double east=0,north=0,diff=0;
-            for(int i=0;i<v.n;i++){
-                if(i>0){
-                    double phi=toRadians((v.lat[i]+v.lat[i-1])*.5);
-                    double f0=1-.00669437999014*pow(sin(phi),2);
-                    east+=toRadians(v.lon[i]-v.lon[i-1])*6378137*cos(phi)/sqrt(f0);
-                    north+=toRadians(v.lat[i]-v.lat[i-1])*6335439.32729/pow(f0,1.5);
-                }
-                game.putFloat((float)east).putFloat((float)north).putFloat((float)v.width[i])
-                    .putFloat((float)v.left[i]).putFloat((float)v.right[i]);
-                for(int j=0;j<M;j++){
-                    int k=i*M+j;
-                    game.putShort(mm(f.depth()[k])).putShort(mm(f.along()[k])).putShort(mm(f.cross()[k]));
-                    diff=max(diff,abs(f.bed()[k]-finalBed[k]));
-                }
-            }
-            System.out.printf("Strongest bed difference between wood scenarios %.6f m%n",diff);
-            Files.write(output.resolve("yushut.bin"),game.array());
         }
     }
 }

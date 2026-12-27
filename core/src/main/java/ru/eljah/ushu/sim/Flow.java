@@ -6,6 +6,8 @@ public interface Flow {
     double right(double s);
     double center(double s);
     double width(double s);
+    /** Lateral coordinate of a water strip, counted from the left bank (0..16). */
+    default double stripCenter(int band,double s){return left(s)+(band+.5)*width(s)/17;}
     double distance(double s);
     double depth(double east,double north);
     double vx(double east,double north);
