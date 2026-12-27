@@ -1,0 +1,95 @@
+package ru.eljah.ushu;
+
+import java.util.ArrayList;
+import static java.lang.Math.*;
+import static ru.eljah.ushu.RiverView.noise;
+
+/** Root positions and exposed shoreline for one metre, independent of the camera. */
+final class BankPlanting {
+    static final int PINE=0,SPRUCE=1,BIRCH=2,ALDER=3,STEMS=4,WILLOW=5,SEDGE=6,ROOTS=7;
+    static final int STEPS=5;
+    static final class Site {
+        final int seed,kind;
+        final double dist,metres,e,n,z;
+        Site(int seed,int kind,double dist,double metres,double e,double n,double z){
+            this.seed=seed;this.kind=kind;this.dist=dist;this.metres=metres;
+            this.e=e;this.n=n;this.z=z;
+        }
+    }
+    final ArrayList<Site> sites=new ArrayList<>(10);
+    final boolean[] edge=new boolean[STEPS+1];
+
+    BankPlanting(WaterFootprint water,BankProfile a,BankProfile b){
+        // Probe two centimetres inland. A bank buried by a different
+        // part of the river must leave no strip of sand in open water.
+        for(int j=0;j<=STEPS;j++){
+            double f=(double)j/STEPS;
+            double e=a.east+(b.east-a.east)*f+.02*(a.de+(b.de-a.de)*f);
+            double n=a.north+(b.north-a.north)*f+.02*(a.dn+(b.dn-a.dn)*f);
+            edge[j]=!water.covers(e,n);
+        }
+        scatter(water,a,b);
+    }
+
+    private void scatter(WaterFootprint water,BankProfile a,BankProfile b){
+        int id=a.seed;
+        double soil=a.ledge;
+        // Undercut face. Long roots hang below the lip, with a pine above some of them.
+        if(a.steep>.48&&noise(id+8)<a.steep*.25&&noise(id-7919+8)>.31){
+            put(water,a,b,id+112,ROOTS,soil*.76,a.rise*(.67+noise(id+2)*.39));
+            if(noise(id+3)<.67)put(water,a,b,id+132,PINE,soil+.27,5.5+noise(id+61)*3.9);
+        }
+        // Tufts and shoots are grouped in patches, leaving exposed sand on point bars.
+        for(int t=0;t<4;t++){
+            int seed=id+t*621;
+            if(noise(seed)<.18+.55*a.steep-.14*a.marsh)continue;
+            double distance=soil+noise(seed+15)*1.5;
+            if(noise(seed+1)<.20+.72*a.marsh)distance*=.17+.77*noise(seed+7);
+            put(water,a,b,seed+1,SEDGE,distance,.21+noise(seed+31)*(.41+.42*a.marsh));
+        }
+        for(int t=0;t<2;t++){
+            int seed=id+193*t+539;
+            if(noise(seed)>.41-.27*a.steep+.35*a.marsh)continue;
+            int kind=noise(seed+10)<.68?STEMS:WILLOW;
+            double distance=soil*.88+.11+noise(seed+11)*1.6;
+            if(noise(seed+16)<.25*(1-a.steep)+.43*a.marsh)distance=.03+.32*noise(seed+20);
+            put(water,a,b,seed,kind,distance,(.82+noise(seed+41)*1.77)*(1-.42*a.steep));
+        }
+        // Waterside shoots cluster along low banks, with gaps on the sandy point bars.
+        double wet=.35+.30*a.marsh+.36*(1-a.light)-.08*a.steep;
+        if(noise(id+317)<wet){
+            int shoots=1+(int)(noise(id+1112)*3);
+            double h=1.14+1.34*noise(id+3019);
+            for(int t=0;t<shoots;t++){
+                int seed=id+974+t*847;
+                put(water,a,b,seed,noise(seed+71)<.48?WILLOW:STEMS,
+                    .025+.18*noise(seed+34),h*(.62+noise(seed+15)*.44));
+            }
+        }
+        if(noise(id+176)<wet+.23)for(int t=0;t<3;t++){
+            int seed=id+1354+t*327;
+            put(water,a,b,seed,SEDGE,.025+.21*noise(seed+68),.23+.52*noise(seed+14));
+        }
+        for(int t=0;t<6;t++){
+            int seed=id+t*673+1017;
+            if(noise(seed)<.43+.12*(1-a.wood))continue;
+            double distance=soil+t*2.56+noise(seed+1)*2.19+.42;
+            int kind;
+            if(noise(seed+3)<a.wood)kind=noise(seed+7)<.52+.24*a.steep?PINE:SPRUCE;
+            else kind=noise(seed+67)<.45+.25*a.marsh?ALDER:BIRCH;
+            if(t==0&&noise(seed+11)<.18*(1-a.steep)+.56*a.marsh){kind=ALDER;distance=.08+noise(seed+9)*.24;}
+            double height=(kind==ALDER?4.4:5.1)+5.1*noise(seed+5);
+            if(t==0&&kind==SPRUCE)height*=.56;
+            put(water,a,b,seed,kind,distance,height);
+        }
+    }
+
+    private void put(WaterFootprint water,BankProfile a,BankProfile b,int seed,int kind,double dist,double metres){
+        double f=noise(seed+23);
+        double e=a.east+(b.east-a.east)*f+dist*(a.de+(b.de-a.de)*f);
+        double n=a.north+(b.north-a.north)*f+dist*(a.dn+(b.dn-a.dn)*f);
+        if(water.covers(e,n))return;
+        double z=max(0,a.elevation(dist)*(1-f)+b.elevation(dist)*f);
+        sites.add(new Site(seed,kind,dist,metres,e,n,z));
+    }
+}

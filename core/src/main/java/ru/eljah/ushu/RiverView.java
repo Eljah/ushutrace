@@ -126,9 +126,11 @@ final class RiverView {
         double c=r.center(s+5);
         double look=lateral(r.east(c,s+5),r.north(c,s+5));
         camera=.14*Math.max(-5,Math.min(5,look));
-        int foot=(int)Math.floor(s)-13, top=foot+56;
+        int foot=(int)Math.floor(s)-BEHIND, top=foot+SPAN;
+        for(int j=0;j<=SPAN;j++)waterRow(strips[j],foot+j);
+        waterOnScreen.project(strips);
         banks.ground(foot,top);
-        surface(foot,top);
+        surface();
         motes(dt);
         banks.shoreline();
         if(race.mill!=null)MillView.draw(this,race.mill,false);
@@ -145,15 +147,16 @@ final class RiverView {
     }
 
     // The hydraulic grid is cell-centred. Include both actual banks and all 17 centres.
-    private static final int BANDS=17, LAST=(BANDS+1)*5;
-    private final float[][] strips={new float[LAST+5],new float[LAST+5]};
+    private static final int BEHIND=13, SPAN=56, BANDS=WaterFootprint.BANDS, LAST=(BANDS+1)*5;
+    private final float[][] strips=new float[SPAN+1][LAST+5];
+    final WaterFootprint waterOnScreen=new WaterFootprint(SPAN);
     private static int waterByte(double v){return (int)Math.max(0,Math.min(255,v+.5));}
     private void waterRow(float[] v,double station){
         double left=r.left(station),width=r.width(station);
         for(int i=0;i<=BANDS+1;i++){
             int offset=i*5;
             // Bank retreat widens only the two outer strips, not the whole cross-section.
-            double wx=i==0?left:i==BANDS+1?r.right(station):r.stripCenter(i-1,station);
+            double wx=WaterFootprint.column(r,i,station);
             double u=(wx-left)/width;
             double e=r.east(wx,station),n=r.north(wx,station);
             v[offset]=(float)x(e,n,0);
@@ -168,7 +171,7 @@ final class RiverView {
             v[offset+4]=(float)station;
         }
     }
-    private void surface(int foot,int top) {
+    private void surface() {
         if(water!=null){
             p.batch.setShader(water);
             water.setUniformf("clock",(float)now);
@@ -176,10 +179,12 @@ final class RiverView {
             water.setUniformf("camera",(float)base,(float)zoom,(float)(.5*p.w),
                 (float)Math.sin(yaw+.65));
         }
-        waterRow(strips[foot&1],foot);
-        for(int j=foot;j<top;j++) {
-            float[] a=strips[j&1],b=strips[(j+1)&1];
-            waterRow(b,j+1);
+        // Where the river doubles back, the visible window must not cut
+        // across the raft with the far leg's edge. Paint its local strip last.
+        int lo=0,hi=SPAN-1;
+        while(lo<=hi){
+            int j=BEHIND-lo>hi-BEHIND?lo++:hi--;
+            float[] a=strips[j],b=strips[j+1];
             if(water==null){
                 int c=weather==Weather.SUN?0x70543c:weather==Weather.FOG?0x858986:
                     weather==Weather.RAIN?0x424e54:0x605950;

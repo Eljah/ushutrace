@@ -6,16 +6,17 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 import static java.lang.Math.*;
 import static ru.eljah.ushu.Paint.*;
+import static ru.eljah.ushu.BankPlanting.*;
 import static ru.eljah.ushu.RiverView.noise;
 import static ru.eljah.ushu.BankProfile.smooth;
 
 /** Spring scenery anchored in bank metres. The boat, water and collision solver never see it. */
 final class MayBanks {
-    private static final int PINE=0,SPRUCE=1,BIRCH=2,ALDER=3,STEMS=4,WILLOW=5,SEDGE=6,ROOTS=7;
     private static final int FROM=-36,TO=660;
     private final RiverView v;
     private final Paint p;
     private final BankProfile[][] bank=new BankProfile[2][TO-FROM+1];
+    private final BankPlanting[][] planting=new BankPlanting[2][TO-FROM];
     private final Texture sheet;
     private final TextureRegion[] sprite=new TextureRegion[8];
     private final float[][] row={new float[55],new float[55]};
@@ -49,6 +50,9 @@ final class MayBanks {
             bank[0][i-FROM]=new BankProfile(v.r,i,-1);
             bank[1][i-FROM]=new BankProfile(v.r,i,1);
         }
+        WaterFootprint water=new WaterFootprint(v.r,FROM,TO);
+        for(int side=0;side<2;side++)for(int i=0;i<TO-FROM;i++)
+            planting[side][i]=new BankPlanting(water,bank[side][i],bank[side][i+1]);
     }
     void dispose(){sheet.dispose();if(soil!=null)soil.dispose();}
 
@@ -107,7 +111,10 @@ final class MayBanks {
             }
         }
         if(soil!=null)p.batch.setShader(null);
-        for(BankProfile[] side:bank)for(int s=top-1;s>=foot;s--)scatter(side[s-FROM],side[s+1-FROM]);
+        for(int side=0;side<2;side++)for(int i=last-1;i>=first;i--){
+            BankPlanting patch=planting[side][i];
+            for(int j=0;j<patch.sites.size();j++)put(bank[side][i],patch.sites.get(j));
+        }
     }
 
     private void project(float[] q,BankProfile a,int s){
@@ -135,64 +142,9 @@ final class MayBanks {
         }
     }
 
-    private void scatter(BankProfile a,BankProfile b){
-        int id=a.seed;
-        double soil=a.ledge;
-        // Undercut face. Long roots hang below the lip, with a pine above some of them.
-        if(a.steep>.48&&noise(id+8)<a.steep*.25&&noise(id-7919+8)>.31){
-            put(a,b,id+112,ROOTS,soil*.76,a.rise*(.67+noise(id+2)*.39));
-            if(noise(id+3)<.67)put(a,b,id+132,PINE,soil+.27,5.5+noise(id+61)*3.9);
-        }
-        // Tufts and shoots are grouped in patches, leaving exposed sand on point bars.
-        for(int t=0;t<4;t++){
-            int seed=id+t*621;
-            if(noise(seed)<.18+.55*a.steep-.14*a.marsh)continue;
-            double distance=soil+noise(seed+15)*1.5;
-            if(noise(seed+1)<.20+.72*a.marsh)distance*=.17+.77*noise(seed+7);
-            put(a,b,seed+1,SEDGE,distance,.21+noise(seed+31)*(.41+.42*a.marsh));
-        }
-        for(int t=0;t<2;t++){
-            int seed=id+193*t+539;
-            if(noise(seed)>.41-.27*a.steep+.35*a.marsh)continue;
-            int kind=noise(seed+10)<.68?STEMS:WILLOW;
-            double distance=soil*.88+.11+noise(seed+11)*1.6;
-            if(noise(seed+16)<.25*(1-a.steep)+.43*a.marsh)distance=.03+.32*noise(seed+20);
-            put(a,b,seed,kind,distance,(.82+noise(seed+41)*1.77)*(1-.42*a.steep));
-        }
-        // Flooded shoots cluster along low banks, with gaps on the sandy point bars.
-        double wet=.35+.30*a.marsh+.36*(1-a.light)-.08*a.steep;
-        if(noise(id+317)<wet){
-            int shoots=1+(int)(noise(id+1112)*3);
-            double h=1.14+1.34*noise(id+3019);
-            for(int t=0;t<shoots;t++){
-                int seed=id+974+t*847;
-                put(a,b,seed,noise(seed+71)<.48?WILLOW:STEMS,
-                    .18*noise(seed+34)-.09,h*(.62+noise(seed+15)*.44));
-            }
-        }
-        if(noise(id+176)<wet+.23)for(int t=0;t<3;t++){
-            int seed=id+1354+t*327;
-            put(a,b,seed,SEDGE,.21*noise(seed+68)-.12,.23+.52*noise(seed+14));
-        }
-        for(int t=0;t<6;t++){
-            int seed=id+t*673+1017;
-            if(noise(seed)<.43+.12*(1-a.wood))continue;
-            double distance=soil+t*2.56+noise(seed+1)*2.19+.42;
-            int kind;
-            if(noise(seed+3)<a.wood)kind=noise(seed+7)<.52+.24*a.steep?PINE:SPRUCE;
-            else kind=noise(seed+67)<.45+.25*a.marsh?ALDER:BIRCH;
-            if(t==0&&noise(seed+11)<.18*(1-a.steep)+.56*a.marsh){kind=ALDER;distance=.08+noise(seed+9)*.24;}
-            double height=(kind==ALDER?4.4:5.1)+5.1*noise(seed+5);
-            if(t==0&&kind==SPRUCE)height*=.56;
-            put(a,b,seed,kind,distance,height);
-        }
-    }
-
-    private void put(BankProfile a,BankProfile b,int seed,int kind,double dist,double metres){
-        double f=noise(seed+23);
-        double e=a.east+(b.east-a.east)*f+dist*(a.de+(b.de-a.de)*f);
-        double n=a.north+(b.north-a.north)*f+dist*(a.dn+(b.dn-a.dn)*f);
-        double z=max(0,a.elevation(dist)*(1-f)+b.elevation(dist)*f);
+    private void put(BankProfile a,Site site){
+        int seed=site.seed,kind=site.kind;
+        double e=site.e,n=site.n,z=site.z,dist=site.dist,metres=site.metres;
         double depth=v.forward(e,n),k=v.k(e,n,z);
         double x=v.x(e,n,z),y=v.y(e,n,z),h=k*metres;
         boolean tree=kind<=ALDER;
@@ -202,6 +154,19 @@ final class MayBanks {
             x-=a.side*w*.24;
         }
         if(x+w<0||x-w>p.w||y+h<0||y>p.h||depth< -11||h<2)return;
+        // A raised bank can project over another arm of the river. Keep
+        // the trunk attached to land without clipping its crown or moving
+        // its world position. Only the apparent foot height is shortened.
+        if(z>0&&x>=0&&x<=p.w&&y>=0&&v.waterOnScreen.covers(x,y)){
+            double dry=0,wet=z;
+            for(int i=0;i<7;i++){
+                double mid=(dry+wet)*.5;
+                if(v.waterOnScreen.covers(v.x(e,n,mid),v.y(e,n,mid)))wet=mid;
+                else dry=mid;
+            }
+            x=v.x(e,n,dry);y=v.y(e,n,dry);
+            if(v.waterOnScreen.covers(x,y))return;
+        }
         double alpha=1;
         if(tree){
             double gap=(abs(x-p.w*.5)-w*.33)/p.h;
@@ -237,13 +202,15 @@ final class MayBanks {
 
     /** Small scallops of wet sand and mud break up the surveyed waterline.
      *  Subdivide the same one-metre segments as the water, in their local normals. */
-    private void fringe(BankProfile[] side){
+    private void fringe(BankProfile[] side,BankPlanting[] patches){
         int line=0;
+        boolean connected=false;
         for(int s=first;s<last;s++){
             BankProfile a=side[s],b=side[s+1];
-            for(int j=0;j<(s==last-1?6:5);j++){
+            for(int j=0;j<(s==last-1?STEPS+1:STEPS);j++){
+                if(!patches[s].edge[j]){connected=false;continue;}
                 int seed=a.seed+j*193;
-                double f=j*.2;
+                double f=(double)j/STEPS;
                 double e=a.east+(b.east-a.east)*f,n=a.north+(b.north-a.north)*f;
                 double de=a.de+(b.de-a.de)*f,dn=a.dn+(b.dn-a.dn)*f;
                 double notch=noise(seed+3738);
@@ -267,7 +234,7 @@ final class MayBanks {
                 q[10]=(float)v.y(e+de*apron,n+dn*apron,z);
                 q[11]=pack(clay,0);
                 line=1-line;
-                if(s==first&&j==0)continue;
+                if(!connected){connected=true;continue;}
                 if(max(x,r[3])< -22||min(x,r[3])>p.w+22||max(y,r[4])< -16)continue;
                 for(int i=0;i<9;i+=3)p.gradient(
                     r[i],r[i+1],q[i],q[i+1],q[i+3],q[i+4],r[i+3],r[i+4],
@@ -286,7 +253,7 @@ final class MayBanks {
     }
 
     void shoreline(){
-        for(BankProfile[] side:bank)fringe(side);
+        for(int i=0;i<2;i++)fringe(bank[i],planting[i]);
         // Flatten the translucent silhouettes at the foot of the plants onto the water.
         for(int i=0;i<count;i++){
             Plant t=plants[i];
