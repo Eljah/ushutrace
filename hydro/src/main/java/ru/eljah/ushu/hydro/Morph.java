@@ -79,6 +79,44 @@ public final class Morph {
         }
     }
 
+    /** Experimental channel. Adjacent pairs are left and right, positive outwards.
+     * Bank volumes are cumulative solid m³. Geometry is detached at each epoch. */
+    record MobileFrame(Frame field,double[] toe,double[] crest,double[] toeSand,double[] fallSand,
+                       int constrainedSides,int cappedSides,double peakFroude,int peakStation,int peakStep){}
+
+    static void runMobile(double[] s,double[] width,double[] curvature,double[] level,
+                          double[] left,double[] right,double[] discharge,double[] referenceQ,
+                          int across,int epochs,Structures works,int steps,Consumer<MobileFrame> sink){
+        if(epochs<0||steps<1)throw new IllegalArgumentException("Invalid study interval");
+        Morph model=new Morph(s,width,curvature,level,left,right,discharge,referenceQ,across,null,works);
+        model.hydraulics();
+        model.checkMobileFlow(0,0);
+        model.enableBanks(left,right,works);
+        sink.accept(model.mobileSnapshot(0,model.maxFroude,model.peakIndex,0));
+        double dt=(double)EPOCH_SECONDS/steps;
+        for(int e=1;e<=epochs;e++){
+            double peak=-1;
+            int at=-1,sub=-1;
+            for(int j=1;j<=steps;j++){
+                model.transport(dt);
+                model.moveBanks(dt);
+                model.hydraulics();
+                if(model.maxFroude>peak){peak=model.maxFroude;at=model.peakIndex;sub=j;}
+                model.checkMobileFlow(e,j);
+            }
+            sink.accept(model.mobileSnapshot(e,peak,at,sub));
+        }
+    }
+
+    private void checkMobileFlow(int epoch,int step){
+        if(!(maxFroude<1 && maxFluxError<1e-6 && maxHeadError<1e-7))
+            throw new IllegalStateException("Hydraulic limit, epoch "+epoch+" step "+step+
+                " station "+s[peakIndex]+" Fr="+maxFroude+" dQ="+maxFluxError+" dH="+maxHeadError);
+    }
+
+    private SandBank[] banks; // null leaves production geometry and time stepping unchanged
+    private double[] cellWidth,centreMetric,centreGradient;
+    private int peakIndex;
     private final int n, m;
     private final double[] s, b, q, ds, dn, curvature, bend, widthGradient, x;
     private final double[] surface, bed, initial, depth, u, v, area, inverseN, capacity;
@@ -221,6 +259,69 @@ public final class Morph {
 
     private double metric(int i, double fraction) { return 1-curvature[i]*b[i]*fraction; }
 
+    private void enableBanks(double[] left,double[] right,Structures works){
+        banks=new SandBank[2*n];
+        cellWidth=new double[n*m];centreGradient=new double[n*m];centreMetric=new double[n*m];
+        for(int i=0;i<n;i++){
+            // Do not move the boundary conditions or a structure and its wake.
+            boolean lock=i==0||i==n-1||loss[i]!=0;
+            for(int j=0;j<m;j++){
+                int p=i*m+j;
+                cellWidth[p]=dn[i];
+                centreMetric[p]=metric(i,x[j]);
+                centreGradient[p]=x[j]*widthGradient[i];
+                if(fixed[p]||open[p]!=1||works!=null&&works.resistance[p]!=1)lock=true;
+            }
+            if(lock)continue;
+            for(int side=0;side<2;side++){
+                int p=i*m+side*(m-1);
+                banks[2*i+side]=new SandBank(ds[i],b[i],curvature[i],side*2-1,
+                    area[p],bed[p],surface[i],side==0?left[i]:right[i]);
+            }
+        }
+    }
+
+    private void moveBanks(double dt){
+        for(int k=0;k<banks.length;k++){
+            SandBank bank=banks[k];
+            if(bank==null)continue;
+            int i=k/2,side=k%2,p=i*m+side*(m-1);
+            double before=bank.toeVolume+bank.fallVolume;
+            bed[p]=bank.step(dt,bed[p],depth[p],Math.sqrt(u[p]*u[p]+v[p]*v[p]));
+            double release=(bank.toeVolume+bank.fallVolume-before)*(1-POROSITY);
+            eroded+=release;deposited+=release;
+            area[p]=bank.area();
+            cellWidth[p]=dn[i]+bank.toe;
+            centreMetric[p]=metric(i,x[side*(m-1)])-curvature[i]*(side-.5)*bank.toe;
+        }
+        for(int i=0;i<n;i++){
+            int a=Math.max(0,i-1),c=Math.min(n-1,i+1);
+            for(int side=0;side<2;side++){
+                int j=side*(m-1);
+                double da=cellWidth[a*m+j]-dn[a],dc=cellWidth[c*m+j]-dn[c];
+                centreGradient[i*m+j]=x[j]*widthGradient[i]+(side-.5)*(dc-da)/(s[c]-s[a]);
+            }
+        }
+    }
+
+    private MobileFrame mobileSnapshot(int epoch,double peak,int at,int sub){
+        double[] toe=new double[2*n],crest=new double[2*n],scour=new double[2*n],falls=new double[2*n];
+        int constrained=0,capped=0;
+        for(int k=0;k<banks.length;k++){
+            SandBank bank=banks[k];
+            if(bank==null){constrained++;continue;}
+            toe[k]=bank.toe;crest[k]=bank.crest;
+            scour[k]=bank.toeVolume*(1-POROSITY);falls[k]=bank.fallVolume*(1-POROSITY);
+            if(bank.capped)capped++;
+        }
+        Frame f=snapshot(epoch);
+        if(!(Math.abs(f.residualM3())<1e-4))
+            throw new IllegalStateException("Sediment balance at epoch "+epoch+": "+f.residualM3());
+        return new MobileFrame(f,toe,crest,scour,falls,constrained,capped,peak,at,sub);
+    }
+
+    private double width(int i,int p){return banks==null?dn[i]:cellWidth[p];}
+
     private void hydraulics() {
         maxFluxError = maxHeadError = maxFroude = 0;
         dry = clipped = 0;
@@ -230,14 +331,15 @@ public final class Morph {
             double k = 0, areaWet = 0, breadth = 0;
             for (int p = start; p < end; p++) {
                 double h = depth[p] = Math.max(0, surface[i]-bed[p]);
-                if (h > 0) breadth += dn[i]*open[p]; else dry++;
+                if (h > 0) breadth += width(i,p)*open[p]; else dry++;
                 u[p] = Math.cbrt(h*h)*inverseN[p];
-                areaWet += dn[i]*h*open[p];
-                k += dn[i]*h*u[p];
+                areaWet += width(i,p)*h*open[p];
+                k += width(i,p)*h*u[p];
             }
             if (!(k > 0 && Double.isFinite(k))) throw new ArithmeticException("No wet conveyance at " + i);
             double rate = q[i]/k;
             double fr = q[i]/areaWet/Math.sqrt(G*areaWet/breadth);
+            if(fr>maxFroude)peakIndex=i;
             maxFroude = Math.max(maxFroude, fr);
             if (i < n-1) {
                 double imbalance = surface[i]-surface[i+1]-(s[i+1]-s[i])*rate*rate
@@ -247,7 +349,7 @@ public final class Morph {
             double sum = 0;
             for (int p = start; p < end; p++) {
                 u[p] *= rate;
-                double flux = dn[i]*depth[p]*u[p];
+                double flux = width(i,p)*depth[p]*u[p];
                 fraction[p] = (sum+.5*flux)/q[i];
                 sum += flux;
             }
@@ -260,7 +362,9 @@ public final class Morph {
                 if (depth[p] <= 0) { v[p] = capacity[p] = 0; continue; }
                 // Continuity in normalised width coordinates. Side inflow joins proportionally.
                 double df = (fraction[c*m+j]-fraction[a*m+j])/(s[c]-s[a]);
-                double cross = x[j]*widthGradient[i]*u[p] - q[i]*df/(depth[p]*metric(i,x[j]));
+                double slope=banks==null?x[j]*widthGradient[i]:centreGradient[p];
+                double jac=banks==null?metric(i,x[j]):centreMetric[p];
+                double cross = slope*u[p] - q[i]*df/(depth[p]*jac);
                 v[p] = clamp(cross, -.65*u[p], .65*u[p]);
                 if (cross != v[p]) clipped++;
                 capacity[p] = fixed[p] ? 0 : open[p]*bedLoad(depth[p],
@@ -296,11 +400,11 @@ public final class Morph {
                 double h = z-bed[p];
                 if (h > 0) {
                     if(loss[i]>0){
-                        double w=dn[i]*open[p];
+                        double w=width(i,p)*open[p];
                         wetArea+=w*h;
                         breadth+=w;
                     }
-                    double f = Math.cbrt(h*h)*inverseN[p]*dn[i];
+                    double f = Math.cbrt(h*h)*inverseN[p]*width(i,p);
                     k += h*f;
                     dk += (5.0/3)*f;
                 }
@@ -327,10 +431,10 @@ public final class Morph {
         Arrays.fill(upstream, 0);
         for (int i = 0; i < n; i++) {
             int start = i*m;
-            double width = dn[i];
             // Flux is continuous through each internal face, including across width changes.
             for (int j = 0; j < m; j++) {
                 int p = start+j;
+                double width = width(i,p);
                 double solidArea = (1-POROSITY)*area[p];
                 double incoming = i == 0 ? capacity[p]*width : upstream[j];
                 double length = Math.max(3, u[p]*depth[p]/SETTLING);
@@ -365,6 +469,7 @@ public final class Morph {
                 rhs[j-1] -= transfer;
                 rhs[j] += transfer;
                 // Gravity-driven transport down the transverse bed slope, implicit in bed level.
+                double width = banks==null?dn[i]:.5*(cellWidth[p]+cellWidth[p-1]);
                 double d = dt*face*GRAVITY_FACTOR*.5*(capacity[p]+capacity[p-1])/width;
                 edge[j] = d;
                 diagonal[j-1] += d;
@@ -393,12 +498,17 @@ public final class Morph {
 
     private double drift(int i, int j) {
         int p = i*m+j;
-        return u[p] > 0 ? clamp(v[p]/u[p]-x[j]*widthGradient[i], -.55, .55) : 0;
+        return u[p] > 0 ? clamp(v[p]/u[p]-(banks==null?x[j]*widthGradient[i]:centreGradient[p]), -.55, .55) : 0;
     }
 
     private Frame snapshot(int epoch) {
         double difference = 0;
-        for (int i = 0; i < area.length; i++) difference += (bed[i]-initial[i])*area[i]*(1-POROSITY);
+        for(int p=0;p<area.length;p++){
+            SandBank bank=null;
+            if(banks!=null&&(p%m==0||p%m==m-1))bank=banks[2*(p/m)+(p%m==0?0:1)];
+            double change=bank==null?(bed[p]-initial[p])*area[p]:bank.inventory(bed[p]);
+            difference+=change*(1-POROSITY);
+        }
         return new Frame(epoch, (double)epoch*EPOCH_SECONDS, surface.clone(), depth.clone(), u.clone(), v.clone(),
                 bed.clone(), feed, export, eroded, deposited, difference-(feed-export),
                 maxFluxError, maxFroude, maxHeadError, limited, clipped, dry);

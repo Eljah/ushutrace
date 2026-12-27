@@ -43,6 +43,11 @@ jobs:
           test -s web/target/site/atlas/bends/index.html
           cmp docs/data/bend-game.csv web/target/site/atlas/bends/bend-game.csv
           test "$(stat -c %s web/target/site/atlas/bends/axis.bin)" = 448832
+          test -s web/target/site/atlas/banks/index.html
+          node --check web/target/site/atlas/banks/banks.js
+          for n in 8 48 96; do
+            test "$(stat -c %s "web/target/site/atlas/banks/b$n.bin")" = 4488320
+          done
           for n in 0 8 48 96; do
             test "$(stat -c %s "web/target/site/atlas/bends/e$n.bin")" = 1907536
           done

@@ -1,5 +1,7 @@
 # Сколько шагов нужно песчаному руслу
 
+[Двенадцать суток высокой воды](bend-results.md) · [Струя на входе, в вершине и на выходе](grid-study.md) · [Подвижные берега](banks-model.md) · [Сравнить профили](https://eljah.github.io/ushutrace/atlas/banks/?s=109615&e=48)
+
 [Поперечные профили](https://eljah.github.io/ushutrace/atlas/bends/?s=105370&e=96) · [Статистика изгибов](bends.md) · [Длинный расчёт на GitHub](https://github.com/Eljah/ushutrace/actions/runs/52024485113)
 
 ## Точность интегрирования и длительность размыва

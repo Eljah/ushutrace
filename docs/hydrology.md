@@ -1,5 +1,7 @@
 # От оси Юшута до поля скоростей
 
+[Двенадцать суток высокой воды](bend-results.md) · [Струя на входе, в вершине и на выходе](grid-study.md) · [Подвижные берега](banks-model.md) · [Сравнить профили](https://eljah.github.io/ushutrace/atlas/banks/?s=109615&e=48)
+
 [Вся река](https://eljah.github.io/ushutrace/atlas/) · [Мельница](https://eljah.github.io/ushutrace/atlas/?s=121105&layer=speed) · [Мост у Памаштура](https://eljah.github.io/ushutrace/atlas/?s=119355&layer=speed) · [Струи у Мочалища](https://eljah.github.io/ushutrace/atlas/?s=98710&layer=speed) · [Изменение дна](https://eljah.github.io/ushutrace/atlas/?s=83175&layer=bed) · [Игра](https://eljah.github.io/ushutrace/)
 
 ![Поперечник Юшута и направления течения на Мельнице](screens/atlas.jpg)
