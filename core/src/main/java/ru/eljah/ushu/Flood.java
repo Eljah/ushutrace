@@ -61,11 +61,12 @@ final class Flood {
     }
 
     static final class Day {
-        final int rise,dry,away,grounded;
+        final int rise,dry,away,grounded,longest,arrivals;
         // World EN centroids (cm) and support: 1 bed, 2 wood.
         final int[] wood,track;
         Day(JsonValue row){
             rise=row.getInt("rise");dry=row.getInt("dry");away=row.getInt("away");
+            longest=row.getInt("longest");arrivals=row.getInt("arrivals");
             wood=row.get("wood").asIntArray();
             track=row.get("track").asIntArray();
             int n=0;

@@ -24,6 +24,7 @@ public final class FloodBake {
     private final StringBuilder tracks=new StringBuilder();
     private double stage;
     double longest;
+    private double dailyMax;
     int accumulated;
 
     FloodBake()throws Exception{
@@ -163,7 +164,7 @@ public final class FloodBake {
             for(double t=0;t<LIMIT;t+=DT){
                 advance(m);
                 if(m.travel>=next){track(m);next+=1;}
-                longest=max(longest,m.travel);
+                longest=max(longest,m.travel);dailyMax=max(dailyMax,m.travel);
                 if(m.s>600){track(m);away++;return;}
                 int contact=support(m);
                 if(m.stop==0){
@@ -185,10 +186,12 @@ public final class FloodBake {
         throw new IllegalStateException("No release point");
     }
 
-    private void recordDay(StringBuilder out,int day){
+    private void recordDay(StringBuilder out,int day,int arrivals){
         if(day>1)out.append(",\n");
         out.append("{\"rise\":").append(round(stage*1000)).append(",\"dry\":")
-           .append(round(PointBar.dryArea(f,day)*100)).append(",\"away\":").append(away).append(",\"wood\":[");
+           .append(round(PointBar.dryArea(f,day)*100)).append(",\"away\":").append(away)
+           .append(",\"longest\":").append(round(dailyMax*10)).append(",\"arrivals\":").append(arrivals)
+           .append(",\"wood\":[");
         int count=0;
         for(Log m:logs){
             // Once wedged, a log can also settle on the emerging bed.
@@ -236,12 +239,14 @@ public final class FloodBake {
         Flood.Closure[] closures=Flood.closures(f,gaps);
         for(int day=1;day<=Flood.DAYS;day++){
             for(Flood.Closure c:closures)if(c.day==day)Flood.fell(gaps,f,c,false);
+            int start=logs.size();
+            dailyMax=0;
             stage=PointBar.stage(peak,day);
             if(day<=Flood.HIGH){
                 release(false);
                 release(day%3==0);
             }else if(day%2==0)release(false);
-            recordDay(out,day);
+            recordDay(out,day,logs.size()-start);
         }
         for(Log m:logs)clear(m);
         return out.append("],\n\"saws\":").append(saws).append(",\"cleared\":").append(cleared)

@@ -50,6 +50,9 @@ final class FloodPanel {
             double a=cx+k*(x*cs-y*sn),b=cy+k*(x*sn+y*cs);
             boolean sawn=cut&&data.pieces[i].saw;
             double r=(sawn?6:3.7)*z;
+            // The last arrivals are appended in track order. A pale rim
+            // keeps a sub-pixel displacement visible at the full reach scale.
+            if(!cut&&i>=row.length/3-day(data).arrivals)p.oval(a,b,r+4*z,r+4*z,IVORY,1);
             p.oval(a,b,r+1.4*z,r+1.4*z,INK,1);
             p.oval(a,b,r,r,sawn?GOLD:cut?EARTH:row[3*i+2]==1?GOLD:WOOD,1);
             if(sawn)p.line(a-r*.55,b-r*.55,a+r*.55,b+r*.55,2*z,INK,1);
@@ -61,7 +64,7 @@ final class FloodPanel {
         int s=15;
         double low=0;
         for(int i=0;i<17;i++)low=max(low,f.waterDepth(f.stripCenter(i,s),s));
-        double k=98*z/(low+.72),base=y+low*k,water=base+rise*k;
+        double k=92*z/(low+.72),base=y+6*z+low*k,water=base+rise*k;
         p.box(q-3,y-4,w+6,108*z,9*z,0x173f3b,1);
         double prev=base;
         for(int j=0;j<=128;j++){
@@ -102,7 +105,7 @@ final class FloodPanel {
         g.button(CUT,"Пропилы",q+w*.56,row,w*.32,54*z,cut);
         g.button(NEXT,">",q+w*.897,row,w*.103,54*z,false);
         p.text("Разрез на 15 м",q,y-167*z,20*z,IVORY);
-        p.text("Суша за 600 м   "+tenths((day.dry+5)/10)+" кв. м",q+.48*w,y-167*z,18*z,GOLD);
+        p.text("Суша на участке   "+tenths((day.dry+5)/10)+" кв. м",q+.48*w,y-167*z,18*z,GOLD);
         section(p,r.river,day.rise*.001,q,y-290*z,w,z);
         int n=day.wood.length/3;
         p.oval(q+6*z,y-326*z,5*z,5*z,cut?EARTH:WOOD,1);
@@ -112,9 +115,11 @@ final class FloodPanel {
         p.oval(x,y-326*z,5*z,5*z,GOLD,1);
         p.text(cut?"Спилы   "+(f.saws+f.closures.length):"На мели   "+day.grounded,x+14*z,y-326*z,20*z,IVORY);
         String note=cut?"На первом повороте держись левее косы.":day.track.length>0?
-                "Белые линии показывают дрейф за день.":"Сплав начнётся после расчистки проходов.";
+                "Белым отмечен дрейф до "+tenths(day.longest)+" м за день.":"Сплав начнётся после расчистки проходов.";
         p.text(note,q,y-364*z,20*z,MINT);
-        if(best>0)p.text("Лучшее время   "+(int)best/60+" мин "+(int)best%60+" с",q,y-396*z,18*z,GOLD);
+        String footer=best>0?"Лучшее время   "+(int)best/60+" мин "+(int)best%60+" с":
+                "17 дней на пике   ·   Спад на 30% за 6 дней";
+        p.text(footer,q,y-396*z,18*z,IVORY);
         g.button(UshuGame.DEMO,"С рулевым",q,y-486*z,w*.43,65*z,false);
         g.button(StageBrief.CREW,"На воду",q+w*.46,y-486*z,w*.54,65*z,true);
     }

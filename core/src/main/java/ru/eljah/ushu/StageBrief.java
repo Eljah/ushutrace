@@ -82,7 +82,8 @@ final class StageBrief {
         }
         p.oval(u(0,0),v(0,0),7*scale,7*scale,GOLD,1);
         p.oval(u(0,count),v(0,count),7*scale,7*scale,MINT,1);
-        p.mid("Старт",u(0,0),v(0,0)-22*scale,18*scale,GOLD);
+        if(r.flood!=null)p.text("Старт",u(0,0)+16*scale,v(0,0)-10*scale,18*scale,GOLD);
+        else p.mid("Старт",u(0,0),v(0,0)-22*scale,18*scale,GOLD);
         if(r.stage==0)p.text("Финиш",u(0,count)+16*scale,v(0,count),18*scale,MINT);
         else p.mid(r.mill==null?"Стоянка":"Выход",u(0,count),v(0,count)+22,18,MINT);
         p.line(a+18,b+26*scale,a+18+k*20,b+26*scale,3*scale,IVORY,.8);

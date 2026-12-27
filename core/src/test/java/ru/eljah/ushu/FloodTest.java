@@ -33,6 +33,8 @@ public class FloodTest {
         assertTrue(last.grounded>peak.grounded);
         for(int i=0;i<23;i++){
             Flood.Day d=f.days[i];
+            assertEquals(d.wood.length/3-(i==0?0:f.days[i-1].wood.length/3),d.arrivals);
+            assertTrue(d.longest>=0&&d.longest<=round(model.longest*10));
             if(i<17)assertEquals(peak.rise,d.rise);
             else assertEquals(peak.rise*(22-i)/6.,d.rise,1);
             if(i>0)assertTrue(d.dry>=f.days[i-1].dry);
