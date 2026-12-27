@@ -18,6 +18,8 @@ final class RiverView {
     private final Windfall logs;
     ShaderProgram water;
     double camera,base,zoom,now,yaw;
+    static final double NORMAL_LENS=.061;
+    double lens=NORMAL_LENS;
     private double sn,cs,offsetX;
     Weather weather=Weather.SUN;
     boolean close;
@@ -36,6 +38,7 @@ final class RiverView {
         this.p=p; this.race=race; r=race.river; b=race.boat;
         raft=new Raft(this,crew);
         banks=new MayBanks(this);
+        surveyWater();
         logs=new Windfall(this,banks);
         water=new ShaderProgram(Gdx.files.internal("assets/water.vert"),Gdx.files.internal("assets/water.frag"));
         if(!water.isCompiled()){
@@ -52,6 +55,7 @@ final class RiverView {
         r=race.river;
         raft.use(b);
         banks.survey();
+        surveyWater();
         logs.use(race);
         zoomRatio=0;
         reset();
@@ -74,13 +78,14 @@ final class RiverView {
     // Rotate the world about the raft. Forward is depth in the camera plane.
     double forward(double e,double n){return (e-b.x)*sn+(n-b.y)*cs;}
     private double lateral(double e,double n){return (e-b.x)*cs-(n-b.y)*sn;}
-    double k(double e,double n,double z){ return zoom/Math.max(.33,1+forward(e,n)*.061-z*.053); }
+    double k(double e,double n,double z){ return zoom/Math.max(.33,1+forward(e,n)*lens-z*.053); }
     double x(double e,double n,double z){ return p.w*.5+offsetX+(lateral(e,n)-camera)*k(e,n,z); }
     double y(double e,double n,double z){ return base+(forward(e,n)*.65+z*.76)*k(e,n,z); }
 
     // Free orbit in the outfitting screen. Race starts with fresh momentum and camera.
     void orbit(double t,double angle){
         now=t;
+        lens=NORMAL_LENS;
         yaw=b.yaw-angle;
         sn=Math.sin(yaw); cs=Math.cos(yaw);
         base=p.h*.46;
@@ -92,6 +97,7 @@ final class RiverView {
     // seat after projection, leaving perspective unchanged between the two panels.
     void compare(double angle,int seat,boolean focus,boolean illustrated,
                  double midX,double midY,double width,double height){
+        lens=NORMAL_LENS;
         yaw=b.yaw-angle;
         sn=Math.sin(yaw);cs=Math.cos(yaw);
         camera=offsetX=base=0;
@@ -110,6 +116,14 @@ final class RiverView {
                           Math.cos(a)+3*Math.cos(c)+2*Math.cos(d)+Math.cos(e));
     }
 
+    // The straight reach must continue through the top of the frame even
+    // on a narrow screen. Solve the pinhole projection for the farthest
+    // visible point. Keep the near scale and the close-up lens unchanged.
+    static double surveyLens(double zoom,double rise,double station){
+        double limit=Math.max(36,Math.min(92,.8*(END-station)));
+        return Math.min(NORMAL_LENS,.65*zoom/rise-1/limit);
+    }
+
     void draw(double time,double dt){
         now=time;
         double s=race.station;
@@ -123,16 +137,18 @@ final class RiverView {
         else zoomRatio+=(ratio-zoomRatio)*(1-Math.exp(-9*dt));
         base=p.h*(.375+.053*Math.max(0,(zoomRatio-.09)/.052));
         zoom=p.h*zoomRatio;
+        lens=surveyLens(zoom,p.h-base,s);
         double c=r.center(s+5);
         double look=lateral(r.east(c,s+5),r.north(c,s+5));
         camera=.14*Math.max(-5,Math.min(5,look));
-        int at=(int)Math.floor(s),foot=at-BEHIND,top=foot+SPAN;
+        int at=Math.max(START,Math.min(END,(int)Math.floor(s)));
+        int foot=Math.max(START,at-BEHIND),top=Math.min(END,at+AHEAD);
         // At a hairpin the end of the usual viewing window can still be
         // beside the raft. Include scenery beyond the buried inner bank.
         int first=foot,last=top;
         for(int j=foot;j<=top;j++)if(banks.buried(0,j)||banks.buried(1,j)){
-            first=Math.max(-25,Math.min(first,j-EXTRA));
-            last=Math.min(650,Math.max(last,j+EXTRA));
+            first=Math.max(START,Math.min(first,j-EXTRA));
+            last=Math.min(END,Math.max(last,j+EXTRA));
         }
         int size=last-first,centre=at-first;
         for(int j=0;j<=size;j++)waterRow(strips[j],first+j);
@@ -142,10 +158,10 @@ final class RiverView {
         motes(dt);
         banks.shoreline();
         if(race.mill!=null)MillView.draw(this,race.mill,false);
-        else logs.low(foot,top);
+        else logs.low(first,last);
         raft.draw(false);
         if(race.mill!=null)MillView.draw(this,race.mill,true);
-        else logs.high(foot,top);
+        else logs.high(first,last);
         // Bank trees are nearest the camera, even when the boat is pinned.
         banks.canopy();
         float fog=pack(weather.horizon,weather==Weather.FOG?.76:weather==Weather.RAIN?.38:.20),clear=pack(weather.horizon,0);
@@ -155,11 +171,20 @@ final class RiverView {
     }
 
     // The hydraulic grid is cell-centred. Include both actual banks and all 17 centres.
-    private static final int BEHIND=13, SPAN=56, EXTRA=26, BANDS=WaterFootprint.BANDS, LAST=(BANDS+1)*5;
+    static final int AHEAD=120, EXTRA=26;
+    private static final int START=-25, END=650, BEHIND=13, SPAN=BEHIND+AHEAD;
+    private static final int BANDS=WaterFootprint.BANDS, LAST=(BANDS+1)*5;
     private final float[][] strips=new float[SPAN+2*EXTRA+1][LAST+5];
     final WaterFootprint waterOnScreen=new WaterFootprint(SPAN+2*EXTRA);
     private static int waterByte(double v){return (int)Math.max(0,Math.min(255,v+.5));}
-    private void waterRow(float[] v,int station){
+    // Flow is immutable for a reach. Store the surveyed east, north,
+    // elevation, packed flow and lateral offset once per cell. Only the
+    // projection and the overlap test depend on the camera.
+    private final float[][] surveyed=new float[END-START+1][LAST+5];
+    private void surveyWater(){
+        for(int s=START;s<=END;s++)sample(surveyed[s-START],s);
+    }
+    private void sample(float[] v,int station){
         double left=r.left(station),width=r.width(station);
         for(int i=0;i<=BANDS+1;i++){
             int offset=i*5;
@@ -170,18 +195,26 @@ final class RiverView {
             double depth=r.waterDepth(wx,station);
             double z=i==0?banks.toe(0,station):i==BANDS+1?banks.toe(1,station):
                 depth<=.0001?PointBar.bed(r,wx,station):0;
-            v[offset]=(float)x(e,n,z);
-            v[offset+1]=(float)y(e,n,z);
+            v[offset]=(float)e;
+            v[offset+1]=(float)n;
+            v[offset+2]=(float)z;
             // SpriteBatch uses an ABGR float with its low alpha bit cleared.
             // Code 80 is the waterline. Preserve the sign through the mesh so
             // that the dry contour cuts across a face, not along a strip.
             int bed=waterByte(80+(z>0?-72*Math.sqrt(z):87.5*Math.sqrt(depth)));
             // -1.23..4 m, 0..2.55 m/s downstream, -0.64..0.63 m/s across. See water.vert.
             int across=2*waterByte(64+r.drift(wx,station)*100);
-            v[offset+2]=Color.toFloatBits(waterByte(u*255),bed,
+            v[offset+3]=Color.toFloatBits(waterByte(u*255),bed,
                 waterByte(r.speed(wx,station)*100),Math.min(254,across));
-            v[offset+3]=(float)wx;
-            v[offset+4]=(float)station;
+            v[offset+4]=(float)wx;
+        }
+    }
+    private void waterRow(float[] v,int station){
+        float[] q=surveyed[station-START];
+        for(int i=0;i<=LAST;i+=5){
+            double e=q[i],n=q[i+1],z=q[i+2];
+            v[i]=(float)x(e,n,z);v[i+1]=(float)y(e,n,z);
+            v[i+2]=q[i+3];v[i+3]=q[i+4];v[i+4]=station;
         }
     }
     private void surface(int first,int size,int centre) {
@@ -200,6 +233,7 @@ final class RiverView {
             p.batch.setShader(water);
             water.setUniformf("clock",(float)now);
             water.setUniformf("weather",(float)weather.ordinal());
+            water.setUniformf("lens",(float)lens);
             water.setUniformf("camera",(float)base,(float)zoom,(float)(.5*p.w),
                 (float)Math.sin(yaw+.65));
         }
@@ -208,6 +242,7 @@ final class RiverView {
         int lo=0,hi=size-1;
         while(lo<=hi){
             int j=centre-lo>hi-centre?lo++:hi--;
+            if(!waterOnScreen.inFrame(j,p.w,p.h))continue;
             float[] a=strips[j],b=strips[j+1];
             if(water==null){
                 int c=weather==Weather.SUN?0x70543c:weather==Weather.FOG?0x858986:

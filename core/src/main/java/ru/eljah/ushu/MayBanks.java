@@ -31,8 +31,8 @@ final class MayBanks {
         int kind,tint,link;
         double x,y,w,h,alpha,lean,shade;
     }
-    private final Plant[] plants=new Plant[1600];
-    private final int[] list=new int[380];
+    private final Plant[] plants=new Plant[3200];
+    private final int[] list=new int[4*(RiverView.AHEAD+RiverView.EXTRA+40)];
     private int count,first,last;
 
     MayBanks(RiverView view){
@@ -67,9 +67,9 @@ final class MayBanks {
         return bank[side][station-FROM].toe;
     }
 
-    /** Distant tree line behind the far end of the water mesh, only visible in wide framing. */
+    /** Distant backdrop. All terrain and water are painted over it. */
     private void horizon(){
-        double horizon=v.base+v.zoom*7.28;
+        double horizon=v.base+v.zoom*8.2;
         int fog=v.weather.horizon;
         p.rect(0,0,p.w,p.h,0x66513d,1);
         if(horizon>p.h+3*v.zoom)return;
@@ -122,7 +122,9 @@ final class MayBanks {
             }
         }
         if(soil!=null)p.batch.setShader(null);
-        for(int side=0;side<2;side++)for(int i=last-1;i>=first;i--){
+        // Fill both banks nearest the boat first so that distant reeds
+        // cannot exhaust the sprite budget for the foreground.
+        for(int i=first;i<last;i++)for(int side=0;side<2;side++){
             BankPlanting patch=planting[side][i];
             for(int j=0;j<patch.sites.size();j++)put(bank[side][i],patch.sites.get(j));
         }
@@ -171,19 +173,21 @@ final class MayBanks {
     private void put(BankProfile a,Site site){
         int seed=site.seed,kind=site.kind;
         double e=site.e,n=site.n,z=site.z,dist=site.dist,metres=site.metres;
-        double depth=v.forward(e,n),k=v.k(e,n,z);
-        double x=v.x(e,n,z),y=v.y(e,n,z),h=k*metres;
+        double depth=v.forward(e,n);
         boolean tree=kind<=ALDER;
+        if(depth< -11||!tree&&depth>68)return;
+        double k=v.k(e,n,z),x=v.x(e,n,z),y=v.y(e,n,z),h=k*metres;
         double w=h*(tree?.38+.23*noise(seed+62):.79+.52*noise(seed+62));
         if(kind==ROOTS){
             y-=.73*h;w*=1.04;
             x-=a.side*w*.24;
         }
-        if(x+w<0||x-w>p.w||y+h<0||y>p.h||depth< -11||h<2)return;
+        if(x+w<0||x-w>p.w||y+h<0||y>p.h||h<2)return;
         // A raised bank can project over another arm of the river. Keep
         // the trunk attached to land without clipping its crown or moving
         // its world position. Only the apparent foot height is shortened.
-        if(z>0&&x>=0&&x<=p.w&&y>=0&&v.waterOnScreen.covers(x,y)){
+        if(x>=0&&x<=p.w&&y>=0&&v.waterOnScreen.covers(x,y)){
+            if(z<=0)return;
             double dry=0,wet=z;
             for(int i=0;i<7;i++){
                 double mid=(dry+wet)*.5;
@@ -193,7 +197,7 @@ final class MayBanks {
             x=v.x(e,n,dry);y=v.y(e,n,dry);
             if(v.waterOnScreen.covers(x,y))return;
         }
-        double alpha=1;
+        double alpha=tree?1:1-smooth(43,68,depth);
         if(tree){
             double gap=(abs(x-p.w*.5)-w*.33)/p.h;
             // The canopy stays in front. Thin only the trees across the line of sight.
@@ -214,13 +218,17 @@ final class MayBanks {
         if(dist>5)tint=mix(tint,0x746e6b,smooth(5,14,dist)*.53);
         Plant obj=plants[count];obj.kind=kind;
         int direction=kind==ROOTS?a.side:kind==STEMS?-a.side:noise(seed+6)<.5?1:-1;
-        double pivot=kind==STEMS?.265:kind==WILLOW?.405:.5;
-        obj.x=x-direction*w*pivot;obj.y=y-(kind==ROOTS?0:h*.035);
+        // Anchor at the opaque foot in the 246 x 498 crop. The trunks
+        // in the birch and alder tiles are left of the tile midpoint.
+        double pivot=kind==BIRCH||kind==ALDER?.45:kind==STEMS?.225:kind==WILLOW?.41:.5;
+        double foot=tree?2./498:kind==ROOTS?0:.035;
+        obj.x=x-direction*w*pivot;obj.y=y-h*foot;
         obj.w=w*direction;obj.h=h;obj.alpha=alpha;obj.tint=tint;
         boolean supple=kind==ALDER||kind==WILLOW||kind==STEMS;
         double lean=(noise(seed+93)-.5)*(supple?.37:.125);
         if(supple)lean-=a.side*.19*(1-smooth(.2,2.4,dist));
         obj.lean=kind==ROOTS?0:h*(lean+sin(v.now*1.1+seed)*.007);
+        obj.x-=obj.lean*foot;
         obj.shade=dist<.37&&kind!=ROOTS?-a.side:0;
         int slot=max(0,min(list.length-1,(int)(depth*4)+64));
         obj.link=list[slot];list[slot]=count++;
@@ -233,6 +241,9 @@ final class MayBanks {
         boolean connected=false;
         for(int s=first;s<last;s++){
             BankProfile a=side[s],b=side[s+1];
+            // Keep the one-metre terrain mesh in the distance. Subpixel
+            // mud scallops and individual grains only add shimmer there.
+            if(v.forward(a.east,a.north)>56){connected=false;continue;}
             if(a.bar>.26){
                 wrack(a,b,patches[s],highWater,a.seed+1701);
                 wrack(a,b,patches[s],PointBar.stage(highWater,20),a.seed+3503);
@@ -325,25 +336,6 @@ final class MayBanks {
             double reach=min(t.h*.64,v.zoom*.98);
             billboard(t,t.y,-reach*.45,reach*t.shade*.73,pack(0x231e1c,t.alpha*(sunny?.55:.34)));
         }
-        double end=v.base+v.zoom*7.25;
-        if(end<p.h*1.1){
-            int c=mix(0x948575,v.weather.horizon,.40);
-            double ridge=end+.35*v.zoom;
-            float empty=pack(c,0),mist=pack(c,.99);
-            p.gradient(0,end-1.59*v.zoom,p.w,end-1.59*v.zoom,p.w,ridge,0,ridge,empty,empty,mist,mist);
-            p.gradient(0,ridge,p.w,ridge,p.w,ridge+1.52*v.zoom,0,ridge+1.52*v.zoom,mist,mist,empty,empty);
-            double offset=v.yaw*137/(2*Math.PI),spacing=v.zoom*.69;
-            int extent=(int)ceil(p.w*.5/spacing)+2;
-            for(int j=-extent;j<=extent;j++){
-                int cell=(int)floor(offset)+j;
-                int seed=((cell%137+137)%137)*716;
-                double h=v.zoom*(.54+noise(seed+21)*.98);
-                double x=p.w*.5+(cell-offset+noise(seed+41)*.5)*spacing;
-                double top=ridge+v.zoom*(.09+.33*sin(cell*.32));
-                int shrub=noise(seed+5)<.67?ALDER:WILLOW;
-                p.image(sprite[shrub],x-h*.47,top-.33*v.zoom,h*.93,h,0x8e8370,.66);
-            }
-        }
     }
     void canopy(){
         for(int bucket=list.length-1;bucket>=0;bucket--)for(int i=list[bucket];i>=0;i=plants[i].link){
@@ -351,7 +343,7 @@ final class MayBanks {
             billboard(t,t.y,t.h,t.lean,pack(t.tint,t.alpha));
             // Fine twigs become subpixel at survey zoom. Retain their coverage as they recede.
             if(t.h<148&&(t.kind==WILLOW||t.kind==STEMS)){
-                billboard(t,t.y,t.h,t.lean,pack(t.tint,.89*(1-smooth(60,148,t.h))));
+                billboard(t,t.y,t.h,t.lean,pack(t.tint,t.alpha*.89*(1-smooth(60,148,t.h))));
             }
         }
     }

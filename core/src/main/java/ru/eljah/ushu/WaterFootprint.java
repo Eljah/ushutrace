@@ -71,6 +71,11 @@ final class WaterFootprint {
         }
     }
 
+    boolean inFrame(int strip,double width,double height){
+        Bounds box=strips[strip];
+        return box.left<=width&&box.right>=0&&box.bottom<=height&&box.top>=0;
+    }
+
     boolean covers(double x,double y){return behind(x,y,0,-1);}
 
     // Only count strips already painted farther along the course than

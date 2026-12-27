@@ -12,7 +12,7 @@ final class StrokeGesture {
     int target=-1,n;
     double began;
     private boolean water;
-    private double mid,base,zoom,camera,sn,cs,tap;
+    private double mid,base,zoom,camera,lens,sn,cs,tap;
     private int person;
 
     // The three explicit command pads have fixed targets, even when dragged.
@@ -26,8 +26,9 @@ final class StrokeGesture {
     }
 
     void beginWater(double a,double b,double clock,double mid,double base,double zoom,
-                    double camera,double angle,double[] headX,double[] headY){
+                    double camera,double angle,double lens,double[] headX,double[] headY){
         water=true;
+        this.lens=lens;
         this.mid=mid;this.base=base;this.zoom=zoom;this.camera=camera;
         sn=sin(angle);cs=cos(angle);
         tap=max(5,min(12,.14*zoom));
@@ -38,7 +39,7 @@ final class StrokeGesture {
         double best=1;
         for(int i=0;i<6;i++){
             double d=Boat.seatX(i),s=Boat.seatY(i),f=s*cs-d*sn;
-            double k=zoom/(1+.061*f-.053*.545);
+            double k=zoom/(1+lens*f-.053*.545);
             double hx=headX[i],hy=headY[i],dx=a-hx,dy=b-hy;
             double u=mid+(d*cs+s*sn-camera)*k-hx,v=base+(.65*f+.76*.545)*k-hy;
             double t=max(0,min(1,(dx*u+dy*v)/max(1,u*u+v*v)));
@@ -65,7 +66,7 @@ final class StrokeGesture {
             // Inverse of RiverView.x/y at z=0, then rotate into the boat frame.
             // Freeze the lens so panning/turning during a stroke adds no blade velocity.
             double v=(b-base)/(.65*zoom);
-            double scale=1/max(.25,1-.061*v);
+            double scale=1/max(.25,1-lens*v);
             double forward=v*scale,right=camera+(a-mid)*scale/zoom;
             across[n]=right*cs-forward*sn;
             along[n]=forward*cs+right*sn;

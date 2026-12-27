@@ -20,6 +20,26 @@ public class FloodTest {
     private static String data()throws Exception{return new String(asset("flood.json"),StandardCharsets.UTF_8);}
     private static Race race()throws Exception{return Race.flood(asset("yushut.bin"),TreeGapTest.inventory(),data());}
 
+    @Test public void floodBendAtNineMetresShowsDriftwoodButHidesTheNextGap()throws Exception{
+        Race race=race();
+        for(int i=0;i<900&&race.station<9.05;i++)race.step(.02);
+        assertEquals(9.1,race.station,.1);
+        assertEquals(44,race.gaps[0].s,0);
+        assertEquals(75,race.gaps[1].s,0);
+        assertTrue(race.visible(0));
+        assertFalse(TreeGap.unobstructed(race.river,race.boat.x,race.boat.y,
+            race.station,race.centre(1),race.gaps[1].s));
+        int seen=0;
+        for(Flood.Piece p:race.flood.pieces){
+            if(p.s<51||p.s>58)continue;
+            double s=race.river.station(p.tree.tipX,p.tree.tipY,p.s);
+            double x=race.river.offset(p.tree.tipX,p.tree.tipY,s);
+            assertTrue(TreeGap.unobstructed(race.river,race.boat.x,race.boat.y,race.station,x,s));
+            if(s-race.station>TreeGap.REACH)seen++;
+        }
+        assertTrue(seen>0);
+    }
+
     @Test public void reproduceEveryDayFromAtlas()throws Exception{
         Race r=race();
         FloodBake model=new FloodBake();

@@ -11,8 +11,10 @@ final class MillView {
 
     static void draw(RiverView v,MillTrial mill,boolean front){
         double delta=mill.s-v.race.station;
-        if(delta>42||delta< -17)return;
+        if(delta>RiverView.AHEAD||delta< -17)return;
         Flow f=mill.f;
+        if(delta>TreeGap.REACH&&!TreeGap.unobstructed(f,v.b.x,v.b.y,v.race.station,
+                (mill.left+mill.right)*.5,mill.s))return;
         if(!front){
             breaker(v,mill,f.left(mill.s),mill.left,193);
             breaker(v,mill,mill.right,f.right(mill.s),317);

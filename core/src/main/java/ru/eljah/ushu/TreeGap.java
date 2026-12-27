@@ -68,7 +68,13 @@ final class TreeGap {
     }
 
     static boolean clearRay(Flow f,double bx,double by,double start,double offset,double end){
-        if(abs(start-end)>REACH)return false;
+        // The pilot and the mini-map only scout the next 42 m.
+        return abs(start-end)<=REACH&&unobstructed(f,bx,by,start,offset,end);
+    }
+
+    // The camera can see farther along a straight reach. Sample the same
+    // banks at metre intervals so it still cannot see through a headland.
+    static boolean unobstructed(Flow f,double bx,double by,double start,double offset,double end){
         double dx=f.east(offset,end)-bx,dy=f.north(offset,end)-by;
         int steps=(int)ceil(max(abs(start-end),sqrt(dx*dx+dy*dy)));
         for(int i=1;i<steps;i++){

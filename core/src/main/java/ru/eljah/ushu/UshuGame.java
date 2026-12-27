@@ -434,7 +434,7 @@ public final class UshuGame extends ApplicationAdapter {
         if(b>=18&&b<=82&&(Math.abs(a-139)<=115||Math.abs(a-w+139)<=115||Math.abs(a-w*.5)<=115)){
             g.begin(Math.abs(a-w*.5)<=115?8:a<w*.5?6:7,a,b,clock());
         }else{
-            g.beginWater(a,b,clock(),w*.5,view.base,view.zoom,view.camera,race.boat.yaw-view.yaw,
+            g.beginWater(a,b,clock(),w*.5,view.base,view.zoom,view.camera,race.boat.yaw-view.yaw,view.lens,
                 view.raft.headX,view.raft.headY);
         }
         return true;
@@ -714,18 +714,35 @@ public final class UshuGame extends ApplicationAdapter {
         int v=(int)Math.round(100*metres);
         return v/100+","+(v%100<10?"0":"")+v%100;
     }
-    private void soundings(Boat b,double mid,double top){
-        p.box(mid-174,top-45,348,38,12,INK,.9);
-        p.rect(mid-1,top-37,2,22,0x476057,1);
+    // The central sightline stays open even at the minimum 1080-unit width.
+    // Stack readouts below the right-hand controls without adding hit targets.
+    private void instruments(Boat b,double x,double top){
+        double d=Math.max(0,race.river.distance(race.station)),total=race.river.distance(race.length());
+        String progress=race.gaps.length==0?"Без завалов":"Чисто "+race.hits+" / "+race.gaps.length;
+        if(race.mill!=null)progress=race.mill.cleared?"Выровняй курс":race.station<race.mill.s?
+            "Гряда · "+(int)Math.ceil(race.mill.s-race.station)+" м":"Проведи корму";
+        p.box(x,top-72,285,72,14,INK,.80);
+        p.text((int)d+" / "+(int)total+" м",x+13,top-18,19,IVORY);
+        p.mid(progress,x+202,top-18,18,GOLD);
+        p.rect(x+13,top-38,259,4,0x476057,1);
+        p.rect(x+13,top-38,259*Math.min(1,d/total),4,GOLD,1);
+        p.rect(x+142,top-65,1,20,MINT,.56);
         for(int side=-1;side<=1;side+=2){
             Boat.Sounding s=b.sounding(side);
-            double x=mid+side*86;
-            p.mid((side<0?"Л ":"П ")+hundredths(s.minDepth)+" м",x-40,top-26,16,s.minDepth<.25?GOLD:IVORY);
-            p.mid(hundredths(s.meanSpeed)+" м/с",x+40,top-26,16,MINT);
+            double centre=x+143+side*69.5;
+            p.mid((side<0?"Л ":"П ")+hundredths(s.minDepth)+" м",centre-34,top-55,16,s.minDepth<.25?GOLD:IVORY);
+            p.mid(hundredths(s.meanSpeed)+" м/с",centre+34,top-55,16,MINT);
+        }
+        double bottom=top-72;
+        if(voice.active()||voice.count()>0&&!voice.status().equals("Микрофон выключен")){
+            bottom-=45;
+            p.box(x,bottom,285,38,12,INK,.84);
+            p.text(voice.status(),x+12,bottom+19,15,MINT);
+            p.rect(x+12,bottom+3,260*voice.level(),3,GOLD,1);
         }
         if(b.grounded()){
-            p.box(mid-83,top-89,166,36,12,INK,.9);
-            p.mid("Касание дна",mid,top-71,19,GOLD);
+            p.box(x+119,bottom-43,166,36,12,INK,.9);
+            p.mid("Касание дна",x+202,bottom-25,19,GOLD);
         }
     }
     private void hud(){
@@ -735,24 +752,10 @@ public final class UshuGame extends ApplicationAdapter {
         int kph=(int)Math.round(Math.sqrt(b.vx*b.vx+b.vy*b.vy)*36);
         p.text(time(race.time),43,top+28,24,IVORY);
         p.text(kph/10+","+kph%10+" км/ч",153,top+28,21,MINT);
-        double d=Math.max(0,race.river.distance(race.station)),total=race.river.distance(race.length());
-        p.box(mid-174,top,348,55,16,INK,.93);
-        p.text((int)d+" / "+(int)total+" м",mid-149,top+33,19,IVORY);
-        String progress=race.gaps.length==0?"Без завалов":"Чисто "+race.hits+" / "+race.gaps.length;
-        if(race.mill!=null)progress=race.mill.cleared?"Выровняй курс":race.station<race.mill.s?
-            "Гряда · "+(int)Math.ceil(race.mill.s-race.station)+" м":"Проведи корму";
-        p.text(progress,mid+3,top+33,18,GOLD);
-        p.rect(mid-148,top+10,296,4,0x476057,1);
-        p.rect(mid-148,top+10,296*Math.min(1,d/total),4,GOLD,1);
-        soundings(b,mid,top);
+        instruments(b,w-306,top-8);
         button(LISTEN,voice.listening()?"Выкл.":"Голос",w-306,top,102,55,voice.listening());
         button(ZOOM,view.zoomLabel(),w-194,top,57,55,false);
         button(PAUSE,"Пауза",w-127,top,106,55,false);
-        if(voice.active()||voice.count()>0&&!voice.status().equals("Микрофон выключен")) {
-            p.box(w-306,top-45,285,38,12,INK,.84);
-            p.text(voice.status(),w-294,top-26,15,MINT);
-            p.rect(w-294,top-42,260*voice.level(),3,GOLD,1);
-        }
         if(demo) button(TAKE,"Взять управление",mid-147,18,294,64,true);
         else if(race.flash>0){
             p.box(w-336,97,314,47,15,INK,.90);p.mid(race.message,w-179,121,20,GOLD);

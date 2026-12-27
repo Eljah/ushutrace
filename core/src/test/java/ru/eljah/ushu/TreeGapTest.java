@@ -102,6 +102,13 @@ public class TreeGapTest {
         assertTrue(r.aim(8)>f.center(26));
     }
 
+    @Test public void cameraSeesDownTheStraightWithoutExtendingThePilotRange(){
+        Channel f=new Channel();
+        assertTrue(TreeGap.unobstructed(f,0,0,0,4,85));
+        assertFalse(TreeGap.clearRay(f,0,0,0,4,85));
+        assertTrue(TreeGap.clearRay(f,0,0,0,4,42));
+    }
+
     @Test public void aMappedBendHidesThenRevealsOverheadTimber() throws Exception {
         Flow f=MappedCourseTest.open(42000);
         Race r=new Race(f,inventory());

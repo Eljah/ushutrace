@@ -8,10 +8,13 @@ import static org.junit.Assert.*;
 public class WaterGestureTest {
     // Project known positions on the water through the in-game camera.
     private static class Lens {
-        final double yaw,zoom;
+        final double yaw,zoom,lens;
         final double[] hx=new double[6],hy=new double[6];
         Lens(double a,double z){
-            yaw=a;zoom=z;
+            this(a,z,RiverView.NORMAL_LENS);
+        }
+        Lens(double a,double z,double lens){
+            yaw=a;zoom=z;this.lens=lens;
             for(int i=0;i<6;i++){
                 hx[i]=x(Boat.seatX(i),Boat.seatY(i),1.35);
                 hy[i]=y(Boat.seatX(i),Boat.seatY(i),1.35);
@@ -19,14 +22,14 @@ public class WaterGestureTest {
         }
         double f(double d,double s){return s*cos(yaw)-d*sin(yaw);}
         double x(double d,double s,double h){
-            return 619+(d*cos(yaw)+s*sin(yaw)-.42)*zoom/(1+.061*f(d,s)-.053*h);
+            return 619+(d*cos(yaw)+s*sin(yaw)-.42)*zoom/(1+lens*f(d,s)-.053*h);
         }
         double y(double d,double s,double h){
-            return 302+(.65*f(d,s)+.76*h)*zoom/(1+.061*f(d,s)-.053*h);
+            return 302+(.65*f(d,s)+.76*h)*zoom/(1+lens*f(d,s)-.053*h);
         }
         StrokeGesture begin(double x,double y){
             StrokeGesture g=new StrokeGesture();
-            g.beginWater(x,y,1,619,302,zoom,.42,yaw,hx,hy);
+            g.beginWater(x,y,1,619,302,zoom,.42,yaw,lens,hx,hy);
             return g;
         }
         StrokeGesture sweep(int seat,double reach,double finish,boolean reverse){
@@ -43,6 +46,24 @@ public class WaterGestureTest {
             g.add(x(d+curve,(s+end)/2,0),y(d+curve,(s+end)/2,0));
             g.add(x(d,end,0),y(d,end,0));
             return g;
+        }
+    }
+
+    @Test public void wideLensKeepsSurveyEndOffScreenAndTapsOnTheirSeats(){
+        for(double ratio:new double[]{.045,.055,.065,.071,.093,.142}){
+            double zoom=720*ratio;
+            for(int station:new int[]{0,9,349,560,599,600}){
+                double lens=RiverView.surveyLens(zoom,450,station);
+                double end=min(RiverView.AHEAD,650-station);
+                assertTrue(lens>0&&lens<=RiverView.NORMAL_LENS);
+                assertTrue(.65*end*zoom/(1+lens*end)>450);
+                Lens l=new Lens(.38,zoom,lens);
+                for(int i=0;i<6;i++){
+                    assertEquals(i,l.begin(l.hx[i],l.hy[i]).target);
+                    double y=Boat.seatY(i);
+                    assertEquals(i,l.swipe((i%2==0?-1:1)*1.6,y+.5,y-.5,.12).target);
+                }
+            }
         }
     }
 
