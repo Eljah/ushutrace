@@ -13,6 +13,7 @@ void main(){
     float inverseW=clamp(1.-view.y*(.061/.65),.18,3.03);
     gl_Position=(u_projTrans*a_position)/inverseW;
     plane=a_texCoord0;
-    info=vec4(a_color.r,4.*a_color.g,(a_color.a*255.-128.)/512.,2.*a_color.b);
+    // Decode at vertices so interpolation is linear in metres and m/s.
+    info=vec4(a_color.r,4.*a_color.g*a_color.g,(a_color.a*255.-128.)*.005,2.55*a_color.b);
     sight=vec3(view/inverseW,camera.w);
 }
