@@ -90,6 +90,7 @@ function render(){
     $('detail').textContent='Слева и справа по ходу течения. Скорость и глубина усреднены по 8 ячейкам с каждой стороны. Средняя ячейка исключена.';
     $('explain').textContent=margin?'Считаем, насколько дно опускается к середине русла. Минус означает, что у края глубже. Откос от суши до первой ячейки в сетку не попадает.':'Предполагаем нулевую глубину у кромки воды. Тогда уклон определяется глубиной в третьей ячейке. Это допущение, измерений берега здесь нет.';
     $('atlas').href='../?s='+Math.round(s)+'&layer=speed';
+    $('banks').href='../banks/?s='+Math.round(s)+'&e='+(epoch||8);
     history.replaceState(null,'','?s='+Math.round(s)+'&e='+epoch);
     document.querySelectorAll('[data-s]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===s));
     document.querySelectorAll('[data-e]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.e===epoch));

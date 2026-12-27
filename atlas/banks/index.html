@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#133e3d">
+  <title>Юшут · Подвижные берега</title>
+  <link rel="icon" href="../../ushut.svg">
+  <link rel="stylesheet" href="../bends/bends.css">
+  <link rel="stylesheet" href="banks.css">
+  <script defer src="banks.js"></script>
+</head>
+<body>
+<header>
+  <img alt="" src="../../ushut.svg" width="36" height="36"><strong>Юшут</strong><span>Подвижные берега</span>
+  <nav><a id="bends" href="../bends/">Излучины</a><a id="atlas" href="../">Атлас</a><a href="../../?view=trip">В игру →</a></nav>
+</header>
+<main>
+  <div class="intro">
+    <div>
+      <div class="eyebrow">Гидромодель · Высокая вода 1 мая</div>
+      <h1>Как меняются дно и берега</h1>
+    </div>
+    <div role="group" aria-label="Время моделирования" id="epochs">
+      <button data-e="8" disabled>4 часа</button><button data-e="48" disabled>24 часа</button><button data-e="96" disabled>48 часов</button>
+    </div>
+  </div>
+  <p id="load" role="status">Загрузка профилей русла…</p>
+  <div id="content" hidden>
+    <section class="position">
+      <div class="choose">
+        <button id="prev" aria-label="На один створ выше по течению">←</button>
+        <label><input id="km" inputmode="decimal" aria-label="Километры от начала оси"> км</label>
+        <button id="next" aria-label="На один створ ниже по течению">→</button>
+        <input type="range" id="line" min="0" max="28051" aria-label="Положение на Юшуте">
+        <span id="turn"></span>
+      </div>
+      <div class="examples"><b>Примеры</b><button data-s="109615">Отмель внутри</button><button data-s="111670">Обратный пример</button><button data-s="108960">Критический створ</button></div>
+    </section>
+    <section id="reach">
+      <article>
+        <div id="views" role="group" aria-label="Показатель в поперечном сечении">
+          <button data-view="bed" aria-pressed="true">Намыв и размыв</button>
+          <button data-view="depth" aria-pressed="false">Глубина</button>
+          <button data-view="speed" aria-pressed="false">Скорость</button>
+        </div>
+        <div class="sides"><b id="left"></b><span id="width"></span><b id="right"></b></div>
+        <svg id="plot" role="slider" tabindex="0" aria-label="Полоса русла по течению слева направо" aria-valuemin="1" aria-valuemax="17" aria-describedby="hint"></svg>
+        <div class="legend" id="legend"></div>
+        <div class="selector">
+          <div class="subtitle"><b id="strip"></b><span id="offset"></span></div>
+          <div class="values">
+            <div>Подвижные берега<strong id="mobile"></strong></div>
+            <div>Закреплённые<strong id="fixed"></strong></div>
+            <div>Разница<strong id="diff"></strong></div>
+          </div>
+        </div>
+        <p id="hint">Выбери полосу на графике или стрелками на клавиатуре.</p>
+        <p id="comment"></p>
+      </article>
+      <aside>
+        <h2>Отступление берегов</h2>
+        <p>От начала расчёта в сторону суши</p>
+        <table>
+          <thead><tr><th>Часть берега</th><th>Слева</th><th>Справа</th></tr></thead>
+          <tbody id="banks"></tbody>
+        </table>
+        <p id="widening"></p>
+        <p id="critical" hidden>На 13-е модельные сутки здесь вышел за пределы применимости <a href="https://github.com/Eljah/ushutrace/blob/main/docs/bend-results.md">расчёт с закреплёнными берегами</a>. На графике показаны только первые двое суток.</p>
+        <p id="limit" role="status" hidden>На этом створе достигнут предел смещения в модели, 15 % начальной ширины. Дальнейшее отступление здесь может быть недооценено.</p>
+        <p>Подошва — нижний край откоса, бровка — верхний. Вода может подмыть основание до осыпания. При углублении дна бровка может отойти дальше подошвы. Положение кромки воды зависит и от уровня реки.</p>
+        <div class="rule"></div>
+        <h2>Уровень воды</h2>
+        <table><tbody id="stage"></tbody></table>
+        <p>В обоих расчётах меняется песчаное дно. Только в первом могут отступать берега.</p>
+        <a id="csv" href="#" download>Скачать сечение в CSV ↓</a>
+      </aside>
+    </section>
+    <section id="all">
+      <div class="subtitle"><h2>Отступление подошвы вдоль реки</h2><span id="range"></span></div>
+      <p>Сверху левый берег, снизу правый. Столбцы показывают, на сколько сместилась подошва от начального положения. Нажми на столбец, чтобы перейти к этому створу.</p>
+      <svg id="near" role="img" aria-label="Смещение подошвы в соседних сечениях"></svg>
+    </section>
+  </div>
+  <footer>
+    <p>Расход в устье 20 м³/с. Километраж отсчитывается по оси OpenStreetMap. Стороны определены по ходу течения. Надводная часть откоса на графике не показана. Расчёт экспериментальный, для навигации непригоден.</p>
+    <a href="https://github.com/Eljah/ushutrace/blob/main/docs/banks-model.md">Методика расчёта</a>
+    <p>© OpenStreetMap contributors · Copernicus Sentinel · Mapzen / USGS</p>
+  </footer>
+</main>
+</body>
+</html>
