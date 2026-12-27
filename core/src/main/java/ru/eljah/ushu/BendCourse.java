@@ -1,0 +1,32 @@
+package ru.eljah.ushu;
+
+import ru.eljah.ushu.sim.Flow;
+import ru.eljah.ushu.sim.GeoRiver;
+import static java.lang.Math.*;
+
+/** The five alternating bends selected by BendScout. Only the stations are
+ * fixed. Angles and depths for the briefing come from the loaded survey. */
+final class BendCourse {
+    static final int ORIGIN=84390;
+    static final String RECORD="bends-"+GeoRiver.EPOCH+"-"+ORIGIN;
+    static final int[] APEX={30,100,270,375,570};
+    private BendCourse(){}
+
+    static double turn(Flow f,int s){
+        double angle=0,previous=f.direction(s-30);
+        for(int a=s-25;a<=s+30;a+=5){
+            double next=f.direction(a);
+            angle+=atan2(sin(next-previous),cos(next-previous));
+            previous=next;
+        }
+        return toDegrees(angle);
+    }
+    // The three inshore bands next to the bank cell, averaged across
+    // the apex and its two neighbouring 5 m sections. Right is positive.
+    static double depth(Flow f,int s,boolean right){
+        double sum=0;
+        for(int t=s-5;t<=s+5;t+=5)for(int j=1;j<=3;j++)
+            sum+=f.waterDepth(f.stripCenter(right?16-j:j,t),t);
+        return sum/9;
+    }
+}

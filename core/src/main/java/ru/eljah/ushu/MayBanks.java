@@ -205,9 +205,9 @@ final class MayBanks {
         double alpha=1;
         if(tree){
             double gap=(abs(x-p.w*.5)-w*.33)/p.h;
-            // Open a sightline to the crew even if a near bend is in front of the camera.
+            // The canopy stays in front. Thin only the trees across the line of sight.
             alpha=.17+.83*smooth(.045,.285,gap+max(0,depth-7)*.008);
-            if(y<v.base&&y+h>v.base-.21*p.h)alpha*=smooth(.06,.24,gap);
+            if(y<v.base&&y+h>v.base-.21*p.h)alpha*=.62+.38*smooth(.06,.24,gap);
         }
         if(alpha<.01||count>=plants.length)return;
         if(kind!=ROOTS){
@@ -285,7 +285,7 @@ final class MayBanks {
         }
     }
 
-    void canopy(){
+    void shoreline(){
         for(BankProfile[] side:bank)fringe(side);
         // Flatten the translucent silhouettes at the foot of the plants onto the water.
         for(int i=0;i<count;i++){
@@ -313,6 +313,8 @@ final class MayBanks {
                 p.image(sprite[shrub],x-h*.47,top-.33*v.zoom,h*.93,h,0x8e8370,.66);
             }
         }
+    }
+    void canopy(){
         for(int bucket=list.length-1;bucket>=0;bucket--)for(int i=list[bucket];i>=0;i=plants[i].link){
             Plant t=plants[i];
             billboard(t,t.y,t.h,t.lean,pack(t.tint,t.alpha));
@@ -321,6 +323,25 @@ final class MayBanks {
                 billboard(t,t.y,t.h,t.lean,pack(t.tint,.89*(1-smooth(60,148,t.h))));
             }
         }
+    }
+    // Four-point UV crops from the May sheet: base of a single twig, tip,
+    // then its opposite edge. Avoid repeating a miniature upright tree.
+    private static final int[][] SPRAY={
+        {140,84,155,145,248,113,237,36},   // Pine fan
+        {375,144,380,184,295,292,285,206}, // Hanging spruce bough
+        {634,98,670,157,763,98,726,5},     // Birch shoots
+        {886,79,921,138,1022,70,965,3},    // Alder buds
+        {389,658,439,712,507,635,445,536}  // Willow
+    };
+    void spray(int species,double x,double y,double dx,double dy,double width,float tint){
+        int[] uv=SPRAY[species];
+        double norm=width*.5/sqrt(dx*dx+dy*dy+1e-8);
+        double nx=dy*norm,ny=-dx*norm;
+        corner(0,x-nx*.31,y-ny*.31,tint,uv[0]/1024f,uv[1]/1024f);
+        corner(5,x+nx*.31,y+ny*.31,tint,uv[2]/1024f,uv[3]/1024f);
+        corner(10,x+dx+nx,y+dy+ny,tint,uv[4]/1024f,uv[5]/1024f);
+        corner(15,x+dx-nx,y+dy-ny,tint,uv[6]/1024f,uv[7]/1024f);
+        p.batch.draw(sheet,strip,0,20,p.indices,0,6);
     }
     private void billboard(Plant t,double y,double h,double lean,float c){
         TextureRegion tile=sprite[t.kind];

@@ -19,7 +19,7 @@ final class StageBrief {
         {"Пройди разрыв между камнями всей рамой.","У правого берега остались три сваи.",
          "На выходе выровняй лодку по течению.","Допустимое отклонение курса до 25°."}
     };
-    private final double[] x=new double[402],y=new double[402];
+    private final double[] x=new double[1202],y=new double[1202];
     private double cx,cy,k,sn,cs;
     private Flow f;
     private double dx(double a,double s){return f.east(a,s)*cs-f.north(a,s)*sn;}
@@ -58,12 +58,13 @@ final class StageBrief {
             p.line(x[i],y[i],x[i+2],y[i+2],12,0x38604a,.8);
             p.line(x[i],y[i],x[i+2],y[i+2],4,0xdec388,.85);
         }
-        for(int i=0;i<2*count;i+=2){
+        if(r.stage==0)depthChart(p,count);
+        else for(int i=0;i<2*count;i+=2){
             double speed=f.speed(0,i/2);
             p.quad(x[i],y[i],x[i+1],y[i+1],x[i+3],y[i+3],x[i+2],y[i+2],
                 mix(0x286767,0x68cfc9,speed/1.65),1);
         }
-        for(int i=6;i<count-1;i+=6){
+        if(r.stage!=0)for(int i=6;i<count-1;i+=6){
             double s=i;
             p.line(u(0,s),v(0,s),u(0,s+1),v(0,s+1),2,IVORY,.42);
         }
@@ -81,9 +82,69 @@ final class StageBrief {
         p.oval(u(0,0),v(0,0),7,7,GOLD,1);
         p.oval(u(0,count),v(0,count),7,7,MINT,1);
         p.mid("Старт",u(0,0),v(0,0)-22,18,GOLD);
-        p.mid(r.mill==null?"Стоянка":"Выход",u(0,count),v(0,count)+22,18,MINT);
+        p.mid(r.stage==0?"Финиш":r.mill==null?"Стоянка":"Выход",u(0,count),v(0,count)+22,18,MINT);
         p.line(a+18,b+26,a+18+k*20,b+26,3,IVORY,.8);
         p.text("20 м",a+18,b+43,15,IVORY);
+    }
+    private static int depthColour(double h){
+        return h<.75?mix(0xffcf89,0x71dfc5,h/.75):mix(0x71dfc5,0x205384,(h-.75)/1.35);
+    }
+    // Paint the seventeen survey bands at their actual relative widths.
+    private void depthChart(Paint p,int count){
+        for(int s=0;s<count;s+=2){
+            int i=2*s,j=i+4;
+            double x0=x[i],y0=y[i],x1=x[j],y1=y[j];
+            for(int band=0;band<17;band++){
+                double d=f.stripCenter(band,s);
+                double a=band==16?1:((d+f.stripCenter(band+1,s))*.5-f.left(s))/f.width(s);
+                double b=band==16?1:((f.stripCenter(band,s+2)+f.stripCenter(band+1,s+2))*.5-f.left(s+2))/f.width(s+2);
+                double x2=x[i]+a*(x[i+1]-x[i]),y2=y[i]+a*(y[i+1]-y[i]);
+                double x3=x[j]+b*(x[j+1]-x[j]),y3=y[j]+b*(y[j+1]-y[j]);
+                p.quad(x0,y0,x2,y2,x3,y3,x1,y1,depthColour(f.waterDepth(d,s)),1);
+                x0=x2;y0=y2;x1=x3;y1=y3;
+            }
+        }
+        for(int i=0;i<BendCourse.APEX.length;i++){
+            double s=BendCourse.APEX[i],a=u(0,s),b=v(0,s);
+            p.oval(a,b,14,14,INK,1);
+            p.oval(a,b,12,12,GOLD,1);
+            p.mid(""+(i+1),a,b,16,INK);
+        }
+    }
+    private static String metres(double value){
+        int n=(int)round(value*100);
+        return n/100+","+(n%100<10?"0":"")+n%100+" м";
+    }
+    void bends(UshuGame g,Paint p,Race r,float best){
+        boolean tall=p.h>p.w*1.26;
+        double a=p.w*.5-495,top=p.h*.5+(tall?624:310);
+        p.text("Крутые излучины",a,top-17,40,IVORY);
+        p.text(km(r.river.origin())+" км    ·    600 м",a+432,top-17,23,MINT);
+        g.button(EXIT,"В меню",a+844,top-45,146,55,false);
+        double base=top-(tall?645:592);
+        chart(p,r,a,base,tall?990:414,tall?570:510);
+        double q=tall?a:a+454,w=tall?990:536,y=tall?base-55:top-105;
+        p.text("Пять поворотов   ·   Завалов "+r.gaps.length,q,y,26,GOLD);
+        p.text("Поворот",q,y-54,18,MINT);
+        p.mid("Градусы",q+w*.47,y-54,18,MINT);
+        p.mid("Внутри",q+w*.70,y-54,18,MINT);
+        p.mid("Снаружи",q+w*.91,y-54,18,MINT);
+        for(int i=0;i<BendCourse.APEX.length;i++){
+            int s=BendCourse.APEX[i];
+            double line=y-95-i*42,t=BendCourse.turn(f,s);
+            p.rect(q,line+20,w,1,MINT,.20);
+            p.mid(""+(i+1),q+6,line,20,GOLD);
+            p.text(s+" м",q+27,line,19,IVORY);
+            p.text(t>0?"вправо":"влево",q+.209*w,line,19,IVORY);
+            p.mid(""+round(abs(t)),q+w*.47,line,20,IVORY);
+            p.mid(metres(BendCourse.depth(f,s,t>0)),q+w*.70,line,20,0xffcf89);
+            p.mid(metres(BendCourse.depth(f,s,t<0)),q+w*.91,line,20,MINT);
+        }
+        p.text("На карте песочная полоса отмечает мель.",q,y-317,21,IVORY);
+        p.text("Оставь корме место для разворота.",q,y-350,21,IVORY);
+        if(best>0)p.text("Лучшее время   "+(int)best/60+" мин "+(int)best%60+" с",q,y-397,19,GOLD);
+        g.button(UshuGame.DEMO,"С рулевым",q,y-486,w*.43,65,false);
+        g.button(CREW,"На воду",q+w*.46,y-486,w*.54,65,true);
     }
     void render(UshuGame g,Paint p,Race r){
         boolean tall=p.h>p.w*1.26;

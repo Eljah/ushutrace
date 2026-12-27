@@ -12,7 +12,8 @@ final class TreeGap {
     final double s,left,right,height;
     final boolean wood,fromLeft;
     private final double x,y,ux,uy,half;
-    private final double[] cross=new double[4],along=new double[4];
+    final FallenTree port,starboard;
+    final double first,last;
 
     TreeGap(Flow f,double s,double left,double right,double height,boolean wood,boolean fromLeft){
         this.s=s;this.left=left;this.right=right;this.height=height;
@@ -21,33 +22,33 @@ final class TreeGap {
         double dx=f.east(right,s)-x,dy=f.north(right,s)-y;
         half=sqrt(dx*dx+dy*dy);
         ux=dx/half;uy=dy/half;
+        port=new FallenTree(f,s,left,true,overhead());
+        starboard=new FallenTree(f,s,right,false,overhead());
+        first=min(s,min(port.rootStation,starboard.rootStation));
+        last=max(s,max(port.rootStation,starboard.rootStation));
     }
     boolean overhead(){return height>0;}
 
-    // Project the four outer corners of the 4.8 m frame in the actual log axes.
-    // The cross-section inside the trunk's 26 cm slab is bounded by the points
-    // where each hull edge enters and exits it. This also catches a swinging stern.
-    boolean touches(Boat b){
-        for(int i=0;i<4;i++){
-            double a=i<2?-1.20:1.20,d=i==0||i==3?-2.40:2.40;
-            double dx=b.worldX(a,d,.14)-x,dy=b.worldY(a,d,.14)-y;
-            cross[i]=dx*ux+dy*uy;
-            along[i]=dy*ux-dx*uy;
-        }
-        for(int i=0;i<4;i++){
-            int j=(i+1)%4;
-            if(abs(along[i])<=.13&&abs(cross[i])>=half)return true;
-            for(int side=-1;side<=1;side+=2){
-                double u=along[i]-side*.13,v=along[j]-side*.13;
-                if(u*v<0&&abs(cross[i]+(cross[j]-cross[i])*u/(u-v))>=half)return true;
-            }
+    boolean touches(Boat b){return resolve(b,0);}
+
+    // Same endpoints, taper and immersion as in the renderer. With dt=0 this
+    // is a read-only overlap test used by the route and clearance checks.
+    boolean resolve(Boat b,double dt){
+        boolean hit=false;
+        for(int side=-1;side<=1;side+=2){
+            hit|=port.contact(b,side,dt);
+            hit|=starboard.contact(b,side,dt);
         }
         if(overhead())for(int i=0;i<6;i++){
             double a=Boat.seatX(i),d=Boat.seatY(i);
-            double dx=b.worldX(a,d,1.57)-x,dy=b.worldY(a,d,1.57)-y;
-            if(abs(dy*ux-dx*uy)<=.40&&b.worldZ(a,d,1.57)>=height)return true;
+            double px=b.worldX(a,d,1.57),py=b.worldY(a,d,1.57),pz=b.worldZ(a,d,1.57);
+            double dx=px-x,dy=py-y,cross=dx*ux+dy*uy,along=dy*ux-dx*uy;
+            if(abs(cross)>half+.4||abs(along)>.40||pz<height)continue;
+            hit=true;
+            double sign=along<0?-1:1;
+            if(dt>0)b.block(px,py,pz,-uy*sign,ux*sign,.40-abs(along),dt);
         }
-        return false;
+        return hit;
     }
 
     static boolean clearRay(Flow f,double bx,double by,double start,double offset,double end){

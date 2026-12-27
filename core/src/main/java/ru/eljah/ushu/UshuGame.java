@@ -29,7 +29,7 @@ public final class UshuGame extends ApplicationAdapter {
     private boolean demo,assisted;
     private Paint p;
     private Crew crew;
-    private Race race,local,finalCamp;
+    private Race race,local,finalCamp,bends;
     private byte[] mapData;
     private String inventory;
     private boolean assistedAtCamp;
@@ -44,8 +44,8 @@ public final class UshuGame extends ApplicationAdapter {
         ZOOM=10,PAUSE=11,RECORD=12,CLEAR=13,LISTEN=14,HOME=15,TAKE=16,TEST=17,AUDIO=18,ATLAS=19,
         CLIMATE=20,INSPECT=21,SPIN=22,MOVE=23,REVERSE=24,STEP=25,FIRST_SKY=26;
     private final Comparison study=new Comparison();
-    private boolean compareOnLoad,planOnLoad,practiceOnLoad,localOnLoad,sketchOnLoad,tripVoice;
-    private static final int LOCAL=-66,TRAIN=-67;
+    private boolean compareOnLoad,planOnLoad,practiceOnLoad,localOnLoad,bendsOnLoad,sketchOnLoad,tripVoice;
+    private static final int LOCAL=-66,TRAIN=-67,BENDS=-68;
     private final TripPanel panel=new TripPanel();
     private int[] savedSeats;
     private static final int STYLE=-13;
@@ -78,6 +78,7 @@ public final class UshuGame extends ApplicationAdapter {
         planOnLoad="trip".equals(pageName);
         practiceOnLoad="mill".equals(pageName);
         localOnLoad="local".equals(pageName);
+        bendsOnLoad="bends".equals(pageName);
         sketchOnLoad="game".equals(mode);
         study.selectHero(hero);
         return this;
@@ -172,6 +173,7 @@ public final class UshuGame extends ApplicationAdapter {
         if(planOnLoad)act(TripPanel.PLAN);
         else if(practiceOnLoad)act(TRAIN);
         else if(localOnLoad)act(LOCAL);
+        else if(bendsOnLoad)act(BENDS);
         else if(compareOnLoad)act(Comparison.OPEN);
         else if(inspect)act(INSPECT);
     }
@@ -263,6 +265,16 @@ public final class UshuGame extends ApplicationAdapter {
         if(demo){ demo=false; race.say("Теперь ты за рулём"); }
     }
     private void act(int id) {
+        if(id==BENDS){
+            if(bends==null)bends=new Race(new GeoRiver(mapData,BendCourse.ORIGIN),inventory);
+            use(bends);
+            to(Page.SCOUT);
+            return;
+        }
+        if(race==bends&&page==Page.SCOUT&&(id==StageBrief.CREW||id==DEMO)){
+            start(id==DEMO);
+            return;
+        }
         if(id==TripPanel.PLAN||id==TRAIN||id==LOCAL){
             plan(id==LOCAL?0:id==TRAIN?4:1);return;
         }
@@ -475,7 +487,8 @@ public final class UshuGame extends ApplicationAdapter {
         sounds.update(race,audible&&!voice.active());
         if(race.done){
             double result=race.time+race.penalty();
-            String key=race.mill!=null?"campaign-mill-atlas-"+GeoRiver.EPOCH:race.trip.active?"trip-"+recordKey:recordKey;
+            String key=race==bends?BendCourse.RECORD:race.mill!=null?"campaign-mill-atlas-"+GeoRiver.EPOCH:
+                race.trip.active?"trip-"+recordKey:recordKey;
             record=prefs.getFloat(key,0f);
             if(!assisted&&(race.mill==null||race.mill.passed)&&(record==0||result<record)){
                 record=result;
@@ -508,7 +521,10 @@ public final class UshuGame extends ApplicationAdapter {
             else {
                 p.rect(0,0,w,h,0x082627,.82);
                 if(page==Page.CREW) team();
-                if(page==Page.SCOUT)brief.render(this,p,race);
+                if(page==Page.SCOUT){
+                    if(race==bends)brief.bends(this,p,race,prefs.getFloat(BendCourse.RECORD,0));
+                    else brief.render(this,p,race);
+                }
                 if(page==Page.REPORT)report.render(this,p,race,crew,assisted);
                 if(page==Page.PLAN||page==Page.LOG)panel.render(this,p,crew,race,page==Page.LOG,demo);
                 if(page==Page.VOICE) microphone();
@@ -548,6 +564,7 @@ public final class UshuGame extends ApplicationAdapter {
         button(HELP,"Как грести",x,y-180,148,53,false);
         button(INSPECT,"Осмотр 360",x+158,y-180,148,53,false);
         button(DEMO,"Смотреть сплав",x,y-243,306,53,false);
+        button(BENDS,"Крутые излучины",x+317,y-243,237,53,false);
         button(ATLAS,"Атлас реки",x,y-306,306,53,false);
         p.box(w-588,9,579,32,12,INK,.82);
         p.text("(c) OpenStreetMap contributors   ·   Copernicus Sentinel 2026   ·   Mapzen / USGS",w-577,25,14,IVORY);
@@ -660,7 +677,7 @@ public final class UshuGame extends ApplicationAdapter {
             "Коснись гребца, чтобы опустить весло в воду. Коснись ещё раз, чтобы поднять.",
             "Короткий жест — одному. Вдоль борта — троим. Между баллонами — всем.",
             "За носом или кормой веди весло вбок. Чтобы погасить поворот, греби другим бортом.",
-            "Веди оба баллона в просвет. Касание ствола стоит 10 с, берега — 5 с.",
+            "Упёрся в ствол — табань, разворачивайся к просвету. Ствол +10 с, берег +5 с.",
             "В меню «Голос» запиши фразы. На воде включи микрофон кнопкой «Голос».",
             "W / S — все вперёд и назад. A / D — левый и правый борт. Q / E — табанить.",
             "1–6 — по одному, с Shift — табанить. Стрелки — ход и разворот. Z — масштаб.",
@@ -723,6 +740,10 @@ public final class UshuGame extends ApplicationAdapter {
         else if(race.flash>0){
             p.box(w-336,97,314,47,15,INK,.90);p.mid(race.message,w-179,121,20,GOLD);
         }
+        else if(race.onWood()){
+            p.box(mid-220,96,440,39,12,INK,.92);
+            p.mid("Табань и выводи нос к просвету",mid,116,20,GOLD);
+        }
         // Heading relative to the ground, independent of the bend-following camera.
         double rate=Math.toDegrees(b.yawRate());
         int tenth=(int)Math.round(Math.abs(rate)*10);
@@ -730,7 +751,7 @@ public final class UshuGame extends ApplicationAdapter {
         p.box(22,top-45,260,38,12,INK,.90);
         p.mid(turn,race.penalty()>0?111:152,top-26,17,IVORY);
         if(race.penalty()>0)p.mid("+"+race.penalty()+" с",238,top-26,17,GOLD);
-        if(race.time<7&&!demo&&!view.close&&race.flash<=0) {
+        if(race.time<7&&!demo&&!view.close&&race.flash<=0&&!race.onWood()) {
             p.box(mid-263,96,526,39,12,INK,.85);
             p.mid("Клик по гребцу — опустить или поднять весло",mid,116,20,IVORY);
         }
@@ -792,10 +813,16 @@ public final class UshuGame extends ApplicationAdapter {
         TreeGap gap=n<race.gaps.length&&race.visible(n)?race.gaps[n]:null;
         int count=gap==null?86:90;
         for(int i=0;i<count;i++){
-            double s=i<86?race.station+i/2:gap.s;
-            double d=i<86?((i&1)==0?f.left(s):f.right(s)):
-                    i==86?f.left(s):i==87?gap.left:i==88?gap.right:f.right(s);
-            double a=f.east(d,s)-b.x,c=f.north(d,s)-b.y;
+            double a,c;
+            if(i<86){
+                double s=race.station+i/2,d=(i&1)==0?f.left(s):f.right(s);
+                a=f.east(d,s)-b.x;c=f.north(d,s)-b.y;
+            }else{
+                FallenTree t=i<88?gap.port:gap.starboard;
+                boolean root=i==86||i==89;
+                a=(root?t.rootX:t.tipX)-b.x;
+                c=(root?t.rootY:t.tipY)-b.y;
+            }
             double u=miniX[i]=a*cs-c*sn,v=miniY[i]=a*sn+c*cs;
             lo=Math.min(lo,u);hi=Math.max(hi,u);bot=Math.min(bot,v);top=Math.max(top,v);
         }

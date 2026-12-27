@@ -36,7 +36,7 @@ final class RiverView {
         this.p=p; this.race=race; r=race.river; b=race.boat;
         raft=new Raft(this,crew);
         banks=new MayBanks(this);
-        logs=new Windfall(this);
+        logs=new Windfall(this,banks);
         water=new ShaderProgram(Gdx.files.internal("assets/water.vert"),Gdx.files.internal("assets/water.frag"));
         if(!water.isCompiled()){
             Gdx.app.error("Water",water.getLog()); water.dispose(); water=null;
@@ -130,15 +130,18 @@ final class RiverView {
         banks.ground(foot,top);
         surface(foot,top);
         motes(dt);
-        banks.canopy();
+        banks.shoreline();
         if(race.mill!=null)MillView.draw(this,race.mill,false);
-        else logs.draw(foot,top,false);
-        float fog=pack(weather.horizon,weather==Weather.FOG?.76:weather==Weather.RAIN?.38:.20),clear=pack(weather.horizon,0);
-        p.gradient(0,p.h*.66,p.w,p.h*.66,p.w,p.h,0,p.h,clear,clear,fog,fog);
+        else logs.low(foot,top);
         raft.draw(false);
         if(race.mill!=null)MillView.draw(this,race.mill,true);
-        else logs.draw(foot,top,true);
+        else logs.high(foot,top);
+        // Bank trees are nearest the camera, even when the boat is pinned.
+        banks.canopy();
+        float fog=pack(weather.horizon,weather==Weather.FOG?.76:weather==Weather.RAIN?.38:.20),clear=pack(weather.horizon,0);
+        p.gradient(0,p.h*.66,p.w,p.h*.66,p.w,p.h,0,p.h,clear,clear,fog,fog);
         Atmosphere.draw(p,weather,now);
+        if(race.mill==null)logs.clearance();
     }
 
     // The hydraulic grid is cell-centred. Include both actual banks and all 17 centres.

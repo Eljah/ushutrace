@@ -119,28 +119,35 @@ public final class GeoRiver implements Flow {
         return result;
     }
     public void locate(double s){ref=s;lastEast=Double.NaN;}
+    // The atlas stores cell centres. Coordinates -0.5 and M-0.5 are the
+    // shorelines. Retreat enlarges the outer cell, including its wet margin.
     private double column(double d,double s){
         double width=interp(w,s),pitch=width/M;
         double c=M/2+d/pitch;
         if(c<1){
             double toe=interp(leftToe,s);
-            if(d<-.5*width-toe)return -1;
-            return max(0,1+(c-1)*pitch/(pitch+.5*toe));
+            double edge=(d-(-.5*width-toe))/(pitch+toe)-.5;
+            return edge<0?edge:1+(c-1)*pitch/(pitch+.5*toe);
         }
         if(c>M-2){
             double toe=interp(rightToe,s);
-            if(d>.5*width+toe)return -1;
-            return min(M-1,M-2+(c-(M-2))*pitch/(pitch+.5*toe));
+            double edge=(.5*width+toe-d)/(pitch+toe)-.5;
+            return edge<0?M-1-edge:M-2+(c-(M-2))*pitch/(pitch+.5*toe);
         }
         return c;
     }
     private double channel(double c,double t,int component){
-        if(c<0)return 0;
+        // Linear reconstruction to dry sand and stationary water at either
+        // bank. Preserve every atlas cell centre and both velocity components.
+        double scale=1;
+        if(c<0){scale=1+2*c;c=0;}
+        else if(c>M-1){scale=1-2*(c-(M-1));c=M-1;}
+        if(scale<=0)return 0;
         int i=min(ROWS-2,(int)t),j=min(M-2,(int)c),k=(i*M+j)*3+component;
         double y0=field[k]+(c-j)*(field[k+3]-field[k]);
         k+=3*M;
         double y1=field[k]+(c-j)*(field[k+3]-field[k]);
-        return y0+(y1-y0)*(t-i);
+        return (y0+(y1-y0)*(t-i))*scale;
     }
     public double waterDepth(double d,double s){return channel(column(d,s),row(s),0);}
     public double speed(double d,double s){return channel(column(d,s),row(s),1);}

@@ -172,14 +172,21 @@ public final class Boat {
         return clearance;
     }
 
-    public void step(double seconds) {
+    /** Called after external forces and before advancing the pose, at most 1/120 s apart. */
+    public interface Obstacles {
+        void resolve(Boat boat, double dt);
+    }
+
+    public void step(double seconds) { step(seconds, null); }
+
+    public void step(double seconds, Obstacles obstacles) {
         if (!(seconds > 0)) return;
         int n = (int)Math.ceil(seconds * 120);
         double dt = seconds / n;
-        for (int i = 0; i < n; i++) integrate(dt);
+        for (int i = 0; i < n; i++) integrate(dt, obstacles);
     }
 
-    private void integrate(double dt) {
+    private void integrate(double dt, Obstacles obstacles) {
         cx = worldX(body.cx, body.cy, body.cz);
         cy = worldY(body.cx, body.cy, body.cz);
         cz = worldZ(body.cx, body.cy, body.cz);
@@ -211,6 +218,7 @@ public final class Boat {
         ly += dt * ty;
         lz += dt * tz;
         omega();
+        if (obstacles != null) obstacles.resolve(this,dt);
         double a = qw - .5 * dt * (wx * qx + wy * qy + wz * qz);
         double b = qx + .5 * dt * (wx * qw + wy * qz - wz * qy);
         double c = qy + .5 * dt * (wy * qw + wz * qx - wx * qz);
@@ -259,6 +267,33 @@ public final class Boat {
         wz = r20 * u + r21 * v + r22 * w;
     }
 
+    /** Unilateral contact with fixed wood. Only cancel motion into the surface.
+     * Water and strokes can rotate the boat around the contact and pull it free. */
+    public void block(double px,double py,double pz,double nx,double ny,double depth,double dt) {
+        double a=px-cx,b=py-cy,c=pz-cz;
+        double bias=Math.min(.45,.16*Math.max(0,depth-.002)/dt);
+        double normal=impulse(a,b,c,nx,ny,bias,0,Double.MAX_VALUE);
+        if(normal>0)impulse(a,b,c,-ny,nx,0,-.42*normal,.42*normal);
+    }
+
+    // Inverse contact mass = 1/m + (r x n)^T I_world^-1 (r x n).
+    private double impulse(double a,double b,double c,double nx,double ny,
+                           double target,double lo,double hi) {
+        double u=-c*ny,v=c*nx,w=a*ny-b*nx;
+        double speed=nx*vx+ny*vy+u*wx+v*wy+w*wz;
+        double i=r00*u+r10*v+r20*w,j=r01*u+r11*v+r21*w,k=r02*u+r12*v+r22*w;
+        double[] m=body.inverse;
+        double inv=1/body.mass+i*(m[0]*i+m[1]*j+m[2]*k)
+                +j*(m[3]*i+m[4]*j+m[5]*k)+k*(m[6]*i+m[7]*j+m[8]*k);
+        double load=Math.min(hi,Math.max(lo,(target-speed)/inv));
+        if(load!=0){
+            vx+=load*nx/body.mass; vy+=load*ny/body.mass;
+            lx+=load*u; ly+=load*v; lz+=load*w;
+            omega();
+        }
+        return load;
+    }
+
     private void apply(double px, double py, double pz, double a, double b, double c) {
         fx += a;
         fy += b;
@@ -283,13 +318,14 @@ public final class Boat {
         double stationHere = river.station(px,py,station);
         double lateralHere = river.offset(px,py,stationHere);
         double left = river.left(stationHere), right = river.right(stationHere);
+        double wallClearance = Double.MAX_VALUE;
         if (lateralHere < left + 1 || lateralHere > right - 1) {
             boolean port = lateralHere < left + 1;
             double gap = port ? lateralHere - left : right - lateralHere;
             double slope = port ? river.left(stationHere+.5) - river.left(stationHere-.5)
                                 : river.right(stationHere+.5) - river.right(stationHere-.5);
             double angle = river instanceof GeoRiver ? river.direction(stationHere) : 0;
-            bank(px, py, pz, gap, slope, port ? 1 : -1, radius, u, v, angle);
+            wallClearance = bank(px, py, pz, gap, slope, port ? 1 : -1, radius, u, v, angle);
         }
         if (pz >= radius) return;
         double level = Math.max(-radius, pz);
@@ -317,6 +353,12 @@ public final class Boat {
         double bow = along * du + across * dv;
         double lateral = RHO * wetHeight * DL * side * (.10 + .55 * Math.abs(side));
         double longitudinal = RHO * area * DL / 4.8 * bow * (.14 + .52 * Math.abs(bow));
+        // Reduced bypass under the keel or beside the tube. Bounded local
+        // pressure drag, vanishing at one draft / one radius of free space.
+        double bottomClearance = depth - (radius - level);
+        double free = Math.min(bottomClearance / wetHeight, wallClearance / radius);
+        double confined = 1 - Math.max(0, Math.min(1, free));
+        longitudinal *= 1 + 2 * confined * confined;
         apply(px, py, pz, across * lateral + along * longitudinal,
                 across * longitudinal - along * lateral, vertical);
     }
@@ -341,18 +383,22 @@ public final class Boat {
                 ny * support + b * friction, nz * support + c * friction);
     }
 
-    private void bank(double px, double py, double pz, double gap, double slope, int side,
-                      double radius, double u, double v, double angle) {
+    private double bank(double px, double py, double pz, double gap, double slope, int side,
+                        double radius, double u, double v, double angle) {
         double inv = 1 / Math.sqrt(1 + slope * slope);
         double penetration = radius - gap * inv;
-        if (penetration <= 0) return;
+        if (penetration <= 0) return -penetration;
         touching = true;
         double nx = side * inv * (Math.cos(angle) - slope * Math.sin(angle));
         double ny = side * inv * (-Math.sin(angle) - slope * Math.cos(angle));
-        double normal = Math.max(0, 12000 * penetration - 900 * (nx * u + ny * v));
-        double sliding = nx * v - ny * u;
-        double tangent = -.26 * normal * sliding / (.18 + Math.abs(sliding));
-        apply(px, py, pz, nx * normal - ny * tangent, ny * normal + nx * tangent, 0);
+        double normal = Math.max(0, 15000 * penetration - 1500 * (nx * u + ny * v));
+        // Sliding velocity and force arm belong at the wet rim touching
+        // the bank. Only the loaded side rubs, and it can break free.
+        double sliding = nx * v - ny * u - wz * radius;
+        double tangent = -.55 * normal * sliding / (.08 + Math.abs(sliding));
+        apply(px - nx * radius, py - ny * radius, pz,
+                nx * normal - ny * tangent, ny * normal + nx * tangent, 0);
+        return 0;
     }
 
     private void blade(int i, Paddle p) {
