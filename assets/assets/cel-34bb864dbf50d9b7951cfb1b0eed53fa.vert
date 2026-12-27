@@ -8,7 +8,9 @@ uniform vec4 part2;
 uniform vec4 part3;
 varying vec4 idle;
 varying vec4 pull;
+varying vec2 garment;
 void main(){
+    garment=a_texCoord0;
     idle=vec4(part0.xy,part1.xy)+a_texCoord0.xyxy*vec4(part0.zw,part1.zw);
     pull=vec4(part2.xy,part3.xy)+a_texCoord0.xyxy*vec4(part2.zw,part3.zw);
     gl_Position=u_projTrans*a_position;

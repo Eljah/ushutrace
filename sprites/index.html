@@ -1,10 +1,25 @@
 <!doctype html>
-<html lang="ru"><meta charset="utf-8">
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<script src="../lang.js"></script>
 <title>Ләйсән · Сравнение в игровой камере</title>
+</head>
+<body>
+<a href="../?view=compare">Сравнить в игре</a> · <a href="profile.html">Вид сбоку</a>
+<div data-languages></div>
+<script>
+window.ushut.add(`
+Ләйсән · Сравнение в игровой камере|Läysän · In-game camera comparison|Ләйсән · Уен камерасында чагыштыру|Ләйсән · Модышын камерыштыже таҥастарымаш
+Сравнить в игре|Compare in the game|Уенда чагыштыру|Модышышто таҥастараш
+Вид сбоку|Side view|Кырыйдан күренеш|Могыр гыч ончымаш
+`);
+window.ushut.mount();
+</script>
 <script>
 const args=new URLSearchParams(location.search);
 args.set("view","compare");
 location.replace("../?"+args.toString()+location.hash);
 </script>
-<a href="../?view=compare">Сравнить в игре</a> · <a href="profile.html">Вид сбоку</a>
+</body>
 </html>

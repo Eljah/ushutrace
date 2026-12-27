@@ -20,12 +20,23 @@
   </style>
 </head>
 <body>
-  <noscript><style>#launch { display:none }</style>Для сплава на Юшуте включите JavaScript и WebGL.</noscript>
+  <noscript><style>#launch { display:none }</style>Включите JavaScript и WebGL. · Enable JavaScript and WebGL. · JavaScript һәм WebGL кабызыгыз. · JavaScript да WebGL чӱктӧза.</noscript>
   <div id="launch"><div>
     <img src="brand/splash.svg" width="1220" height="1240" alt="ÜšütRace · ӰшӱтРейс">
     <div id="status" role="status"></div>
     <progress id="stream" aria-label="Загрузка" max="1"></progress>
   </div></div>
-  <script src="ushu/ushu.nocache.js?v=riverview2"></script>
+  <script src="lang.js"></script>
+  <script>
+    ushut.add(`
+ÜšütRace · ӰшӱтРейс — сплав по Юшуту|ÜšütRace · ӰшӱтРейс — rafting the Yushut|ÜšütRace · ӰшӱтРейс — Юшут буйлап сплав|ÜšütRace · ӰшӱтРейс — Ӱшӱт эҥер дене
+Сплав по Юшуту на шестиместном катамаране. Веди экипаж через лесные излучины и завалы к порогу Мельница. Изучай глубины и течение в атласе русла.|Paddle the Yushut with a crew of six. Steer through wooded bends and logjams to the Mill rapid. Explore depths and currents in the river atlas.|Алты урынлы катамаранда Юшут буйлап сплав. Экипажны урманлы борылышлар һәм агач өемнәре аша Тегермән бусагасына алып бар. Атластан тирәнлекне һәм агымны өйрән.|Куд еҥан катамаран дене Ӱшӱт эҥер дене кайыза. Чодыра пӧрдыш-влак да вочшо пушеҥге-влак гоч Вакш порог деке шуыда. Атлас гыч келгытым да йогыным палыза.
+Загрузка|Loading|Йөкләү|Вераҥдымаш
+Игра требует WebGL. Включите аппаратное ускорение в настройках браузера.|WebGL is required. Enable hardware acceleration in your browser.|Уенга WebGL кирәк. Браузер көйләүләрендә аппарат тизләтүен кабызыгыз.|Модышлан WebGL кӱлеш. Браузерыште аппарат дене писемдымым чӱктӧза.
+Не удалось загрузить игру. Обновите страницу.|Could not load the game. Reload this page.|Уен йөкләнмәде. Битне яңартыгыз.|Модышым вераҥден ыш лий. Лаштыкым уэмдыза.
+`);
+    ushut.updateLauncher();
+  </script>
+  <script src="ushu/ushu.nocache.js?v=crew4"></script>
 </body>
 </html>

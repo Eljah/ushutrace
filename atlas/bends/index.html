@@ -5,8 +5,10 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Юшут · Излучины</title>
   <link rel="icon" href="../../ushut.svg?v=meander">
-  <link rel="stylesheet" href="bends.css">
-  <script defer src="bends.js"></script>
+  <link rel="stylesheet" href="bends.css?v=crew4">
+  <script src="../../lang.js"></script>
+  <script src="../charts-i18n.js?v=crew4"></script>
+  <script defer src="bends.js?v=crew4"></script>
 </head>
 <body>
 <header><img alt="" src="../../ushut.svg?v=meander" width="36" height="36"><strong>Юшут</strong><span>Излучины</span>
@@ -51,8 +53,9 @@
     <div id="shares"></div>
     <p>Выраженным считаем изгиб с отношением ширины к радиусу от 0,10. Устойчивым — если направление поворота сохраняется на 15 м выше и ниже. Соседние створы связаны между собой. Один поворот может занимать десятки створов.</p>
   </section>
-  <footer><p>Сравнение игрового поля без сопротивления деревьев. Ось и ширина закреплены. Расход в устье 20 м³/с. Изменяется только песчаное дно. В игре сейчас используются 4 часа расчёта. Более долгие прогоны нужны для проверки модели. Профили округлены до миллиметров и миллиметров в секунду. Доли по реке рассчитаны до округления. Данные модельные. Для навигации они непригодны.</p>
+  <footer><p>Сравнение игрового поля без сопротивления деревьев. Ось и ширина закреплены. Расход в устье 20 м³/с. Изменяется только песчаное дно. Здесь сравниваются ранние расчёты до 48 ч. В игре используется срез 72 ч из основного атласа. Профили округлены до миллиметров и миллиметров в секунду. Доли по реке рассчитаны до округления. Данные модельные. Для навигации они непригодны.</p>
   <a href="bend-game.csv">Скачать CSV</a> · <a href="https://github.com/Eljah/ushutrace/blob/main/docs/bends.md">Методика</a> · <a href="https://github.com/Eljah/ushutrace/actions/workflows/bends.yml">Длинный расчёт</a>
   <p>© OpenStreetMap contributors · Copernicus Sentinel · Mapzen / USGS</p></footer>
 </main>
+<script>window.ushut.mount();</script>
 </body></html>

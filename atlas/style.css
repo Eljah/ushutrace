@@ -157,3 +157,22 @@ h3{font:700 21px/1.35 Georgia,serif;letter-spacing:-.35px}
   .transect h3{font-size:15px}
   #allCsv{font-size:11px}
 }
+/* Keep the language selector reachable even on narrow portrait screens. */
+nav a:last-of-type{color:#ffce85}
+@media(max-width:1050px){header .region{display:none}}
+@media(max-width:740px){header .sub{display:none}nav{gap:9px}}
+@media(max-width:500px){
+  header{padding:0 9px;gap:6px}header img{display:none}
+  nav{gap:7px;font-size:12px}nav select[data-locale]{max-width:82px!important;font-size:12px!important}
+  .layers button{font-size:12px;white-space:normal;line-height:1.12}
+}
+@media(max-width:410px){
+  header h1{font-size:20px}nav a{max-width:74px;line-height:1.1}nav{gap:5px}
+  h3{font-size:16px}.transect .flex{gap:5px;flex-wrap:wrap}
+}
+@media(max-width:410px){
+  .geo{grid-template-columns:minmax(0,1fr)}
+  .epochs{padding:6px;gap:5px}
+  #ticks button{white-space:normal;line-height:1.05;padding:2px}
+  #fit{font-size:10px;padding:2px}
+}

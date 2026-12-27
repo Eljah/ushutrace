@@ -1,8 +1,9 @@
 'use strict';
+const {tr,unit,locale,suffix,banks}=window.ushut.charts;
 (() => {
   const $=id=>document.getElementById(id), map=$('map'), plot=$('plot');
-  const fmt=(v,p=2)=>v.toFixed(p).replace('.',','), clamp=(a,b,c)=>Math.max(b,Math.min(c,a));
-  const seedNames=['Без поправки','Умеренная','Сильная'];
+  const fmt=(v,p=2)=>v.toFixed(p).replace('.',locale==='en-GB'?'.':','), clamp=(a,b,c)=>Math.max(b,Math.min(c,a));
+  const seedNames=['Без поправки','Умеренная','Сильная'].map(name=>tr(name));
   const query=new URLSearchParams(location.search), stages=[...document.querySelectorAll('[data-stage]')];
   const frames=new Map(), relief=new Image(), bands=17;
   let meta,comparison,n,geo,axis,east,south,nx,ny,spanX,spanY,extent;
@@ -34,7 +35,7 @@
   }
   async function binary(path,Type,size){
     const buf=await (await read(path)).arrayBuffer();
-    if(buf.byteLength!==size*Type.BYTES_PER_ELEMENT)throw Error('Неверный размер файла '+path);
+    if(buf.byteLength!==size*Type.BYTES_PER_ELEMENT)throw Error(tr('Неверный размер файла')+' '+path);
     if(new Uint8Array(new Uint16Array([1]).buffer)[0])return new Type(buf);
     const dv=new DataView(buf),a=new Type(size);
     for(let i=0;i<size;i++)a[i]=Type===Int16Array?dv.getInt16(2*i,true):dv.getFloat32(4*i,true);
@@ -52,7 +53,7 @@
   }
   async function choose(t,k){
     const token=++ticket;pending=t;
-    message('Загружаем профили…');
+    message(tr('Загружаем профили…'));
     try{
       const all=await Promise.all([frame(0,t),frame(1,t),frame(2,t),frame(k,'start')]);
       if(token!==ticket)return;
@@ -66,7 +67,7 @@
       update();
     }catch(err){
       if(token!==ticket)return;
-      message('Ошибка загрузки. '+err.message);
+      message(tr('Ошибка загрузки.')+' '+err.message);
       if(current){$('seed').selectedIndex=seed;pending=stage;}
     }
   }
@@ -106,7 +107,7 @@
     for(let k=0;k<=4;k++){
       const z=k*max/4;
       line(g,38,Y(z),W-7,Y(z),k?'#275e5036':'#237f82');
-      g.textAlign='right';g.fillStyle='#44675d';g.fillText(k?fmt(z):'0 м',32,Y(z));
+      g.textAlign='right';g.fillStyle='#44675d';g.fillText(k?fmt(z):'0'+unit('м'),32,Y(z));
     }
     if(stage!=='start')trace(start,true);
     for(let j=0;j<bands;j++){
@@ -119,10 +120,10 @@
     const tx=clamp(x,78,W-47),ty=y>51?y-22:y+22;
     g.textAlign='center';g.font='bold 13px system-ui';
     g.fillStyle='#113f3d';g.beginPath();g.roundRect(tx-36,ty-11,72,22,6);g.fill();
-    g.fillStyle='white';g.fillText(fmt(depth(f,i,strip),3)+' м',tx,ty);
-    $('sample').textContent='№ '+(strip+1)+'  ·  '+fmt(depth(f,i,strip),3)+' м';
+    g.fillStyle='white';g.fillText(fmt(depth(f,i,strip),3)+unit('м'),tx,ty);
+    $('sample').textContent='№ '+(strip+1)+'  ·  '+fmt(depth(f,i,strip),3)+unit('м');
     plot.setAttribute('aria-valuenow',strip+1);
-    plot.setAttribute('aria-valuetext','Полоса '+(strip+1)+', глубина '+fmt(depth(f,i,strip),3)+' м');
+    plot.setAttribute('aria-valuetext',tr('Полоса {0}, глубина {1} м',strip+1,fmt(depth(f,i,strip),3)));
   }
   function update(){
     const f=current[seed],i=selected,d=dist(i),k=axis[4*i+2],right=k>0,bend=Math.abs(k)*B(i)>=.1;
@@ -132,29 +133,30 @@
     $('km').value=fmt(d/1000,3);$('range').value=i;
     $('up').disabled=i===0;$('down').disabled=i===n-1;
     $('jump').value=[...$('jump').options].find(o=>o.value&&index(+o.value)===i)?.value||'';
-    $('reach').textContent=bend?(right?'Правый':'Левый')+' поворот · R ≈ '+fmt(1/Math.abs(k),0)+' м':'Слабый изгиб';
-    $('left').textContent='Левый'+(bend?(right?' · внешний':' · внутренний'):'');
-    $('right').textContent='Правый'+(bend?(right?' · внутренний':' · внешний'):'');
-    $('width').textContent=fmt(width(f,i))+' м';
-    $('strip').textContent='Полоса '+(strip+1)+' слева';
-    $('offset').textContent=fmt(mid(f,i,strip)-edge(f,i,0))+' м';
-    $('depth').textContent=fmt(depth(f,i,strip),3)+' м';
-    $('speed').textContent=fmt(speed(f,i,strip))+' м/с';
-    $('summary').textContent='Максимум '+fmt(p,3)+' м в полосе '+(j+1)+'. '+(bend?
-      'В среднем снаружи '+(Math.abs(delta)<.0005?'и внутри глубины одинаковы.':(delta>0?'глубже':'мельче')+' на '+fmt(Math.abs(delta)*100,1)+' см.'):'Средняя глубина '+fmt(mean(f,i))+' м.');
-    $('when').textContent=fmt(d/1000,3)+' км · '+stats.hours+' ч';
-    $('differences').textContent='Расход в створе '+fmt(at(i,7))+' м³/с. Поправка на кривизну задаёт асимметрию только на старте. Один цикл длится '+comparison.hoursPerCycle+' ч.';
-    $('first').textContent=bend?(right?'Лев. · внеш.':'Лев. · внутр.'):'Слева';
-    $('second').textContent=bend?(right?'Пр. · внутр.':'Пр. · внеш.'):'Справа';
+    $('reach').textContent=bend?tr(right?'Правый поворот':'Левый поворот')+' · R ≈ '+fmt(1/Math.abs(k),0)+unit('м'):tr('Слабый изгиб');
+    banks(bend,right,true);
+    $('width').textContent=fmt(width(f,i))+unit('м');
+    $('strip').textContent=tr('Полоса {0} слева',strip+1);
+    $('offset').textContent=fmt(mid(f,i,strip)-edge(f,i,0))+unit('м');
+    $('depth').textContent=fmt(depth(f,i,strip),3)+unit('м');
+    $('speed').textContent=fmt(speed(f,i,strip))+unit('м/с');
+    const meanText=!bend?tr('Средняя глубина {0} м.',fmt(mean(f,i))):
+      Math.abs(delta)<.0005?tr('В среднем снаружи и внутри глубины одинаковы.'):
+      tr(delta>0?'В среднем снаружи глубже на {0} см.':'В среднем снаружи мельче на {0} см.',fmt(Math.abs(delta)*100,1));
+    $('summary').textContent=tr('Максимум {0} м в полосе {1}.',fmt(p,3),j+1)+' '+meanText;
+    $('when').textContent=fmt(d/1000,3)+unit('км')+' · '+stats.hours+unit('ч');
+    $('differences').textContent=tr('Расход в створе {0} м³/с. Поправка на кривизну задаёт асимметрию только на старте. Один цикл длится {1} ч.',fmt(at(i,7)),comparison.hoursPerCycle);
+    $('first').textContent=tr(bend?(right?'Лев. · внеш.':'Лев. · внутр.'):'Слева');
+    $('second').textContent=tr(bend?(right?'Пр. · внутр.':'Пр. · внеш.'):'Справа');
     $('chosen').textContent='№ '+(strip+1);
     $('results').innerHTML=current.map((a,j)=>'<tr'+(j===seed?' class="active"':'')+'><td>'+seedNames[j]+'</td>'+
       [mean(a,i,0,8),mean(a,i,9,17),depth(a,i,peak(a,i)),depth(a,i,strip)].map(x=>'<td>'+fmt(x,3)+'</td>').join('')+'</tr>').join('');
-    $('global').textContent='На '+fmt(stats.outerPercent[seed])+' % из '+comparison.stable.toLocaleString('ru-RU')+
-      ' створов с устойчивым поворотом внешняя половина глубже. Среднеквадратическая разница глубин по всей сетке между вариантами без поправки и со сильной асимметрией — '+fmt(stats.rmsCm[1])+' см.';
+    $('global').textContent=tr('На {0} % из {1} створов с устойчивым поворотом внешняя половина глубже. Среднеквадратическая разница глубин по всей сетке между вариантами без поправки и со сильной асимметрией — {2} см.',
+      fmt(stats.outerPercent[seed]),comparison.stable.toLocaleString(locale),fmt(stats.rmsCm[1]));
     const s=Math.round(d);
     $('osm').href='https://www.openstreetmap.org/#map=18/'+at(i,1)+'/'+at(i,0);
-    $('atlas').href='../?s='+s+'&layer=depth';$('banks').href='../banks/?s='+s+'&e=48';
-    const url='?s='+s+'&seed='+seed+'&stage='+stage+'&j='+(strip+1);
+    $('atlas').href='../?s='+s+'&layer=depth'+suffix;$('banks').href='../banks/?s='+s+'&e=48'+suffix;
+    const url='?s='+s+'&seed='+seed+'&stage='+stage+'&j='+(strip+1)+suffix;
     if(location.search!==url)history.replaceState(null,'',url);
     $('tip').hidden=true;
     section();redraw();
@@ -209,7 +211,7 @@
     $('sample').hidden=thin||x<0||x>w||y<0||y>h;
     if(thin){
       for(const [s,t] of [[0,'Исток'],[98685,'Мочалище'],[121105,'Мельница'],[dist(n-1),'Илеть']]){
-        const m=index(s);label(t,X(east[m]),Y(south[m])-9);
+        const m=index(s);label(tr(t),X(east[m]),Y(south[m])-9);
       }
       dot(g,x,y,6);
     }else{
@@ -227,8 +229,8 @@
       line(g,x+l*a,y+l*b,x+r*a,y+r*b,'#cf5426',1.8);
       dot(g,x+z*a,y+z*b);
       if(width(f,i)*scale>30){
-        label('Л',x+(l-13/scale)*a,y+(l-13/scale)*b);
-        label('П',x+(r+13/scale)*a,y+(r+13/scale)*b);
+        label(tr('Л'),x+(l-13/scale)*a,y+(l-13/scale)*b);
+        label(tr('П'),x+(r+13/scale)*a,y+(r+13/scale)*b);
         // Direction of flow, in screen coordinates (y points south).
         g.save();g.translate(x,y);g.rotate(at(i,9));
         for(const [c,weight] of [['white',4],['#195555',2]]){
@@ -237,11 +239,11 @@
         g.restore();
       }
     }
-    const unit=10**Math.floor(Math.log10(98/scale)),len=[5,2,1].find(q=>q*unit*scale<=98)*unit;
+    const baseStep=10**Math.floor(Math.log10(98/scale)),len=[5,2,1].find(q=>q*baseStep*scale<=98)*baseStep;
     line(g,14,h-14,14+len*scale,h-14,'white',4);line(g,14,h-14,14+len*scale,h-14,'#113f3d',2);
-    label(len>=1000?len/1000+' км':len+' м',14+len*scale/2,h-28);label('С ↑',w-30,h-20);
+    label(len>=1000?len/1000+unit('км'):len+unit('м'),14+len*scale/2,h-28);label(tr('С ↑'),w-30,h-20);
     $('in').disabled=scale>=32;$('out').disabled=scale<=fitScale;
-    $('help').textContent=thin?'Цвет — средняя глубина. Приблизь, чтобы увидеть полосы.':'Нажми на реку. Стрелка показывает течение.';
+    $('help').textContent=tr(thin?'Цвет — средняя глубина. Приблизь, чтобы увидеть полосы.':'Нажми на реку. Стрелка показывает течение.');
   }
   function centre(){cx=east[selected];cy=south[selected];redraw();}
   function resize(){
@@ -305,7 +307,7 @@
       if(!pointers.has(e.pointerId)){
         const {i,j,near}=nearest(...p),f=current[seed];
         tip.hidden=!near;if(!near)return;
-        tip.textContent=fmt(dist(i)/1000,3)+' км · '+(scale<.32?'в среднем '+fmt(mean(f,i)):fmt(depth(f,i,j),3))+' м';
+        tip.textContent=fmt(dist(i)/1000,3)+unit('км')+' · '+(scale<.32?tr('в среднем')+' '+fmt(mean(f,i)):fmt(depth(f,i,j),3))+unit('м');
         tip.style.left=clamp(p[0]+11,3,w-tip.offsetWidth-4)+'px';tip.style.top=Math.max(4,p[1]-tip.offsetHeight-10)+'px';
         return;
       }
@@ -352,7 +354,7 @@
   }
   async function init(){
     [meta,comparison]=await Promise.all(['../data/meta.json','comparison.json'].map(async p=>(await read(p)).json()));
-    n=meta.n;if(comparison.sections!==n||meta.across!==bands)throw Error('Размеры расчётной сетки не совпадают');
+    n=meta.n;if(comparison.sections!==n||meta.across!==bands)throw Error(tr('Размеры расчётной сетки не совпадают'));
     [geo,axis]=await Promise.all([binary('../data/river.bin',Float32Array,n*11),binary('../bends/axis.bin',Float32Array,n*4)]);
     const [west,lower,right,north]=meta.bounds,kx=111320*Math.cos((north+lower)*Math.PI/360);
     spanX=kx*(right-west);spanY=111320*(north-lower);
@@ -366,11 +368,11 @@
     selected=index(query.has('s')&&Number.isFinite(+query.get('s'))?+query.get('s'):108960);
     if(query.has('j')&&Number.isInteger(+query.get('j')))strip=clamp(+query.get('j')-1,0,bands-1);
     $('range').max=n-1;
-    for(const site of meta.structures)$('jump').add(new Option(fmt(dist(site.i)/1000,3)+' · '+site.label,dist(site.i)));
+    for(const site of meta.structures)$('jump').add(new Option(fmt(dist(site.i)/1000,3)+' · '+tr(site.label),dist(site.i)));
     const k=['0','1','2'].includes(query.get('seed'))?+query.get('seed'):1;
     $('seed').selectedIndex=k;
     await choose(stages.some(b=>b.dataset.stage===query.get('stage'))?query.get('stage'):'final',k);
     events();
   }
-  init().catch(err=>message('Не удалось открыть атлас. '+err.message));
+  init().catch(err=>message(tr('Не удалось открыть атлас.')+' '+err.message));
 })();
