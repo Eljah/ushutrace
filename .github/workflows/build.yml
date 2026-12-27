@@ -55,10 +55,10 @@ jobs:
           for n in 0 8 48 96; do
             test "$(stat -c %s "web/target/site/atlas/bends/e$n.bin")" = 1907536
           done
-          for n in {0..8}; do
-            test -s "web/target/site/atlas/data/e$n.bin"
-            test -s "web/target/site/atlas/data/z$n.bin"
-          done
+          node --check web/target/site/atlas/atlas.js
+          test ! -e web/target/site/atlas/data/e0.bin
+          (cd web/target/site/atlas/flow && sha256sum -c SHA256SUMS)
+          node web/check-atlas.cjs web/target/site/atlas
           cmp hydro/target/yushut.bin core/src/main/resources/assets/yushut.bin
           unzip -Z1 android/target/ushutrace-debug.apk > /tmp/apk-files
           grep -qx 'classes.dex' /tmp/apk-files

@@ -1,6 +1,6 @@
 # Как начальная форма излучины влияет на глубину Юшута
 
-[Открыть атлас глубин](https://eljah.github.io/ushutrace/atlas/depth/?s=108960&seed=1&stage=final) · [Расчёт на GitHub Actions](https://github.com/Eljah/ushutrace/actions/runs/52107381412) · [Версия Java-модели](https://github.com/Eljah/ushutrace/tree/d2e4942f955cca17f97f53c99efe68b0a49340bd/hydro) · [Входные данные](hydrology.md)
+[Основной атлас с эмпирическими глубинами](https://eljah.github.io/ushutrace/atlas/) · [Предыдущий эксперимент с тремя формами дна](https://eljah.github.io/ushutrace/atlas/depth/?s=108960&seed=1&stage=final) · [Расчёт на GitHub Actions](https://github.com/Eljah/ushutrace/actions/runs/52107381412) · [Версия Java-модели](https://github.com/Eljah/ushutrace/tree/d2e4942f955cca17f97f53c99efe68b0a49340bd/hydro) · [Входные данные](hydrology.md)
 
 В атласе показан один и тот же майский расход на разных стадиях развития русла. Светлая полоса обозначает мелководье, тёмная — глубокую воду. Нажми на реку, чтобы выбрать точку. На поперечнике глубина отсчитывается от поверхности вниз. Сплошная линия показывает выбранный срок, пунктир — начало расчёта с той же начальной формой. Оба профиля отсчитываются от своего уровня воды. Изменение глубины может включать и изменение уровня.
 

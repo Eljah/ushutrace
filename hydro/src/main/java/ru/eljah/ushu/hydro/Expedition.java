@@ -6,7 +6,7 @@ import java.nio.file.*;
 import java.util.*;
 import static java.lang.Math.*;
 
-/** Produces two different hydraulic solutions, a geographic atlas and a game asset. */
+/** Shared static geography, four-hour control fields and game asset. RiverAtlas provides the map fields. */
 public final class Expedition {
     static final int M=17,EPOCHS=8;
     static final int MAGIC=0x55534832;
@@ -72,11 +72,11 @@ public final class Expedition {
         System.out.printf("Axis %.3f m, %d x %d, level %.2f -> %.2f m, wood %d%n",
             v.length,v.n,M,v.level[0],v.level[v.n-1],objects.size());
         Files.writeString(atlas.resolve("meta.json"),"""
-            {"n":%d,"across":%d,"epochs":%d,"step":%d,"seconds":%d,
+            {"n":%d,"across":%d,"epochs":%d,"snapshots":%s,"step":%d,"seconds":%d,
              "bounds":[%s,%s,%s,%s],"start":%.0f,
              "structures":[%s],
              "wood":[%s]}
-            """.formatted(v.n,M,EPOCHS,Valley.STEP,Morph.EPOCH_SECONDS,Terrain.W,Terrain.S,Terrain.E,Terrain.NORTH,
+            """.formatted(v.n,M,Collections.max(RiverAtlas.KEEP),new TreeSet<>(RiverAtlas.KEEP),Valley.STEP,Morph.EPOCH_SECONDS,Terrain.W,Terrain.S,Terrain.E,Terrain.NORTH,
                          Valley.START,structures.json(),String.join(",\n",objects)));
         ByteBuffer stations=le(v.n*11*4);
         for(int i=0;i<v.n;i++){
@@ -84,6 +84,7 @@ public final class Expedition {
                 v.q[i],v.quality[i],v.heading[i],v.s[i]})stations.putFloat((float)a);
         }
         Files.write(atlas.resolve("river.bin"),stations.array());
+        Files.createDirectories(output.resolve("control"));
         log.add("scenario,epoch,seconds,sediment_in_m3,sediment_out_m3,eroded_m3,deposited_m3,residual_m3,max_flux_error_m3s,max_Froude,max_head_error_m,limited_transfers,clipped_cross_cells,dry_cells,depth_max_m,speed_max_ms");
         for(boolean mapped:new boolean[]{true,false}){
             Morph.runSteps(v.s,v.width,v.curvature,v.level,v.left,v.right,v.q,v.referenceQ,M,EPOCHS,mapped?wood:null,structures,Morph.SUBSTEPS,
@@ -91,7 +92,7 @@ public final class Expedition {
                     try {save(frame,mapped);} catch(IOException ex){throw new UncheckedIOException(ex);}
                 });
         }
-        Files.write(atlas.resolve("balances.csv"),log);
+        Files.write(output.resolve("control/balances.csv"),log);
     }
     private static ByteBuffer le(int n){return ByteBuffer.allocate(n).order(ByteOrder.LITTLE_ENDIAN);}
     private static short mm(double value){
@@ -115,8 +116,8 @@ public final class Expedition {
             ByteBuffer grid=le(v.n*M*6),water=le(v.n*4);
             for(double a:f.surface())water.putFloat((float)a);
             for(int k=0;k<v.n*M;k++)grid.putShort(mm(f.depth()[k])).putShort(mm(f.along()[k])).putShort(mm(f.cross()[k]));
-            Files.write(atlas.resolve("e"+f.epoch()+".bin"),grid.array());
-            Files.write(atlas.resolve("z"+f.epoch()+".bin"),water.array());
+            Files.write(output.resolve("control/e"+f.epoch()+".bin"),grid.array());
+            Files.write(output.resolve("control/z"+f.epoch()+".bin"),water.array());
             if(f.epoch()==EPOCHS)finalBed=f.bed();
         } else if(f.epoch()==EPOCHS) {
             // Positions are metric east/north increments at the local latitude, independent of map tiles.
