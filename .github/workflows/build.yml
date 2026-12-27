@@ -40,6 +40,10 @@ jobs:
           cmp web/src/main/site/sprites/laysan.png web/target/site/sprites/laysan.png
           test -s web/target/site/atlas/index.html
           test -s web/target/site/atlas/data/river.bin
+          test -s web/target/site/atlas/depth/index.html
+          node --check web/target/site/atlas/depth/depth.js
+          (cd web/target/site/atlas/depth && sha256sum -c SHA256SUMS)
+          cmp web/target/site/atlas/depth/0-start.bin web/target/site/atlas/bends/e0.bin
           test -s web/target/site/atlas/bends/index.html
           cmp docs/data/bend-game.csv web/target/site/atlas/bends/bend-game.csv
           test "$(stat -c %s web/target/site/atlas/bends/axis.bin)" = 448832

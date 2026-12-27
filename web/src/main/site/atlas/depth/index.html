@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#113f3d">
+  <title>Юшут · Атлас глубин</title>
+  <link rel="icon" href="../../ushut.svg">
+  <link rel="stylesheet" href="depth.css">
+  <script defer src="depth.js"></script>
+</head>
+<body>
+<header><div class="wrap">
+  <img src="../../ushut.svg" alt="" width="34" height="34"><strong>Юшут</strong>
+  <span>Атлас глубин</span>
+  <nav><a id="atlas" href="../?layer=depth">Атлас русла</a><a id="banks" href="../banks/">Берега</a><a href="../../">В игру →</a></nav>
+</div></header>
+<main class="wrap">
+  <div class="title">
+    <div><p class="tag">Высокая вода · 20 м³/с в устье</p><h1>Глубины Юшута</h1></div>
+    <div id="stages" role="group" aria-label="Этап расчёта">
+      <button data-stage="start">Старт</button><button data-stage="cycle1">1 цикл</button>
+      <button data-stage="cycle2">2 цикла</button><button data-stage="final">3 цикла</button>
+    </div>
+  </div>
+  <div id="status" role="status">Загружаем карту и профили…</div>
+  <div id="view" hidden>
+    <section class="tools">
+      <div class="step">
+        <button id="up" title="На 5 м выше по течению" aria-label="Предыдущий створ">←</button>
+        <label><input id="km" inputmode="decimal" aria-label="Километры от начала оси OSM"> км</label>
+        <button id="down" title="На 5 м ниже по течению" aria-label="Следующий створ">→</button>
+      </div>
+      <input id="range" type="range" min="0" aria-label="Створ от истока до устья">
+      <select id="jump" aria-label="Примеры и сооружения">
+        <option value="">Выбрать место</option>
+        <option value="108960">108,960 · Излучина</option>
+        <option value="109615">109,615 · Отмель</option>
+        <option value="111670">111,670 · Дуга</option>
+      </select>
+      <label>Профиль на старте
+        <select id="seed"><option>Без поправки</option><option>Умеренная асимметрия</option><option>Сильная асимметрия</option></select>
+      </label>
+    </section>
+    <div class="pair">
+      <section class="panel">
+        <div class="row"><h2>Русло в плане</h2><span id="reach"></span></div>
+        <div class="viewport">
+          <canvas id="map" tabindex="0" aria-label="Карта глубин. Выбери место на реке. Клавиши плюс и минус меняют масштаб."></canvas>
+          <div class="zoom">
+            <button id="in" aria-label="Приблизить">+</button><button id="out" aria-label="Отдалить">−</button>
+            <button id="focus" title="К выбранному створу" aria-label="К выбранному створу">◎</button>
+          </div>
+          <button id="fit">Вся река</button>
+          <output id="sample" hidden></output>
+          <div id="tip" hidden></div>
+        </div>
+        <div class="legend"><b>Глубина, м</b><div><div class="scale"></div><div class="row"><span>0</span><span>0,5</span><span>1</span><span>1,5</span><span>2</span><span>≥ 2,5</span></div></div></div>
+        <div class="row caption"><span id="help"></span><a target="_blank" rel="noopener" id="osm">OSM ↗</a></div>
+      </section>
+      <section class="panel">
+        <div class="row"><h2>Поперечный профиль</h2><button id="csv">CSV ↓</button></div>
+        <div class="row sides"><b id="left"></b><span id="width"></span><b id="right"></b></div>
+        <canvas id="plot" role="slider" tabindex="0" aria-valuemin="1" aria-valuemax="17" aria-label="Полоса от левого берега по ходу течения"></canvas>
+        <div class="row key"><b>Выбранный этап</b><b id="startKey">Старт</b><span>Глубина, м</span></div>
+        <div class="readout">
+          <div><span id="strip"></span><strong id="offset"></strong></div>
+          <div>Глубина<strong id="depth"></strong></div><div>Скорость<strong id="speed"></strong></div>
+        </div>
+        <div id="summary"></div>
+      </section>
+    </div>
+    <section class="panel comparison">
+      <div class="row"><h2>Влияние начального профиля</h2><span id="when"></span></div>
+      <p id="differences"></p>
+      <table>
+        <thead><tr><th>Старт</th><th id="first">Слева</th><th id="second">Справа</th><th>Макс.</th><th id="chosen">Полоса</th></tr></thead>
+        <tbody id="results"></tbody>
+      </table>
+      <p class="caption">Глубины в метрах. В каждой половине усреднены восемь полос с весами по текущей ширине, без центральной. При отступании берегов центры крайних полос смещаются. Нажми на график или на реку, чтобы сравнить одну полосу во всех трёх расчётах.</p>
+      <p id="global"></p>
+    </section>
+    <footer><p><a href="https://github.com/Eljah/ushutrace/blob/main/docs/depth.md">Методика и проверка расчёта ↗</a> · <a href="https://github.com/Eljah/ushutrace/actions/runs/52107381412">Расчёт на GitHub Actions ↗</a></p>
+      <p>Вариант «Без поправки» сохраняет различия высоты берегов по рельефу. Умеренная и сильная поправки смещают углубление по кривизне русла. В течение цикла расход воды снижается от половодья до межени и возвращается к исходному значению. Во всех срезах одинаковый майский расход воды. Глубины отсчитаны от поверхности воды в каждом расчёте. Изменение глубины может включать изменение уровня. По оси OpenStreetMap шаг 5 м, поперёк русла 17 полос. Левый и правый берега определены по течению. Это модельные оценки, для навигации непригодны.</p>
+      <p><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors · ODbL</a> · Copernicus Sentinel (2026), модифицированные данные · Mapzen / USGS SRTM</p>
+    </footer>
+  </div>
+</main>
+<noscript>Чтобы открыть карту, включите JavaScript.</noscript>
+</body>
+</html>
