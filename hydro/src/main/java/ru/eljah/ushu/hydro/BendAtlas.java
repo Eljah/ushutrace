@@ -61,7 +61,7 @@ public final class BendAtlas {
     }
 
     // Each station contains M consecutive pairs from the left bank to the right.
-    private static byte[] grid(Morph.Frame f){
+    static byte[] grid(Morph.Frame f){
         ByteBuffer buf=ByteBuffer.allocate(f.depth().length*2*Short.BYTES).order(ByteOrder.LITTLE_ENDIAN);
         double maxDepth=0,maxSpeed=0;
         for(int i=0;i<f.depth().length;i++){
@@ -70,7 +70,7 @@ public final class BendAtlas {
             maxDepth=Math.max(maxDepth,depth);
             maxSpeed=Math.max(maxSpeed,speed);
         }
-        System.out.printf(Locale.ROOT,"Epoch %d matches CSV. Max depth %.6f m, max speed %.6f m/s%n",
+        System.out.printf(Locale.ROOT,"Epoch %d. Max depth %.6f m, max speed %.6f m/s%n",
                           f.epoch(),maxDepth,maxSpeed);
         return buf.array();
     }
