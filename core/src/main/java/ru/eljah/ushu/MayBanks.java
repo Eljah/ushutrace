@@ -56,6 +56,10 @@ final class MayBanks {
     }
     void dispose(){sheet.dispose();if(soil!=null)soil.dispose();}
 
+    boolean buried(int side,int station){
+        return !planting[side][station-FROM].edge[0];
+    }
+
     /** Distant tree line behind the far end of the water mesh, only visible in wide framing. */
     private void horizon(){
         double horizon=v.base+v.zoom*7.28;

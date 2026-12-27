@@ -59,12 +59,16 @@ public class BankPlantingTest {
             rows[2][5*i]=i+9;
             rows[2][5*i+1]=5;
         }
-        frame.project(rows);
+        frame.project(rows,2);
         assertTrue(frame.covers(2.5,2));
         assertTrue(frame.covers(22,6));
         assertFalse(frame.covers(22,2));
+        assertTrue(frame.behind(12,6,0,0));
+        assertFalse(frame.behind(12,6,0,1));
+        frame.project(rows,1);
+        assertFalse(frame.covers(22,6));
         for(float[] row:rows)for(int i=0;i<row.length;i+=5)row[i]+=100;
-        frame.project(rows);
+        frame.project(rows,2);
         assertFalse(frame.covers(2.5,2));
         assertTrue(frame.covers(102.5,2));
     }

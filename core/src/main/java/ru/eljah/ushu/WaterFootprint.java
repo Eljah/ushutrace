@@ -11,6 +11,7 @@ final class WaterFootprint {
     private static final int STRIDE=BANDS+2, BLOCK=16;
     private final double[] xs,ys;
     private final Bounds[] strips,blocks;
+    private int count;
 
     static double column(Flow river,int i,double s){
         return i==0?river.left(s):i==BANDS+1?river.right(s):river.stripCenter(i-1,s);
@@ -47,20 +48,21 @@ final class WaterFootprint {
                 ys[i*STRIDE+j]=river.north(d,s);
             }
         }
-        index();
+        index(strips.length);
     }
 
     // Reuse the exact vertex positions sent to the GPU. No allocation per frame.
-    void project(float[][] rows){
-        for(int i=0;i<rows.length;i++)for(int j=0;j<STRIDE;j++){
+    void project(float[][] rows,int size){
+        for(int i=0;i<=size;i++)for(int j=0;j<STRIDE;j++){
             xs[i*STRIDE+j]=rows[i][5*j];ys[i*STRIDE+j]=rows[i][5*j+1];
         }
-        index();
+        index(size);
     }
 
-    private void index(){
+    private void index(int size){
+        count=size;
         for(Bounds group:blocks)group.reset();
-        for(int i=0;i<strips.length;i++){
+        for(int i=0;i<size;i++){
             Bounds box=strips[i],group=blocks[i/BLOCK];
             box.reset();
             for(int k=i*STRIDE;k<(i+2)*STRIDE;k++)box.include(xs[k],ys[k]);
@@ -69,11 +71,16 @@ final class WaterFootprint {
         }
     }
 
-    boolean covers(double x,double y){
-        for(int g=0;g<blocks.length;g++){
+    boolean covers(double x,double y){return behind(x,y,0,-1);}
+
+    // Only count strips already painted farther along the course than
+    // the two faces incident on this vertex. Never fade onto bare ground.
+    boolean behind(double x,double y,int centre,int radius){
+        for(int g=0;g*BLOCK<count;g++){
             if(!blocks[g].contains(x,y))continue;
-            int end=min(strips.length,(g+1)*BLOCK);
+            int end=min(count,(g+1)*BLOCK);
             for(int i=g*BLOCK;i<end;i++){
+                if(abs(i-centre)<=radius)continue;
                 if(!strips[i].contains(x,y))continue;
                 // Match RiverView.surface and Paint.indices even where the
                 // inner edge folds back and the two windings differ.
