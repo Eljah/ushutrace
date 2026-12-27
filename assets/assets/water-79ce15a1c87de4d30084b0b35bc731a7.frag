@@ -121,10 +121,29 @@ void main(){
     // replace moving reflections, foam and rain rings entirely.
     if(info.y<.48){
         float grain=valueNoise(plane*vec2(3.6,10.5));
+        float drift=valueNoise(plane*vec2(1.4,.61));
+        float bedform=sin(plane.x*23.+plane.y*6.7+drift*9.);
         float wet=smoothstep(.001,.07,info.y);
         vec3 beach=mix(vec3(.65,.51,.37),vec3(.85,.68,.44),sun);
         beach*=1.-.21*rain-.18*wet-.12*edge;
-        beach+=(grain-.5)*.12;
+        // The newly emerged margin is still damp. Keep the brightest
+        // sand landward, with stationary, streaky grain on the exposed crest.
+        float silt=valueNoise(plane*vec2(8.6,2.2)+drift);
+        float flecks=valueNoise(plane*vec2(25.,18.));
+        float seam=valueNoise(vec2(plane.x*5.+drift*1.8+grain*.35,plane.y*.64));
+        float strand=smoothstep(.48,.83,seam)*(.4+.6*silt);
+        vec3 dry=mix(vec3(.68,.59,.47),vec3(.88,.76,.59),sun)*(1.-.17*rain);
+        float exposed=smoothstep(.0,.33,-info.y+.06*(drift-.5));
+        beach=mix(beach,dry,exposed);
+        beach+=(grain-.5)*.081+(drift-.5)*.083+bedform*.025*grain;
+        float ripple=.14*(silt-.5)+.15*(flecks-.5)-.145*strand;
+        ripple-=.14*smoothstep(.74,.92,flecks)*smoothstep(.55,.86,silt);
+        beach+=ripple*vec3(1.,1.,.87)*(1.-wet);
+        float strandline=abs(-info.y-.16+.038*(drift-.5)+.02*(silt-.5));
+        beach-=vec3(.08,.065,.04)*(1.-smoothstep(.006,.04,strandline))*seam;
+        // Dark, irregular saturation line on the wet side of a sand tongue.
+        float rim=smoothstep(.001,.014,info.y)*(1.-smoothstep(.014,.056,info.y));
+        beach-=vec3(.115,.109,.085)*rim*(.4+.6*drift);
         c=mix(beach,c,wet*mix(.66,1.,smoothstep(.07,.48,info.y)));
     }
     c=mix(c,vec3(.794,.807,.777),fog*(.075+.25*distanceLook));
