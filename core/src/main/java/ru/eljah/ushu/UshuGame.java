@@ -2,7 +2,6 @@ package ru.eljah.ushu;
 
 import com.badlogic.gdx.*;
 import com.badlogic.gdx.graphics.GL20;
-import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.TimeUtils;
 import ru.eljah.ushu.sim.Boat;
 import ru.eljah.ushu.sim.Flow;
@@ -567,7 +566,8 @@ public final class UshuGame extends ApplicationAdapter {
         p.gradient(0,0,w*.56,0,w*.56,h,0,h,dark,clear,clear,dark);
         double x=w*.073,y=h*.5;
         p.text("МАРИЙ ЭЛ     /     МАЙ",x+4,y+265,18,GOLD);
-        p.write(p.brush,"Юшут",x,y+171,162,IVORY,Align.left);
+        p.tint(0xffffff,1);
+        p.batch.draw(p.title,(float)x,(float)(y+66),465,186);
         int m=(int)race.river.origin();
         String km=m/1000+","+(m%1000<100?"0":"")+(m%1000<10?"0":"")+m%1000;
         p.text((m==GeoRiver.START?"Мочалище":"Старт")+"   ·   "+km+" км",x+4,y+52,25,IVORY);

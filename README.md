@@ -1,5 +1,9 @@
 # Юшут · Шесть вёсел на лесной реке
 
+[![ÜšütRace · ӰшӱтРейс](web/src/main/site/brand/logo.svg)](https://eljah.github.io/ushutrace/brand/)
+
+[Логотип и значки игры](https://eljah.github.io/ushutrace/brand/) · [Исходники и варианты](docs/brand/README.md)
+
 [После половодья](https://eljah.github.io/ushutrace/?view=flood) · [Крутые излучины](https://eljah.github.io/ushutrace/?view=bends) · [Три дня до Мельницы](https://eljah.github.io/ushutrace/?view=trip) · [Порог отдельно](https://eljah.github.io/ushutrace/?view=mill) · [Излучины](https://eljah.github.io/ushutrace/atlas/bends/?s=111670&e=8) · [Играть в браузере](https://eljah.github.io/ushutrace/) · [Осмотр 360°](https://eljah.github.io/ushutrace/?view=boat) · [Сравнить гребцов](https://eljah.github.io/ushutrace/?view=compare) · [Атлас русла](https://eljah.github.io/ushutrace/atlas/) · [Расчёт и исходные данные](docs/hydrology.md)
 
 Майский сплав на шестиместном катамаране. За поворотом ищи чистую воду между упавшими деревьями. Иногда над просветом лежит ещё один ствол. Следи, чтобы после носа прошла и корма. На выходе из поворота можно подработать одним веслом, дать задний ход целому борту или провести обеими руками две разные дуги.

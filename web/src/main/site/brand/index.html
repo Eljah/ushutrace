@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#103c3d">
+  <title>ÜšütRace · ӰшӱтРейс — логотип и значки</title>
+  <link rel="icon" type="image/svg+xml" href="../ushut.svg?v=meander">
+  <style>
+    * { box-sizing:border-box }
+    body { margin:0; color:#103c3d; background:#fcf6e7; font:16px/1.45 system-ui,sans-serif }
+    header { color:#fff3d2; background:#103c3d }
+    main, .inside { margin:auto; width:min(1056px,90%) }
+    nav, .downloads, .line, .masks, footer { display:flex; align-items:center; flex-wrap:wrap; gap:12px }
+    nav, .line, footer { justify-content:space-between }
+    nav { padding:22px 0; border-bottom:1px solid #fff3d240 }
+    a { color:inherit; text-underline-offset:4px; font-weight:650 }
+    a:hover { text-decoration-thickness:2px }
+    :focus-visible { outline:3px solid #e17223; outline-offset:4px }
+    nav a { text-decoration:none }
+    .zip { color:#103c3d; background:#ffb457; border-radius:30px; padding:10px 20px }
+    .zip:hover { background:#ffcb82 }
+    h1 { width:min(800px,100%); margin:22px auto 12px }
+    img { display:block; width:100%; height:auto }
+    .downloads { justify-content:center; text-align:center; padding-bottom:30px; gap:22px; color:#afebdd }
+    section { padding:38px 0 44px; border-bottom:1px solid #103c3d42 }
+    h2 { margin:0; font:700 clamp(26px,4vw,36px)/1.15 Georgia,serif; letter-spacing:-.02em }
+    p { margin:10px 0 0; max-width:70ch }
+    .grid { display:grid; grid-template-columns:repeat(2,1fr); gap:24px; margin-top:28px }
+    figure { margin:0 }
+    figcaption { margin-top:12px; font-size:15px; display:flex; gap:18px; align-items:baseline; flex-wrap:wrap }
+    figcaption strong { margin-right:auto; font-size:17px }
+    .words img { height:clamp(90px,13vw,152px); object-fit:contain; padding:10px }
+    .words figure { border-top:1px dashed #103c3d50; padding-top:22px }
+    .phones { grid-template-columns:repeat(3,1fr); gap:clamp(20px,4vw,48px) }
+    .phones img { width:min(216px,85%); margin:auto; border-radius:22%; transition:border-radius .17s }
+    .phones figcaption { justify-content:center }
+    .phones strong { width:100%; text-align:center; margin-bottom:-10px }
+    .masks { border:1px solid #103c3d44; border-radius:28px; gap:0; padding:3px }
+    .masks label { font-weight:600; padding:6px 14px; font-size:14px; cursor:pointer; border-radius:24px }
+    .masks input { position:absolute; opacity:0; width:1px; height:1px }
+    input:checked + label { background:#103c3d; color:#fff3d2 }
+    input:focus-visible + label { outline:3px solid #e17223 }
+    section:has(#round:checked) .phones img { border-radius:50% }
+    section:has(#square:checked) .phones img { border-radius:0 }
+    footer { padding:28px 0 40px; font-size:15px }
+    @media(max-width:680px) {
+      nav { font-size:14px; padding:14px 0 }
+      .zip { padding:9px 15px }
+      .grid { grid-template-columns:1fr; gap:28px }
+      .phones { grid-template-columns:repeat(2,1fr) }
+      .phones figure:first-child { grid-column:1/-1 }
+      .phones figure:not(:first-child) img { width:min(176px,100%) }
+      .words img { height:112px }
+      section { padding:30px 0 }
+      .downloads { padding-bottom:22px }
+    }
+  </style>
+</head>
+<body>
+  <header><div class="inside">
+    <nav><a href="../">← К игре</a><a download class="zip" href="ushut-brand.zip">Весь комплект · ZIP ↓</a></nav>
+    <h1><img src="logo.svg" width="1472" height="560" alt="ÜšütRace · ӰшӱтРейс"></h1>
+    <div class="downloads"><a download href="logo.svg">Логотип в SVG</a><a download href="logo.png">PNG · 1472 × 560</a></div>
+  </div></header>
+  <main>
+    <section>
+      <h2>Два написания</h2>
+      <p>Рукописные надписи в стиле 1950-х. В SVG можно менять цвет и форму каждой линии. Шрифт устанавливать не нужно.</p>
+      <div class="grid">
+        <figure>
+          <img src="logo-latin.svg" alt="ÜšütRace" width="1472" height="400">
+          <figcaption><strong>Латиница</strong><a download href="logo-latin.svg">SVG</a><a download href="logo-latin.png">PNG</a></figcaption>
+        </figure>
+        <figure>
+          <img src="logo-mari.svg" alt="ӰшӱтРейс" width="1472" height="400">
+          <figcaption><strong>Кириллица</strong><a download href="logo-mari.svg">SVG</a><a download href="logo-mari.png">PNG</a></figcaption>
+        </figure>
+      </div>
+      <div class="grid words">
+        <figure>
+          <img src="lettering-latin.svg" alt="ÜšütRace">
+          <figcaption><strong>ÜšütRace</strong><a download href="lettering-latin.svg">Надпись в кривых · SVG</a></figcaption>
+        </figure>
+        <figure>
+          <img src="lettering-mari.svg" alt="ӰшӱтРейс">
+          <figcaption><strong>ӰшӱтРейс</strong><a download href="lettering-mari.svg">Надпись в кривых · SVG</a></figcaption>
+        </figure>
+      </div>
+    </section>
+    <section>
+      <div class="line">
+        <h2>Значок на телефоне</h2>
+        <div class="masks" role="group" aria-label="Форма значка в предпросмотре">
+          <input id="soft" type="radio" name="mask" checked><label for="soft">Скругление</label>
+          <input id="round" type="radio" name="mask"><label for="round">Круг</label>
+          <input id="square" type="radio" name="mask"><label for="square">Квадрат</label>
+        </div>
+      </div>
+      <p>Примерь форму значка. Файлы сохраняются квадратными, чтобы телефон сам мог скруглить углы.</p>
+      <div class="grid phones">
+        <figure>
+          <img src="phone.svg" alt="Гитара и весло над петлями Юшута" width="512" height="512">
+          <figcaption><strong>Без надписи</strong><a download href="phone.svg">SVG</a><a download href="phone-1024.png">PNG 1024</a></figcaption>
+        </figure>
+        <figure>
+          <img src="phone-latin.svg" alt="Значок ÜšütRace" width="512" height="512">
+          <figcaption><strong>ÜšütRace</strong><a download href="phone-latin.svg">SVG</a><a download href="phone-latin.png">PNG 1024</a></figcaption>
+        </figure>
+        <figure>
+          <img src="phone-mari.svg" alt="Значок ӰшӱтРейс" width="512" height="512">
+          <figcaption><strong>ӰшӱтРейс</strong><a download href="phone-mari.svg">SVG</a><a download href="phone-mari.png">PNG 1024</a></figcaption>
+        </figure>
+      </div>
+    </section>
+    <footer>
+      <a download href="emblem.svg">Эмблема</a><a download href="../ushut.svg?v=meander">Значок вкладки</a>
+      <a download href="menu.svg">Главное меню</a><a download href="splash.svg">Заставка</a>
+      <a href="https://github.com/Eljah/ushutrace/tree/main/docs/brand">Эскиз и архив</a>
+    </footer>
+  </main>
+</body>
+</html>

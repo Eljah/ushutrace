@@ -11,7 +11,8 @@ import com.badlogic.gdx.utils.Disposable;
 final class Paint implements Disposable {
     final PolygonSpriteBatch batch = new PolygonSpriteBatch(12000,16000,null);
     final Matrix4 projection = new Matrix4();
-    final BitmapFont face = font("type"), brush = font("brush");
+    final BitmapFont face = font("type");
+    final Texture title = texture("ushut-title.png");
     final Texture cover=texture("may.jpg"), portraits=texture("friends.jpg"), gear=texture("gear.png"), white;
     final TextureRegion[] heads = new TextureRegion[9], badges=new TextureRegion[9];
     static final int[][] GEAR={
@@ -108,7 +109,7 @@ final class Paint implements Disposable {
         batch.draw(cover,(float)((w-width)*.56),(float)((h-height)*.37),(float)width,(float)height);
     }
     void write(BitmapFont f,String s,double x,double y,double size,int c,int align) {
-        f.getData().setScale((float)(size/(f==brush?170:46)));
+        f.getData().setScale((float)(size/46));
         f.setColor(((c>>16)&255)/255f,((c>>8)&255)/255f,(c&255)/255f,1);
         f.draw(batch,s,(float)x,(float)(y+f.getCapHeight()*.5),0,align,false);
     }
@@ -116,7 +117,7 @@ final class Paint implements Disposable {
     void mid(String s,double x,double y,double size,int c){ write(face,s,x,y,size,c,Align.center); }
     void end(){ batch.end(); }
     @Override public void dispose(){
-        batch.dispose(); face.dispose(); brush.dispose();
+        batch.dispose(); face.dispose(); title.dispose();
         cover.dispose(); portraits.dispose(); gear.dispose(); white.dispose();
     }
 }
