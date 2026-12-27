@@ -6,6 +6,20 @@ import ru.eljah.ushu.sim.Flow;
 import static org.junit.Assert.*;
 
 public class MillLogTest {
+    @Test public void logDistinguishesPlantedBladeLiftAndActiveReverse(){
+        MillLog log=new MillLog();
+        log.brace(0,true,7,Double.NaN,3);
+        log.brace(0,true,7,7.4,4);
+        log.brace(0,false,8,8,5);
+        log.stroke(0,true,9,9,6);
+        assertEquals(3,log.size());
+        assertEquals(1,log.order(0).brace);
+        assertEquals(7.4,log.order(0).start,0);
+        assertEquals(-1,log.order(1).brace);
+        assertEquals(0,log.order(2).brace);
+        assertTrue(log.order(2).back);
+    }
+
     @Test public void recordsIssueOrderEvenIfAnotherSeatMovesFirst(){
         MillLog log=new MillLog();
         log.sent(0,false,411,26);

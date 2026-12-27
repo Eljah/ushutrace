@@ -262,7 +262,7 @@ final class Raft {
         double lx=b.bladeX(i),ly=b.bladeY(i),lz=b.bladeZ(i);
         double wet=Math.min(1,Math.max(0,(.11-b.worldZ(lx,ly,lz))/.22));
         if(wet>0){
-            for(int j=0;j<7;j++){
+            for(int j=0;b.stroking(i)&&j<7;j++){
                 double t=(view.now*3.5+i*.372+j*.142857)%1;
                 double u=lx+((i&1)==0?-1:1)*t*(.12+.048*j),v=ly+t*.046*(j-2);
                 double z=.03+.70*t*(1-t)*wet;

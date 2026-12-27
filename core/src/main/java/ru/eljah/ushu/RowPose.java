@@ -113,8 +113,21 @@ final class RowPose {
         double dy=forward*(.127+.17*power)+.045+.012*breath-.093*rest+.032*shift;
         hip.set(a,f,.545);
         double height=.489+.007*breath+(Crew.TEAM[id].kg-70)*.0008;
-        neck.set(a+dx,f+dy,hip.z+sqrt(max(.06,height*height-dx*dx-dy*dy)));
         twist=-side*forward*(.26+.39*power-.16*rest+.075*shift);
+        // Beyond the ends, lean and turn the working shoulder towards the
+        // catch, including a blade crossing in front of the float. Blend back
+        // to the normal pose during the return without changing the shaft.
+        double radius=sqrt(offset*offset+forward*forward);
+        double reach=min(1,max(0,max((abs(forward)-.95)/.55,(radius-1.36)/.42)));
+        if(reach>0){
+            reach*=reach*(3-2*reach);
+            double lean=min(height-.025,.32+.13*max(0,(radius-1.45)/.45));
+            dx+=reach*((u-a)*lean/radius-dx);
+            dy+=reach*(forward*lean/radius-dy);
+            double angle=atan2(-side*forward,side*(u-a));
+            twist+=reach*(max(-1.78,min(1.78,angle))-twist);
+        }
+        neck.set(a+dx,f+dy,hip.z+sqrt(max(.015,height*height-dx*dx-dy*dy)));
         double rx=side*.203*cos(twist),ry=-side*.203*sin(twist);
         out.root.set(neck.x+rx,neck.y+ry,neck.z-.046*power);
         in.root.set(neck.x-rx,neck.y-ry,neck.z+.018*power);

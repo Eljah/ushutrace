@@ -29,6 +29,15 @@ public class WaterGestureTest {
             g.beginWater(x,y,1,619,302,zoom,.42,yaw,hx,hy);
             return g;
         }
+        StrokeGesture sweep(int seat,double reach,double finish,boolean reverse){
+            double end=signum(Boat.seatY(seat)),side=signum(Boat.seatX(seat));
+            double a=reverse?side*1.65:0,b=reverse?0:side*1.65;
+            double f=end*(reverse?finish:reach),t=end*(reverse?reach:finish);
+            StrokeGesture g=begin(x(a,f,0),y(a,f,0));
+            g.add(x(side*1.28,end*2.76,0),y(side*1.28,end*2.76,0));
+            g.add(x(b,t,0),y(b,t,0));
+            return g;
+        }
         StrokeGesture swipe(double d,double s,double end,double curve){
             StrokeGesture g=begin(x(d,s,0),y(d,s,0));
             g.add(x(d+curve,(s+end)/2,0),y(d+curve,(s+end)/2,0));
@@ -64,6 +73,71 @@ public class WaterGestureTest {
         Race r=new Race();
         g.release(r,1.57);
         for(int i=0;i<6;i++)assertEquals(i%2==0,r.boat.busy(i));
+    }
+
+    @Test public void reachingBeyondAnEndDoesNotSummonTheWholeSide(){
+        for(double angle:new double[]{0,PI/2,PI,-1.13,-2.65}){
+            for(double zoom:new double[]{33,68,109}){
+                Lens l=new Lens(angle,zoom);
+                for(int seat:new int[]{0,1,4,5}){
+                    double end=signum(Boat.seatY(seat)),side=signum(Boat.seatX(seat));
+                    for(boolean reverse:new boolean[]{true,false}){
+                        assertEquals(seat,l.sweep(seat,2.9,1.35,reverse).target);
+                        assertEquals(seat,l.sweep(seat,5,.7,reverse).target);
+                    }
+                    StrokeGesture g=l.swipe(1.58*side,4.4*end,.8*end,.03);
+                    assertEquals(seat,g.target);
+                    g.add(l.x(1.58*side,-1.5*end,0),l.y(1.58*side,-1.5*end,0));
+                    assertEquals(6+seat%2,g.target);
+                    StrokeGesture h=l.begin(l.hx[seat],l.hy[seat]);
+                    h.add(l.x(1.58*side,4.4*end,0),l.y(1.58*side,4.4*end,0));
+                    assertEquals(seat,h.target);
+                    Race r=new Race();
+                    h.release(r,1.6);
+                    assertEquals(1.75*end,h.forward[h.n-1],1e-6);
+                    for(int i=0;i<6;i++)assertEquals(i==seat,r.boat.busy(i));
+                }
+                assertEquals(8,l.swipe(0,3.4,-3.4,.1).target);
+            }
+        }
+    }
+
+    @Test public void crosswiseCatchBeyondTheHullProducesOppositeTurnsAtBowAndStern()throws Exception{
+        Lens l=new Lens(.36,65);
+        Race drifting=new Race(MappedCourseTest.open(98710));
+        double yaw=drifting.boat.yaw;
+        drifting.step(.68);
+        for(int seat:new int[]{0,1,4,5}){
+            double end=signum(Boat.seatY(seat)),side=signum(Boat.seatX(seat));
+            Race r=new Race(MappedCourseTest.open(98710));
+            StrokeGesture g=l.sweep(seat,2.9,2.68,false);
+            g.release(r,1.6);
+            for(int i=0;i<6;i++)assertEquals(seat==i,r.boat.busy(i));
+            assertEquals(-.89,g.outward[0],1e-6);
+            assertEquals(1.55*end,g.forward[0],1e-6);
+            assertEquals(.76,g.outward[g.n-1],1e-6);
+            r.step(.4);
+            assertTrue(end*r.boat.bladeY(seat)>2.4);
+            assertTrue(abs(r.boat.bladeX(seat))<.89);
+            r.step(.28);
+            double lateral=cos(yaw)*(r.boat.vx-drifting.boat.vx)-sin(yaw)*(r.boat.vy-drifting.boat.vy);
+            assertTrue(side*lateral<-.005);
+            assertTrue(side*end*sin(r.boat.yaw-drifting.boat.yaw)<-.005);
+        }
+    }
+
+    @Test public void aTapOnTheHeadOrLifeVestPlantsOnlyThatPaddle(){
+        Lens l=new Lens(0,80);
+        Race r=new Race();
+        for(int seat=0;seat<6;seat++){
+            l.begin(l.hx[seat],l.hy[seat]).release(r,1.1);
+            r.step(.4);
+            for(int i=0;i<6;i++)assertEquals(i==seat,r.boat.planted(i));
+            double d=Boat.seatX(seat),s=Boat.seatY(seat);
+            l.begin(l.x(d,s,.78),l.y(d,s,.78)).release(r,1.1);
+            r.step(.4);
+            assertFalse(r.boat.planted(seat));
+        }
     }
 
     @Test public void strokesKeepTheirPathAndTimingWhenTheViewTurns(){

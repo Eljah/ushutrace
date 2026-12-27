@@ -1,5 +1,6 @@
 package ru.eljah.ushu;
 
+import ru.eljah.ushu.sim.Boat;
 import static java.lang.Math.*;
 
 /** One pointer, including its own snapshot of the water plane at touch-down. */
@@ -12,7 +13,7 @@ final class StrokeGesture {
     double began;
     private boolean water;
     private double mid,base,zoom,camera,sn,cs,tap;
-    private int head;
+    private int person;
 
     // The three explicit command pads have fixed targets, even when dragged.
     void begin(int target,double a,double b,double clock){
@@ -30,11 +31,21 @@ final class StrokeGesture {
         this.mid=mid;this.base=base;this.zoom=zoom;this.camera=camera;
         sn=sin(angle);cs=cos(angle);
         tap=max(5,min(12,.14*zoom));
-        head=-1;
-        double best=.16*zoom*zoom;
+        person=-1;
+        // A tap on the life vest belongs to the same paddler as a tap on the head.
+        // Use a capsule from the animated head to the projected seat. Give a direct
+        // hit on the head priority when two paddlers overlap in the view.
+        double best=1;
         for(int i=0;i<6;i++){
-            double dx=headX[i]-a,dy=headY[i]-b,d=dx*dx+dy*dy;
-            if(d<best){best=d;head=i;}
+            double d=Boat.seatX(i),s=Boat.seatY(i),f=s*cs-d*sn;
+            double k=zoom/(1+.061*f-.053*.545);
+            double hx=headX[i],hy=headY[i],dx=a-hx,dy=b-hy;
+            double u=mid+(d*cs+s*sn-camera)*k-hx,v=base+(.65*f+.76*.545)*k-hy;
+            double t=max(0,min(1,(dx*u+dy*v)/max(1,u*u+v*v)));
+            double score=(dx*dx+dy*dy)/(.16*zoom*zoom);
+            dx-=u*t;dy-=v*t;
+            score=min(score,.15+.85*(dx*dx+dy*dy)/(.0625*k*k));
+            if(score<best){best=score;person=i;}
         }
         n=0;
         began=clock;
@@ -66,10 +77,24 @@ final class StrokeGesture {
         if(water)target=pick();
     }
 
+    // Extending away from one end of the boat is a reach by the end paddler.
+    // Crossing the middle pair is a different gesture, even with the same length.
+    private static boolean endReach(double low,double high){
+        return (high>2.10 && low>=.35)||(low< -2.10 && high<=-.35);
+    }
+
+    private boolean reachFromPerson(double low,double high){
+        // In an end-on view a paddler's head can project onto the water beside
+        // the middle pair. Keep that paddler if the drag exits past their own tip.
+        if(person<0||n<2||across[n-1]*Boat.seatX(person)<=0)return false;
+        double end=signum(Boat.seatY(person));
+        return end*along[n-1]>2.4&&(end>0?low>=-.5:high<=.5);
+    }
+
     // Selection follows the whole trace, including sparse touch events. A single
     // swipe down the outside of a tube can start right beside the bow paddler.
     private int pick(){
-        if(n==1&&head>=0)return head;
+        if(n==1&&person>=0)return person;
         double low=along[0],high=low,loX=across[0],hiX=loX,length=0,sum=0;
         for(int i=1;i<n;i++){
             double dx=across[i]-across[i-1],dy=along[i]-along[i-1];
@@ -81,8 +106,15 @@ final class StrokeGesture {
         double lateral=length==0?across[0]:sum/length;
         boolean inside=low<=2.4&&high>=-2.4&&loX>=-.58&&hiX<=.58;
         if(inside)return 8;
+        if(reachFromPerson(low,high))return person;
+        if(endReach(low,high)&&loX<=2.55&&hiX>=-2.55){
+            // A sweep can begin exactly on the axis in front of the bow.
+            // Select by the side it reaches, regardless of sampling density.
+            int side=abs(loX)>abs(hiX)?0:1;
+            return (low>0?0:4)+side;
+        }
         boolean local=high-low<=1.75;
-        if(local&&head>=0&&abs(across[0])<1.35)return head;
+        if(local&&person>=0&&abs(across[0])<1.35)return person;
         int side=lateral<0?0:1;
         // A short trace in the water beside a seat, including the blade path.
         double centre=(low+high)*.5;
@@ -102,7 +134,22 @@ final class StrokeGesture {
             minY=min(minY,along[i]);maxY=max(maxY,along[i]);
             span=max(span,abs(across[i]-across[0]));
         }
-        if(length<tap)race.command(water&&head>=0?head:target,false);
+        if(length<tap){
+            if(water&&person>=0)race.plant(person);
+            else race.command(target,false);
+        }
+        else if(water&&target<6&&(endReach(minY,maxY)||reachFromPerson(minY,maxY))){
+            // Unlike a command repeated by several seats, a sweep has an actual
+            // catch point beyond the hull. Retain it in metres relative to the
+            // selected seat. Compress only the part drawn beyond arm's reach.
+            double side=(target&1)==0?-1:1,seat=Boat.seatY(target);
+            double scale=1.75/max(1.75,max(abs(maxY-seat),abs(minY-seat)));
+            for(int i=0;i<n;i++){
+                forward[i]=(along[i]-seat)*scale;
+                outward[i]=side*(across[i]-Boat.seatX(target));
+            }
+            race.gesture(target,outward,forward,n,max(.01,clock-began));
+        }
         else{
             double duration=max(.01,clock-began);
             double scale=1.88/max(1.88,maxY-minY);

@@ -36,6 +36,25 @@ public class RowPoseTest {
         }
     }
 
+    @Test public void endSweepsReachAcrossTheTipWithoutStretchingEitherArm(){
+        Boat b=new Boat(new River());
+        for(int i:new int[]{0,1,4,5})for(int id=0;id<Crew.TEAM.length;id++){
+            double end=signum(Boat.seatY(i));
+            for(int dir:new int[]{-1,1})for(double extent=1.10;extent<1.76;extent+=.05){
+                RowPose pose=new RowPose();
+                b.restPaddles();
+                double[] xs=dir>0?new double[]{-.89,1.23,.45}:new double[]{.45,1.23,-.89};
+                double[] ys={end*extent,end*extent,end*extent};
+                assertTrue(b.stroke(i,xs,ys,3,.60));
+                for(int j=0;j<165;j++){
+                    b.rehearse(1./120);
+                    pose.update(b,i,id,j/120.);
+                    check(pose);
+                }
+            }
+        }
+    }
+
     @Test public void reverseApproachesOverWaterAndEndsAtRest(){
         Boat b=new Boat(new River());
         RowPose pose=new RowPose();

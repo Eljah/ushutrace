@@ -173,6 +173,13 @@ final class Race {
     static boolean includes(int target,int seat){
         return target==seat||target==8||target==6+(seat&1);
     }
+    void plant(int seat){
+        if(done||trip.camp)return;
+        if(trip.active){trip.plant(this,seat);return;}
+        boolean down=!boat.planted(seat);
+        boat.plant(seat,down);
+        if(log!=null)log.brace(seat,down,time,time,station);
+    }
     void command(int target, boolean back){
         if(done)return;
         for(int i=0;i<6;i++)if(includes(target,i)){

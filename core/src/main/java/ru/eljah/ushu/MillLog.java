@@ -14,6 +14,7 @@ final class MillLog {
     static final class Order {
         final int seat;
         final boolean back;
+        int brace;
         final double sent,station;
         double start=Double.NaN,startStation;
         Order(int seat,boolean back,double sent,double station){
@@ -38,6 +39,13 @@ final class MillLog {
         Order o=pending[seat];
         o.start=started;o.startStation=station;
         pending[seat]=null;
+    }
+    void brace(int seat,boolean down,double sent,double started,double station){
+        if(Double.isNaN(started)||pending[seat]==null||pending[seat].sent!=sent){
+            sent(seat,false,sent,station);
+            pending[seat].brace=down?1:-1;
+        }
+        if(!Double.isNaN(started))stroke(seat,false,sent,started,station);
     }
 
     /** Distances in metres in the same cross-section system as the crest. */

@@ -73,6 +73,44 @@ public class ExpeditionTest {
         assertEquals(0,t.experience(0),0);
     }
 
+    @Test public void plantingRespectsResponseDelayCanBeCancelledAndYieldsToANewStroke(){
+        race.startTrip(crew);
+        race.plant(0);
+        assertTrue(t.pending(0));
+        ticks(15);
+        race.plant(0);
+        assertFalse(t.pending(0));
+        ticks(60);
+        assertFalse(race.boat.busy(0));
+        double wait=t.delay(0);
+        race.plant(0);
+        ticks(30);
+        assertFalse(race.boat.planted(0));
+        ticks(150);
+        assertTrue(race.boat.planted(0));
+        assertEquals(wait,t.lastDelay(0),.011);
+        race.command(0,false);
+        assertTrue(t.pending(0));
+        ticks(70);
+        assertTrue(race.boat.stroking(0));
+        assertFalse(race.boat.planted(0));
+        ticks(110);
+        assertFalse(race.boat.busy(0));
+        race.plant(0);
+        ticks(90);
+        assertTrue(race.boat.planted(0));
+        race.rescue();
+        assertFalse(race.boat.busy(0));
+        assertFalse(race.boat.planted(0));
+        at(200);
+        race.plant(0);
+        assertFalse(t.pending(0));
+        t.launch(crew,race.boat);
+        assertTrue(t.out(1));
+        race.plant(1);
+        assertFalse(t.pending(1));
+    }
+
     @Test public void deferredGestureHasOwnSamplesAndMeasuredCompletion(){
         race.startTrip(crew);
         StrokeGesture g=new StrokeGesture();

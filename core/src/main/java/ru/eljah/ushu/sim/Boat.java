@@ -52,16 +52,34 @@ public final class Boat {
     public double mass() { return body.mass; }
     /** At least one slice is supported by the bed. This is independent of a bank hit. */
     public boolean grounded() { return grounded; }
-    /** Shallowest water along the indicated float at its current attitude, in metres. */
-    public double minDepth(int side) {
-        double a = side * .89, min = Double.MAX_VALUE;
+    public static final class Sounding {
+        public double minDepth, meanSpeed;
+    }
+    private final Sounding port = new Sounding(), starboard = new Sounding();
+    /** Display only, reused per float. Forces always use individual slice velocities. */
+    public Sounding sounding(int side) {
+        Sounding reading = side < 0 ? port : starboard;
+        double a = side * .89, min = Double.MAX_VALUE, sum = 0;
         for (int i = 0; i < SLICES; i++) {
             double b = (i - (SLICES - 1) * .5) * DL;
-            min = Math.min(min, river.depth(worldX(a,b,.14), worldY(a,b,.14)));
+            double px = worldX(a,b,.14), py = worldY(a,b,.14);
+            min = Math.min(min, river.depth(px, py));
+            double u = river.vx(px,py), v = river.vy(px,py);
+            sum += Math.sqrt(u*u + v*v);
         }
-        return min;
+        reading.minDepth = min;
+        reading.meanSpeed = sum / SLICES;
+        return reading;
     }
+    public double minDepth(int side) { return sounding(side).minDepth; }
     public double inertia(int row, int col) { return body.i[row * 3 + col]; }
+    /** World vertical angular momentum, positive counterclockwise, kg m²/s. */
+    public double verticalMomentum() { return lz; }
+    /** Derivative of atan2(r01,r11) in radians/s, positive to starboard. */
+    public double yawRate() {
+        omega();
+        return -wz + r21 * (wx*r01 + wy*r11) / Math.max(1e-9, r01*r01 + r11*r11);
+    }
 
     public double worldX(double a, double b, double c) { return x + r00 * a + r01 * b + r02 * c; }
     public double worldY(double a, double b, double c) { return y + r10 * a + r11 * b + r12 * c; }
@@ -70,6 +88,9 @@ public final class Boat {
     public double bladeY(int i) { return paddles[i].y; }
     public double bladeZ(int i) { return paddles[i].z; }
     public boolean busy(int i) { return paddles[i].busy; }
+    public boolean planted(int i) { return paddles[i].planted; }
+    public void plant(int i,boolean down) { paddles[i].plant(down); }
+    public boolean stroking(int i) { return paddles[i].busy && !paddles[i].bracing(); }
     public boolean stroke(int i, boolean reverse) { return paddles[i].start(reverse); }
 
     /** Offset from the seat in metres, positive outboard and forward respectively. */
@@ -335,7 +356,7 @@ public final class Boat {
     }
 
     private void blade(int i, Paddle p) {
-        if (p.dx == 0 && p.dy == 0) return;
+        if (!p.bracing() && p.dx == 0 && p.dy == 0) return;
         double px = worldX(p.x, p.y, p.z), py = worldY(p.x, p.y, p.z), pz = worldZ(p.x, p.y, p.z);
         if (pz >= .11) return;
         // Only the intersection of the 22 cm blade and the water column grips water.
@@ -344,8 +365,10 @@ public final class Boat {
         if (wet <= 0) return;
         double du = r00 * p.dx + r01 * p.dy, dv = r10 * p.dx + r11 * p.dy;
         double speed = Math.sqrt(du*du + dv*dv);
-        if (speed < 1e-8) return;
-        double nx = du / speed, ny = dv / speed;
+        if (speed < 1e-8 && !p.bracing()) return;
+        // A blade held across the current still has a face normal. Its local
+        // velocity includes hull translation and rotation even at zero stroke speed.
+        double nx = p.bracing() ? along : du / speed, ny = p.bracing() ? across : dv / speed;
         double u = vx + wy * (pz - cz) - wz * (py - cy) + du;
         double v = vy + wz * (px - cx) - wx * (pz - cz) + dv;
         double relative = (river.vx(px, py) - u) * nx + (river.vy(px, py) - v) * ny;

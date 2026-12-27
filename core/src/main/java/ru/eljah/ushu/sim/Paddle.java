@@ -1,113 +1,181 @@
 package ru.eljah.ushu.sim;
 
+import static java.lang.Math.*;
+
 /** Blade-centre coordinates and motion in boat axes. All storage is reused. */
 final class Paddle {
-    private static final int N = 32;
-    private static final double RETURN = .26;
-    private static final double[] OUT = {.58, .69, .70, .63};
-    private static final double[] PUSH = {.82, .48, -.39, -.85};
-    private static final double[] BACK = {-.85, -.39, .48, .82};
-    private final double[] xs = new double[N + 1], ys = new double[N + 1];
-    private final double side, seatX, seatY;
-    private double time, duration, approach;
-    double x, y, z, dx, dy;
-    boolean busy;
+    private static final int N=32;
+    private static final double RETURN=.26, DROP=.23, LIFT=.19;
+    private static final double[] OUT={.58,.69,.70,.63};
+    private static final double[] PUSH={.82,.48,-.39,-.85};
+    private static final double[] BACK={-.85,-.39,.48,.82};
+    private final double[] xs=new double[N+1],ys=new double[N+1];
+    private double[] pathX=new double[16],pathY=new double[16];
+    private final double side,seatX,seatY,end;
+    private double time,duration,approach,fromX,fromY,fromZ;
+    double x,y,z,dx,dy;
+    boolean busy,planted;
+    private boolean lifting;
 
     Paddle(int seat) {
-        side = (seat & 1) == 0 ? -1 : 1;
-        seatX = Boat.seatX(seat);
-        seatY = Boat.seatY(seat);
+        side=(seat&1)==0?-1:1;
+        seatX=Boat.seatX(seat);
+        seatY=Boat.seatY(seat);
+        end=signum(seatY);
         rest();
     }
 
-    void rest() {
-        busy = false;
-        x = seatX + side * .58;
-        y = seatY + .82;
-        z = .17;
-        dx = dy = 0;
+    void rest(){
+        busy=planted=lifting=false;
+        x=seatX+side*.58;
+        y=seatY+.82;
+        z=.17;
+        dx=dy=0;
     }
 
-    boolean start(boolean reverse) {
-        return start(OUT, reverse ? BACK : PUSH, 4, .61);
+    boolean bracing(){return planted||lifting;}
+
+    void plant(boolean down){
+        if(down==planted)return;
+        fromX=x;fromY=y;fromZ=z;
+        dx=dy=time=0;
+        planted=down;lifting=!down;busy=true;
     }
 
-    private double horizontal(double v) {
-        return seatX + side * Math.max(.35, Math.min(1.05, v));
+    private static double smooth(double u){
+        u=max(0,min(1,u));
+        return u*u*(3-2*u);
     }
 
-    private double forward(double v) {
-        return seatY + Math.max(-.95, Math.min(.95, v));
+    boolean start(boolean reverse){
+        return start(OUT,reverse?BACK:PUSH,4,.61);
     }
 
-    boolean start(double[] outward, double[] along, int count, double seconds) {
-        if (busy || count < 2 || outward.length < count || along.length < count || !(seconds > 0)) return false;
-        // Equal arc-length samples preserve the path even for uneven touch event rates.
-        double length = 0;
-        for (int i = 1; i < count; i++) {
-            double a = horizontal(outward[i]) - horizontal(outward[i - 1]);
-            double b = forward(along[i]) - forward(along[i - 1]);
-            length += Math.sqrt(a * a + b * b);
+    // An end paddler can reach across the tip of the float. Route the immersed
+    // blade around its corner, including sparse paths with just two samples.
+    private int path(double[] outward,double[] forward,int count){
+        if(pathX.length<count*2){pathX=new double[count*2];pathY=new double[count*2];}
+        int n=0;
+        for(int i=0;i<count;i++){
+            double a=outward[i],b=forward[i];
+            if(!(abs(a)<Double.POSITIVE_INFINITY && abs(b)<Double.POSITIVE_INFINITY))return 0;
+            boolean outsideEnd=end*b>.95;
+            if(outsideEnd){
+                b=end*min(1.75,abs(b));
+                a=min(1.23,max(-.89,a));
+                if(a<.35){
+                    if(abs(b)<1.08)a=.35;
+                    else b=end*max(1.30,abs(b));
+                }
+                // The shoulder and lower grip limit diagonal reach.
+                double room=sqrt(1.90*1.90-b*b);
+                a=max(-room,min(room,a));
+            }else{
+                a=max(.35,min(1.05,a));
+                b=max(-.95,min(.95,b));
+            }
+            double px=seatX+side*a,py=seatY+b;
+            if(n>0 && end!=0){
+                double prev=side*(pathX[n-1]-seatX);
+                if((prev<.35-1e-9)!=(a<.35-1e-9) && min(end*(pathY[n-1]-seatY),end*b)<1.30){
+                    pathX[n]=seatX+side*.35;
+                    pathY[n++]=seatY+end*1.30;
+                }
+            }
+            pathX[n]=px;pathY[n++]=py;
         }
-        if (!(length > .035)) return false;
-        double travelled = 0;
-        int next = 0;
-        for (int i = 1; i < count; i++) {
-            double x0 = horizontal(outward[i - 1]), y0 = forward(along[i - 1]);
-            double a = horizontal(outward[i]) - x0, b = forward(along[i]) - y0;
-            double segment = Math.sqrt(a * a + b * b);
-            if (segment == 0) continue;
-            while (next < N && next * length / N <= travelled + segment) {
-                double s = (next * length / N - travelled) / segment;
-                xs[next] = x0 + s * a;
-                ys[next] = y0 + s * b;
+        return n;
+    }
+
+    boolean start(double[] outward,double[] along,int count,double seconds){
+        if((busy&&!bracing()) || count<2 || outward.length<count || along.length<count || !(seconds>0))return false;
+        int size=path(outward,along,count);
+        // Equal arc-length samples preserve the path even for uneven touch event rates.
+        double length=0;
+        for(int i=1;i<size;i++){
+            double a=pathX[i]-pathX[i-1],b=pathY[i]-pathY[i-1];
+            length+=sqrt(a*a+b*b);
+        }
+        if(!(length>.035))return false;
+        double travelled=0;
+        int next=0;
+        for(int i=1;i<size;i++){
+            double x0=pathX[i-1],y0=pathY[i-1];
+            double a=pathX[i]-x0,b=pathY[i]-y0;
+            double segment=sqrt(a*a+b*b);
+            if(segment==0)continue;
+            while(next<N&&next*length/N<=travelled+segment){
+                double s=(next*length/N-travelled)/segment;
+                xs[next]=x0+s*a;
+                ys[next]=y0+s*b;
                 next++;
             }
-            travelled += segment;
+            travelled+=segment;
         }
-        xs[N] = horizontal(outward[count - 1]);
-        ys[N] = forward(along[count - 1]);
-        duration = Math.max(.27, Math.min(1.4, seconds));
-        busy = true;
-        // Reverse strokes and off-centre catches begin with an airborne reach.
-        // Keep gesture duration for the immersed phase only.
-        double a = xs[0] - x, b = ys[0] - y;
-        double reach = Math.sqrt(a*a + b*b);
-        approach = reach > .04 ? Math.min(.11, .025 + reach*.05) : 0;
-        time = -approach;
+        xs[N]=pathX[size-1];ys[N]=pathY[size-1];
+        duration=max(.27,min(1.4,seconds));
+        busy=true;
+        fromX=x;fromY=y;fromZ=z;
+        planted=lifting=false;
+        // Keep the gesture duration for the immersed phase only.
+        double a=xs[0]-x,b=ys[0]-y;
+        double reach=sqrt(a*a+b*b);
+        approach=reach>.04?min(.11,.025+reach*.05):0;
+        if(abs(ys[0]-seatY)>.95 || abs(xs[0]-seatX)>1.05 || fromZ<.1)
+            approach=max(approach,min(.36,.13+.075*reach));
+        time=-approach;
         move(0);
         return true;
     }
 
-    void move(double dt) {
-        if (!busy) return;
-        time += dt;
-        if (time < 0) {
-            double t = 1 + time / approach;
-            double s = t*t*(3-2*t);
-            x = seatX + side*.58 + s * (xs[0]-seatX-side*.58);
-            y = seatY + .82 + s * (ys[0]-seatY-.82);
-            z = .17 - .11*s + .75*t*(1-t);
-            dx = dy = 0;
-        } else if (time < duration) {
-            double t = time / duration;
-            int i = Math.min(N - 1, (int)(t * N));
-            double a = xs[i + 1] - xs[i], b = ys[i + 1] - ys[i];
-            x = xs[i] + (t * N - i) * a;
-            y = ys[i] + (t * N - i) * b;
-            z = .06 - .21 * Math.min(1, 8 * Math.min(t, 1 - t));
-            if (approach == 0) z += .11 * Math.max(0, 1 - 32*t);
-            dx = a * N / duration;
-            dy = b * N / duration;
-        } else if (time < duration + RETURN) {
-            double t = (time - duration) / RETURN;
-            double s = t * t * (3 - 2 * t);
-            x = xs[N] + s * (seatX + side * .58 - xs[N]);
-            y = ys[N] + s * (seatY + .82 - ys[N]);
-            z = .06 + .11 * s + .76 * t * (1 - t);
-            dx = dy = 0;
-        } else {
-            rest();
+    // When passing the end, take the raised paddle around the float. A direct
+    // line back from a stern sweep would cut through the seated paddler.
+    private void transfer(double ax,double ay,double bx,double by,double t){
+        double slide=smooth(t),swing=slide;
+        boolean fromTip=side*(ax-seatX)<.35-1e-9,toTip=side*(bx-seatX)<.35-1e-9;
+        if(fromTip!=toTip){
+            slide=smooth((t-(fromTip?.42:0))/.58);
+            swing=smooth((t-(toTip?.42:0))/.58);
         }
+        x=ax+swing*(bx-ax);
+        y=ay+slide*(by-ay);
+    }
+
+    void move(double dt){
+        if(!busy)return;
+        time+=dt;
+        if(bracing()){
+            // Reposition in the air, then plant the blade. Keep it in the water
+            // until the second tap, a fresh stroke or an explicit reset.
+            boolean redirect=planted&&(fromZ<.11||side*(fromX-seatX)<.35-1e-9);
+            double t=min(1,time/(redirect?DROP+LIFT:planted?DROP:LIFT));
+            double slide=redirect?(t-.22)/.56:planted?t/.65:(t-.35)/.65;
+            transfer(fromX,fromY,seatX+side*(planted?.67:.58),seatY+(planted?.08:.82),slide);
+            if(redirect)z=fromZ+(.17-fromZ)*smooth(t/.3)-.28*smooth((t-.7)/.3);
+            else z=fromZ+((planted?-.11:.17)-fromZ)*smooth(planted?(t-.45)/.55:t/.55);
+            if(lifting&&t>=1)rest();
+            return;
+        }
+        if(time<0){
+            double t=1+time/approach,s=smooth(t);
+            transfer(fromX,fromY,xs[0],ys[0],t);
+            z=fromZ+(.06-fromZ)*s+.75*t*(1-t);
+            dx=dy=0;
+        }else if(time<duration){
+            double t=time/duration;
+            int i=min(N-1,(int)(t*N));
+            double a=xs[i+1]-xs[i],b=ys[i+1]-ys[i];
+            x=xs[i]+(t*N-i)*a;
+            y=ys[i]+(t*N-i)*b;
+            z=.06-.21*min(1,8*min(t,1-t));
+            if(approach==0)z+=.11*max(0,1-32*t);
+            dx=a*N/duration;
+            dy=b*N/duration;
+        }else if(time<duration+RETURN){
+            double t=(time-duration)/RETURN,s=smooth(t);
+            transfer(xs[N],ys[N],seatX+side*.58,seatY+.82,t);
+            z=.06+.11*s+.76*t*(1-t);
+            dx=dy=0;
+        }else rest();
     }
 }

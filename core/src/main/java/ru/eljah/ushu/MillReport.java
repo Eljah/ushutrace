@@ -176,7 +176,7 @@ final class MillReport {
             double size=18+10*k;
             p.text(time(o.sent-r.stageStart),x+24,y,size,colour);
             p.text((o.seat+1)+"   "+crew.at(o.seat).name,x+156,y,size,colour);
-            p.text(o.back?"Табан":"Вперёд",x+363,y,size,colour);
+            p.text(o.brace>0?"В воду":o.brace<0?"Поднять":o.back?"Табан":"Вперёд",x+363,y,size,colour);
             p.text(o.started()?round(1000*(o.start-o.sent))+" мс":"—",x+507,y,size,colour);
             p.text(o.started()?time(o.start-r.stageStart):"Нет",x+678,y,size,colour);
             p.text(metres(o.station),x+843,y,size,colour);

@@ -656,10 +656,10 @@ public final class UshuGame extends ApplicationAdapter {
         double x=w*.5-490,y=h*.5;
         String[] lines={
             "К корме — гребок вперёд, к носу — табан. Быстрее жест — сильнее гребок.",
-            "Л и П — глубины под баллонами. На мели песок тормозит лодку и мешает грести.",
-            "Короткий жест у гребца — только ему. Касание головы — один гребок.",
-            "Веди вдоль борта для троих, между баллонами для всех. Дуга задаёт путь весла.",
-            "Левый борт вперёд поворачивает вправо. Для резкого поворота правые табанят.",
+            "Л и П — глубина и скорость воды под каждым баллоном. На мели песок тормозит лодку.",
+            "Коснись гребца, чтобы опустить весло в воду. Коснись ещё раз, чтобы поднять.",
+            "Короткий жест — одному. Вдоль борта — троим. Между баллонами — всем.",
+            "За носом или кормой веди весло вбок. Чтобы погасить поворот, греби другим бортом.",
             "Веди оба баллона в просвет. Касание ствола стоит 10 с, берега — 5 с.",
             "В меню «Голос» запиши фразы. На воде включи микрофон кнопкой «Голос».",
             "W / S — все вперёд и назад. A / D — левый и правый борт. Q / E — табанить.",
@@ -681,13 +681,14 @@ public final class UshuGame extends ApplicationAdapter {
         return v/100+","+(v%100<10?"0":"")+v%100;
     }
     private void soundings(Boat b,double mid,double top){
-        Flow f=race.river;
-        double port=b.minDepth(-1),starboard=b.minDepth(1);
-        double u=f.vx(b.x,b.y),v=f.vy(b.x,b.y);
         p.box(mid-174,top-45,348,38,12,INK,.9);
-        p.text("Л "+hundredths(port)+" м",mid-158,top-26,17,port<.25?GOLD:IVORY);
-        p.text("П "+hundredths(starboard)+" м",mid-68,top-26,17,starboard<.25?GOLD:IVORY);
-        p.text("Поток "+hundredths(Math.sqrt(u*u+v*v))+" м/с",mid+26,top-26,17,MINT);
+        p.rect(mid-1,top-37,2,22,0x476057,1);
+        for(int side=-1;side<=1;side+=2){
+            Boat.Sounding s=b.sounding(side);
+            double x=mid+side*86;
+            p.mid((side<0?"Л ":"П ")+hundredths(s.minDepth)+" м",x-40,top-26,16,s.minDepth<.25?GOLD:IVORY);
+            p.mid(hundredths(s.meanSpeed)+" м/с",x+40,top-26,16,MINT);
+        }
         if(b.grounded()){
             p.box(mid-83,top-89,166,36,12,INK,.9);
             p.mid("Касание дна",mid,top-71,19,GOLD);
@@ -722,15 +723,24 @@ public final class UshuGame extends ApplicationAdapter {
         else if(race.flash>0){
             p.box(w-336,97,314,47,15,INK,.90);p.mid(race.message,w-179,121,20,GOLD);
         }
-        if(race.penalty()>0) {
-            p.box(23,top-48,121,38,12,INK,.90);
-            p.mid("+"+race.penalty()+" с",83,top-29,20,GOLD);
-        }
+        // Heading relative to the ground, independent of the bend-following camera.
+        double rate=Math.toDegrees(b.yawRate());
+        int tenth=(int)Math.round(Math.abs(rate)*10);
+        String turn=tenth==0?"Прямо":(rate>0?"Вправо ":"Влево ")+tenth/10+","+tenth%10+" град/с";
+        p.box(22,top-45,260,38,12,INK,.90);
+        p.mid(turn,race.penalty()>0?111:152,top-26,17,IVORY);
+        if(race.penalty()>0)p.mid("+"+race.penalty()+" с",238,top-26,17,GOLD);
         if(race.time<7&&!demo&&!view.close&&race.flash<=0) {
             p.box(mid-263,96,526,39,12,INK,.85);
-            p.mid("К корме — гребок, к носу — табан",mid,116,21,IVORY);
+            p.mid("Клик по гребцу — опустить или поднять весло",mid,116,20,IVORY);
         }
         map();
+        for(int i=0;i<6;i++)if(b.planted(i)){
+            double px=view.raft.headX[i],py=view.raft.headY[i]+view.zoom*.25+7;
+            p.oval(px,py,10,10,INK,1);
+            p.oval(px,py,8,8,0x5ddaff,1);
+            p.line(px-4,py,px+4,py,3,INK,1);
+        }
         button(STYLE,view.raft.drawn?"Рисунок":"Эскиз",22,h-424,152,44,view.raft.drawn);
         if(race.trip.active){
             button(TripPanel.LOG,"День "+race.trip.day+"   ·   Журнал",22,h-484,202,48,true);
@@ -756,7 +766,7 @@ public final class UshuGame extends ApplicationAdapter {
             for(int i=0;i<n;i++){
                 int seatIndex=group==8?i:i*2+(group&1);
                 p.rect(a+(i-n*.5)*22+2,29,18,4,race.trip.active&&race.trip.out(crew.seats[seatIndex])?0xff7f69:
-                        b.busy(seatIndex)?GOLD:race.trip.pending(seatIndex)?0xff9f63:MINT,1);
+                        b.planted(seatIndex)?0x5ddaff:b.busy(seatIndex)?GOLD:race.trip.pending(seatIndex)?0xff9f63:MINT,1);
             }
         }
         for(StrokeGesture g:touch) if(g.target!=-1){

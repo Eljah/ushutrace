@@ -59,8 +59,8 @@ final class Expedition {
         final double[] out=new double[StrokeGesture.SIZE],along=new double[StrokeGesture.SIZE];
         boolean waiting,independent,executing;
         double sent,due,duration,executingSent;
-        int size;
-        void clear(){waiting=independent=executing=false;}
+        int size,brace; // +1 plant, -1 lift, 0 ordinary stroke
+        void clear(){waiting=independent=executing=false;brace=0;}
     }
 
     Expedition(){
@@ -218,12 +218,29 @@ final class Expedition {
         camp=false;
     }
 
+    void plant(Race race,int seat){
+        int id=roster[seat];
+        if(camp||out(id))return;
+        Order o=queue[seat];
+        if(o.waiting&&o.brace!=0){
+            // A second tap before the paddler reacts cancels the pending change.
+            o.waiting=false;o.brace=0;
+            return;
+        }
+        o.brace=race.boat.planted(seat)?-1:1;
+        o.sent=race.time;
+        o.due=o.sent+delay(id);
+        o.waiting=true;
+        if(race.log!=null)race.log.brace(seat,o.brace>0,o.sent,Double.NaN,race.station);
+    }
+
     // A single slot per seat retains a custom path even after the pointer is reused.
     // Held keys cannot keep postponing the first order or replay an entire backlog.
     void order(Race race,int seat,boolean back,double[] xs,double[] ys,int count,double duration){
         int id=roster[seat];
         Order o=queue[seat];
-        if(camp||out(id)||o.waiting||race.boat.busy(seat)&&!o.independent&&count==0)return;
+        if(camp||out(id)||o.waiting&&o.brace==0||race.boat.stroking(seat)&&!o.independent&&count==0)return;
+        o.brace=0;
         if(count==0){
             count=4;
             o.out[0]=.58;o.out[1]=.69;o.out[2]=.70;o.out[3]=.63;
@@ -291,7 +308,17 @@ final class Expedition {
         Boat b=race.boat;
         for(int i=0;i<6;i++){
             Order o=queue[i];
-            if(!o.waiting||race.time+1e-9<o.due||b.busy(i))continue;
+            if(!o.waiting||race.time+1e-9<o.due)continue;
+            if(o.brace!=0){
+                if(!out(roster[i])){
+                    b.plant(i,o.brace>0);
+                    last[roster[i]]=race.time-o.sent;
+                    if(race.log!=null)race.log.brace(i,o.brace>0,o.sent,race.time,race.station);
+                }
+                o.clear();
+                continue;
+            }
+            if(b.stroking(i))continue;
             o.waiting=false;
             if(!out(roster[i])&&b.stroke(i,o.out,o.along,o.size,o.duration)){
                 o.independent=false;
