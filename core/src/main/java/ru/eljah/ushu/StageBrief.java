@@ -82,7 +82,8 @@ final class StageBrief {
         p.oval(u(0,0),v(0,0),7,7,GOLD,1);
         p.oval(u(0,count),v(0,count),7,7,MINT,1);
         p.mid("Старт",u(0,0),v(0,0)-22,18,GOLD);
-        p.mid(r.stage==0?"Финиш":r.mill==null?"Стоянка":"Выход",u(0,count),v(0,count)+22,18,MINT);
+        if(r.stage==0)p.text("Финиш",u(0,count)+16,v(0,count),18,MINT);
+        else p.mid(r.mill==null?"Стоянка":"Выход",u(0,count),v(0,count)+22,18,MINT);
         p.line(a+18,b+26,a+18+k*20,b+26,3,IVORY,.8);
         p.text("20 м",a+18,b+43,15,IVORY);
     }
@@ -124,7 +125,7 @@ final class StageBrief {
         double base=top-(tall?645:592);
         chart(p,r,a,base,tall?990:414,tall?570:510);
         double q=tall?a:a+454,w=tall?990:536,y=tall?base-55:top-105;
-        p.text("Пять поворотов   ·   Завалов "+r.gaps.length,q,y,26,GOLD);
+        p.text("Пять поворотов   ·   "+r.gaps.length+" завалов",q,y,26,GOLD);
         p.text("Поворот",q,y-54,18,MINT);
         p.mid("Градусы",q+w*.47,y-54,18,MINT);
         p.mid("Внутри",q+w*.70,y-54,18,MINT);

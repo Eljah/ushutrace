@@ -216,11 +216,13 @@ final class FallenArt {
         if(t.end==2)n=n/2;
         double vigor=t.old?.35+.39*t.noise(78):.78+.22*t.noise(78);
         if(!t.old&&t.species<5)n=max(5,n);
+        boolean evergreen=!t.old&&t.species<2;
+        if(evergreen)n=min(boughs.length,max(n,4+(int)(1.6*t.length)));
         for(int i=0;i<n;i++){
             int id=740+i*21;
             double u=.14+(stop-.23)*(i+t.noise(id))/n;
             if(u<start||t.z(u)<-.28)continue;
-            double length=min((1-u)*t.length*.48,(.47+1.54*t.noise(id+1))*vigor);
+            double length=min((1-u)*t.length*.48,((evergreen?.96:.47)+1.54*t.noise(id+1))*vigor);
             if(length<.27)continue;
             double side=(i%2==0?1:-1)*length*(.6+.29*t.noise(id+2));
             double reach=length*(.17+.38*t.noise(id+3));
@@ -235,7 +237,7 @@ final class FallenArt {
             b.k=v.k(b.x,b.y,b.z);
             b.r=b.k*t.rad(u)*(.16+.24*t.noise(id+5));
             b.front=v.forward(b.x+b.dx,b.y+b.dy)<v.forward(b.x,b.y);
-            b.leaves=!t.old&&t.species!=5&&t.noise(id+6)<vigor&&b.z+b.dz>-.07;
+            b.leaves=!t.old&&t.species!=5&&(evergreen||t.noise(id+6)<vigor)&&b.z+b.dz>-.07;
         }
     }
 
@@ -273,9 +275,29 @@ final class FallenArt {
             double dx=b.x2-b.x0,dy=b.y2-b.y0;
             double w=sqrt(dx*dx+dy*dy);
             if(w<2)continue;
+            if(t.species<2)needles(t,b,i);
             int c=mix(CROWN[t.species],0xf5de91,.07+.28*t.noise(156+i));
             banks.spray(t.species,b.x0+.27*dx,b.y0+.27*dy,.81*dx,.81*dy,
                 w*(.63+.28*t.noise(231+i)),pack(c,.98));
+        }
+    }
+
+    // Paired green shoots on the lit side of a fresh bough. Project the
+    // tips in world space so they turn with the trunk when the camera turns.
+    private void needles(FallenTree t,Bough b,int i){
+        double span=min(.42,sqrt(b.dx*b.dx+b.dy*b.dy)*.32);
+        int dark=t.species==0?0x26533c:0x204e42;
+        for(int j=0;j<10;j++){
+            double f=.21+.063*j;
+            double z=b.z+b.dz*f;
+            if(z<-.04)continue;
+            double x=b.x+b.dx*f,y=b.y+b.dy*f;
+            double q=t.noise(1400+i*10+j);
+            double d=(j%2==0?1:-1)*span*(1.18-f)*(.62+.51*q);
+            double a=x+.20*b.dx+ux*d,h=y+.20*b.dy+uy*d,k=z+.19*b.dz+.09*q;
+            double r=b.k*span*.20;
+            wood(v.x(x,y,z),v.y(x,y,z),v.x(a,h,k),v.y(a,h,k),r,r*.22,
+                mix(dark,0xabc65c,.13+.49*q),smooth(-.04,.08,z));
         }
     }
 
