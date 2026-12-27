@@ -159,7 +159,7 @@ final class RiverView {
     private final float[][] strips=new float[SPAN+2*EXTRA+1][LAST+5];
     final WaterFootprint waterOnScreen=new WaterFootprint(SPAN+2*EXTRA);
     private static int waterByte(double v){return (int)Math.max(0,Math.min(255,v+.5));}
-    private void waterRow(float[] v,double station){
+    private void waterRow(float[] v,int station){
         double left=r.left(station),width=r.width(station);
         for(int i=0;i<=BANDS+1;i++){
             int offset=i*5;
@@ -167,13 +167,18 @@ final class RiverView {
             double wx=WaterFootprint.column(r,i,station);
             double u=(wx-left)/width;
             double e=r.east(wx,station),n=r.north(wx,station);
-            v[offset]=(float)x(e,n,0);
-            v[offset+1]=(float)y(e,n,0);
+            double depth=r.waterDepth(wx,station);
+            double z=i==0?banks.toe(0,station):i==BANDS+1?banks.toe(1,station):
+                depth<=.0001?PointBar.bed(r,wx,station):0;
+            v[offset]=(float)x(e,n,z);
+            v[offset+1]=(float)y(e,n,z);
             // SpriteBatch uses an ABGR float with its low alpha bit cleared.
-            // Encode sqrt(depth) to distinguish wet sand from a few cm of water.
-            // 0..4 m, 0..2.55 m/s downstream, -0.64..0.63 m/s across. See water.vert.
+            // Code 80 is the waterline. Preserve the sign through the mesh so
+            // that the dry contour cuts across a face, not along a strip.
+            int bed=waterByte(80+(z>0?-72*Math.sqrt(z):87.5*Math.sqrt(depth)));
+            // -1.23..4 m, 0..2.55 m/s downstream, -0.64..0.63 m/s across. See water.vert.
             int across=2*waterByte(64+r.drift(wx,station)*100);
-            v[offset+2]=Color.toFloatBits(waterByte(u*255),waterByte(Math.sqrt(r.waterDepth(wx,station))*127.5),
+            v[offset+2]=Color.toFloatBits(waterByte(u*255),bed,
                 waterByte(r.speed(wx,station)*100),Math.min(254,across));
             v[offset+3]=(float)wx;
             v[offset+4]=(float)station;

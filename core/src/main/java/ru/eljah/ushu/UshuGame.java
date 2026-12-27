@@ -29,7 +29,7 @@ public final class UshuGame extends ApplicationAdapter {
     private boolean demo,assisted;
     private Paint p;
     private Crew crew;
-    private Race race,local,finalCamp,bends;
+    private Race race,local,finalCamp,bends,floodRace;
     private byte[] mapData;
     private String inventory;
     private boolean assistedAtCamp;
@@ -44,8 +44,8 @@ public final class UshuGame extends ApplicationAdapter {
         ZOOM=10,PAUSE=11,RECORD=12,CLEAR=13,LISTEN=14,HOME=15,TAKE=16,TEST=17,AUDIO=18,ATLAS=19,
         CLIMATE=20,INSPECT=21,SPIN=22,MOVE=23,REVERSE=24,STEP=25,FIRST_SKY=26;
     private final Comparison study=new Comparison();
-    private boolean compareOnLoad,planOnLoad,practiceOnLoad,localOnLoad,bendsOnLoad,sketchOnLoad,tripVoice;
-    private static final int LOCAL=-66,TRAIN=-67,BENDS=-68;
+    private boolean compareOnLoad,planOnLoad,practiceOnLoad,localOnLoad,bendsOnLoad,floodOnLoad,sketchOnLoad,tripVoice;
+    private static final int LOCAL=-66,TRAIN=-67,BENDS=-68,FLOOD=-69;
     private final TripPanel panel=new TripPanel();
     private int[] savedSeats;
     private static final int STYLE=-13;
@@ -79,6 +79,7 @@ public final class UshuGame extends ApplicationAdapter {
         practiceOnLoad="mill".equals(pageName);
         localOnLoad="local".equals(pageName);
         bendsOnLoad="bends".equals(pageName);
+        floodOnLoad="flood".equals(pageName);
         sketchOnLoad="game".equals(mode);
         study.selectHero(hero);
         return this;
@@ -113,6 +114,10 @@ public final class UshuGame extends ApplicationAdapter {
                 }
                 if(page==Page.STUDY){study.key(key,view);return true;}
                 if(key==B&&(page==Page.ORBIT||page==Page.RUN)){act(STYLE);return true;}
+                if(page==Page.SCOUT&&race==floodRace&&(key==LEFT||key==RIGHT)){
+                    brief.flood.select(key==LEFT?FloodPanel.PREV:FloodPanel.NEXT);
+                    return true;
+                }
                 if(key==ENTER){
                     if(page==Page.SCOUT)act(StageBrief.CREW);
                     else if(page==Page.REPORT)act(MillReport.RETRY);
@@ -174,6 +179,7 @@ public final class UshuGame extends ApplicationAdapter {
         else if(practiceOnLoad)act(TRAIN);
         else if(localOnLoad)act(LOCAL);
         else if(bendsOnLoad)act(BENDS);
+        else if(floodOnLoad)act(FLOOD);
         else if(compareOnLoad)act(Comparison.OPEN);
         else if(inspect)act(INSPECT);
     }
@@ -265,13 +271,22 @@ public final class UshuGame extends ApplicationAdapter {
         if(demo){ demo=false; race.say("Теперь ты за рулём"); }
     }
     private void act(int id) {
+        if(id==FLOOD){
+            if(floodRace==null)floodRace=Race.flood(mapData,inventory,
+                    Gdx.files.internal("assets/flood.json").readString("UTF-8"));
+            brief.flood.select(FloodPanel.CUT);
+            use(floodRace);
+            to(Page.SCOUT);
+            return;
+        }
+        if(page==Page.SCOUT&&race==floodRace&&brief.flood.select(id))return;
         if(id==BENDS){
             if(bends==null)bends=new Race(new GeoRiver(mapData,BendCourse.ORIGIN),inventory);
             use(bends);
             to(Page.SCOUT);
             return;
         }
-        if(race==bends&&page==Page.SCOUT&&(id==StageBrief.CREW||id==DEMO)){
+        if((race==bends||race==floodRace)&&page==Page.SCOUT&&(id==StageBrief.CREW||id==DEMO)){
             start(id==DEMO);
             return;
         }
@@ -487,7 +502,7 @@ public final class UshuGame extends ApplicationAdapter {
         sounds.update(race,audible&&!voice.active());
         if(race.done){
             double result=race.time+race.penalty();
-            String key=race==bends?BendCourse.RECORD:race.mill!=null?"campaign-mill-atlas-"+GeoRiver.EPOCH:
+            String key=race==floodRace?Flood.RECORD:race==bends?BendCourse.RECORD:race.mill!=null?"campaign-mill-atlas-"+GeoRiver.EPOCH:
                 race.trip.active?"trip-"+recordKey:recordKey;
             record=prefs.getFloat(key,0f);
             if(!assisted&&(race.mill==null||race.mill.passed)&&(record==0||result<record)){
@@ -522,7 +537,8 @@ public final class UshuGame extends ApplicationAdapter {
                 p.rect(0,0,w,h,0x082627,.82);
                 if(page==Page.CREW) team();
                 if(page==Page.SCOUT){
-                    if(race==bends)brief.bends(this,p,race,prefs.getFloat(BendCourse.RECORD,0));
+                    if(race==floodRace)brief.bends(this,p,race,prefs.getFloat(Flood.RECORD,0));
+                    else if(race==bends)brief.bends(this,p,race,prefs.getFloat(BendCourse.RECORD,0));
                     else brief.render(this,p,race);
                 }
                 if(page==Page.REPORT)report.render(this,p,race,crew,assisted);
@@ -566,6 +582,7 @@ public final class UshuGame extends ApplicationAdapter {
         button(DEMO,"Смотреть сплав",x,y-243,306,53,false);
         button(BENDS,"Крутые излучины",x+317,y-243,237,53,false);
         button(ATLAS,"Атлас реки",x,y-306,306,53,false);
+        button(FLOOD,"После половодья",x+317,y-306,237,53,false);
         p.box(w-588,9,579,32,12,INK,.82);
         p.text("(c) OpenStreetMap contributors   ·   Copernicus Sentinel 2026   ·   Mapzen / USGS",w-577,25,14,IVORY);
         skySelector();
@@ -837,6 +854,15 @@ public final class UshuGame extends ApplicationAdapter {
                 p.line(miniX[j],miniY[j],miniX[j+1],miniY[j+1],3,0xd88e55,1);
             }
             if(gap.overhead())p.oval((miniX[87]+miniX[88])*.5,(miniY[87]+miniY[88])*.5,2.1,2.1,MINT,1);
+        }
+        if(race.flood!=null)for(Flood.Piece m:race.flood.pieces){
+            if(m.last<race.station||m.first>race.station+TreeGap.REACH)continue;
+            FallenTree t=m.tree;
+            double d=f.offset(t.x(.5),t.y(.5),m.s);
+            if(!race.lineOfSight(d,m.s))continue;
+            double a=t.rootX-b.x,c=t.rootY-b.y,u=t.tipX-b.x,v=t.tipY-b.y;
+            p.line(x+scale*(a*cs-c*sn),y+scale*(a*sn+c*cs),x+scale*(u*cs-v*sn),y+scale*(u*sn+v*cs),
+                3,m.saw?GOLD:0x59372b,1);
         }
         p.line(x,y,x+13*Math.sin(b.yaw-angle),y+13*Math.cos(b.yaw-angle),4,IVORY,1);
         p.oval(x,y,5,5,IVORY,1);

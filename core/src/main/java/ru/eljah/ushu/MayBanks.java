@@ -17,6 +17,7 @@ final class MayBanks {
     private final Paint p;
     private final BankProfile[][] bank=new BankProfile[2][TO-FROM+1];
     private final BankPlanting[][] planting=new BankPlanting[2][TO-FROM];
+    WaterFootprint water;
     private final Texture sheet;
     private final TextureRegion[] sprite=new TextureRegion[8];
     private final float[][] row={new float[55],new float[55]};
@@ -24,6 +25,7 @@ final class MayBanks {
     private final int[] ramp=new int[11];
     private ShaderProgram soil;
     private boolean sunny;
+    private double highWater;
     // A single translucent batch in depth order, binned in quarter-metre intervals.
     private static final class Plant {
         int kind,tint,link;
@@ -46,11 +48,12 @@ final class MayBanks {
         }
     }
     void survey(){
+        highWater=PointBar.peak(v.r);
         for(int i=FROM;i<=TO;i++){
             bank[0][i-FROM]=new BankProfile(v.r,i,-1);
             bank[1][i-FROM]=new BankProfile(v.r,i,1);
         }
-        WaterFootprint water=new WaterFootprint(v.r,FROM,TO);
+        water=new WaterFootprint(v.r,FROM,TO);
         for(int side=0;side<2;side++)for(int i=0;i<TO-FROM;i++)
             planting[side][i]=new BankPlanting(water,bank[side][i],bank[side][i+1]);
     }
@@ -58,6 +61,10 @@ final class MayBanks {
 
     boolean buried(int side,int station){
         return !planting[side][station-FROM].edge[0];
+    }
+
+    double toe(int side,int station){
+        return bank[side][station-FROM].toe;
     }
 
     /** Distant tree line behind the far end of the water mesh, only visible in wide framing. */
@@ -137,11 +144,26 @@ final class MayBanks {
         ramp[8]=mix(0x564434,leaf,.39);
         ramp[9]=mix(0x4b4134,0x384034,a.wood);
         ramp[10]=0x66513d;
+        // A low ochre fringe, damp apricot sand, then a pale backshore.
+        // Keep the canopy's dappled lighting out of this open patch.
+        double bar=smooth(.08,.78,a.bar);
+        if(bar>0){
+            double sky=sunny?.83+.17*a.light:v.weather==Weather.RAIN?0:.35;
+            int wet=mix(0x89684d,0xd5ad76,sky),dry=mix(0xa08b72,0xf6dfb8,sky);
+            ramp[0]=mix(ramp[0],wet,bar);
+            ramp[1]=mix(ramp[1],mix(wet,dry,.49),bar);
+            ramp[2]=mix(ramp[2],mix(wet,dry,.89),bar);
+            ramp[3]=mix(ramp[3],dry,bar);
+            ramp[4]=mix(ramp[4],mix(dry,leaf,.27),bar);
+            ramp[5]=mix(ramp[5],mix(dry,leaf,.43),bar);
+        }
         for(int i=0;i<11;i++){
             double d=a.dist[i],z=a.height[i],e=a.east+a.de*d,n=a.north+a.dn*d;
             int k=i*5;
             q[k]=(float)v.x(e,n,z);q[k+1]=(float)v.y(e,n,z);
-            q[k+2]=pack(ramp[i],1);
+            // The soil shader draws opaque geometry and reads the unused alpha
+            // channel as a material weight. Keep the no-shader fallback opaque.
+            q[k+2]=pack(ramp[i],soil!=null&&i<=5?1-bar:1);
             q[k+3]=(float)(d*a.side);q[k+4]=s;
         }
     }
@@ -211,6 +233,10 @@ final class MayBanks {
         boolean connected=false;
         for(int s=first;s<last;s++){
             BankProfile a=side[s],b=side[s+1];
+            if(a.bar>.26){
+                wrack(a,b,patches[s],highWater,a.seed+1701);
+                wrack(a,b,patches[s],PointBar.stage(highWater,20),a.seed+3503);
+            }
             for(int j=0;j<(s==last-1?STEPS+1:STEPS);j++){
                 if(!patches[s].edge[j]){connected=false;continue;}
                 int seed=a.seed+j*193;
@@ -218,7 +244,10 @@ final class MayBanks {
                 double e=a.east+(b.east-a.east)*f,n=a.north+(b.north-a.north)*f;
                 double de=a.de+(b.de-a.de)*f,dn=a.dn+(b.dn-a.dn)*f;
                 double notch=noise(seed+3738);
-                double d=.05+.25*notch;
+                double fade=1-smooth(.12,.69,a.bar+(b.bar-a.bar)*f);
+                // Do not run the old mud rim across the exposed sand cells.
+                if(fade==0){connected=false;continue;}
+                double d=(.05+.25*notch)*fade;
                 double x=v.x(e-de*d,n-dn*d,0),y=v.y(e-de*d,n-dn*d,0);
                 double light=(sunny?.27+.36*a.light+.08*a.side:.24)+.34*noise(seed+3774);
                 int clay=mix(0x413227,0xb78c60,light-.23*a.marsh);
@@ -227,11 +256,11 @@ final class MayBanks {
                 q[0]=(float)v.x(e-de*shadow,n-dn*shadow,0);
                 q[1]=(float)v.y(e-de*shadow,n-dn*shadow,0);
                 q[2]=pack(0x1b1b1a,0);
-                q[3]=(float)x;q[4]=(float)y;q[5]=pack(0x271f1d,.8);
-                double z=.016+.054*noise(seed+211);
+                q[3]=(float)x;q[4]=(float)y;q[5]=pack(0x271f1d,.8*fade);
+                double z=(.016+.054*noise(seed+211))*fade;
                 q[6]=(float)v.x(e-de*d*.72,n-dn*d*.72,z);
                 q[7]=(float)v.y(e-de*d*.72,n-dn*d*.72,z);
-                q[8]=pack(clay,.99);
+                q[8]=pack(clay,.99*fade);
                 double apron=.09+.17*noise(seed+821);
                 z=a.elevation(apron)*(1-f)+b.elevation(apron)*f;
                 q[9]=(float)v.x(e+de*apron,n+dn*apron,z);
@@ -243,7 +272,7 @@ final class MayBanks {
                 for(int i=0;i<9;i+=3)p.gradient(
                     r[i],r[i+1],q[i],q[i+1],q[i+3],q[i+4],r[i+3],r[i+4],
                     r[i+2],q[i+2],q[i+5],r[i+5]);
-                if(notch<.6)continue;
+                if(notch<.6||fade<.5)continue;
                 double k=v.k(e,n,0),w=k*(.046+.091*noise(seed+64)),h=w*(.39+.48*noise(seed+78));
                 p.quad(x-w,y,x+w,y-h*.22,x+.64*w,y+h,x-w*.62,y+h*.79,0x301f16,.87);
                 p.quad(x-w*.62,y+h*.79,x+.64*w,y+h,x+w*.28,y+1.42*h,x-w*.48,y+1.26*h,clay,.94);
@@ -253,6 +282,37 @@ final class MayBanks {
                     p.line(x+dx*.61,y+h+dy*.61,x+dx*.89,y+h+dy*1.6,k*.019,0xa37649,.87);
                 }
             }
+        }
+    }
+
+    /** A broken windrow of bleached reed, twigs and old leaves left at two
+     * stages of the recession. Locate it by height on the actual sand slope. */
+    private void wrack(BankProfile a,BankProfile b,BankPlanting patch,double level,int id){
+        if(noise(id)<.21)return;
+        for(int j=0;j<STEPS;j++){
+            int seed=id+359*j;
+            if(!patch.edge[j]||noise(seed+5)<.28)continue;
+            double t=(j+noise(seed+2))/STEPS;
+            double ledge=a.ledge+t*(b.ledge-a.ledge),toe=a.toe+t*(b.toe-a.toe);
+            double top=a.rise+t*(b.rise-a.rise);
+            double d=ledge*(level-toe)/(top-toe)+.41*(noise(seed+9)-.5);
+            if(d<.22||d>ledge)continue;
+            double de=a.de+t*(b.de-a.de),dn=a.dn+t*(b.dn-a.dn);
+            double e=a.east+t*(b.east-a.east)+de*d;
+            double n=a.north+t*(b.north-a.north)+dn*d;
+            double z=(1-t)*a.elevation(d)+t*b.elevation(d);
+            double x=v.x(e,n,z),y=v.y(e,n,z),k=v.k(e,n,z);
+            if(x< -k||x>p.w+k||y< -k||y>p.h+k||v.waterOnScreen.covers(x,y))continue;
+            double opacity=smooth(.26,.62,a.bar)*smooth(9,24,k);
+            if(opacity<=0)continue;
+            double length=.08+.51*pow(noise(seed+1),2),across=.23*(noise(seed+3)-.5);
+            double u=v.x(e-a.side*dn*length+de*across,n+a.side*de*length+dn*across,z);
+            double w=v.y(e-a.side*dn*length+de*across,n+a.side*de*length+dn*across,z);
+            p.line(x,y,u,w,k*.054,0x583924,.76*opacity);
+            p.line(x,y+k*.019,u,w+k*.019,k*.023,noise(seed+7)<.4?0xf0c588:0x946037,opacity);
+            if(length>.43)p.line((x+u)*.5,(y+w)*.5,u-k*.06,w+k*.07,k*.024,0x6c432b,opacity);
+            p.oval(x+k*.067,y-k*.034,k*.049,k*.021,0x6b3a23,.67*opacity);
+            p.oval(x-k*.11,y+k*.07,k*.031,k*.019,0xb26a39,.85*opacity);
         }
     }
 

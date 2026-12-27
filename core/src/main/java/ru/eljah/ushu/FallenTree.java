@@ -7,30 +7,62 @@ import static java.lang.Math.*;
 /** One fixed trunk, common to the painter and the contact solver. World metres,
  * root to tip. The published clear width is measured between the bark edges. */
 final class FallenTree {
-    final boolean left,roots,old,jam;
+    final boolean left,roots,old,jam,drift;
     final int seed,species,end;
     final double angle,length,radius,rootX,rootY,rootZ,tipX,tipY,tipZ;
-    final double rootStation,upX,upY,joint,tilt;
-    private final double taper,dx,dy,dz,invLen2,rise,invTip;
+    final double rootStation,upX,upY,tilt;
+    final double stumpX,stumpY,stumpZ;
+    private final double taper,dx,dy,dz,invLen2;
 
     FallenTree(Flow f,double s,double edge,boolean left,boolean support){
-        this.left=left;
+        this(f,s,edge,left,support,false);
+    }
+    static FallenTree drift(Flow f,int seed,double s,double rootX,double rootY,
+                            double tipX,double tipY,double radius,boolean saw){
+        return new FallenTree(f,seed,s,rootX,rootY,tipX,tipY,radius,saw);
+    }
+    private FallenTree(Flow f,int id,double s,double x,double y,double a,double b,
+                       double r,boolean saw){
+        seed=id;old=true;roots=false;jam=false;drift=true;
+        stumpX=stumpY=stumpZ=0;
+        species=(int)(6*noise(7));end=saw?2:0;
+        double heading=f.direction(s);
+        upX=-sin(heading);upY=-cos(heading);
+        left=f.offset(x,y,s)<f.center(s);
+        rootStation=f.station(x,y,s);
+        rootX=x;rootY=y;tipX=a;tipY=b;
+        dx=a-x;dy=b-y;
+        length=sqrt(dx*dx+dy*dy);
+        angle=toDegrees(asin(min(1,abs((dx*upX+dy*upY)/length))));
+        radius=r;taper=.82+.15*noise(27);
+        tilt=0;
+        double[] seat=TimberSeat.drift(f,this,s,density(seed));
+        rootZ=seat[0];tipZ=seat[1];
+        dz=tipZ-rootZ;
+        invLen2=1/(dx*dx+dy*dy+dz*dz);
+    }
+    FallenTree(Flow f,double s,double edge,boolean left,boolean support,boolean saw){
+        this(f,s,edge,left,support,saw,0);
+    }
+    // Extra uncut length is measured from the future cut on a transverse
+    // bank fall. Keep the same root position, seed, bark and diameter.
+    FallenTree(Flow f,double s,double edge,boolean left,boolean support,boolean saw,double extra){
+        this.left=left;drift=false;
         seed=(int)round((f.origin()+s)*10)*251+(left?1171:6563)+(int)round(edge*100);
-        species=(int)(6*noise(7));
         double cut=noise(11);
-        end=cut<.56?0:cut<.78?1:2;
-        roots=noise(19)<.53;
+        end=saw?2:cut<.56?0:cut<.78?1:2;
         old=noise(92)<.69;
+        species=end==1?2+(int)(3*noise(7)):(int)((old?6:5)*noise(7));
         double heading=f.direction(s);
         upX=-sin(heading);upY=-cos(heading);
         double turn=sin(f.direction(s+16)-f.direction(s-16));
         // On a right bend momentum carries driftwood towards the left bank.
         boolean outer=(turn>0)==left;
-        jam=abs(turn)>.30 && (outer||noise(43)<.28) && (abs(turn)>.55||noise(59)<.62);
+        boolean pile=abs(turn)>.30 && (outer||noise(43)<.28) && (abs(turn)>.55||noise(59)<.62);
         radius=.165+.105*noise(32);
         taper=end==0?.46+.29*noise(27):.69+.22*noise(27);
         double sign=left?-1:1;
-        double d=edge+sign*radius*taper;
+        double d=edge+sign*(radius*taper-extra);
         tipX=f.east(d,s);
         tipY=f.north(d,s);
         // The lateral axis is not the normal to the channel in the synthetic river.
@@ -61,33 +93,56 @@ final class FallenTree {
             st=s;
         }
         angle=a;
+        // The sawn end of a bed snag protrudes along its entire original
+        // axis. A through-cut of bank wood must leave its bank anchor.
+        double lean=end==2&&!saw&&!support&&run>1.65&&f.waterDepth(d,s)>.38?
+                (noise(73)<.5?30:45):0;
+        double tangent=tan(toRadians(lean)),top=radius*taper+.12+.15*noise(41);
+        double stake=lean==0?0:TimberSeat.snag(f,s,tipX,tipY,u,v,run,radius,top,tangent);
+        if(stake*tangent>top+.10){
+            tilt=lean;run=stake;
+            st=f.station(tipX+u*run,tipY+v*run,s);
+        }else tilt=0;
         rootStation=st;
         rootX=tipX+u*run;
         rootY=tipY+v*run;
         length=run;
-        // A mix of surface wood, flooded boughs and tips below the keel.
-        double level=noise(23);
-        rootZ=.08+.23*noise(35);
-        double z=level<.18?-.43-.12*noise(41):level<.46?-.16-.07*noise(41):
-            end==2?.20+.12*noise(41):.025+.12*noise(41);
-        // Supporting logs of an overhead jam stay at the surface on both sides.
-        if(support)z=max(.04,z);
-        double depth=f.waterDepth(d,s);
-        // A fork coming up from a sunken trunk exposes a saw cut. Elevation
-        // and plan angle are independent. Match both pieces in the collision.
-        tilt=end==2&&length>1.65&&depth>.38&&!support?(noise(73)<.5?30:45):0;
-        double runUp=tilt==0?0:tilt==30?.92:.64;
-        joint=1-runUp/length;
-        double elbow=tilt==0?max(z,min(.08,radius*taper-depth)):max(-.27,radius-depth);
-        tipZ=elbow+runUp*tan(toRadians(tilt));
-        dx=tipX-rootX;dy=tipY-rootY;dz=(elbow-rootZ)/joint;
-        rise=length*tan(toRadians(tilt));
+        dx=tipX-rootX;dy=tipY-rootY;
+        roots=tilt==0&&end!=1&&!old&&(outer||noise(19)<.68);
+        jam=tilt==0&&pile;
+        if(tilt>0){
+            rootZ=top-length*tangent;
+            tipZ=top;
+            stumpX=stumpY=stumpZ=0;
+        }else{
+            double bank=left?f.left(st):f.right(st);
+            double inland=max(0,sign*(f.offset(rootX,rootY,st)-bank));
+            BankProfile profile=new BankProfile(f,(int)floor(st),(int)sign);
+            // A failing root ball is supported at the eroded toe. The
+            // gnawed butt slides downhill, leaving the stump on the ledge.
+            double toe=min(roots?.31:.18,profile.elevation(inland)*(roots?.58:.24));
+            rootZ=radius+max(PointBar.bed(f,bank,st),toe);
+            if(end==1){
+                double back=max(inland+.47,profile.ledge+.03);
+                stumpX=f.east(bank+sign*back,st);
+                stumpY=f.north(bank+sign*back,st);
+                stumpZ=profile.elevation(back);
+            }else stumpX=stumpY=stumpZ=0;
+            double level=noise(23);
+            // Only some aged trunks become waterlogged enough to sink.
+            double density=old?(level<.24?1.04:.95-.34*level):.57+.20*noise(41);
+            double endZ=TimberSeat.pinned(f,this,s,density);
+            tipZ=support?max(.04,endZ):endZ;
+        }
+        dz=tipZ-rootZ;
         invLen2=1/(dx*dx+dy*dy+dz*dz);
-        invTip=1/(dx*dx+dy*dy+rise*rise);
     }
 
+    /** Bulk density relative to water for a transported barkless log. */
+    static double density(int seed){return .70+.26*noise(seed,26);}
+    double noise(int n){return noise(seed,n);}
     // The masked 24-bit products are exact both on the JVM and in GWT.
-    double noise(int n){
+    private static double noise(int seed,int n){
         int a=(seed^(n*664673))&0xffffff;
         a=((a^(a>>>11))*57637+1619)&0xffffff;
         a=((a^(a>>>9))*13441+4391)&0xffffff;
@@ -95,7 +150,7 @@ final class FallenTree {
     }
     double x(double t){return rootX+dx*t;}
     double y(double t){return rootY+dy*t;}
-    double z(double t){return t<=joint?rootZ+dz*t:tipZ+rise*(t-1);}
+    double z(double t){return rootZ+dz*t;}
     double rad(double t){return radius*(1-(1-taper)*t);}
 
     // Two tubes and the crossbars of the frame. Overlapping round sections
@@ -115,13 +170,7 @@ final class FallenTree {
             double l=lateral+i*(width/sections),f=along+i*(span/sections);
             double a=b.worldX(l,f,z0),c=b.worldY(l,f,z0),h=b.worldZ(l,f,z0);
             double alongTree=(a-rootX)*dx+(c-rootY)*dy;
-            double t=max(0,min(joint,(alongTree+(h-rootZ)*dz)*invLen2));
-            if(joint<1){
-                double u=max(joint,min(1,1+((a-tipX)*dx+(c-tipY)*dy+(h-tipZ)*rise)*invTip));
-                double distanceChange=(u-t)*((u+t)*length*length-2*alongTree)
-                        +(z(u)-z(t))*(z(u)+z(t)-2*h);
-                if(distanceChange<0)t=u;
-            }
+            double t=max(0,min(1,(alongTree+(h-rootZ)*dz)*invLen2));
             double rx=a-x(t),ry=c-y(t),rz=h-z(t);
             double dist2=rx*rx+ry*ry,total=r+rad(t);
             // A sufficiently deep log is passable. A glancing contact on the

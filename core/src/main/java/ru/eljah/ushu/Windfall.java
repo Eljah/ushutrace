@@ -39,6 +39,10 @@ final class Windfall {
     }
     void low(double bottom,double top){
         label=null;
+        if(race.flood!=null)for(Flood.Piece piece:race.flood.pieces){
+            if(piece.last<bottom||piece.first>top||piece.first-race.station>TreeGap.REACH)continue;
+            art.draw(piece.tree,piece.first<=race.station+3.2?0:exposed(piece.tree,piece.s));
+        }
         for(int i=race.gaps.length-1;i>=0;i--){
             TreeGap g=race.gaps[i];
             double s=g.s;

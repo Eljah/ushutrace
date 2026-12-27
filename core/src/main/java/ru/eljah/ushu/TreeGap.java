@@ -13,19 +13,33 @@ final class TreeGap {
     final boolean wood,fromLeft;
     private final double x,y,ux,uy,half;
     final FallenTree port,starboard;
-    final double first,last;
+    double first,last;
+    private Flood.Piece[] deposits;
+
+    void add(Flood.Piece p){
+        int n=deposits==null?0:deposits.length;
+        Flood.Piece[] updated=new Flood.Piece[n+1];
+        if(n>0)System.arraycopy(deposits,0,updated,0,n);
+        updated[n]=p;
+        deposits=updated;
+        first=min(first,p.first);last=max(last,p.last);
+    }
 
     TreeGap(Flow f,double s,double left,double right,double height,boolean wood,boolean fromLeft){
+        this(f,s,left,right,height,wood,fromLeft,null,null);
+    }
+    TreeGap(Flow f,double s,double left,double right,double height,boolean wood,boolean fromLeft,
+            FallenTree port,FallenTree starboard){
         this.s=s;this.left=left;this.right=right;this.height=height;
         this.wood=wood;this.fromLeft=fromLeft;
         x=f.east((left+right)*.5,s);y=f.north((left+right)*.5,s);
         double dx=f.east(right,s)-x,dy=f.north(right,s)-y;
         half=sqrt(dx*dx+dy*dy);
         ux=dx/half;uy=dy/half;
-        port=new FallenTree(f,s,left,true,overhead());
-        starboard=new FallenTree(f,s,right,false,overhead());
-        first=min(s,min(port.rootStation,starboard.rootStation));
-        last=max(s,max(port.rootStation,starboard.rootStation));
+        this.port=port!=null?port:new FallenTree(f,s,left,true,overhead());
+        this.starboard=starboard!=null?starboard:new FallenTree(f,s,right,false,overhead());
+        first=min(s,min(this.port.rootStation,this.starboard.rootStation));
+        last=max(s,max(this.port.rootStation,this.starboard.rootStation));
     }
     boolean overhead(){return height>0;}
 
@@ -38,6 +52,8 @@ final class TreeGap {
         for(int side=-1;side<=1;side+=2){
             hit|=port.contact(b,side,dt);
             hit|=starboard.contact(b,side,dt);
+            if(deposits!=null)for(Flood.Piece p:deposits)
+                if(b.station>=p.first-5&&b.station<=p.last+5)hit|=p.tree.contact(b,side,dt);
         }
         if(overhead())for(int i=0;i<6;i++){
             double a=Boat.seatX(i),d=Boat.seatY(i);

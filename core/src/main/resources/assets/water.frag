@@ -121,10 +121,17 @@ void main(){
     // replace moving reflections, foam and rain rings entirely.
     if(info.y<.48){
         float grain=valueNoise(plane*vec2(3.6,10.5));
+        float drift=valueNoise(plane*vec2(1.4,.61));
+        float bedform=sin(plane.x*23.+plane.y*6.7+drift*9.);
         float wet=smoothstep(.001,.07,info.y);
         vec3 beach=mix(vec3(.65,.51,.37),vec3(.85,.68,.44),sun);
         beach*=1.-.21*rain-.18*wet-.12*edge;
-        beach+=(grain-.5)*.12;
+        vec3 dry=mix(vec3(.72,.64,.54),vec3(.96,.87,.71),sun)*(1.-.17*rain);
+        beach=mix(beach,dry,smoothstep(.015,.24,-info.y));
+        beach+=(grain-.5)*.105+(drift-.5)*.13+bedform*.038*grain;
+        // Dark, irregular saturation line on the wet side of a sand tongue.
+        float rim=smoothstep(.001,.014,info.y)*(1.-smoothstep(.014,.056,info.y));
+        beach-=vec3(.115,.109,.085)*rim*(.4+.6*drift);
         c=mix(beach,c,wet*mix(.66,1.,smoothstep(.07,.48,info.y)));
     }
     c=mix(c,vec3(.794,.807,.777),fog*(.075+.25*distanceLook));

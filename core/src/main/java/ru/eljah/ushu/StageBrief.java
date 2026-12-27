@@ -22,6 +22,7 @@ final class StageBrief {
     private final double[] x=new double[1202],y=new double[1202];
     private double cx,cy,k,sn,cs;
     private Flow f;
+    final FloodPanel flood=new FloodPanel();
     private double dx(double a,double s){return f.east(a,s)*cs-f.north(a,s)*sn;}
     private double dy(double a,double s){return f.east(a,s)*sn+f.north(a,s)*cs;}
     private double u(double a,double s){return cx+k*dx(a,s);}
@@ -58,7 +59,7 @@ final class StageBrief {
             p.line(x[i],y[i],x[i+2],y[i+2],12,0x38604a,.8);
             p.line(x[i],y[i],x[i+2],y[i+2],4,0xdec388,.85);
         }
-        if(r.stage==0)depthChart(p,count,scale);
+        if(r.stage==0)depthChart(p,count,scale,r.flood);
         else for(int i=0;i<2*count;i+=2){
             double speed=f.speed(0,i/2);
             p.quad(x[i],y[i],x[i+1],y[i+1],x[i+3],y[i+3],x[i+2],y[i+2],
@@ -91,7 +92,8 @@ final class StageBrief {
         return h<.75?mix(0xffcf89,0x71dfc5,h/.75):mix(0x71dfc5,0x205384,(h-.75)/1.35);
     }
     // Paint the seventeen survey bands at their actual relative widths.
-    private void depthChart(Paint p,int count,double scale){
+    private void depthChart(Paint p,int count,double scale,Flood data){
+        double rise=data==null?0:flood.day(data).rise*.001;
         for(int s=0;s<count;s+=2){
             int i=2*s,j=i+4;
             double x0=x[i],y0=y[i],x1=x[j],y1=y[j];
@@ -101,9 +103,14 @@ final class StageBrief {
                 double b=band==16?1:((f.stripCenter(band,s+2)+f.stripCenter(band+1,s+2))*.5-f.left(s+2))/f.width(s+2);
                 double x2=x[i]+a*(x[i+1]-x[i]),y2=y[i]+a*(y[i+1]-y[i]);
                 double x3=x[j]+b*(x[j+1]-x[j]),y3=y[j]+b*(y[j+1]-y[j]);
-                p.quad(x0,y0,x2,y2,x3,y3,x1,y1,depthColour(f.waterDepth(d,s)),1);
+                double h=data==null?f.waterDepth(d,s):rise-PointBar.bed(f,d,s);
+                p.quad(x0,y0,x2,y2,x3,y3,x1,y1,data!=null&&h<=0?GOLD:depthColour(h),1);
                 x0=x2;y0=y2;x1=x3;y1=y3;
             }
+        }
+        if(data!=null){
+            flood.points(p,data,cx,cy,k,cs,sn,scale);
+            return;
         }
         for(int i=0;i<BendCourse.APEX.length;i++){
             double s=BendCourse.APEX[i],a=u(0,s),b=v(0,s);
@@ -122,13 +129,17 @@ final class StageBrief {
         // height together, within the space available for the whole brief.
         double z=tall?min(1.8,(p.h-80)/1248):1;
         double a=p.w*.5-495,top=p.h*.5+(tall?624*z:310);
-        p.text("Крутые излучины",a,top-17*z,tall?47:40,IVORY);
+        p.text(r.flood==null?"Крутые излучины":"После половодья",a,top-17*z,tall?47:40,IVORY);
         p.text(km(r.river.origin())+" км    ·    600 м",a+(tall?443:432),top-17*z,tall?31:23,MINT);
         double exit=tall?190:146;
         g.button(EXIT,"В меню",a+990-exit,top-45*z,exit,55*z,false);
         double base=top-(tall?645*z:592);
         chart(p,r,a,base,tall?990:414,tall?570*z:510,z);
         double q=tall?a:a+454,w=tall?990:536,y=tall?base-55*z:top-105;
+        if(r.flood!=null){
+            flood.panel(g,p,r,best,q,y,w,z);
+            return;
+        }
         p.text("Пять поворотов   ·   "+r.gaps.length+" завалов",q,y,26*z,GOLD);
         p.text("Поворот",q,y-54*z,18*z,MINT);
         p.mid("Градусы",q+w*.47,y-54*z,18*z,MINT);

@@ -1,6 +1,6 @@
 # Юшут · Шесть вёсел на лесной реке
 
-[Крутые излучины](https://eljah.github.io/ushutrace/?view=bends) · [Три дня до Мельницы](https://eljah.github.io/ushutrace/?view=trip) · [Порог отдельно](https://eljah.github.io/ushutrace/?view=mill) · [Излучины](https://eljah.github.io/ushutrace/atlas/bends/?s=111670&e=8) · [Играть в браузере](https://eljah.github.io/ushutrace/) · [Осмотр 360°](https://eljah.github.io/ushutrace/?view=boat) · [Сравнить гребцов](https://eljah.github.io/ushutrace/?view=compare) · [Атлас русла](https://eljah.github.io/ushutrace/atlas/) · [Расчёт и исходные данные](docs/hydrology.md)
+[После половодья](https://eljah.github.io/ushutrace/?view=flood) · [Крутые излучины](https://eljah.github.io/ushutrace/?view=bends) · [Три дня до Мельницы](https://eljah.github.io/ushutrace/?view=trip) · [Порог отдельно](https://eljah.github.io/ushutrace/?view=mill) · [Излучины](https://eljah.github.io/ushutrace/atlas/bends/?s=111670&e=8) · [Играть в браузере](https://eljah.github.io/ushutrace/) · [Осмотр 360°](https://eljah.github.io/ushutrace/?view=boat) · [Сравнить гребцов](https://eljah.github.io/ushutrace/?view=compare) · [Атлас русла](https://eljah.github.io/ushutrace/atlas/) · [Расчёт и исходные данные](docs/hydrology.md)
 
 Майский сплав на шестиместном катамаране. За поворотом ищи чистую воду между упавшими деревьями. Иногда над просветом лежит ещё один ствол. Следи, чтобы после носа прошла и корма. На выходе из поворота можно подработать одним веслом, дать задний ход целому борту или провести обеими руками две разные дуги.
 
@@ -11,6 +11,12 @@
 [Атлас русла](https://eljah.github.io/ushutrace/atlas/) открывается на общем плане Юшута с продольным графиком средних и максимальных глубин. Перетащи метку вдоль графика, выбери точку на карте или введи километраж. На крупном плане видны 17 полос каждого поперечника. Через «Вся река · CSV» можно скачать все 28 052 профиля в выбранный момент. [Начало расчёта](https://eljah.github.io/ushutrace/atlas/?s=108960&j=14&e=0) · [Первая эпоха](https://eljah.github.io/ushutrace/atlas/?s=108960&j=14&e=1) · [После трёх циклов](https://eljah.github.io/ushutrace/atlas/?s=108960&j=14&e=144).
 
 [Методика и проверка](docs/river-atlas.md) описывает эмпирические оценки глубины излучин, подвижные берега и перенос песка. [Сравнение трёх исходных профилей](docs/depth.md) сохранено как отдельный предыдущий эксперимент.
+
+## После половодья
+
+[Сплав с песчаной косой](https://eljah.github.io/ushutrace/?view=flood) начинается на 109,590 км Юшута. Перед стартом выбери день на графике. После 17 суток высокой воды уровень за шесть дней опускается на 30% от пиковой средней глубины. На правом берегу открывается песок, на мелях оседают брёвна. Кнопка «Пропилы» показывает, где предыдущая группа расчистила путь. Пройти 600 м можно самостоятельно или с рулевым.
+
+[Ход расчёта](docs/flood.md) · [Рельеф косы](docs/point-bar.md) · [Падение деревьев](docs/windfall.md) · [Сила табана](docs/paddle-brake.md)
 
 ## Крутые излучины
 

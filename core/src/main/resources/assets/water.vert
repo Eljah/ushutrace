@@ -16,6 +16,8 @@ void main(){
     plane=vec2(a_texCoord0.x,floor(a_texCoord0.y));
     opacity=1.-4.*fract(a_texCoord0.y);
     // Decode at vertices so interpolation is linear in metres and m/s.
-    info=vec4(a_color.r,4.*a_color.g*a_color.g,(a_color.a*255.-128.)*.005,2.55*a_color.b);
+    float h=a_color.g*255.-80.;
+    h/=h<0.?72.:87.5;
+    info=vec4(a_color.r,h*abs(h),(a_color.a*255.-128.)*.005,2.55*a_color.b);
     sight=vec3(view/inverseW,camera.w);
 }

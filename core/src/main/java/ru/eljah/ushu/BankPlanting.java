@@ -86,6 +86,14 @@ final class BankPlanting {
 
     private void put(WaterFootprint water,BankProfile a,BankProfile b,int seed,int kind,double dist,double metres){
         double f=noise(seed+23);
+        // Bare beach below the wrack line. Only last year's grass reaches
+        // down the upper slope. Keep the willow fringe and trees above it.
+        if(a.bar>0||b.bar>0){
+            double cover=a.bar+(b.bar-a.bar)*f;
+            double ledge=a.ledge+(b.ledge-a.ledge)*f;
+            double limit=kind==SEDGE?.76:kind<=ALDER?1.08:.93;
+            if(dist<ledge*limit*BankProfile.smooth(0,.27,cover))return;
+        }
         double e=a.east+(b.east-a.east)*f+dist*(a.de+(b.de-a.de)*f);
         double n=a.north+(b.north-a.north)*f+dist*(a.dn+(b.dn-a.dn)*f);
         if(water.covers(e,n))return;

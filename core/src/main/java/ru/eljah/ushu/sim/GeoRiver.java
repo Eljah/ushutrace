@@ -28,6 +28,14 @@ public final class GeoRiver implements Flow {
             w[i]=f32(a,k+8);l[i]=f32(a,k+12);r[i]=f32(a,k+16);
             leftToe[i]=f32(a,k+20);rightToe[i]=f32(a,k+24);
             for(int j=0;j<3*M;j++)field[i*3*M+j]=i16(a,k+28+2*j)*.001;
+            for(int j=0;j<M;j++){
+                int cell=(i*M+j)*3;
+                if(field[cell]==0){
+                    // Preserve the sign of dry sand through interpolation.
+                    field[cell]=-ExposedBed.height((first-PAD+i)*M+j);
+                    field[cell+1]=field[cell+2]=0;
+                }
+            }
         }
         for(int i=0;i<ROWS;i++){
             int a0=max(0,i-2),a1=min(ROWS-1,i+2);
@@ -142,23 +150,33 @@ public final class GeoRiver implements Flow {
         double scale=1;
         if(c<0){scale=1+2*c;c=0;}
         else if(c>M-1){scale=1-2*(c-(M-1));c=M-1;}
-        if(scale<=0)return 0;
+        if(scale< -1e-9)return 0;
         int i=min(ROWS-2,(int)t),j=min(M-2,(int)c),k=(i*M+j)*3+component;
         double y0=field[k]+(c-j)*(field[k+3]-field[k]);
         k+=3*M;
         double y1=field[k]+(c-j)*(field[k+3]-field[k]);
-        return (y0+(y1-y0)*(t-i))*scale;
+        double value=y0+(y1-y0)*(t-i);
+        // A dry half-cell joins the shore at its own height. Wet cells
+        // and both velocity components still approach zero at either bank.
+        return component==0&&value<0?value:value*max(0,scale);
     }
-    public double waterDepth(double d,double s){return channel(column(d,s),row(s),0);}
-    public double speed(double d,double s){return channel(column(d,s),row(s),1);}
-    public double drift(double d,double s){return channel(column(d,s),row(s),2);}
+    public double bed(double d,double s){return -channel(column(d,s),row(s),0);}
+    public double waterDepth(double d,double s){return max(0,-bed(d,s));}
+    private double current(double d,double s,int component){
+        double c=column(d,s),t=row(s);
+        return channel(c,t,0)>1e-9?channel(c,t,component):0;
+    }
+    public double speed(double d,double s){return current(d,s,1);}
+    public double drift(double d,double s){return current(d,s,2);}
     private void sample(double x,double y){
         if(x==lastEast&&y==lastNorth)return;
         lastEast=x;lastNorth=y;
         double s=station(x,y,ref),d=offset(x,y,s),t=direction(s);
         double c=column(d,s),y0=row(s);
         double along=channel(c,y0,1),cross=channel(c,y0,2);
-        u=sin(t)*along+cos(t)*cross;v=cos(t)*along-sin(t)*cross;h=channel(c,y0,0);
+        h=max(0,channel(c,y0,0));
+        u=h>1e-9?sin(t)*along+cos(t)*cross:0;
+        v=h>1e-9?cos(t)*along-sin(t)*cross:0;
     }
     public double vx(double x,double y){sample(x,y);return u;}
     public double vy(double x,double y){sample(x,y);return v;}

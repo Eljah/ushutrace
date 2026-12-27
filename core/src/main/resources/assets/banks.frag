@@ -30,5 +30,20 @@ void main(){
     float chips=smoothstep(.73,.98,grains*.63+bark*.37);
     float light=(broad-.5)*.24+(stains-.5)*.18+(grains-.5)*.10+(bark-.5)*.085;
     vec3 c=pigment.rgb+light*vec3(1.,.94,.76)+chips*vec3(.116,.095,.064);
+    // On a point bar the ground stays opaque. Vertex alpha is the fraction
+    // of ordinary bank soil. Layers curve with the shore, broken by washouts.
+    if(pigment.a<.99){
+        float d=abs(plane.x),s=plane.y;
+        float fan=noise(vec2(.48*d,.21*s));
+        float contour=d+.54*fan+.09*broad+.025*stains;
+        float lamina=noise(vec2(5.6*contour,.54*s));
+        float streak=smoothstep(.51,.84,lamina)*(.26+.74*fan);
+        float ridge=sin(27.*contour+6.7*s+3.*broad);
+        float shell=.065*(grains-.5)+.054*(bark-.5)+.117*(fan-.5);
+        shell+=.036*ridge*smoothstep(.28,.72,stains)-.15*streak;
+        vec3 sand=pigment.rgb+shell*vec3(1.,1.04,.93);
+        sand-=vec3(.19,.16,.12)*smoothstep(.76,.93,grains)*smoothstep(.55,.8,stains);
+        c=mix(sand,c,pigment.a);
+    }
     gl_FragColor=vec4(c,1.)*texture2D(u_texture,vec2(.5));
 }

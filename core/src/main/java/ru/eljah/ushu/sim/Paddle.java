@@ -12,10 +12,10 @@ final class Paddle {
     private final double[] xs=new double[N+1],ys=new double[N+1];
     private double[] pathX=new double[16],pathY=new double[16];
     private final double side,seatX,seatY,end;
-    private double time,duration,approach,fromX,fromY,fromZ;
+    private double time,duration,approach,fromX,fromY,fromZ,peakWet;
     double x,y,z,dx,dy;
     boolean busy,planted;
-    private boolean lifting;
+    private boolean lifting,lowering;
 
     Paddle(int seat) {
         side=(seat&1)==0?-1:1;
@@ -26,7 +26,7 @@ final class Paddle {
     }
 
     void rest(){
-        busy=planted=lifting=false;
+        busy=planted=lifting=lowering=false;
         x=seatX+side*.58;
         y=seatY+.82;
         z=.17;
@@ -40,6 +40,16 @@ final class Paddle {
         fromX=x;fromY=y;fromZ=z;
         dx=dy=time=0;
         planted=down;lifting=!down;busy=true;
+        peakWet=0;
+    }
+
+    // Fraction of the blade entering for the first time during this drop.
+    // Ignore recovery, heave after the catch and later changes of depth.
+    double newImmersion(double wet){
+        if(!planted||!lowering||wet<=peakWet)return 0;
+        double delta=wet-peakWet;
+        peakWet=wet;
+        return delta;
     }
 
     private static double smooth(double u){
@@ -149,6 +159,7 @@ final class Paddle {
             // until the second tap, a fresh stroke or an explicit reset.
             boolean redirect=planted&&(fromZ<.11||side*(fromX-seatX)<.35-1e-9);
             double t=min(1,time/(redirect?DROP+LIFT:planted?DROP:LIFT));
+            lowering=t>=(redirect?.7:.45)&&t<1;
             double slide=redirect?(t-.22)/.56:planted?t/.65:(t-.35)/.65;
             transfer(fromX,fromY,seatX+side*(planted?.67:.58),seatY+(planted?.08:.82),slide);
             if(redirect)z=fromZ+(.17-fromZ)*smooth(t/.3)-.28*smooth((t-.7)/.3);

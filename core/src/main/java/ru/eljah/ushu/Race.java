@@ -8,6 +8,7 @@ import ru.eljah.ushu.sim.GeoRiver;
 /** One continuous reach. A portage starts a fresh local frame and carries the crew and clock. */
 final class Race implements Boat.Obstacles {
     final TreeGap[] gaps;
+    final Flood flood;
     // 0 = a local 600 m run, 1..3 = selected reaches, 4 = the mill.
     final int stage;
     final MillTrial mill;
@@ -24,7 +25,11 @@ final class Race implements Boat.Obstacles {
     Race(){this(new River());}
     Race(Flow flow){this(flow,null);}
     Race(Flow flow,String inventory){
-        this(flow,inventory,0,null);
+        this(flow,inventory,0,null,null);
+    }
+    static Race flood(byte[] map,String inventory,String data){
+        GeoRiver f=new GeoRiver(map,PointBar.ORIGIN);
+        return new Race(f,inventory,0,null,new Flood(f,inventory,data));
     }
     static Race course(byte[] map,String inventory,int stage,Race camp){
         if(stage<1||stage>4||camp==null&&stage!=1&&stage!=4||
@@ -33,16 +38,17 @@ final class Race implements Boat.Obstacles {
         int origin=stage==4?MillTrial.ORIGIN:CampaignCourse.origin(stage);
         GeoRiver reach=new GeoRiver(map,origin);
         if(reach.origin()!=origin)throw new IllegalArgumentException("Missing course reach");
-        return new Race(reach,inventory,stage,camp);
+        return new Race(reach,inventory,stage,camp,null);
     }
-    private Race(Flow flow,String inventory,int stage,Race camp){
+    private Race(Flow flow,String inventory,int stage,Race camp,Flood flood){
+        this.flood=flood;
         this.stage=stage;
         practice=stage==4&&camp==null;
         river=flow;
         boat=new Boat(flow);
         mill=stage==4?new MillTrial(flow):null;
         log=mill!=null?new MillLog():null;
-        gaps=mill!=null?new TreeGap[0]:stage==0?TreeGap.layout(flow,inventory):
+        gaps=flood!=null?flood.layout():mill!=null?new TreeGap[0]:stage==0?TreeGap.layout(flow,inventory):
                 CampaignCourse.gaps(flow,stage,inventory);
         fouled=new boolean[gaps.length];
         stageStart=time=camp==null?0:camp.time;

@@ -108,7 +108,7 @@ public class WindfallTest {
                 double lateral=(t.rootX-t.tipX)*cos(a)-(t.rootY-t.tipY)*sin(a);
                 assertEquals(cos(toRadians(t.angle)),abs(lateral/t.length),1e-6);
                 if(t.tilt>0){
-                    double elevation=atan2(t.tipZ-t.z(t.joint),t.length*(1-t.joint));
+                    double elevation=atan2(t.tipZ-t.rootZ,t.length);
                     assertEquals(t.tilt,toDegrees(elevation),1e-6);
                     assertTrue(t.tipZ>0);
                 }

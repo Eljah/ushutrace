@@ -120,4 +120,86 @@ public class PlantTest {
         assertTrue(one.yawRate() < free.yawRate());
         assertTrue(three.yaw < one.yaw && one.yaw < free.yaw);
     }
+
+    @Test public void measuredBrakeLoadUsesTheBladeArmAndHasAFiniteLimit() {
+        // Set the speed after the drop. Subtract the unladen control on
+        // the very next step, cancelling the identical hull resistance.
+        for (int seat : new int[]{PORT, STARBOARD}) for (double speed : new double[]{-.5, 1, 2, 4}) {
+            Flow reach = reach(1, 0, 0, 2);
+            Boat free = new Boat(reach), held = new Boat(reach);
+            held.plant(seat, true);
+            free.step(.4);
+            held.step(.4);
+            double lever = held.bladeX(seat);
+            double z = held.worldZ(lever, held.bladeY(seat), held.bladeZ(seat));
+            double wet = min(1, (.11 - z) / .22);
+            double force = -copySign(min(335, .5 * 1000 * .0768 * 1.5 * speed * speed), speed) * wet;
+            assertEquals(1.56, abs(lever), 1e-9);
+            double dt = 1e-5;
+            free.vy = held.vy = speed;
+            held.step(dt);
+            free.step(dt);
+            assertEquals(force, (held.vy - free.vy) * held.mass() / dt, 1e-6);
+            assertEquals(lever * force, (held.verticalMomentum() - free.verticalMomentum()) / dt, 1e-6);
+        }
+    }
+
+    @Test public void entryImpulseOccursOnlyDuringTheDrop() {
+        Paddle blade = new Paddle(PORT);
+        blade.plant(true);
+        blade.move(.18);
+        assertEquals(.2, blade.newImmersion(.2), 1e-9);
+        assertEquals(0, blade.newImmersion(.1), 0);
+        assertEquals(.4, blade.newImmersion(.6), 1e-9);
+        blade.move(.2);
+        assertEquals(0, blade.newImmersion(1), 0);
+        blade.plant(false);
+        blade.move(.2);
+        blade.plant(true);
+        blade.move(.18);
+        assertEquals(.4, blade.newImmersion(.4), 1e-9);
+    }
+
+    private static Boat afterStroke() {
+        Boat b = new Boat(reach(1, 0, 0, 2));
+        for (int i = 0; i < 6; i += 2) assertTrue(b.stroke(i, false));
+        b.step(.9);
+        assertEquals(9.09, toDegrees(b.yawRate()), .02);
+        return b;
+    }
+
+    @Test public void reversingOnePaddleCanArrestTheTurnWhileAFullSideReversesIt() {
+        Boat free = afterStroke(), one = afterStroke(), three = afterStroke();
+        Boat singleBack = afterStroke(), fullBack = afterStroke(), swipe = afterStroke();
+        one.plant(PORT, true);
+        assertTrue(singleBack.stroke(PORT, true));
+        for (int i = 0; i < 6; i += 2) {
+            three.plant(i, true);
+            assertTrue(fullBack.stroke(i, true));
+            assertTrue(swipe.stroke(i, new double[]{.58,.69,.70,.63},
+                    new double[]{-.85,-.39,.48,.82}, 4, .61));
+        }
+        int stopped = 0;
+        for (int i = 1; i <= 120; i++) {
+            fullBack.step(1./120);
+            if (fullBack.yawRate() <= 0 && stopped == 0) stopped = i;
+        }
+        for (Boat b : new Boat[]{free,one,three,singleBack,swipe}) b.step(1);
+        assertEquals(5.55, toDegrees(free.yawRate()), .03);
+        assertEquals(4.87, toDegrees(one.yawRate()), .04);
+        assertEquals(3.84, toDegrees(three.yawRate()), .05);
+        assertTrue(abs(toDegrees(singleBack.yawRate())) < .15);
+        assertEquals(.342, stopped / 120., .01);
+        assertTrue(toDegrees(fullBack.yawRate()) < -6);
+        assertEquals(swipe.verticalMomentum(), fullBack.verticalMomentum(), 1e-7);
+    }
+
+    @Test public void holdingDoesNotAccumulateExtraImpulseAtHigherFrameRates() {
+        for (int fps : new int[]{30, 60, 90, 120, 240, 480}) {
+            Boat b = afterStroke();
+            for (int i = 0; i < 6; i += 2) b.plant(i, true);
+            for (int n = 0; n < fps; n++) b.step(1. / fps);
+            assertEquals(3.85, toDegrees(b.yawRate()), .04);
+        }
+    }
 }
