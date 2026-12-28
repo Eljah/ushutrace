@@ -133,8 +133,9 @@ final class StageBrief {
         double z=tall?min(1.8,(p.h-80)/1248):1;
         double a=p.w*.5-495,top=p.h*.5+(tall?624*z:310);
         p.textFit(r.flood==null?t("Крутые излучины"):t("После половодья"),a,top-17*z,tall?47:40,IVORY,420);
-        p.text(km(r.river.origin())+t(" км    ·    600 м"),a+(tall?443:432),top-17*z,tall?31:23,MINT);
         double exit=tall?190:146;
+        p.textFit(km(r.river.origin())+t(" км    ·    600 м"),a+432,top-17*z,tall?28:23,MINT,382-exit);
+        g.languagePicker(a+828-exit,top-45*z,152,55*z);
         g.button(EXIT,t("В меню"),a+990-exit,top-45*z,exit,55*z,false);
         double base=top-(tall?645*z:592);
         chart(p,r,a,base,tall?990:414,tall?570*z:510,z);
@@ -171,7 +172,8 @@ final class StageBrief {
         double a=p.w*.5-495,top=p.h*.5+(tall?630:309);
         String banner=r.practice?t("ТРЕНИРОВКА"):stage==4?t("ФИНАЛ  /  ДЕНЬ 3"):t("ДЕНЬ ")+stage+"  /  3";
         p.textFit(banner,a,top-11,23,GOLD,298);
-        p.text(km(r.river.origin())+t(" км   ·   ")+(int)r.length()+t(" м"),a+310,top-11,21,MINT);
+        p.textFit(km(r.river.origin())+t(" км   ·   ")+(int)r.length()+t(" м"),a+310,top-11,21,MINT,360);
+        g.languagePicker(a+682,top-39,152,55);
         g.button(EXIT,t("В меню"),a+844,top-39,146,55,false);
         double height=tall?575:510,base=top-69-height;
         chart(p,r,a,base,tall?990:401,height,1);

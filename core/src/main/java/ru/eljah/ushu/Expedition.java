@@ -102,6 +102,11 @@ final class Expedition {
         for(Order o:queue)o.clear();
         for(int i=0;i<N;i++)decisionCredit[i]=0;
     }
+    // Handing over the helm cancels only orders that have not started.
+    // A stroke in progress must finish and earn its usual response credit.
+    void cancelPending(){
+        for(Order o:queue){o.waiting=false;o.brace=0;}
+    }
     double progress(){return highWater;}
     boolean pending(int seat){return queue[seat].waiting;}
     boolean independent(int seat){return queue[seat].independent;}

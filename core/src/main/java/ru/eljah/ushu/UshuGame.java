@@ -33,7 +33,7 @@ public final class UshuGame extends ApplicationAdapter {
     private Race race,local,finalCamp,bends,floodRace;
     private byte[] mapData;
     private String inventory;
-    private boolean assistedAtCamp;
+    private boolean assistedAtCamp,demoAtCamp;
     private final StageBrief brief=new StageBrief();
     private final MillReport report=new MillReport();
     private RiverView view;
@@ -115,6 +115,11 @@ public final class UshuGame extends ApplicationAdapter {
         Gdx.input.setCatchKey(BACK,true);
         Gdx.input.setInputProcessor(new InputAdapter(){
             @Override public boolean keyDown(int key){
+                if(languageOpen&&(key==ESCAPE||key==BACK)){
+                    languageOpen=false;
+                    buttons=0;
+                    return true;
+                }
                 if(key==P&&page!=Page.LOG&&page!=Page.RUN&&page!=Page.PAUSE)return true;
                 if(key==ESCAPE||key==BACK||key==P){
                     if(page==Page.SCOUT||page==Page.REPORT)act(HOME);
@@ -207,6 +212,7 @@ public final class UshuGame extends ApplicationAdapter {
     private static double clock(){ return TimeUtils.millis()*.001; }
     private static boolean held(int key){ return Gdx.input.isKeyPressed(key); }
     private void to(Page next){
+        languageOpen=false;
         if(next==Page.TITLE){
             tripVoice=false;
             finalCamp=null;
@@ -243,7 +249,7 @@ public final class UshuGame extends ApplicationAdapter {
             System.arraycopy(crew.seats,0,savedSeats,0,crew.seats.length);
         }
         finalCamp=null;
-        assistedAtCamp=demo=assisted=tripVoice=false;
+        demoAtCamp=assistedAtCamp=demo=assisted=tripVoice=false;
         if(stage==0){
             use(local);
             race.trip.reset();
@@ -260,6 +266,7 @@ public final class UshuGame extends ApplicationAdapter {
     private void retryMill(){
         tripVoice=false;
         assisted=assistedAtCamp;
+        demo=demoAtCamp;
         use(Race.course(mapData,inventory,4,finalCamp));
         landing();
     }
@@ -279,12 +286,23 @@ public final class UshuGame extends ApplicationAdapter {
         if(tripVoice&&voice.count()>0)voice.listen();
         tripVoice=false;
     }
-    private void takeOver(){
-        if(demo){ demo=false; race.say("Теперь ты за рулём"); }
+    private void takeOver(){switchHelm(false);}
+    private void switchHelm(boolean automatic){
+        if(demo==automatic||!(page==Page.RUN||page==Page.PAUSE))return;
+        demo=automatic;
+        assisted|=automatic;
+        for(StrokeGesture gesture:touch)gesture.target=-1;
+        race.trip.cancelPending();
+        if(!automatic)race.say("Теперь ты за рулём");
     }
-    private static final int LANGUAGE=-210;
+    private static final int LANGUAGE=-210,AUTOPILOT=-211,LANGUAGE_MENU=-212;
+    private boolean languageOpen;
+    private double menuRight,menuTop;
     private void act(int id) {
+        if(id==AUTOPILOT){switchHelm(true);return;}
+        if(id==LANGUAGE_MENU){languageOpen=!languageOpen;return;}
         if(id>=LANGUAGE&&id<LANGUAGE+Language.NAMES.length){
+            languageOpen=false;
             Language.select(Language.code(id-LANGUAGE));
             prefs.putString("language",Language.code()).flush();
             if(listener!=null)listener.selected(Language.code());
@@ -442,10 +460,14 @@ public final class UshuGame extends ApplicationAdapter {
         for(int i=buttons-1;i>=0;i--){
             float[] r=bounds[i];
             if(a>=r[0]&&a<=r[2]&&b>=r[1]&&b<=r[3]){
-                act(actions[i]);
+                int id=actions[i];
+                if(languageOpen&&id!=LANGUAGE_MENU)languageOpen=false;
+                act(id);
                 return true;
             }
         }
+        // Closing the language list on the water must not start a stroke.
+        if(languageOpen){languageOpen=false;buttons=0;return true;}
         if(page==Page.STUDY){study.press(a,b,finger);return true;}
         if(page==Page.ORBIT){
             spinning=false;turnX=a;turnFinger=finger;return true;
@@ -510,6 +532,7 @@ public final class UshuGame extends ApplicationAdapter {
                 if(race.stage==3){
                     finalCamp=race;
                     assistedAtCamp=assisted;
+                    demoAtCamp=demo;
                 }
                 use(Race.course(mapData,inventory,race.stage+1,race));
             }
@@ -568,6 +591,7 @@ public final class UshuGame extends ApplicationAdapter {
                 if(page==Page.HELP) instructions();
             }
         }
+        if(languageOpen)languageOptions();
         p.end();
     }
     void hit(int id,double x,double y,double width,double height){
@@ -619,6 +643,48 @@ public final class UshuGame extends ApplicationAdapter {
     private void languageBar(double x,double y){
         for(int i=0;i<Language.NAMES.length;i++)
             button(LANGUAGE+i,Language.NAMES[i],x+i*107,y,101,44,Language.index()==i);
+    }
+    // The self-name of the current language and a globe stay recognisable
+    // even when a shared URL opens the game in an unfamiliar language.
+    void languagePicker(double x,double y,double width,double height){
+        menuRight=x+width;
+        menuTop=y-7;
+        hit(LANGUAGE_MENU,x,y,width,height);
+        p.box(x,y,width,height,15,languageOpen?0x336059:0x204547,.99);
+        double u=x+23,v=y+height*.5;
+        p.oval(u,v,12,12,MINT,1);
+        int fill=languageOpen?0x336059:0x204547;
+        p.oval(u,v,10,10,fill,1);
+        p.oval(u,v,6,11,MINT,1);
+        p.oval(u,v,4,10,fill,1);
+        p.line(u-11,v,u+11,v,2,MINT,1);
+        p.midFit(Language.NAMES[Language.index()],x+width*.5+8,v,21,IVORY,width-64);
+        double arrow=languageOpen?-3:3;
+        p.line(menuRight-23,v+arrow,menuRight-17,v-arrow,2.5,MINT,1);
+        p.line(menuRight-17,v-arrow,menuRight-11,v+arrow,2.5,MINT,1);
+    }
+    private void languageOptions(){
+        double x=menuRight-204,height=64*Language.NAMES.length+8;
+        p.box(x,menuTop-height,204,height,18,0x092326,.99);
+        hit(LANGUAGE_MENU,x,menuTop-height,204,height);
+        for(int i=0;i<Language.NAMES.length;i++)
+            button(LANGUAGE+i,Language.NAMES[i],x+8,menuTop-(i+1)*64,188,56,Language.index()==i);
+    }
+    private void helmBar(double x,double y,double width){
+        p.box(x,y,width,55,16,INK,.97);
+        double half=width*.5;
+        for(int i=0;i<2;i++){
+            boolean auto=i==1,selected=auto==demo;
+            double left=x+i*half,cx=left+half*.5;
+            hit(auto?AUTOPILOT:TAKE,left,y,half,55);
+            if(selected)p.box(left+4,y+4,half-8,47,12,GOLD,1);
+            // Show the consequence before enabling assistance and retain the
+            // status on the active mode when handing the helm back.
+            boolean unranked=assisted?selected:auto;
+            p.midFit(auto?t("Автопилот"):t("Вручную"),cx,y+(unranked?36:28),21,
+                selected?INK:IVORY,half-18);
+            if(unranked)p.midFit(t("Вне зачёта"),cx,y+15,15,selected?INK:MINT,half-16);
+        }
     }
     private void skySelector(){
         double x=w-310,y=h-119;
@@ -782,6 +848,8 @@ public final class UshuGame extends ApplicationAdapter {
         p.text(time(race.time),43,top+28,24,IVORY);
         p.textFit(kph/10+Language.decimal()+kph%10+t(" км/ч"),153,top+28,21,MINT,118);
         instruments(b,w-306,top-8);
+        helmBar(mid-225,top,288);
+        languagePicker(mid+73,top,152,55);
         button(LISTEN,voice.listening()?t("Выкл."):t("Голос"),w-306,top,102,55,voice.listening());
         button(ZOOM,view.zoomLabel(),w-194,top,57,55,false);
         button(PAUSE,t("Пауза"),w-127,top,106,55,false);
@@ -901,19 +969,21 @@ public final class UshuGame extends ApplicationAdapter {
     private void endScreen(){
         double x=w*.5,y=h*.5;
         p.rect(0,0,w,h,0x092326,.56);
-        p.box(x-287,y-286,574,572,32,INK,.97);
         if(page==Page.PAUSE){
-            p.mid(t("Пауза"),x,y+243,40,IVORY);
-            languageBar(x-211,y+175);
-            button(RESUME,t("Продолжить"),x-211,y+99,422,66,true);
-            button(HELP,t("Как грести"),x-211,y+25,204,58,false);
-            button(MIC,t("Голос"),x+7,y+25,204,58,false);
-            button(RESCUE,race.mill!=null?t("Завершить попытку"):t("Вернуться на струю   +20 с"),x-211,y-52,422,58,false);
-            button(RESET,race.mill!=null?t("Повторить со стоянки"):t("Начать заново"),x-211,y-129,422,58,false);
-            button(HOME,t("В меню"),x-211,y-206,204,58,false);
-            button(AUDIO,audible?t("Звук вкл."):t("Звук выкл."),x+7,y-206,204,58,false);
-            button(ATLAS,t("Атлас здесь   ·   ")+StageBrief.km(race.river.origin()+race.station)+t(" км"),x-211,y-267,422,45,false);
+            p.box(x-287,y-319,574,638,32,INK,.97);
+            p.mid(t("Пауза"),x,y+276,40,IVORY);
+            languageBar(x-211,y+208);
+            helmBar(x-211,y+140,422);
+            button(RESUME,t("Продолжить"),x-211,y+61,422,66,true);
+            button(HELP,t("Как грести"),x-211,y-11,204,58,false);
+            button(MIC,t("Голос"),x+7,y-11,204,58,false);
+            button(RESCUE,race.mill!=null?t("Завершить попытку"):t("Вернуться на струю   +20 с"),x-211,y-83,422,58,false);
+            button(RESET,race.mill!=null?t("Повторить со стоянки"):t("Начать заново"),x-211,y-155,422,58,false);
+            button(HOME,t("В меню"),x-211,y-227,204,58,false);
+            button(AUDIO,audible?t("Звук вкл."):t("Звук выкл."),x+7,y-227,204,58,false);
+            button(ATLAS,t("Атлас здесь   ·   ")+StageBrief.km(race.river.origin()+race.station)+t(" км"),x-211,y-289,422,45,false);
         } else {
+            p.box(x-287,y-286,574,572,32,INK,.97);
             p.midFit(race.trip.active?t("Три дня пройдены"):t("Финиш"),x,y+210,44,IVORY,544);
             p.mid(time(race.time+race.penalty()),x,y+121,69,GOLD);
             p.mid(t("Время ")+time(race.time)+t("    ·    Штраф ")+race.penalty()+t(" с"),x,y+51,24,IVORY);

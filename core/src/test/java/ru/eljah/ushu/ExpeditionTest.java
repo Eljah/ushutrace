@@ -73,6 +73,29 @@ public class ExpeditionTest {
         assertEquals(0,t.experience(0),0);
     }
 
+    @Test public void handingOverTheHelmPreservesActiveStrokesButDropsUnstartedOrders(){
+        race.startTrip(crew);
+        race.command(0,false);
+        ticks(65);
+        assertTrue(race.boat.stroking(0));
+        race.plant(2);
+        race.command(3,true);
+        assertTrue(t.pending(2)&&t.pending(3));
+        double when=race.time,station=race.station,experience=t.experience(0);
+        t.cancelPending();
+        assertEquals(when,race.time,0);
+        assertEquals(station,race.station,0);
+        assertEquals(experience,t.experience(0),0);
+        assertTrue(race.boat.stroking(0));
+        for(int i=0;i<6;i++)assertFalse(t.pending(i));
+        ticks(120);
+        assertTrue(t.completedDelay(0)>1);
+        assertFalse(race.boat.planted(2));
+        assertEquals(-1,t.lastDelay(3),0);
+        race.command(3,false);
+        assertTrue(t.pending(3));
+    }
+
     @Test public void plantingRespectsResponseDelayCanBeCancelledAndYieldsToANewStroke(){
         race.startTrip(crew);
         race.plant(0);

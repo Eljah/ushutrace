@@ -53,7 +53,8 @@ final class TripPanel {
         double y=cy+(tall?656:318);
         String label=log?t("Журнал"):trip.camp?t("Привал"):t("Три дня");
         p.textFit(race.mill!=null?label+t("  /  Мельница"):label+t("   /   День ")+trip.day,x,y-6,tall?47:36,IVORY,452);
-        p.textFit(log?t("Время остановлено"):race.stage>0?StageBrief.km(race.river.origin())+t(" км   ·   ")+(int)race.length()+t(" м"):trip.camp?t("Можно сменить состав"):t("Два привала   ·   200 и 400 м"),x+469,y-7,21,MINT,366);
+        p.textFit(log?t("Время остановлено"):race.stage>0?StageBrief.km(race.river.origin())+t(" км   ·   ")+(int)race.length()+t(" м"):trip.camp?t("Можно сменить состав"):t("Два привала   ·   200 и 400 м"),x+469,y-7,21,MINT,204);
+        g.languagePicker(x+683,y-(tall?48:32),152,tall?83:55);
         g.button(CLOSE,log?t("На реку"):race.stage!=0?t("К карте"):trip.camp?t("В меню"):t("Назад"),x+845,y-(tall?48:32),171,tall?83:55,false);
         y-=tall?108:69;
         p.text(log?t("Экипаж"):t("1   Выбери место"),x,y,tall?32:23,GOLD);

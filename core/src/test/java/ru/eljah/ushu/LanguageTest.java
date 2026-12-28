@@ -22,6 +22,8 @@ public class LanguageTest {
         try{
             for(int i=0;i<4;i++){
                 Language.select(Language.code(i));
+                assertEquals(new String[]{"Вручную","Manual","Кулдан","Кид дене"}[i],Language.t("Вручную"));
+                assertEquals(i==1?"Autopilot":"Автопилот",Language.t("Автопилот"));
                 assertEquals("уңлар алга",v.label(14));
                 assertEquals(new String[]{"Справа вперёд","right side forward","уңлар алга","пурла могыр ончыко"}[i],v.meaning(14));
                 assertEquals("барыгыз алга",v.label(16));
