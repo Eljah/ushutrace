@@ -315,7 +315,7 @@ public final class UshuGame extends ApplicationAdapter {
     }
     private static final int LANGUAGE=-210,AUTOPILOT=-211,LANGUAGE_MENU=-212;
     private boolean languageOpen;
-    private double menuRight,menuTop;
+    private double menuRight,menuTop,menuScale=1;
     private void act(int id) {
         if(id==AUTOPILOT){switchHelm(true);return;}
         if(id==LANGUAGE_MENU){languageOpen=!languageOpen;return;}
@@ -686,28 +686,29 @@ public final class UshuGame extends ApplicationAdapter {
     // The self-name of the current language and a globe stay recognisable
     // even when a shared URL opens the game in an unfamiliar language.
     void languagePicker(double x,double y,double width,double height){
+        double z=menuScale=width/152;
         menuRight=x+width;
-        menuTop=y-7;
+        menuTop=y-7*z;
         hit(LANGUAGE_MENU,x,y,width,height);
-        p.box(x,y,width,height,15,languageOpen?0x336059:0x204547,.99);
-        double u=x+23,v=y+height*.5;
-        p.oval(u,v,12,12,MINT,1);
+        p.box(x,y,width,height,15*z,languageOpen?0x336059:0x204547,.99);
+        double u=x+23*z,v=y+height*.5;
+        p.oval(u,v,12*z,12*z,MINT,1);
         int fill=languageOpen?0x336059:0x204547;
-        p.oval(u,v,10,10,fill,1);
-        p.oval(u,v,6,11,MINT,1);
-        p.oval(u,v,4,10,fill,1);
-        p.line(u-11,v,u+11,v,2,MINT,1);
-        p.midFit(Language.NAMES[Language.index()],x+width*.5+8,v,21,IVORY,width-64);
-        double arrow=languageOpen?-3:3;
-        p.line(menuRight-23,v+arrow,menuRight-17,v-arrow,2.5,MINT,1);
-        p.line(menuRight-17,v-arrow,menuRight-11,v+arrow,2.5,MINT,1);
+        p.oval(u,v,10*z,10*z,fill,1);
+        p.oval(u,v,6*z,11*z,MINT,1);
+        p.oval(u,v,4*z,10*z,fill,1);
+        p.line(u-11*z,v,u+11*z,v,2*z,MINT,1);
+        p.midFit(Language.NAMES[Language.index()],x+width*.5+8*z,v,21*z,IVORY,width-64*z);
+        double arrow=languageOpen?-3*z:3*z;
+        p.line(menuRight-23*z,v+arrow,menuRight-17*z,v-arrow,2.5*z,MINT,1);
+        p.line(menuRight-17*z,v-arrow,menuRight-11*z,v+arrow,2.5*z,MINT,1);
     }
     private void languageOptions(){
-        double x=menuRight-204,height=64*Language.NAMES.length+8;
-        p.box(x,menuTop-height,204,height,18,0x092326,.99);
-        hit(LANGUAGE_MENU,x,menuTop-height,204,height);
+        double z=menuScale,x=menuRight-204*z,height=(64*Language.NAMES.length+8)*z;
+        p.box(x,menuTop-height,204*z,height,18*z,0x092326,.99);
+        hit(LANGUAGE_MENU,x,menuTop-height,204*z,height);
         for(int i=0;i<Language.NAMES.length;i++)
-            button(LANGUAGE+i,Language.NAMES[i],x+8,menuTop-(i+1)*64,188,56,Language.index()==i);
+            button(LANGUAGE+i,Language.NAMES[i],x+8*z,menuTop-(i+1)*64*z,188*z,56*z,Language.index()==i);
     }
     private void helmBar(double x,double y,double width){
         p.box(x,y,width,55,16,INK,.97);

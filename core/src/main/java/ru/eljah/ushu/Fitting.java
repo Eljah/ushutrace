@@ -46,9 +46,10 @@ final class Fitting {
         double z=tall?Math.min(1.82,(p.h-520)/710):1;
         double top=p.h-30,bottom=24;
         p.rect(0,0,p.w,p.h,0x0b272b,1);
-        p.textFit(t("Одежда")+"   ·   "+t(crew.at(seat).name),x,top-25*z,35*z,IVORY,width*.59);
+        double pickerX=x+width-318*z;
+        p.textFit(t("Одежда")+"   ·   "+t(crew.at(seat).name),x,top-25*z,35*z,IVORY,pickerX-x-16*z);
         game.button(UshuGame.RETURN,t("Назад"),x+width-155*z,top-54*z,155*z,54*z,false);
-        game.languagePicker(x+width-318*z,top-54*z,152*z,54*z);
+        game.languagePicker(pickerX,top-54*z,152*z,54*z);
         for(int i=0;i<6;i++){
             double step=width/(tall?3:6),a=x+i%(tall?3:6)*step,b=bottom+(tall?1-i/3:0)*76*z;
             p.box(a,b,step-9,68*z,14,i==seat?GOLD:0x20474b,1);
