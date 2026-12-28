@@ -31,6 +31,8 @@ final class SceneWindow {
         this.start=start;
         int end=start+END-START;
         double half=width*.5/zoom,rise=height-base;
+        // The raised put-in view has pitch >= .65 and lift <= .76,
+        // so this wider normal-view envelope also covers that transition.
         double far=rise/(.65*zoom-rise*lens)+6;
         first=waterFirst=end;last=waterLast=start;
         int prevLeft=0,prevRight=0,prevWater=0;

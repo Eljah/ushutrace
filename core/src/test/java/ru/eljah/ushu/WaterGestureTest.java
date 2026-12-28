@@ -8,13 +8,16 @@ import static org.junit.Assert.*;
 public class WaterGestureTest {
     // Project known positions on the water through the in-game camera.
     private static class Lens {
-        final double yaw,zoom,lens;
+        final double yaw,zoom,lens,pitch,lift;
         final double[] hx=new double[6],hy=new double[6];
         Lens(double a,double z){
             this(a,z,RiverView.NORMAL_LENS);
         }
         Lens(double a,double z,double lens){
-            yaw=a;zoom=z;this.lens=lens;
+            this(a,z,lens,.65);
+        }
+        Lens(double a,double z,double lens,double pitch){
+            yaw=a;zoom=z;this.lens=lens;this.pitch=pitch;lift=sqrt(1-pitch*pitch);
             for(int i=0;i<6;i++){
                 hx[i]=x(Boat.seatX(i),Boat.seatY(i),1.35);
                 hy[i]=y(Boat.seatX(i),Boat.seatY(i),1.35);
@@ -25,11 +28,11 @@ public class WaterGestureTest {
             return 619+(d*cos(yaw)+s*sin(yaw)-.42)*zoom/(1+lens*f(d,s)-.053*h);
         }
         double y(double d,double s,double h){
-            return 302+(.65*f(d,s)+.76*h)*zoom/(1+lens*f(d,s)-.053*h);
+            return 302+(pitch*f(d,s)+lift*h)*zoom/(1+lens*f(d,s)-.053*h);
         }
         StrokeGesture begin(double x,double y){
             StrokeGesture g=new StrokeGesture();
-            g.beginWater(x,y,1,619,302,zoom,.42,yaw,lens,hx,hy);
+            g.beginWater(x,y,1,619,302,zoom,.42,yaw,lens,pitch,lift,hx,hy);
             return g;
         }
         StrokeGesture sweep(int seat,double reach,double finish,boolean reverse){
@@ -94,6 +97,18 @@ public class WaterGestureTest {
         Race r=new Race();
         g.release(r,1.57);
         for(int i=0;i<6;i++)assertEquals(i%2==0,r.boat.busy(i));
+    }
+
+    @Test public void bankLaunchKeepsGesturesInTheBoatFrame(){
+        for(double pitch:new double[]{.65,.72,.79}){
+            Lens l=new Lens(-PI/2,38,.047,pitch);
+            for(int seat=0;seat<6;seat++){
+                assertEquals(seat,l.begin(l.hx[seat],l.hy[seat]).target);
+                double f=Boat.seatY(seat),d=signum(Boat.seatX(seat))*1.62;
+                assertEquals(seat,l.swipe(d,f-.52,f+.52,.1).target);
+            }
+            assertEquals(8,l.swipe(0,2.5,-2.5,.1).target);
+        }
     }
 
     @Test public void reachingBeyondAnEndDoesNotSummonTheWholeSide(){

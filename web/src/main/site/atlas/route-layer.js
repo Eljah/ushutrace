@@ -139,9 +139,33 @@ window.ushut.routeLayer=function(raw,{meta,n,m,split,dist,edge,centreOffset,fmt,
     }
     return hatch;
   }
+  // On the full river, retain the widest exposed section per sandbar.
+  // Suppress overlapping symbols when the long Ilet banks fit in a few pixels.
+  const crests=[];
+  for(const side of [0,1]){
+    let peak;
+    for(let i=first;i<=n;i++){
+      if(i<n&&exposed(i,side)>0){
+        if(peak===undefined||exposed(i,side)>exposed(peak,side))peak=i;
+      }else if(peak!==undefined){
+        if(exposed(peak,side)+beach(peak,side)>=2)crests.push({i:peak,side});
+        peak=undefined;
+      }
+    }
+  }
   function draw(g,{point,visible,scale},land){
     if(scale<.28){
-      if(!land)for(const p of patches){
+      if(land)return;
+      const dots=[];
+      for(const {i,side} of crests){
+        if(!visible(i))continue;
+        const [x,y]=point(i,(side?1:-1)*(extent(i,side)-.5*exposed(i,side)));
+        if(dots.some(([a,b])=>Math.hypot(x-a,y-b)<8))continue;
+        dots.push([x,y]);
+        g.beginPath();g.arc(x,y,3.7,0,2*Math.PI);g.fillStyle='#f4c76c';g.fill();
+        g.lineWidth=1;g.strokeStyle='#87572c';g.stroke();
+      }
+      for(const p of patches){
         const [x,y]=point(p.mid,(p.side?1:-1)*extent(p.mid,p.side));
         g.beginPath();g.arc(x,y,4,0,2*Math.PI);g.fillStyle='#48a348';g.fill();
         g.lineWidth=1.3;g.strokeStyle='#fff';g.stroke();

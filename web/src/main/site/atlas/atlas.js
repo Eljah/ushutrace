@@ -24,7 +24,7 @@
   const showBanks=()=>epoch===144&&$('routeBanks').checked;
   let meta,n,m,data,frame,levels,reference,initialLevels,scour,averages,peaks,peakStrips,selected,j,layer=0,epoch=0,requested=0,timer=0;
   let worldWidth,worldHeight,ex,ey,nx,ny,stationMin,stationMax,zmin,zmax;
-  let mx=0,my=0,scale=1,minimum=1,mapW,mapH,fitBottom,renderQueued=false;
+  let mx=0,my=0,scale=1,minimum=1,mapW,mapH,fitTop,fitBottom,renderQueued=false;
   const at=(i,c)=>data[i*11+c],grade=i=>at(i,8);
   // Float32 station values lose centimetres near the finish.
   const dist=i=>i===n-1?+(ilet.mouth+ilet.length).toFixed(3):at(i,10);
@@ -255,13 +255,17 @@
     const sideGap=(mapW-spanX*(mapH-134)/spanY)/2;
     fitBottom=sideGap>267?62:mapW<=550?176:218;
     if(mapH<395)fitBottom=62;
-    minimum=Math.min((mapW-58)/spanX,(mapH-72-fitBottom)/spanY);
+    // The source must clear both rows of controls, including a wrapped
+    // route key on a narrow phone. Keep the same fit across epochs.
+    fitTop=mapW<850?127:78;
+    if(mapW<=550)fitBottom=188;
+    minimum=Math.min((mapW-58)/spanX,(mapH-fitTop-fitBottom)/spanY);
     minimum=Math.max(.00001,minimum);
   }
   function fit(){
     dimensions();scale=minimum;
     mx=(stationMax[0]+stationMin[0])/2;
-    my=(stationMax[1]+stationMin[1])/2+(fitBottom-72)/(2*scale);
+    my=(stationMax[1]+stationMin[1])/2+(fitBottom-fitTop)/(2*scale);
     queueMap();
   }
   function maximum(){return Math.min(70,Math.min(mapW,mapH)/6);}
@@ -428,7 +432,9 @@
     for(const [d,name,side] of labels){
       const i=stationByDistance(d),a=mX(ex[i]),b=mY(ey[i]);
       if(a<0||a>mapW||b<0||b>mapH)continue;
-      const extent=g.measureText(name).width+13,sign=a>mapW-extent?-1:a<extent?1:side;
+      const extent=g.measureText(name).width+13;
+      const overKey=b>mapH-218&&a-extent<254;
+      const sign=a>mapW-extent?-1:a<extent||overKey?1:side;
       const l=sign===1?a:a-extent,r=sign===1?a+extent:a;
       const near=Math.hypot(x-a,y-b)<25;
       if(!near)dot(g,a,b,4,ink);

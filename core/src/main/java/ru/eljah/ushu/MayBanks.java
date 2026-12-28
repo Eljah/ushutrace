@@ -259,7 +259,7 @@ final class MayBanks {
         boolean tree=kind<=ALDER;
         if(depth< -11||!tree&&depth>68)return;
         double k=v.zoom/max(.33,1+depth*v.lens-z*.053),h=k*metres;
-        double y=v.base+(depth*.65+z*.76)*k,w=h*site.aspect;
+        double y=v.base+(depth*v.pitch+z*v.lift)*k,w=h*site.aspect;
         if(y+h<0||h<2||kind!=ROOTS&&y>p.h)return;
         double x=p.w*.5+(v.lateral(e,n)-v.camera)*k;
         if(kind==ROOTS){

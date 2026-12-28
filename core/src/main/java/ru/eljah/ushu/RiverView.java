@@ -24,6 +24,16 @@ final class RiverView {
     double camera,base,zoom,now,yaw;
     static final double NORMAL_LENS=.061;
     double lens=NORMAL_LENS;
+    // Sine and cosine of the downward viewing angle (normal view ~40°).
+    double pitch=.65,lift=.76;
+    static double launchView(Race race){
+        if(!race.journey()||race.river.origin()!=GeoRiver.START)return 0;
+        return 1-BankProfile.smooth(2,13,race.station);
+    }
+    private void tilt(double launch){
+        pitch=.65+.14*launch;
+        lift=launch==0?.76:Math.sqrt(1-pitch*pitch);
+    }
     private double sn,cs,offsetX;
     Weather weather=Weather.SUN;
     boolean close;
@@ -110,12 +120,12 @@ final class RiverView {
     double lateral(double e,double n){return (e-b.x)*cs-(n-b.y)*sn;}
     double k(double e,double n,double z){ return zoom/Math.max(.33,1+forward(e,n)*lens-z*.053); }
     double x(double e,double n,double z){ return p.w*.5+offsetX+(lateral(e,n)-camera)*k(e,n,z); }
-    double y(double e,double n,double z){ return base+(forward(e,n)*.65+z*.76)*k(e,n,z); }
+    double y(double e,double n,double z){ return base+(forward(e,n)*pitch+z*lift)*k(e,n,z); }
 
     // Free orbit in the outfitting screen. Race starts with fresh momentum and camera.
     void orbit(double t,double angle){
         now=t;
-        lens=NORMAL_LENS;
+        lens=NORMAL_LENS;tilt(0);
         yaw=b.yaw-angle;
         sn=Math.sin(yaw); cs=Math.cos(yaw);
         base=p.h*.46;
@@ -127,7 +137,7 @@ final class RiverView {
     // seat after projection, leaving perspective unchanged between the two panels.
     void compare(double angle,int seat,boolean focus,boolean illustrated,
                  double midX,double midY,double width,double height){
-        lens=NORMAL_LENS;
+        lens=NORMAL_LENS;tilt(0);
         yaw=b.yaw-angle;
         sn=Math.sin(yaw);cs=Math.cos(yaw);
         camera=offsetX=base=0;
@@ -181,11 +191,16 @@ final class RiverView {
             double blend=BankProfile.smooth(-19,0,ahead)*(1-BankProfile.smooth(24,55,ahead));
             survey+=(.042-survey)*blend;
         }
+        // Look down past the downstream parapet at the put-in. Relax to
+        // the normal angle over the next few metres, not at the first stroke.
+        double launch=launchView(race);
+        tilt(launch);
+        survey+=(.052-survey)*launch;
         double ratio=close?.142:framing==1?.093:survey;
         double blend=zoomRatio<=0||dt==0?1:1-Math.exp(-9*dt);
         zoomRatio+=(ratio-zoomRatio)*blend;
         neckPan+=(neck-neckPan)*blend;
-        base=p.h*(.375+.105*Math.max(0,(zoomRatio-.09)/.052));
+        base=p.h*(.375+.055*launch+.105*Math.max(0,(zoomRatio-.09)/.052));
         zoom=p.h*zoomRatio;
         // The journey has a permanent forward margin, including the mouth.
         // Keep the lens independent of both the window and score milestones.
@@ -273,7 +288,7 @@ final class RiverView {
             double e=q[i],n=q[i+1],z=q[i+2];
             double d=forward(e,n),k=zoom/Math.max(.33,1+d*lens-z*.053);
             v[i]=(float)(p.w*.5+offsetX+(lateral(e,n)-camera)*k);
-            v[i+1]=(float)(base+(d*.65+z*.76)*k);
+            v[i+1]=(float)(base+(d*pitch+z*lift)*k);
             v[i+2]=(float)q[i+3];v[i+3]=(float)q[i+4];v[i+4]=station;
         }
     }
@@ -319,7 +334,7 @@ final class RiverView {
             p.batch.setShader(water);
             water.setUniformf("clock",(float)now);
             water.setUniformf("weather",(float)weather.ordinal());
-            water.setUniformf("lens",(float)lens);
+            water.setUniformf("planeSlope",(float)(lens/pitch));
             water.setUniformf("camera",(float)base,(float)zoom,(float)(.5*p.w),
                 (float)Math.sin(yaw+.65));
         }
