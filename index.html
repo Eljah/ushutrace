@@ -6,6 +6,9 @@
   <meta name="theme-color" content="#0c2b2e">
   <title>ÜšütRace · ӰшӱтРейс — сплав по Юшуту</title>
   <meta name="description" content="Сплав по Юшуту на шестиместном катамаране. Веди экипаж через лесные излучины и завалы к порогу Мельница. Изучай глубины и течение в атласе русла.">
+  <link rel="preload" as="image" type="image/webp" fetchpriority="high" href="journey/bus-small.webp">
+  <link rel="preload" as="image" type="image/webp" fetchpriority="high" href="journey/bank-small.webp">
+  <link rel="preload" as="image" type="image/webp" fetchpriority="high" href="journey/start-small.webp">
   <link rel="icon" type="image/svg+xml" href="ushut.svg?v=meander">
   <link rel="apple-touch-icon" sizes="180x180" href="brand/apple-touch-icon.png">
   <style>
@@ -13,22 +16,59 @@
     body { width:100% !important; height:100% !important; }
     body,canvas { display:block; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
     canvas:focus { outline:none }
-    #launch { position:fixed; inset:0; display:grid; place-items:center; z-index:5; text-align:center; background:#0c2b2e; color:#ffe6bc; font:600 22px system-ui; }
-    #launch img { display:block; width:min(80vw,54vh,360px); height:auto; margin:0 auto }
-    #status { font-size:clamp(14px,3.5vh,20px); max-width:90vw }
-    #launch a { display:inline-block; color:#ffbc60; margin:.65em 0; font-size:clamp(14px,3.5vh,20px) }
-    #launch.error { overflow:auto; touch-action:pan-y }
-    #launch.error img { width:min(66vw,42vh,300px); margin-bottom:.5em }
-    #launch progress { display:block; width:184px; height:7px; margin:18px auto; accent-color:#ffac5d; }
   </style>
+  <link rel="stylesheet" href="journey/ride.css">
 </head>
 <body>
   <noscript><style>#launch { display:none }</style>Включите JavaScript и WebGL. · Enable JavaScript and WebGL. · JavaScript һәм WebGL кабызыгыз. · JavaScript да WebGL чӱктӧза.</noscript>
-  <div id="launch"><div>
-    <img src="brand/splash.svg" width="1220" height="1240" alt="ÜšütRace · ӰшӱтРейс">
-    <div id="status" role="status"></div>
-    <progress id="stream" aria-label="Загрузка" max="1"></progress>
-  </div></div>
+  <main id="launch">
+    <header class="country">
+      <img id="signature" src="brand/menu.svg" width="1300" height="520" alt="ÜšütRace · ӰшӱтРейс">
+      <div class="track" aria-hidden="true">
+        <picture id="paz">
+          <source media="(prefers-reduced-motion:reduce)" srcset="journey/paz.svg#still">
+          <img src="journey/paz.svg" width="240" height="124" alt="">
+        </picture>
+      </div>
+    </header>
+    <section class="road">
+      <div class="asphalt"><div id="covered"></div></div>
+      <div class="stops">
+        <b>Казань</b>
+        <div id="loading"><span>Загрузка</span> <strong>0%</strong></div>
+        <button id="play" hidden>К игре</button>
+        <b>Мочалище</b>
+      </div>
+      <progress id="stream" aria-label="Загрузка" max="1" value="0"></progress>
+      <div id="status" role="status"></div>
+      <a id="help" hidden href="https://github.com/Eljah/ushutrace/blob/main/docs/wildlife.md">Кадры из игры</a>
+    </section>
+    <section class="prints">
+      <button data-full="bus" aria-haspopup="dialog">
+        <img fetchpriority="high" src="journey/bus-small.webp" width="480" height="320" alt="">
+        <span>В автобусе</span>
+      </button>
+      <button data-full="bank" aria-haspopup="dialog">
+        <img fetchpriority="high" src="journey/bank-small.webp" width="480" height="320" alt="">
+        <span>У моста</span>
+      </button>
+      <button data-full="start" aria-haspopup="dialog">
+        <img fetchpriority="high" src="journey/start-small.webp" width="480" height="320" alt="">
+        <span>На воду</span>
+      </button>
+    </section>
+    <dialog id="photo" aria-labelledby="caption">
+      <div id="picture"><img id="small" alt=""><img id="full" alt=""></div>
+      <button id="zoom" aria-label="Увеличить" aria-pressed="false">+</button>
+      <button id="close" aria-label="Закрыть">×</button>
+      <div class="pager">
+        <button id="prev" aria-label="Назад">‹</button>
+        <div><span id="number"></span><strong id="caption" aria-live="polite"></strong></div>
+        <button id="next" aria-label="Вперёд">›</button>
+      </div>
+      <button id="enter" hidden>К игре</button>
+    </dialog>
+  </main>
   <script src="lang.js"></script>
   <script>
     ushut.add(`
@@ -38,37 +78,21 @@
 Кадры из игры|Game screenshots|Уеннан күренешләр|Модыш гыч сӱрет-влак
 Игра требует WebGL. Включите аппаратное ускорение в настройках браузера.|WebGL is required. Enable hardware acceleration in your browser.|Уенга WebGL кирәк. Браузер көйләүләрендә аппарат тизләтүен кабызыгыз.|Модышлан WebGL кӱлеш. Браузерыште аппарат дене писемдымым чӱктӧза.
 Не удалось загрузить игру. Обновите страницу.|Could not load the game. Reload this page.|Уен йөкләнмәде. Битне яңартыгыз.|Модышым вераҥден ыш лий. Лаштыкым уэмдыза.
+Казань|Kazan|Казан|Озан
+Мочалище|Mochalishche|Мочалище|Мочалище
+В автобусе|On the bus|Автобуста|Автобусышто
+У моста|By the bridge|Күпер янында|Кӱвар деке
+На воду|Launching|Суга төшү|Вӱдыш
+К игре|Play|Уенга|Модышыш
+Увеличить|Zoom in|Зурайту|Кугемдаш
+Уменьшить|Zoom out|Кечерәйтү|Иземдаш
+Закрыть|Close|Ябу|Петыраш
+Назад|Back|Артка|Шеҥгек
+Вперёд|Next|Алга|Ончыко
 `);
+    ushut.mount();
     ushut.updateLauncher();
-    // A browser can expose WebGLRenderingContext while refusing to create a context.
-    // Check before downloading the game and release this tiny probe immediately.
-    function supportsWebGL() {
-      const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = 1;
-      try {
-        const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
-        if (!gl) return false;
-        const ext = gl.getExtension('WEBGL_lose_context');
-        if (ext) ext.loseContext();
-        return true;
-      } catch (_) { return false; }
-    }
-    function launchError(message) {
-      document.getElementById('launch').classList.add('error');
-      document.getElementById('status').textContent = ushut.t(message);
-      const link = document.createElement('a');
-      link.href = 'https://github.com/Eljah/ushutrace/blob/main/docs/wildlife.md';
-      link.textContent = ushut.t('Кадры из игры');
-      document.getElementById('stream').replaceWith(link);
-    }
-    if (supportsWebGL()) {
-      const client = document.createElement('script');
-      client.src = 'ushu/ushu.nocache.js?v=forest1';
-      client.onerror = () => launchError('Не удалось загрузить игру. Обновите страницу.');
-      document.body.appendChild(client);
-    } else {
-      launchError('Игра требует WebGL. Включите аппаратное ускорение в настройках браузера.');
-    }
   </script>
+  <script src="journey/ride.js"></script>
 </body>
 </html>
