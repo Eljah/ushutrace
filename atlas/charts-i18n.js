@@ -5,7 +5,7 @@ window.ushut.add(`
 Атлас глубин|Depth atlas|Тирәнлекләр атласы|Келгыт атлас
 Атлас русла|River atlas|Елга атласы|Эҥер атлас
 Берега|Banks|Ярлар|Сер-влак
-На воду отсюда|Launch here|Моннан башлау|Тыгыч тӱҥалаш
+Стапель здесь|Launch here|Моннан башлау|Тыгыч тӱҥалаш
 Высокая вода · 20 м³/с в устье|High water · 20 m³/s at the mouth|Ташу · тамакта 20 м³/с|Кугу вӱд · мучаште 20 м³/с
 Глубины Юшута|Depths of the Yushut|Юшут тирәнлекләре|Ӱшӱтын келгытше
 Этап расчёта|Simulation stage|Исәпләү этабы|Шотлымо этап
@@ -257,7 +257,7 @@ window.ushut.charts = (() => {
     const at=s>140250?140252.818:s;
     const link=document.getElementById('launch');
     link.href='../../?view=river&at='+at+'&j='+strip+suffix;
-    link.textContent=tr('На воду отсюда')+' · № '+(strip+1)+' →';
+    link.textContent=tr('Стапель здесь')+' · № '+(strip+1)+' →';
   }
   return {tr,unit,locale,suffix,banks,launch};
 })();
