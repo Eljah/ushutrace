@@ -60,7 +60,7 @@ input[type=range]{display:block;width:100%;margin:0;accent-color:#1c6863;cursor:
 .details{border-left:1px solid var(--rule);overflow-y:auto;scrollbar-width:thin;background:var(--paper);min-width:0}
 .details>div,.note{padding:17px var(--pad)}
 .details>.place{padding-top:21px}
-.section,.start{border-top:1px solid var(--rule)}
+.section{border-top:1px solid var(--rule)}
 h2,.link{font-size:13px;color:var(--hint);font-weight:600}
 .link{color:#17645d}
 h3{font:700 21px/1.35 Georgia,serif;letter-spacing:-.35px}
@@ -81,7 +81,15 @@ h3{font:700 21px/1.35 Georgia,serif;letter-spacing:-.35px}
 .key i+i{background:#21788e}
 .launch{font-size:16px;color:white;padding:12px 18px;background:#155650;font-weight:600;border-radius:10px;gap:7px}
 .launch:hover{background:var(--ink);text-decoration:none}
-.start small{margin-top:6px}
+.place .launch{margin-top:12px}
+.launch+small{margin-top:6px}
+#launchCell{font-size:14px;color:#ffdfaa;white-space:nowrap}
+#estimate[hidden],#history[hidden]{display:none}
+#course{color:#17645d}
+@media(max-width:1160px){header .region{display:none}}
+@media(max-width:875px){header .sub{display:none}}
+@media(max-width:620px){nav a:first-child{display:none}}
+@media(max-width:410px){#topLaunch{max-width:108px;font-size:12px}}
 .note{padding-top:0}.note a{text-decoration:underline;text-underline-offset:2px}
 .transect{border-top:1px solid var(--rule);display:flex;flex-direction:column;padding:11px var(--pad) 8px;min-width:0}
 .transect .flex{gap:7px;flex-wrap:wrap}
@@ -167,7 +175,7 @@ nav a:last-of-type{color:#ffce85}
   .layers button{font-size:12px;white-space:normal;line-height:1.12}
 }
 @media(max-width:410px){
-  header h1{font-size:20px}nav a{max-width:74px;line-height:1.1}nav{gap:5px}
+  header h1{font-size:18px}nav a{max-width:74px;line-height:1.1}nav{gap:5px}
   h3{font-size:16px}.transect .flex{gap:5px;flex-wrap:wrap}
 }
 @media(max-width:410px){
@@ -176,3 +184,11 @@ nav a:last-of-type{color:#ffce85}
   #ticks button{white-space:normal;line-height:1.05;padding:2px}
   #fit{font-size:10px;padding:2px}
 }
+
+select{font-family:sans-serif!important;min-height:36px}
+#structure{min-height:40px}
+#legend .dry{margin-top:5px}
+h1{white-space:nowrap}
+@media(max-width:460px){header h1{font-size:18px}.epochs small{font-size:10px}}
+@media(max-width:380px){header h1{font-size:16px}.epochs>div:first-of-type{max-width:88px}}
+@media(max-width:345px){header h1 span{display:none}}

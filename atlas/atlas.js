@@ -9,21 +9,24 @@
   const map=$('map'),cross=$('cross'),profile=$('profile'),long=$('long');
   const ink='#153e3b', muted='#526960', rule='#d9e0d7', accent='#b4471a', orange='#ef832b';
   const grades=[tr('Модельная оценка'),tr('Интерполяция'),tr('Sentinel-2 · слабый сигнал'),
-                tr('Sentinel-2 · один снимок'),tr('Sentinel-2 · пара снимков')];
+                tr('Sentinel-2 · один снимок'),tr('Sentinel-2 · пара снимков'),tr('Берега OSM')];
   const layers=[
     {title:tr('Глубина, м'),max:3,palette:['#96ddcd','#36bcbc','#237d9b','#33487c','#28164c']},
     {title:tr('Скорость, м/с'),max:2,palette:['#155466','#178f88','#b1cc74','#f29a43','#a6301a']},
-    {title:tr('Ширина по ближайшей точке OSM'),palette:['#8c634d','#e5a334','#a575ba','#287aa1','#11613f']},
+    {title:tr('Ширина по ближайшей точке OSM'),palette:['#8c634d','#e5a334','#a575ba','#287aa1','#11613f','#2959a6']},
     {title:tr('Дно, мм · размыв / намыв'),max:500,palette:['#6b3195','#396da6','#f7efce','#e5a547','#af4524']}
   ];
   const epochs=[0,1,6,48,96,144], times=[tr('Старт'),tr('30 мин'),tr('3 ч'),tr('24 ч'),tr('48 ч'),tr('72 ч')];
   const methods=[tr('Маннинг и кривизна'),tr('Мейнорд'),tr('Алтунин'),tr('Мейнорд с нижней границей'),tr('Сооружение')];
   const layerKeys=['depth','speed','width','bed'];
   const frames=new Map(), terrain=new Image();
+  let ilet,split,tailFrame,inlet;
   let meta,n,m,data,frame,levels,reference,initialLevels,scour,averages,peaks,peakStrips,selected,j,layer=0,epoch=0,requested=0,timer=0;
   let worldWidth,worldHeight,ex,ey,nx,ny,stationMin,stationMax,zmin,zmax;
   let mx=0,my=0,scale=1,minimum=1,mapW,mapH,fitBottom,renderQueued=false;
-  const at=(i,c)=>data[i*11+c],dist=i=>at(i,10),grade=i=>at(i,8);
+  const at=(i,c)=>data[i*11+c],grade=i=>at(i,8);
+  // Float32 station values lose centimetres near the finish.
+  const dist=i=>i===n-1?+(ilet.mouth+ilet.length).toFixed(3):at(i,10);
   const base=(i,k)=>(i*m+k)*4;
   const surface=i=>levels[3*i], leftToe=i=>levels[3*i+1], rightToe=i=>levels[3*i+2];
   // Banks retreat outwards. The interior edges keep their original offsets from the OSM axis.
@@ -33,7 +36,7 @@
   const stripWidth=(i,k)=>edge(i,k+1)-edge(i,k);
   const fraction=(i,k)=>centreOffset(i,k)/at(i,2);
   const strip=(i,y)=>clamp(Math.floor(m*(y/at(i,2)+.5)),0,m-1);
-  const method=(i,k)=>scour[i*7+k];
+  const method=(i,k)=>i<split?scour[i*7+k]:NaN;
   const depth=(i,k)=>frame[base(i,k)]/1000;
   const speed=(i,k)=>Math.hypot(frame[base(i,k)+1],frame[base(i,k)+2])/1000;
   // The solver exports the actual change in bed elevation, including dry strips.
@@ -52,10 +55,10 @@
       }
     }
   }
-  const cell=(i,k)=>layer===0?depth(i,k):layer===1?speed(i,k):layer===3?bed(i,k):grade(i);
+  const cell=(i,k)=>layer===0?depth(i,k):layer===1?speed(i,k):layer===3?(i<split?bed(i,k):NaN):grade(i);
   const mX=x=>(x-mx)*scale+mapW/2,mY=y=>(y-my)*scale+mapH/2;
   const wX=x=>mx+(x-mapW/2)/scale,wY=y=>my+(y-mapH/2)/scale;
-  const stationByDistance=d=>clamp(Math.round(d/meta.step),0,n-1);
+  const stationByDistance=d=>d>=(dist(n-2)+dist(n-1))/2?n-1:clamp(Math.round(d/meta.step),0,n-2);
   function ctx(elem){
     const dpr=Math.min(devicePixelRatio||1,2),w=elem.clientWidth,h=elem.clientHeight;
     if(elem.width!==Math.round(w*dpr)||elem.height!==Math.round(h*dpr)){
@@ -77,10 +80,12 @@
   }
   layers.forEach(l=>l.ramp=ramp(l.palette));
   function color(z){
+    if(!Number.isFinite(z))return '#849796';
     const l=layers[layer];
     if(layer===3)z=(z+l.max)*.5;
     return layer===2?l.palette[z]:l.ramp[clamp(Math.round(z*127/l.max),0,127)];
   }
+  const sand='#e4c789';
   function legend(){
     document.querySelectorAll('[data-layer]').forEach(btn=>btn.setAttribute('aria-pressed',String(+btn.dataset.layer===layer)));
     const l=layers[layer];
@@ -89,7 +94,9 @@
     } else {
       $('legend').innerHTML='<strong>'+l.title+'</strong><div class="ramp"></div><div class="flex"><span>0</span><span>'+fmt(l.max/2,2)+'</span><span>≥ '+fmt(l.max)+'</span></div>';
       if(layer===3)$('legend').querySelector('.flex').innerHTML='<span>≤ −500</span><span>0</span><span>≥ +500</span>';
+      if(layer===3)$('legend').innerHTML+='<i class="chip" style="--color:'+color(NaN)+'"></i>'+tr('Илеть · нет данных о размыве');
       $('legend').querySelector('.ramp').style.background='linear-gradient(to right,'+l.palette.join(',')+')';
+      if(layer<2)$('legend').innerHTML+='<div class="dry"><i class="chip" style="--color:'+sand+'"></i>'+tr('Суша')+'</div>';
     }
   }
   async function load(url){
@@ -105,8 +112,21 @@
     for(let k=0;k<size;k++)a[k]=Type===Int16Array?v.getInt16(k*2,true):v.getFloat32(k*4,true);
     return a;
   }
+  // The last (short) Yushut section is replaced by the next regular five-metre
+  // station on the Ilet. Both datasets keep their original binary packing.
+  function join(head,tail,stride){
+    const out=new head.constructor(n*stride);
+    out.set(head.subarray(0,split*stride));
+    out.set(tail,split*stride);
+    return out;
+  }
   function getFrame(e){
-    if(!frames.has(e))frames.set(e,Promise.all([binary('flow/e'+e+'.bin',Int16Array,n*m*4),binary('flow/z'+e+'.bin',Float32Array,n*3)]).catch(err=>{frames.delete(e);throw err;}));
+    if(!frames.has(e))frames.set(e,Promise.all([
+      binary('flow/e'+e+'.bin',Int16Array,meta.n*m*4),
+      binary('flow/z'+e+'.bin',Float32Array,meta.n*3),
+      tailFrame
+    ]).then(([f,z,[fi,zi]])=>[join(f,fi,m*4),join(z,zi,3)])
+      .catch(err=>{frames.delete(e);throw err;}));
     return frames.get(e);
   }
   function stop(){
@@ -129,23 +149,27 @@
       if(j==null)j=peakStrips[selected];
       const ix=epochs.indexOf(e);
       $('epochLabel').textContent=times[ix];
-      $('duration').textContent=tr('Эпоха ')+e;
+      $('duration').textContent=tr('Юшут')+' · '+tr('Эпоха ')+e;
       $('epoch').setAttribute('aria-valuetext',times[ix]);
       [...$('ticks').children].forEach((btn,k)=>btn.setAttribute('aria-pressed',String(k===ix)));
       $('tip').hidden=true; refresh();
     } catch(err){if(seq===requested)fail(err);}
   }
   async function init(){
-    meta=await (await load('data/meta.json')).json();
-    n=meta.n;m=meta.across;
+    [meta,ilet]=await Promise.all(['meta','ilet-meta'].map(name=>load('data/'+name+'.json').then(r=>r.json())));
+    split=meta.n-1;n=split+ilet.n;m=meta.across;
+    tailFrame=Promise.all([binary('data/ilet-e.bin',Int16Array,ilet.n*m*4),binary('data/ilet-z.bin',Float32Array,ilet.n*3)]);
     if(!Number.isInteger(n)||n<2||m!==17)throw Error(tr('Неверная геометрия'));
     const args=new URLSearchParams(location.search);
     const initial=args.has('e')&&epochs.includes(+args.get('e'))?+args.get('e'):144;
-    [data,scour,[reference,initialLevels]]=await Promise.all([binary('data/river.bin',Float32Array,n*11),
-      binary('flow/scour.bin',Float32Array,n*7),getFrame(0),getFrame(initial)]);
+    const [head,tail,initialModels,[start,z0]]=await Promise.all([
+      binary('data/river.bin',Float32Array,meta.n*11),binary('data/ilet-geo.bin',Float32Array,ilet.n*11),
+      binary('flow/scour.bin',Float32Array,meta.n*7),getFrame(0),getFrame(initial)]);
+    data=join(head,tail,11);scour=initialModels;reference=start;initialLevels=z0;
     long.setAttribute('aria-valuemax',n-1);
     const [west,south,east,north]=meta.bounds;
     const kx=111320*Math.cos((north+south)*Math.PI/360);
+    inlet=ilet.inlet.map(([lon,lat,w])=>[(lon-west)*kx,(north-lat)*111320,w]);
     worldWidth=(east-west)*kx;worldHeight=(north-south)*111320;
     ex=new Float64Array(n);ey=new Float64Array(n);nx=new Float64Array(n);ny=new Float64Array(n);
     stationMin=[Infinity,Infinity];stationMax=[-Infinity,-Infinity];zmin=Infinity;zmax=-Infinity;
@@ -170,9 +194,10 @@
     for(const [s,name] of [[108960,tr('Крутая излучина')],[109615,tr('Отмель')],[111670,tr('Пологий изгиб')]]){
       $('structure').add(new Option(fmt(s/1000,3)+tr(' км · ')+name,stationByDistance(s)));
     }
-    meta.structures=meta.structures||[];
+    $('structure').add(new Option(fmt(ilet.mouth/1000,3)+tr(' км · ')+tr('Слияние Юшута и Илети'),split));
+    meta.structures=(meta.structures||[]).concat(ilet.structures);
     for(const site of meta.structures){
-      $('structure').add(new Option(fmt(site.s/1000,2)+tr(' км · ')+tr(site.label),site.i));
+      $('structure').add(new Option(fmt(site.s/1000,2)+tr(' км · ')+(site.i===n-1?tr('Финиш')+' · ':'')+tr(site.label),site.i));
     }
     meta.wood=meta.wood||[];
     const models=meta.wood.filter(t=>t.kind==='model').length, observed=meta.wood.length-models;
@@ -305,7 +330,7 @@
         g.moveTo(ax+l*na,ay+l*ma);g.lineTo(bx+L*nb,by+L*mb);
         g.lineTo(bx+R*nb,by+R*mb);g.lineTo(ax+r*na,ay+r*ma);
         g.closePath();
-        g.fillStyle=g.strokeStyle=color(cell(a,k));g.lineWidth=.78;g.fill();g.stroke();
+        g.fillStyle=g.strokeStyle=layer<2&&depth(a,k)===0?sand:color(cell(a,k));g.lineWidth=.78;g.fill();g.stroke();
       }
       if(layer===1&&w>55&&a%Math.max(1,Math.ceil(45/(scale*meta.step)))===0){
         for(let k=2;k<m;k+=4){
@@ -340,14 +365,40 @@
   }
   function drawMap(){
     const g=ctx(map);
-    backdrop(g);drawChannel(g);
+    backdrop(g);
+    // The upstream Ilet is geographic context only. No model cells there.
+    g.lineCap='round';
+    for(let k=1;k<inlet.length;k++){
+      const [a,b,w]=inlet[k-1],[u,v,t]=inlet[k];
+      line(g,mX(a),mY(b),mX(u),mY(v),'#8ebbc1',Math.max(2,scale*(w+t)/2));
+    }
+    drawChannel(g);
     const x=mX(ex[selected]),y=mY(ey[selected]);
     g.font='bold 13px system-ui, sans-serif';
-    for(const [d,name,side] of [[0,tr('Исток'),-1],[98684.8,tr('Мочалище'),1],[121106.9,tr('Мельница'),1],[dist(n-1),tr('Илеть'),1]]){
+    const labels=[[0,tr('Исток'),-1],[98684.8,tr('Мочалище'),1],[121106.9,tr('Мельница'),1],
+      [dist(n-1),tr('Финиш')+' · '+tr('А-295'),-1],[ilet.mouth,scale>.6?tr('Слияние'):tr('Илеть'),1],
+      [ilet.structures[0].s,tr('Ж/д мост'),1]];
+    const used=[];
+    if(scale>.6){
+      // Label the incoming channel only. Its upstream end is outside the playable reach.
+      const [u,v]=inlet[inlet.length-2],a=mX(u),b=mY(v);
+      const dx=g.measureText(tr('Илеть')).width/2+4;
+      if(a>dx&&a<mapW-dx&&b>62&&b<mapH-40&&Math.hypot(a-x,b-y)>55){
+        label(g,tr('Илеть'),a,b,'center');used.push([a-dx,a+dx,b]);
+      }
+    }
+    for(const [d,name,side] of labels){
       const i=stationByDistance(d),a=mX(ex[i]),b=mY(ey[i]);
-      if(Math.hypot(x-a,y-b)<25||a<0||a>mapW||b<0||b>mapH)continue;
-      const sign=(a>mapW-105?-1:a<105?1:side);
-      dot(g,a,b,4,ink);label(g,name,a+10*sign,b,sign===1?'left':'right');
+      if(a<0||a>mapW||b<0||b>mapH)continue;
+      const extent=g.measureText(name).width+13,sign=a>mapW-extent?-1:a<extent?1:side;
+      const l=sign===1?a:a-extent,r=sign===1?a+extent:a;
+      const near=Math.hypot(x-a,y-b)<25;
+      if(!near)dot(g,a,b,4,ink);
+      if(near&&width(selected)*scale<=21)continue;
+      const h=near?Math.max(72,b-Math.abs(ny[i])*scale/2-28):b;
+      if(used.some(([left,right,y])=>r>left&&l<right&&Math.abs(y-h)<18))continue;
+      label(g,name,a+10*sign,h,sign===1?'left':'right');
+      used.push([l,r,h]);
     }
     if($('wood').checked)for(const tree of meta.wood){
       const i=tree.i,f=fraction(i,tree.j);
@@ -359,9 +410,15 @@
       line(g,-6,5,6,-5,tree.kind==='model'?'#ab5d21':'#64192b',2.8+1/Math.sqrt(size));
       g.restore();
     }
+    for(const site of ilet.structures){
+      const i=site.i,a=mX(ex[i]),b=mY(ey[i]),u=nx[i]*scale*.56,v=ny[i]*scale*.56;
+      if(width(i)*scale<24)continue;
+      line(g,a-u,b-v,a+u,b+v,'#fff9d0c0',5);
+      line(g,a-u,b-v,a+u,b+v,'#523d2c',1.5);
+    }
     const w=width(selected)*scale;
     $('sample').hidden=w<=21||x<0||x>mapW||y<0||y>mapH;
-    $('sample').textContent='№ '+(j+1)+' · '+fmt(depth(selected,j),3)+tr(' м');
+    $('sample').textContent='№ '+(j+1)+' · '+(depth(selected,j)?fmt(depth(selected,j),3)+tr(' м'):tr('Суша'));
     if(w>21){
       const dx=nx[selected]*scale,dy=ny[selected]*scale;
       const f=fraction(selected,j),l=edge(selected,0)/at(selected,2),r=edge(selected,m)/at(selected,2);
@@ -417,7 +474,7 @@
       line(g,xLeft,Y(z),last,Y(z),t?'#1c5d502c':'#186761');
       g.fillText(t?fmt(z,2):tr('0 м'),xLeft-5,Y(z));
     }
-    if(epoch)trace(true);
+    if(epoch&&i<split)trace(true);
     for(let k=0;k<m;k++)dot(g,X(centreOffset(i,k)),Y(depth(i,k)),2.45,'#08756d','#08756d',.5);
     const site=structureAt(i);
     if(site){
@@ -441,11 +498,20 @@
     $('speed').textContent=fmt(speed(i,j),3)+tr(' м/с');
     cross.setAttribute('aria-valuenow',j+1);
     cross.setAttribute('aria-valuetext',tr('Полоса ')+(j+1)+tr(', глубина ')+fmt(depth(i,j),3)+tr(' м'));
-    $('selectedStage').textContent=epoch?tr('Через ')+times[epochs.indexOf(epoch)]:tr('Старт');
-    $('initial').hidden=!epoch;
+    // Atlas labels are one-based, while the game takes a zero-based strip.
+    $('launch').href=$('topLaunch').href='../?view=river&at='+dist(i)+'&j='+j+'&lang='+lang;
+    if(i<split){
+      const station='?s='+dist(i)+'&j='+(j+1)+'&lang='+lang;
+      $('depthStudy').href='depth/'+station+'&seed=1&stage=final';
+      $('bend').href='bends/'+station;
+      $('bankStudy').href='banks/'+station+'&e=48';
+    }
+    $('launchCell').textContent='№ '+(j+1)+' →';
+    $('selectedStage').textContent=i>=split?tr('Майский срез'):epoch?tr('Через ')+times[epochs.indexOf(epoch)]:tr('Старт');
+    $('initial').hidden=!epoch||i>=split;
     $('vectors').textContent=tr('Вдоль ')+fmt(frame[p+1]/1000,3)+tr(' · вправо ')+signed(frame[p+2]/1000,3)+tr(' м/с');
     const dz=frame[p]-reference[p],change=bed(i,j);
-    $('delta').textContent=epoch?tr('Глубина ')+signed(dz,0)+tr(' мм · ')+(change>0?tr('намыв '):change<0?tr('размыв '):tr('дно '))+Math.abs(change)+tr(' мм'):tr('До первого шага переноса песка');
+    $('delta').textContent=i>=split?tr('Для Илети показан один майский срез при любой эпохе Юшута.'):epoch?tr('Глубина ')+signed(dz,0)+tr(' мм · ')+(change>0?tr('намыв '):change<0?tr('размыв '):tr('дно '))+Math.abs(change)+tr(' мм'):tr('До первого шага переноса песка');
   }
   function summary(){
     const i=selected,mid=Math.floor(m/2),left=average(i,0,mid),right=average(i,mid+1,m);
@@ -459,6 +525,8 @@
       (diff>0?tr('глубже'):tr('мельче'))+tr(' на ')+fmt(Math.abs(diff)*100,1)+tr(' см.')):tr('Средняя глубина ')+fmt(averages[i],3)+tr(' м.'))+
       tr(' Максимум в полосе ')+(peakStrips[i]+1)+'.';
     const code=method(i,1),box=$('estimate');
+    box.hidden=i>=split;
+    if(box.hidden){box.textContent='';return;}
     box.textContent=methods[code];
     if(code>=1&&code<=3){
       box.textContent+=tr(' · оценка максимума всей излучины до расчёта ')+fmt(method(i,2),2)+
@@ -543,7 +611,7 @@
     // Debounce continuous scrubbing: browsers throttle frequent history writes.
     clearTimeout(urlTimer);
     urlTimer=setTimeout(()=>{
-      const params=new URLSearchParams({lang,s:Math.round(dist(selected)),j:j+1,e:epoch,layer:layerKeys[layer]});
+      const params=new URLSearchParams({lang,s:dist(selected),j:j+1,e:epoch,layer:layerKeys[layer]});
       if(scale<=minimum*1.01)params.set('view','river');
       if(location.search!=='?'+params)history.replaceState(null,'','?'+params);
     },120);
@@ -553,13 +621,12 @@
     if(document.activeElement!==$('distance'))$('distance').value=fmt(d/1000,3);
     $('coords').textContent=lat.toFixed(6)+tr('° с. ш.  ·  ')+lon.toFixed(6)+tr('° в. д. ↗');
     $('coords').href='https://www.openstreetmap.org/?mlat='+lat+'&mlon='+lon+'#map=18/'+lat+'/'+lon;
-    $('launch').href='../?s='+Math.round(d)+'&lang='+lang;
-    $('depthStudy').href='depth/?s='+Math.round(d)+'&seed=1&stage=final'+'&lang='+lang;
-    $('bend').href='bends/?s='+Math.round(d)+'&lang='+lang;
-    $('bankStudy').href='banks/?s='+Math.round(d)+'&e=48'+'&lang='+lang;
+    $('course').textContent=i>=split?tr('Илеть')+' · '+fmt((d-ilet.mouth)/1000,3)+tr(' км'):tr('Юшут');
+    $('history').hidden=i>=split;
     $('width').textContent=fmt(width(i),2)+tr(' м');
     $('flux').textContent=fmt(at(i,7),2)+tr(' м³/с');
-    $('dem').textContent=tr('Рельеф на оси ')+fmt(at(i,3))+tr(' м · ширина на старте ')+fmt(at(i,2),2)+tr(' м');
+    $('dem').textContent=tr('Рельеф на оси ')+fmt(at(i,3))+
+      (i<split?tr(' м · ширина на старте ')+fmt(at(i,2),2):'')+tr(' м');
     $('quality').innerHTML='<i class="chip" style="--color:'+layers[2].palette[q]+'"></i>'+tr('Ширина · ')+grades[q];
     const site=structureAt(i);
     $('structure').value=[...$('structure').options].some(o=>o.value&&+o.value===i)?i:'';
@@ -612,6 +679,7 @@
   }
   const methodColumns='curvature_inv_m,model,bend_estimate_m,radius_m,upstream_width_m,upstream_depth_m,anchor_station_m';
   function modelRow(i){
+    if(i>=split)return ['','ilet_may','','','','',''];
     const code=method(i,1);
     return [method(i,0),['manning','maynord','altunin','maynord_lower_bound','structure'][code],
       ...[2,3,4,5,6].map(k=>code>0&&code<4?method(i,k).toFixed(4):'')];
@@ -620,7 +688,7 @@
     const cols=Array.from({length:m},(_,i)=>'h'+(i+1)+'_m');
     const rows=['station_m,axis_lat,axis_lon,epoch,time_s,discharge_m3s,surface_m,width_m,left_toe_m,right_toe_m,mean_m,max_m,max_strip,left_mean_m,right_mean_m,'+methodColumns+','+cols.join(',')];
     for(let i=0;i<n;i++){
-      const row=[dist(i).toFixed(3),at(i,1).toFixed(6),at(i,0).toFixed(6),epoch,epoch*meta.seconds,at(i,7).toFixed(3),
+      const row=[dist(i).toFixed(3),at(i,1).toFixed(6),at(i,0).toFixed(6),i<split?epoch:'',i<split?epoch*meta.seconds:'',at(i,7).toFixed(3),
         surface(i).toFixed(4),width(i).toFixed(4),leftToe(i).toFixed(4),rightToe(i).toFixed(4),
         averages[i].toFixed(4),peaks[i].toFixed(3),peakStrips[i]+1,average(i,0,8).toFixed(4),average(i,9,m).toFixed(4),...modelRow(i)];
       for(let k=0;k<m;k++)row.push(depth(i,k).toFixed(3));
@@ -632,18 +700,18 @@
     const i=selected,s=dist(i),site=structureAt(i),rows=['station_m,axis_lat,axis_lon,epoch,time_s,cell_from_left,from_left_m,width_m,source,depth_m,along_ms,right_ms,speed_ms,surface_m,bed_m,bed_change_mm,discharge_m3s,structure_type,osm_id,open_fraction,strip_width_m,from_axis_m,depth_start_m,'+methodColumns];
     for(let k=0;k<m;k++){
       const p=base(i,k);
-      rows.push([s.toFixed(3),at(i,1).toFixed(6),at(i,0).toFixed(6),epoch,epoch*meta.seconds,k+1,
-        (centreOffset(i,k)-edge(i,0)).toFixed(3),width(i).toFixed(3),['MODEL','INTERPOLATED','S2_MIXED','S2_SINGLE','S2_CONFIRMED'][grade(i)],
+      rows.push([s.toFixed(3),at(i,1).toFixed(6),at(i,0).toFixed(6),i<split?epoch:'',i<split?epoch*meta.seconds:'',k+1,
+        (centreOffset(i,k)-edge(i,0)).toFixed(3),width(i).toFixed(3),['MODEL','INTERPOLATED','S2_MIXED','S2_SINGLE','S2_CONFIRMED','OSM_BANKS'][grade(i)],
         depth(i,k).toFixed(3),frame[p+1]/1000,frame[p+2]/1000,speed(i,k).toFixed(3),
-        surface(i).toFixed(3),(initialLevels[3*i]-reference[p]/1000+bed(i,k)/1000).toFixed(3),bed(i,k),at(i,7).toFixed(3),site?site.type:'',site?site.osm:'',site?openFraction(site,k).toFixed(5):'1',
-        stripWidth(i,k).toFixed(4),centreOffset(i,k).toFixed(4),(reference[p]/1000).toFixed(3),...modelRow(i)].join(','));
+        surface(i).toFixed(3),(i<split?initialLevels[3*i]-reference[p]/1000+bed(i,k)/1000:surface(i)-depth(i,k)).toFixed(3),i<split?bed(i,k):'',at(i,7).toFixed(3),site?site.type:'',site?site.osm:'',site?openFraction(site,k).toFixed(5):'1',
+        stripWidth(i,k).toFixed(4),centreOffset(i,k).toFixed(4),i<split?(reference[p]/1000).toFixed(3):'',...modelRow(i)].join(','));
     }
     download(rows,Math.round(s)+'m');
   }
   function download(rows,key){
     const link=document.createElement('a');
     link.href=URL.createObjectURL(new Blob([rows.join('\r\n')+'\r\n'],{type:'text/csv;charset=utf-8'}));
-    link.download='yushut-'+key+'-e'+epoch+'.csv';
+    link.download=key==='river'?'yushut-ilet-e'+epoch+'.csv':selected>=split?'ilet-'+key+'-may.csv':'yushut-'+key+'-e'+epoch+'.csv';
     link.click();
     setTimeout(()=>URL.revokeObjectURL(link.href),3000);
   }
@@ -661,7 +729,8 @@
       if(!site){pick(i,peakStrips[i]);focus();return;}
       $('tip').hidden=true;
       layer=1;legend();
-      pick(i,Math.floor(m*(site.type==='mill'?site.slot:.5)));focus();
+      const k=Math.floor(m*(site.type==='mill'?site.slot:.5));
+      pick(i,depth(i,k)>0?k:peakStrips[i]);focus();
     };
     for(const btn of document.querySelectorAll('[data-layer]'))btn.onclick=()=>{
       layer=+btn.dataset.layer;legend();queueMap();syncUrl();

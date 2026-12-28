@@ -1,11 +1,12 @@
 'use strict';
-const {tr,unit,locale,suffix,banks}=window.ushut.charts;
+const {tr,unit,locale,suffix,banks,launch}=window.ushut.charts;
 const $=id=>document.getElementById(id), query=new URLSearchParams(location.search);
 const epochs=[0,8,48,96], grids=new Map();
 const fmt=(v,places=1)=>v.toLocaleString(locale,{minimumFractionDigits:places,maximumFractionDigits:places});
 const stations=28052, cells=17, base=0;
 let epoch=epochs.find(v=>String(v)===query.get('e')) ?? 8;
 let axis, rows, index, request=0;
+let strip=Number.isInteger(+query.get('j'))&&+query.get('j')>0&&+query.get('j')<=cells?+query.get('j')-1:8;
 async function data(url){
     const response=await fetch(url);
     if(!response.ok)throw Error(url);
@@ -50,9 +51,11 @@ function plot(depth,speed,initialD,initialV){
     trace(speed,initialV,168,-142,'#b54d26',false);
     svg+='<path d="M391 15V356" stroke="#637f78" stroke-dasharray="4 6"/>';
     for(let j=0;j<cells;j++){
-        svg+='<rect x="'+(68+38*j)+'" y="12" width="38" height="345" fill="transparent"><title>' +tr('Ячейка')+' '+(j+1)+' · '+fmt(speed[j],3)+unit('м/с')+' · '+fmt(depth[j],3)+unit('м')+'</title></rect>';
+        svg+='<rect data-strip="'+j+'" x="'+(68+38*j)+'" y="12" width="38" height="345" fill="'+(j===strip?'#f49b383d':'transparent')+'" style="cursor:pointer"><title>' +tr('Ячейка')+' '+(j+1)+' · '+fmt(speed[j],3)+unit('м/с')+' · '+fmt(depth[j],3)+unit('м')+'</title></rect>';
     }
     $('plot').innerHTML=svg;
+    $('plot').setAttribute('aria-valuenow',strip+1);
+    launch(field(0),strip);
     document.querySelector('.key span:last-child').hidden=epoch===base;
 }
 function summary(){
@@ -89,9 +92,9 @@ function render(){
         '<td class="'+(+v.toFixed(3)>+pair[1-i].toFixed(3)?'best':'')+'">'+fmt(v,3)+'</td>').join('')+'</tr>').join('');
     $('detail').textContent=tr('Слева и справа по ходу течения. Скорость и глубина усреднены по 8 ячейкам с каждой стороны. Средняя ячейка исключена.');
     $('explain').textContent=tr(margin?'Считаем, насколько дно опускается к середине русла. Минус означает, что у края глубже. Откос от суши до первой ячейки в сетку не попадает.':'Предполагаем нулевую глубину у кромки воды. Тогда уклон определяется глубиной в третьей ячейке. Это допущение, измерений берега здесь нет.');
-    $('atlas').href='../?s='+Math.round(s)+'&layer=speed'+suffix;
-    $('banks').href='../banks/?s='+Math.round(s)+'&e='+(epoch||8)+suffix;
-    history.replaceState(null,'','?s='+Math.round(s)+'&e='+epoch+suffix);
+    $('atlas').href='../?s='+Math.round(s)+'&layer=speed&j='+(strip+1)+suffix;
+    $('banks').href='../banks/?s='+Math.round(s)+'&e='+(epoch||8)+'&j='+(strip+1)+suffix;
+    history.replaceState(null,'','?s='+Math.round(s)+'&e='+epoch+'&j='+(strip+1)+suffix);
     document.querySelectorAll('[data-s]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===s));
     document.querySelectorAll('[data-e]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.e===epoch));
     summary();
@@ -122,6 +125,16 @@ async function init(){
     $('reach').hidden=$('all').hidden=false;
     setDistance(Number(query.get('s')||111670));
     message('');
+    $('plot').onclick=e=>{
+        const cell=e.target.closest('[data-strip]');
+        if(cell){strip=+cell.dataset.strip;render();}
+    };
+    $('plot').onkeydown=e=>{
+        if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;
+        e.preventDefault();
+        strip=Math.max(0,Math.min(cells-1,strip+(e.key==='ArrowRight'?1:-1)));
+        render();
+    };
     $('line').oninput=()=>{index=+$('line').value;render()};
     $('prev').onclick=()=>{if(index>0)index--;render()};
     $('next').onclick=()=>{if(index<stations-1)index++;render()};

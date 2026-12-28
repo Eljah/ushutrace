@@ -1,5 +1,5 @@
 'use strict';
-const {tr,unit,locale,suffix,banks}=window.ushut.charts;
+const {tr,unit,locale,suffix,banks,launch}=window.ushut.charts;
 (() => {
   const $=id=>document.getElementById(id), map=$('map'), plot=$('plot');
   const fmt=(v,p=2)=>v.toFixed(p).replace('.',locale==='en-GB'?'.':','), clamp=(a,b,c)=>Math.max(b,Math.min(c,a));
@@ -154,8 +154,9 @@ const {tr,unit,locale,suffix,banks}=window.ushut.charts;
     $('global').textContent=tr('На {0} % из {1} створов с устойчивым поворотом внешняя половина глубже. Среднеквадратическая разница глубин по всей сетке между вариантами без поправки и со сильной асимметрией — {2} см.',
       fmt(stats.outerPercent[seed]),comparison.stable.toLocaleString(locale),fmt(stats.rmsCm[1]));
     const s=Math.round(d);
+    launch(d,strip);
     $('osm').href='https://www.openstreetmap.org/#map=18/'+at(i,1)+'/'+at(i,0);
-    $('atlas').href='../?s='+s+'&layer=depth'+suffix;$('banks').href='../banks/?s='+s+'&e=48'+suffix;
+    $('atlas').href='../?s='+s+'&layer=depth&j='+(strip+1)+suffix;$('banks').href='../banks/?s='+s+'&e=48'+suffix;
     const url='?s='+s+'&seed='+seed+'&stage='+stage+'&j='+(strip+1)+suffix;
     if(location.search!==url)history.replaceState(null,'',url);
     $('tip').hidden=true;

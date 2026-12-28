@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Юшут · Излучины</title>
   <link rel="icon" href="../../ushut.svg?v=meander">
-  <link rel="stylesheet" href="bends.css?v=hairpin5">
+  <link rel="stylesheet" href="bends.css?v=ilet1">
   <script src="../../lang.js"></script>
-  <script src="../charts-i18n.js?v=hairpin5"></script>
-  <script defer src="bends.js?v=hairpin5"></script>
+  <script src="../charts-i18n.js?v=ilet1"></script>
+  <script defer src="bends.js?v=ilet1"></script>
 </head>
 <body>
 <header><img alt="" src="../../ushut.svg?v=meander" width="36" height="36"><strong>Юшут</strong><span>Излучины</span>
-<nav><a id="atlas" href="../">К атласу</a> <a href="../../?view=trip">В игру →</a></nav></header>
+<nav><a id="atlas" href="../">К атласу</a> <a id="launch">На воду отсюда</a></nav></header>
 <main>
   <div class="intro">
     <div><div class="eyebrow">Гидромодель · Высокая вода 1 мая</div><h1>Как меняется дно на повороте</h1></div>
@@ -31,7 +31,7 @@
       </div>
       <input type="range" id="line" min="0" max="28051" aria-label="Положение на реке">
       <div class="sides"><b id="left"></b><span id="width"></span><b id="right"></b></div>
-      <svg id="plot" viewBox="0 0 720 372" role="img" aria-label="Профиль скорости воды и глубины от левого берега к правому"></svg>
+      <svg id="plot" viewBox="0 0 720 372" role="slider" tabindex="0" aria-valuemin="1" aria-valuemax="17" aria-label="Профиль скорости воды и глубины от левого берега к правому"></svg>
       <div class="key"><span>Скорость, м/с</span><span>Глубина, м</span><span>Начало</span></div>
       <div class="examples"><a id="banks" href="../banks/">Подвижные берега →</a><button data-s="105370">Второй день</button><button data-s="111670">Обратный пример</button><button data-s="109200">Смена поворота</button></div>
     </article>

@@ -1,5 +1,5 @@
 'use strict';
-const {tr,unit,locale,suffix,banks}=window.ushut.charts;
+const {tr,unit,locale,suffix,banks,launch}=window.ushut.charts;
 
 const $=id=>document.getElementById(id);
 const query=new URLSearchParams(location.search);
@@ -81,8 +81,6 @@ function describe(updateUrl=true){
         (left+right===0?tr('Ширина не изменилась.'):tr('Расширение на {0}.',distance(left+right)));
     $('stage').innerHTML=`<tr><td>${tr('От начала расчёта')}</td><td>${distance(level,true)}</td></tr>
         <tr><td>${tr('Относительно закреплённых берегов')}</td><td>${distance(deltaLevel,true)}</td></tr>`;
-    $('bends').href='../bends/?s='+Math.round(s)+'&e='+epoch+suffix;
-    $('atlas').href='../?s='+Math.round(s)+'&layer=speed'+suffix;
     document.querySelectorAll('[data-s]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===s));
     document.querySelectorAll('[data-e]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.e===epoch));
     document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===view));
@@ -92,6 +90,10 @@ function describe(updateUrl=true){
 
 function pick(j){
     selected=clamp(j,0,M-1);
+    launch(section.s,selected);
+    const point='?s='+Math.round(section.s)+'&j='+(selected+1)+suffix;
+    $('bends').href='../bends/'+point+'&e='+epoch;
+    $('atlas').href='../'+point+'&layer=speed';
     const m=section.moving[selected], f=section.fixed[selected];
     const digits=view==='bed'?0:3, suffixUnit=unit({bed:'мм',speed:'м/с',depth:'м'}[view]);
     function value(cell){
@@ -262,7 +264,8 @@ async function init(){
     index=0;
     jump(Number(query.get('s')||109615));
     const gap=j=>Math.abs(section.moving[j][view]-section.fixed[j][view]);
-    pick(section.moving.reduce((best,_,j)=>gap(j)>gap(best)?j:best,selected));
+    const strip=+query.get('j');
+    pick(Number.isInteger(strip)&&strip>=1&&strip<=M?strip-1:section.moving.reduce((best,_,j)=>gap(j)>gap(best)?j:best,selected));
     $('prev').onclick=()=>move(index-1);
     $('next').onclick=()=>move(index+1);
     $('line').oninput=()=>move(+$('line').value,false);
