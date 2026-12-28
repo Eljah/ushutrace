@@ -37,6 +37,7 @@
     if (ready && !album) enterGame();
   };
   dialog.onkeydown = e => {
+    if (e.target.matches('[data-locale]')) return;
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       e.preventDefault();
       show(index + (e.key === 'ArrowRight' ? 1 : -1));
@@ -86,10 +87,22 @@
       show(index + (x<0 ? 1 : -1));
     }
   };
+  function languageChanged(event) {
+    if (failed) status.textContent = ushut.t(failed);
+    if (dialog.open) {
+      get('caption').textContent = cards[index].textContent.trim();
+      magnify.setAttribute('aria-label',ushut.t(picture.classList.contains('detail')?'Уменьшить':'Увеличить'));
+    }
+    if (ushutTrip.setGameLanguage) ushutTrip.setGameLanguage(event.detail);
+  }
+  document.addEventListener('ushut:language',languageChanged);
+
   function enterGame() {
     if (!ready || failed || !launch.isConnected) return;
     if (dialog.open) dialog.close();
     rotate.disconnect();
+    document.removeEventListener('ushut:language',languageChanged);
+    ushut.releaseLauncher();
     launch.remove();
     delete window.ushutTrip;
     const canvas = document.querySelector('canvas');
@@ -102,7 +115,7 @@
   }
   function error(message) {
     if (failed) return;
-    failed = true;
+    failed = message;
     stop();
     launch.classList.add('error');
     progress.hidden = true;
@@ -131,7 +144,8 @@
       launch.classList.add('ready');
       loading.hidden = true;
       get('enter').hidden = get('play').hidden = false;
-      if (!dialog.open && !album) enterGame();
+      // Don't remove a native language picker while the player is using it.
+      if (!dialog.open && !album && !launch.querySelector('[data-locale]:focus')) enterGame();
     }));
   }
   function supportsWebGL() {
@@ -163,7 +177,7 @@
   });
   Promise.race([Promise.all(first), new Promise(resolve => setTimeout(resolve,1800))]).then(() => {
     const client = document.createElement('script');
-    client.src = 'ushu/ushu.nocache.js?v=journey1';
+    client.src = 'ushu/ushu.nocache.js?v=journey3';
     client.onerror = () => error(failure);
     document.body.appendChild(client);
   });
