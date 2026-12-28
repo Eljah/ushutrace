@@ -172,6 +172,7 @@
 - [Геометрия OSM](docs/osm.md), [ширины Sentinel-2](docs/width.md), [гидравлика и перенос песка](docs/morph.md)
 - [Фотографии и масштаб излучин](docs/river.md)
 - [Расчёт воды, инерции, сил и контактов](docs/physics.md)
+- [Замеры времени кадра и физики на четвёртой излучине](docs/performance.md)
 - [Сборка для Windows, Linux, macOS, Android, веба и iOS](docs/platforms.md)
 - [Сборки GitHub Actions](https://github.com/Eljah/ushutrace/actions)
 
