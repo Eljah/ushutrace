@@ -29,6 +29,7 @@ final class MayBanks {
     // A single translucent batch in depth order, binned in quarter-metre intervals.
     private static final class Plant {
         int kind,tint,link;
+        ShoreLife.Animal animal;
         double x,y,w,h,alpha,lean,shade;
     }
     private Plant[] plants=new Plant[3200];
@@ -59,6 +60,8 @@ final class MayBanks {
             planting[side][i]=new BankPlanting(water,bank[side][i],bank[side][i+1]);
             sites+=planting[side][i].sites.size();
         }
+        v.wildlife.life.survey(v.r,water,bank,planting,FROM);
+        for(ShoreLife.Animal animal:v.wildlife.life.at)if(animal!=null&&animal.tree==null)sites++;
         if(sites>plants.length){
             Plant[] pool=new Plant[sites];
             System.arraycopy(plants,0,pool,0,plants.length);
@@ -144,7 +147,11 @@ final class MayBanks {
         for(int i=first;i<last;i++)for(int side=0;side<2;side++){
             if(!v.window.bank(side,i+FROM))continue;
             BankPlanting patch=planting[side][i];
-            for(int j=0;j<patch.sites.size();j++)put(bank[side][i],patch.sites.get(j));
+            int station=i+FROM;
+            ShoreLife.Animal[] living=v.wildlife.life.at;
+            ShoreLife.Animal a=station>=0&&station<living.length?living[station]:null;
+            if(a!=null&&a.tree==null&&a.side==bank[side][i].side)putAnimal(a);
+            for(int j=0;j<patch.sites.size();j++)put(bank[side][i],patch.sites.get(j),a);
         }
     }
 
@@ -188,7 +195,20 @@ final class MayBanks {
         }
     }
 
-    private void put(BankProfile a,Site site){
+    private void putAnimal(ShoreLife.Animal a){
+        double depth=v.forward(a.e,a.n);
+        if(depth< -10||depth>34)return;
+        double k=v.k(a.e,a.n,a.z),x=v.x(a.e,a.n,a.z),y=v.y(a.e,a.n,a.z);
+        if(k<6||x< -k||x>p.w+k||y< -k||y>p.h+k||v.waterOnScreen.covers(x,y))return;
+        if(plants[count]==null)plants[count]=new Plant();
+        Plant t=plants[count];
+        t.animal=a;t.x=x;t.y=y;t.h=k;t.shade=0;
+        t.alpha=smooth(-10,-8,depth)*(1-smooth(24,34,depth));
+        int slot=max(0,min(list.length-1,(int)(depth*4)+64));
+        t.link=list[slot];list[slot]=count++;
+    }
+
+    private void put(BankProfile a,Site site,ShoreLife.Animal animal){
         int seed=site.seed,kind=site.kind;
         double e=site.e,n=site.n,z=site.z,dist=site.dist,metres=site.metres;
         double depth=v.forward(e,n);
@@ -238,6 +258,7 @@ final class MayBanks {
         if(dist>5)tint=mix(tint,0x746e6b,smooth(5,14,dist)*.53);
         if(plants[count]==null)plants[count]=new Plant();
         Plant obj=plants[count];obj.kind=kind;
+        obj.animal=animal!=null&&animal.tree==site?animal:null;
         int direction=kind==ROOTS?a.side:kind==STEMS?-a.side:noise(seed+6)<.5?1:-1;
         // Anchor at the opaque foot in the 246 x 498 crop. The trunks
         // in the birch and alder tiles are left of the tile midpoint.
@@ -363,7 +384,18 @@ final class MayBanks {
     void canopy(){
         for(int bucket=list.length-1;bucket>=0;bucket--)for(int i=list[bucket];i>=0;i=plants[i].link){
             Plant t=plants[i];
+            if(t.animal!=null&&t.animal.tree==null){
+                v.wildlife.shore(t.animal,t.x,t.y,t.h,t.alpha);
+                continue;
+            }
             billboard(t,t.y,t.h,t.lean,pack(t.tint,t.alpha));
+            if(t.animal!=null){
+                // The bird's claws follow the parent trunk, including its sway.
+                double height=.21+.082*noise(t.animal.seed+39),k=t.h/t.animal.tree.metres;
+                double pivot=t.kind==BIRCH||t.kind==ALDER?.45:.5;
+                if(k>6)v.wildlife.shore(t.animal,t.x+t.w*pivot+t.lean*height,
+                    t.y+t.h*height,k,t.alpha);
+            }
             // Fine twigs become subpixel at survey zoom. Retain their coverage as they recede.
             if(t.h<148&&(t.kind==WILLOW||t.kind==STEMS)){
                 billboard(t,t.y,t.h,t.lean,pack(t.tint,t.alpha*.89*(1-smooth(60,148,t.h))));

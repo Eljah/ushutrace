@@ -8,18 +8,27 @@ import ru.eljah.ushu.sim.Boat;
 
 /** Quiet, non-musical river ambience and short, spatially panned water cues. */
 final class Sounds implements Disposable {
-    private final Sound paddle = load("paddle");
-    private final Sound splash = load("splash");
+    private static final float OPEN_WATER=.08f;
+    private final Sound paddle,splash;
     private Music river;
     private boolean running;
     private int wetMask, lastContacts, variation;
-    private double lastDip;
+    private double lastDip, lastTime;
+    private float level;
 
-    Sounds() {
+    Sounds() { this(ambient(),load("paddle"),load("splash")); }
+
+    private static Music ambient(){
+        try {return Gdx.audio.newMusic(Gdx.files.internal("assets/river.mp3"));}
+        catch(RuntimeException unavailable){return null;}
+    }
+
+    Sounds(Music loop, Sound stroke, Sound contact) {
+        river=loop;paddle=stroke;splash=contact;
         try {
-            river = Gdx.audio.newMusic(Gdx.files.internal("assets/river.mp3"));
+            if(river==null)return;
             river.setLooping(true);
-            river.setVolume(.20f);
+            river.setVolume(level=OPEN_WATER);
         } catch (RuntimeException unavailable) {
             release(river);
             river = null;
@@ -44,16 +53,27 @@ final class Sounds implements Disposable {
             running = true;
             lastContacts = boat.contacts;
             lastDip = -1;
+            lastTime = race.time;
             if (river != null) {
                 try { river.play(); } catch (RuntimeException ignored) { }
             }
         }
-        if (boat.contacts > lastContacts) play(splash, .37f, 1, 0);
+        // Only local turbulence sets the loop gain. Blade entries have their
+        // own voices and cannot duck, restart or pause the water channel.
+        double dt=Math.min(.25,Math.max(0,race.time-lastTime));
+        lastTime=race.time;
+        double target=OPEN_WATER+.164*Math.sqrt(race.woodNoise());
+        float next=(float)(level+(target-level)*(1-Math.exp(-dt/(target>level?.22:.52))));
+        if(river!=null&&Math.abs(next-level)>.00002f){
+            level=next;
+            try{river.setVolume(level);}catch(RuntimeException ignored){}
+        }
+        if (boat.contacts > lastContacts) play(splash, .42f, 1, 0);
         lastContacts = boat.contacts;
 
         int wet = 0, count = 0, balance = 0;
         for (int i = 0; i < 6; i++) {
-            if (!boat.busy(i)) continue;
+            if (!boat.busy(i)||boat.push(i).active()) continue;
             double x = boat.bladeX(i), y = boat.bladeY(i), z = boat.bladeZ(i);
             if (z > .025 || boat.worldZ(x, y, z) > .08 ||
                     race.river.depth(boat.worldX(x,y,z), boat.worldY(x,y,z)) <= 0) continue;
@@ -66,9 +86,9 @@ final class Sounds implements Disposable {
         }
         wetMask = wet;
         // Treat a coordinated stroke as one broader splash rather than six identical clips.
-        if (count > 0 && race.time - lastDip > .09) {
-            float pitch = .95f + (variation++ % 5)*.024f;
-            play(paddle, .23f + .025f*count, pitch, .42f*balance/count);
+        if (count > 0 && race.time - lastDip > .052) {
+            float pitch = .975f + (variation++ % 5)*.031f;
+            play(paddle, .47f + .036f*count, pitch, .52f*balance/count);
             lastDip = race.time;
         }
     }
@@ -82,7 +102,7 @@ final class Sounds implements Disposable {
         if (!running) return;
         running = false;
         wetMask = 0;
-        if (river != null) try { river.pause(); } catch (RuntimeException ignored) { }
+        if (river != null) try { river.pause(); river.setVolume(level=OPEN_WATER); } catch (RuntimeException ignored) { }
         if (paddle != null) try { paddle.stop(); } catch (RuntimeException ignored) { }
         if (splash != null) try { splash.stop(); } catch (RuntimeException ignored) { }
     }

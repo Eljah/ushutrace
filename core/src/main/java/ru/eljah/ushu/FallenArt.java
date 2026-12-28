@@ -229,25 +229,51 @@ final class FallenArt {
         }
     }
 
+    // Bright threads follow the same surface field as the paddle blades.
+    // The interrupted foam line gathers on the upstream face of a jam.
     private void ripples(FallenTree t,double start,double limit){
-        int n=min(26,3+(int)(2*t.length));
-        for(int i=0;i<n;i++){
-            double u=(i+t.noise(i+450))/n;
-            if(u<start||u>limit||t.z(u)>1.38*t.rad(u))continue;
-            double x=t.x(u),y=t.y(u),k=v.k(x,y,0);
-            double speedX=v.r.vx(x,y),speedY=v.r.vy(x,y);
-            double flow=min(1.45,sqrt(speedX*speedX+speedY*speedY));
-            double wave=(t.noise(i+560)+v.now*(.35+.35*flow))%1;
-            double dist=t.rad(u)*.87+wave*.40;
-            double offset=dist/max(.2,flow);
-            double cx=v.x(x+speedX*offset,y+speedY*offset,0);
-            double cy=v.y(x+speedX*offset,y+speedY*offset,0);
-            double w=(.075+.18*t.noise(i+284))*k;
-            // Foam hugs exposed timber. The deep part gets only glints.
-            double wet=smooth(-.4,.01,t.z(u));
-            double light=(.22+.61*wet)*(1-wave*wave);
-            p.line(cx-w,cy,cx+.45*w,cy+k*.018,k*.026,0xffefcb,light);
-            if(wet>.44)p.line(cx+.7*w,cy-k*.014,cx+1.15*w,cy-k*.035,k*.022,0xfff5dd,.68*light);
+        WoodFlow field=v.race.wood;
+        WoodFlow.Patch patch=field.patch(t);
+        if(patch==null)return;
+        WoodFlow.Trace[] traces=patch.traces(field);
+        int centre=WoodFlow.Trace.CENTRE;
+        for(int i=0;i<traces.length;i++){
+            WoodFlow.Trace a=traces[i];
+            if(a==null||a.u<start||a.u>limit||a.last-a.first<2)continue;
+            double k=v.k(a.x[centre],a.y[centre],0);
+            double x=v.x(a.x[centre],a.y[centre],0),y=v.y(a.x[centre],a.y[centre],0);
+            double reach=3*k;
+            if(x< -reach||x>p.w+reach||y< -reach||y>p.h+reach)continue;
+            double seed=t.noise(i+540);
+            double phase=(seed+v.now/((a.last-a.first)*WoodFlow.Trace.DT))%1;
+            double pos=a.first+(a.last-a.first)*phase;
+            double bright=(.15+.63*a.power)*sin(PI*phase);
+            // Taper the tail and smoothly interpolate between samples.
+            double px=0,py=0;
+            for(int j=0;j<=4&&pos>=a.first;j++,pos--){
+                int m=min(a.last-1,(int)pos);
+                double u=a.x[m]+(a.x[m+1]-a.x[m])*(pos-m);
+                double w=a.y[m]+(a.y[m+1]-a.y[m])*(pos-m);
+                double sx=v.x(u,w,0),sy=v.y(u,w,0);
+                if(j>0)p.line(px,py,sx,sy,max(.6,k*(.034-.005*j)),0xfff5d9,bright*(1.1-.2*j));
+                px=sx;py=sy;
+            }
+            // Long pale eddies break into beads where the current dives.
+            double pulse=.5+.5*sin(v.now*3.4+seed*9);
+            double froth=a.power*(t.jam?1.55:1)*(.66+.28*pulse);
+            if(froth<.11||a.first==centre)continue;
+            double size=(.043+.052*seed+.053*pulse)*k;
+            double dx=v.x(a.x[centre]+patch.ux*.1,a.y[centre]+patch.uy*.1,0)-x;
+            double dy=v.y(a.x[centre]+patch.ux*.1,a.y[centre]+patch.uy*.1,0)-y;
+            p.line(x-dx,y-dy,x+dx,y+dy,size*.72,0xc9bc94,.45*froth);
+            p.line(x-.77*dx,y-.77*dy,x+dx*.86,y+dy*.86,size*.38,0xfff7d9,min(.92,froth));
+            if(froth>.23){
+                double q=centre-1-(centre-1-a.first)*phase*.45;
+                int m=(int)q;
+                double u=a.x[m]+(a.x[m+1]-a.x[m])*(q-m);
+                double w=a.y[m]+(a.y[m+1]-a.y[m])*(q-m);
+                p.oval(v.x(u,w,0),v.y(u,w,0),.35*size,.24*size,0xfff8de,min(.95,froth)*sin(PI*phase));
+            }
         }
     }
 

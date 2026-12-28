@@ -8,6 +8,8 @@ import ru.eljah.ushu.sim.GeoRiver;
 /** One continuous reach. A portage starts a fresh local frame and carries the crew and clock. */
 final class Race implements Boat.Obstacles {
     final TreeGap[] gaps;
+    final WoodFlow wood;
+    double woodNoise(){return wood.noise(boat);}
     final Flood flood;
     // 0 = a local 600 m run, 1..3 = selected reaches, 4 = the mill.
     final int stage;
@@ -45,12 +47,14 @@ final class Race implements Boat.Obstacles {
         this.stage=stage;
         practice=stage==4&&camp==null;
         river=flow;
-        boat=new Boat(flow);
+        boat=new Boat(flow,true);
         mill=stage==4?new MillTrial(flow):null;
         log=mill!=null?new MillLog():null;
         gaps=flood!=null?flood.layout():mill!=null?new TreeGap[0]:stage==0?TreeGap.layout(flow,inventory):
                 CampaignCourse.gaps(flow,stage,inventory);
         fouled=new boolean[gaps.length];
+        wood=new WoodFlow(flow,gaps,flood);
+        boat.surface(wood);
         stageStart=time=camp==null?0:camp.time;
         previousPenalty=camp==null?0:camp.penalty();
         if(camp!=null)trip.inherit(camp.trip);

@@ -227,6 +227,10 @@ final class FallenTree {
             double t=max(0,min(1,(alongTree+(h-rootZ)*dz)*invLen2));
             double rx=a-x(t),ry=c-y(t),rz=h-z(t);
             double dist2=rx*rx+ry*ry,total=r+rad(t);
+            // A submerged crest is a shoal under the keel, not a vertical
+            // wall. The pontoon solver supplies normal load and friction
+            // from WoodFlow's exact local depth. Dry timber still blocks.
+            if(z(t)+rad(t)<0&&rz>0)continue;
             // A sufficiently deep log is passable. A glancing contact on the
             // submerged side sees only the horizontal chord at this draft.
             if(dist2+rz*rz>=total*total)continue;

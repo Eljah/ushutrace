@@ -1,6 +1,7 @@
 package ru.eljah.ushu;
 
 import ru.eljah.ushu.sim.Boat;
+import ru.eljah.ushu.sim.LoadPlan;
 import static ru.eljah.ushu.Paint.mix;
 
 /** A projected frame, twin tubes and jointed crew. All coordinates are in boat metres. */
@@ -122,6 +123,7 @@ final class Raft {
         // Coarse back-to-front order keeps translucent edges smooth. The depth
         // test resolves overlaps between different limbs and different paddlers.
         ink.begin();
+        for(int i=0;i<6;i++)hull.draw(this,p,3+i,LoadPlan.bag(i).y,angle);
         for(int i=0;i<order.length;i++){
             int j=i;
             while(j>0&&depth(order[j-1])<depth(i)){order[j]=order[j-1];j--;}
@@ -129,12 +131,13 @@ final class Raft {
         }
         for(int i:order) {
             if(i<6)paddler(i);
-            else hull.draw(this,p,i-6,(7-i)*1.29,angle);
+            else hull.draw(this,p,i-6,LoadPlan.bayY(i-6),angle);
         }
+        if(!solo)view.wildlife.dog(this,studio);
         ink.end();
     }
     double depth(int i){
-        double a=i<6?Boat.seatX(i):0,f=i<6?Boat.seatY(i):(7-i)*1.29;
+        double a=i<6?Boat.seatX(i):0,f=i<6?Boat.seatY(i):LoadPlan.bayY(i-6);
         return view.forward(b.worldX(a,f,.65),b.worldY(a,f,.65));
     }
 
@@ -143,9 +146,11 @@ final class Raft {
     };
 
     void paddler(int i){
-        int id=(comparison==null?crew:comparison).seats[i];
+        Crew cast=comparison==null?crew:comparison;
+        int id=cast.seats[i];
         if(solo&&i!=focusSeat)return;
-        int skin=COMPLEXION[id],coat=Crew.TEAM[id].coat;
+        int skin=COMPLEXION[id];
+        Outfit kit=cast.outfit(i);
         boolean painted=drawn;
         if(painted&&painting==null)painting=new Illustration(this,p);
         RowPose r=art.poses[i];
@@ -156,21 +161,21 @@ final class Raft {
         if(resting)r.recline(view.now);
         else if(onTrip&&!b.push(i).active())r.expression(id,days.day,view.now,days.exhausted(id));
         double yaw=b.yaw-view.yaw,clock=comparison==null?view.now:studyTime;
-        if(painted)painting.select(id,resting);
+        if(painted)painting.select(id,resting,kit);
         for(int sign=-1;sign<=1;sign+=2){
             leg.solve(i,sign,resting?4.8:clock+id*4.17);
             if(underway&&!resting)leg.push(b,r,i,sign);
             if(painted)painting.legs.draw(leg,yaw,sign);
-            else sketchLeg(id);
+            else sketchLeg(kit);
         }
         if(painted){
             oar(r,i);
             paintedTorso(r,yaw);
         }else{
-            torso(r,id,yaw);
+            torso(r,kit.jacket.torso,yaw);
             oar(r,i);
-            arm(r.in,coat,skin);
-            arm(r.out,coat,skin);
+            arm(r.in,kit.jacket,skin);
+            arm(r.out,kit.jacket,skin);
         }
 
         RowPose.Point h=r.head;
@@ -186,10 +191,11 @@ final class Raft {
         if(Math.cos(angle)>=0)hair(id,r);
     }
 
-    private void sketchLeg(int id){
+    private void sketchLeg(Outfit kit){
         RowPose.Point h=leg.hip,k=leg.knee,a=leg.ankle;
-        double fit=LegArt.FIT[id],x=a.x+LegPose.TOE*Math.sin(leg.toeYaw),y=a.y+LegPose.TOE*Math.cos(leg.toeYaw);
-        int cloth=LegArt.FABRIC[id],style=LegArt.STYLE[id],trim=LegArt.TRIM[id];
+        double fit=kit.pants.fit,x=a.x+LegPose.TOE*Math.sin(leg.toeYaw),y=a.y+LegPose.TOE*Math.cos(leg.toeYaw);
+        int cloth=kit.pants.colour,style=kit.pants.style,trim=kit.pants.trim;
+        Outfit.Item boot=kit.boots;
         bar(h.x,h.y,h.z,k.x,k.y,k.z,.183*fit,OUTLINE);
         bar(h.x,h.y,h.z,k.x,k.y,k.z,.15*fit,cloth,.014);
         if(style==1)bar(h.x*.75+k.x*.25,h.y*.75+k.y*.25,h.z*.75+k.z*.25+.055,
@@ -200,9 +206,20 @@ final class Raft {
             h.x*.38+k.x*.62,h.y*.38+k.y*.62,h.z*.38+k.z*.62+.06,.095,trim,.044);
         if(style==3)bead(k.x,k.y,k.z+.01,.089,.074,trim);
         if(style==4)bead(k.x*.2+a.x*.8,k.y*.2+a.y*.8,k.z*.2+a.z*.8,.068,.027,trim);
-        bar(a.x,a.y,a.z-.035,x,y,a.z-.035,.123,OUTLINE);
-        bar(a.x,a.y,a.z-.015,x,y,a.z-.015,.084,0x634d42,.014);
-        bead((a.x+x)*.5,(a.y+y)*.5,a.z+.035,.043,.016,0xf0af5c);
+        if(boot.style!=Outfit.SNEAKERS){
+            double t=boot.style==Outfit.WADERS?0:.23;
+            double mx=k.x+t*(a.x-k.x),my=k.y+t*(a.y-k.y),mz=k.z+t*(a.z-k.z);
+            bar(mx,my,mz,a.x,a.y,a.z,.16,OUTLINE,.047);
+            bar(mx,my,mz,a.x,a.y,a.z,.137,boot.colour,.057);
+            bead(mx,my,mz,.082,.04,boot.trim);
+            if(boot.style==Outfit.WADERS){
+                bar(.65*h.x+.35*k.x,.65*h.y+.35*k.y,.65*h.z+.35*k.z,k.x,k.y,k.z,.202,boot.colour,.08);
+                bead(k.x,k.y,k.z,.106,.095,OUTLINE);
+            }
+        }
+        bar(a.x,a.y,a.z-.035,x,y,a.z-.035,.123*boot.fit,OUTLINE);
+        bar(a.x,a.y,a.z-.015,x,y,a.z-.015,.094*boot.fit,boot.colour,.014);
+        bead((a.x+x)*.5,(a.y+y)*.5,a.z+.035,.043,.016,boot.trim);
     }
 
     void paintedTorso(RowPose r,double yaw){
@@ -229,7 +246,7 @@ final class Raft {
             double base=depth(u,v,w)-.075,slope=(depth(n)-depth(a))*.65;
             double cx=x(u,v,w),cy=y(u,v,w);
             double fit=scale*(1+(Crew.TEAM[id].kg-60)*.002);
-            painting.jacket.draw(p,r,id,cx,cy,fit,yaw+r.twist,roll,stretch,base,slope);
+            painting.jacket.draw(p,r,painting.kit.jacket,cx,cy,fit,yaw+r.twist,roll,stretch,base,slope);
             painting.badge(cx,cy,fit,yaw+r.twist,roll,stretch,base,slope);
             return;
         }
@@ -237,15 +254,27 @@ final class Raft {
             depth(u,v,w)-.075,(depth(n)-depth(a))*.65);
     }
 
-    void arm(RowPose.Arm a,int coat,int skin){
+    void arm(RowPose.Arm a,Outfit.Item jacket,int skin){
         RowPose.Point root=a.root,e=a.elbow,h=a.hand;
+        int coat=jacket.colour;
         int shade=mix(OUTLINE,coat,.55),light=mix(coat,0xffe1a5,.24);
-        bar(root.x,root.y,root.z,e.x,e.y,e.z,.161,OUTLINE);
-        bar(e.x,e.y,e.z,h.x,h.y,h.z,.136,OUTLINE);
-        bar(root.x,root.y,root.z,e.x,e.y,e.z,.131,shade);
-        bar(root.x,root.y,root.z+.017,e.x,e.y,e.z+.018,.105,coat,.027);
-        bar(e.x,e.y,e.z,h.x,h.y,h.z,.110,shade);
-        bar(e.x,e.y,e.z+.018,h.x,h.y,h.z+.015,.082,light,.027);
+        double fit=jacket.fit;
+        bar(root.x,root.y,root.z,e.x,e.y,e.z,.161*fit,OUTLINE);
+        bar(e.x,e.y,e.z,h.x,h.y,h.z,.136*fit,OUTLINE);
+        bar(root.x,root.y,root.z,e.x,e.y,e.z,.131*fit,shade);
+        bar(root.x,root.y,root.z+.017,e.x,e.y,e.z+.018,.105*fit,coat,.027);
+        bar(e.x,e.y,e.z,h.x,h.y,h.z,.110*fit,shade);
+        bar(e.x,e.y,e.z+.018,h.x,h.y,h.z+.015,.082*fit,light,.027);
+        if(jacket.style==Outfit.SPORT)
+            bar(root.x,root.y,root.z+.06,e.x,e.y,e.z+.06,.029,jacket.trim,.04);
+        else {
+            int bands=jacket.style==Outfit.WALK?3:1;
+            for(int j=0;j<bands;j++){
+                double u=.24+j*.24;
+                bead(e.x+u*(root.x-e.x),e.y+u*(root.y-e.y),e.z+u*(root.z-e.z),.063,
+                    jacket.style==Outfit.FIELD?.052:.02,jacket.trim);
+            }
+        }
         bead(h.x*.79+e.x*.21,h.y*.79+e.y*.21,h.z*.79+e.z*.21,.069,.064,OUTLINE);
         glove(h,skin);
     }

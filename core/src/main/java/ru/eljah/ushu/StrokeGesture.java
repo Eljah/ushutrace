@@ -1,6 +1,7 @@
 package ru.eljah.ushu;
 
 import ru.eljah.ushu.sim.Boat;
+import ru.eljah.ushu.sim.LoadPlan;
 import static java.lang.Math.*;
 
 /** One pointer, including its own snapshot of the water plane at touch-down. */
@@ -39,9 +40,9 @@ final class StrokeGesture {
         double best=1;
         for(int i=0;i<6;i++){
             double d=Boat.seatX(i),s=Boat.seatY(i),f=s*cs-d*sn;
-            double k=zoom/(1+lens*f-.053*.545);
+            double k=zoom/(1+lens*f-.053*LoadPlan.PELVIS);
             double hx=headX[i],hy=headY[i],dx=a-hx,dy=b-hy;
-            double u=mid+(d*cs+s*sn-camera)*k-hx,v=base+(.65*f+.76*.545)*k-hy;
+            double u=mid+(d*cs+s*sn-camera)*k-hx,v=base+(.65*f+.76*LoadPlan.PELVIS)*k-hy;
             double t=max(0,min(1,(dx*u+dy*v)/max(1,u*u+v*v)));
             double score=(dx*dx+dy*dy)/(.16*zoom*zoom);
             dx-=u*t;dy-=v*t;

@@ -15,6 +15,7 @@ final class RiverView {
     Flow r;
     Boat b;
     final Raft raft;
+    final Wildlife wildlife;
     private final MayBanks banks;
     private final Windfall logs;
     ShaderProgram water;
@@ -38,6 +39,7 @@ final class RiverView {
     RiverView(Paint p,Race race,Crew crew){
         this.p=p; this.race=race; r=race.river; b=race.boat;
         raft=new Raft(this,crew);
+        wildlife=new Wildlife(this);
         banks=new MayBanks(this);
         surveyWater();
         logs=new Windfall(this,banks);
@@ -64,6 +66,7 @@ final class RiverView {
 
     void reset(){
         r=race.river;
+        wildlife.life.reset();
         yaw=course(r,race.station);
         for(int i=0;i<moteX.length;i++) resetMote(i,race.station-9+noise(i*883+7)*49);
     }
@@ -195,9 +198,12 @@ final class RiverView {
             // that the dry contour cuts across a face, not along a strip.
             int bed=waterByte(80+(z>0?-72*Math.sqrt(z):87.5*Math.sqrt(depth)));
             // -1.23..4 m, 0..2.55 m/s downstream, -0.64..0.63 m/s across. See water.vert.
-            int across=2*waterByte(64+r.drift(wx,station)*100);
+            // Shading still reads the sand bed. A log changes the velocity
+            // field and hull clearance, not the colour of the river bottom.
+            Boat.Water local=race.wood.at(wx,station);
+            int across=2*waterByte(64+local.u*100);
             v[offset+3]=Color.toFloatBits(waterByte(u*255),bed,
-                waterByte(r.speed(wx,station)*100),Math.min(254,across));
+                waterByte(local.v*100),Math.min(254,across));
             v[offset+4]=(float)wx;
         }
     }
@@ -258,9 +264,13 @@ final class RiverView {
                 resetMote(i,race.station-9+(d<0?d+49:d));
                 continue;
             }
-            double vx=r.drift(xx,yy),vy=r.speed(xx,yy);
+            Boat.Water local=race.wood.at(xx,yy);
+            double vx=local.u,vy=local.v;
             // No moving glints or floating leaves on a dry point bar.
-            if(vy<.1 && r.waterDepth(xx,yy)<.01)continue;
+            if(local.depth<.01){
+                resetMote(i,race.station-9);
+                continue;
+            }
             moteX[i]+=vx*dt; moteY[i]+=vy*dt;
             double e=r.east(xx,yy),n=r.north(xx,yy);
             double a=x(e,n,0),s=y(e,n,0),h=k(e,n,0),f=.5+.5*Math.sin(i*43+now*2.3);
@@ -275,5 +285,5 @@ final class RiverView {
             }
         }
     }
-    void dispose(){ logs.dispose(); banks.dispose(); raft.dispose(); if(water!=null) water.dispose(); }
+    void dispose(){ logs.dispose(); banks.dispose(); wildlife.dispose(); raft.dispose(); if(water!=null) water.dispose(); }
 }

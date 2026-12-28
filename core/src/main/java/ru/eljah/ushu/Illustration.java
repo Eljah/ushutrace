@@ -8,6 +8,8 @@ import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 final class Illustration {
     private final Texture[] heads=new Texture[Crew.TEAM.length];
     private int id;
+    Outfit kit;
+    private int sleevePart;
     private boolean resting;
     private final Texture seams=Paint.texture("laysan-seams.png"),
         arms=Paint.texture("laysan-arms.png");
@@ -40,8 +42,9 @@ final class Illustration {
         jacket.dispose();legs.dispose();arms.dispose();seams.dispose();cel.dispose();
     }
     int person(){return id;}
-    void select(int person,boolean resting){
+    void select(int person,boolean resting,Outfit kit){
         id=person;
+        this.kit=kit;
         this.resting=resting;
         if(heads[id]==null)heads[id]=Paint.texture(HeadSheets.FILES[id]);
     }
@@ -49,16 +52,15 @@ final class Illustration {
         program.setUniformf(name,((rgb>>16)&255)/255f,((rgb>>8)&255)/255f,(rgb&255)/255f);
     }
     private void material(Texture sheet){
-        // The shader's garment mask leaves skin, ink, highlights and boots untouched.
-        int tone=0;
-        cel.setUniformf("trousers",LegArt.STYLE[id],legs.part);
-        if(legs.part!=0){
-            tone=LegArt.FABRIC[id];
-            colour(cel,"trim",LegArt.TRIM[id]);
-        }else if(sheet==arms||sheet==seams)tone=id==0?0:Crew.TEAM[id].coat;
-        else if(sheet==heads[id]&&resting)tone=0x7395c3;
-        colour(cel,"fabric",tone);
-        cel.setUniformf("chill",sheet==heads[id]&&resting?1f:0f);
+        // Signed part selects the outside of each limb. All untinted pieces
+        // explicitly reset this uniform, including the footwear and grips.
+        boolean sleeve=sheet==arms||sheet==seams;
+        boolean cold=sheet==heads[id]&&resting;
+        Outfit.Item item=sleeve?kit.jacket:legs.part!=0?kit.pants:null;
+        cel.setUniformf("cut",item==null?0:item.style,sleeve?sleevePart:legs.part);
+        if(item!=null)colour(cel,"trim",item.trim);
+        colour(cel,"fabric",item==null?(cold?0x7395c3:0):item.colour);
+        cel.setUniformf("chill",cold?1f:0f);
     }
     static double smooth(double x){
         x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);
@@ -148,7 +150,7 @@ final class Illustration {
         int cell=upper?0:4;
         if(q>=.68)pair(cell+1,cell,smooth((q-.68)/.26),side);
         else pair(cell+(za<=zb?2:3),cell+1,smooth((q-.32)/.36),side);
-        double radius=(upper?.096:.075)*k;
+        double radius=(upper?.096:.075)*k*kit.jacket.fit;
         double d=Math.max(.001,len);
         double sn=len<.001?0:dx/d,cs=len<.001?1:-dy/d;
         // Quads extend past the projected end points, but the depth gradient
@@ -159,6 +161,7 @@ final class Illustration {
             double t=smooth(q/.22),near=Math.min(z0,z1);
             z0=near+(z0-near)*t;z1=near+(z1-near)*t;
         }
+        sleevePart=(upper?3:4)*(int)side;
         strip(arms,(ax+bx)*.5,(ay+by)*.5,2*radius,length,cs,sn,z1,z0,len/length);
     }
     private void cloth(int first,double position,double side){
@@ -173,7 +176,7 @@ final class Illustration {
     private void join(int first,double side,double k,double ax,double ay,double za,
                       double bx,double by,double zb){
         double dx=bx-ax,dy=by-ay,d=Math.sqrt(dx*dx+dy*dy);
-        double radius=k*(first==6?.076:.088);
+        double radius=k*(first==6?.076:.088)*kit.jacket.fit;
         double length=d+1.62*radius;
         // Retreat behind the cap in an end-on view. Do not extrude the
         // depth gradient beyond the two anchors into the other arm.
@@ -195,14 +198,15 @@ final class Illustration {
         join(3,side,k,.63*nx+.18*x(h)+.19*sx,.63*ny+.18*y(h)+.19*sy,
             .63*nz+.18*raft.depth(h)+.19*sz-.046,sx,sy,sz-.042);
         cloth(0,1+Math.cos(yaw+pose.twist),side);
-        quad(seams,sx,sy,.195*k,.183*k,1,0,sz-.049,sz-.049);
+        quad(seams,sx,sy,.195*k*kit.jacket.fit,.183*k,1,0,sz-.049,sz-.049);
     }
     void arm(RowPose pose,boolean top,double yaw){
         RowPose.Arm a=top?pose.in:pose.out;
         double side=top?-pose.side:pose.side;
+        sleevePart=5*(int)side;
         shoulder(pose,a,side,yaw);
         // Round cloth patch under the two sleeve ends closes a sharply bent elbow.
-        double bendSize=.158*raft.scale(a.elbow.x,a.elbow.y,a.elbow.z);
+        double bendSize=.158*kit.jacket.fit*raft.scale(a.elbow.x,a.elbow.y,a.elbow.z);
         double elbow=raft.depth(a.elbow)-.046;
         pair(2,2,0,side);
         quad(arms,x(a.elbow),y(a.elbow),bendSize,bendSize,1,0,elbow,elbow);
@@ -214,6 +218,7 @@ final class Illustration {
         double size=raft.scale(a.hand.x,a.hand.y,a.hand.z);
         double back=smooth(.5+1.6*side*Math.sin(yaw+pose.twist));
         int i=top?10:8;
+        sleevePart=6*(int)side;
         pair(i+1,i,back,1);
         double z=raft.depth(a.hand)-.091;
         quad(arms,x(a.hand)-cs*size*.018,y(a.hand)-sn*size*.018,.161*size,.13*size*side,cs,sn,z,z);

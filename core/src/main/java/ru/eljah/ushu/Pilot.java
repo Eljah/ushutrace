@@ -27,6 +27,9 @@ final class Pilot {
         if(race.river instanceof GeoRiver){
             double d=race.river.offset(b.x,b.y,race.station);
             error-=race.river.drift(d,race.station)*1.6/8;
+            // The loaded stern keeps swinging after the bow starts to
+            // turn. Lead the local curvature by up to three degrees.
+            error+=.055*Math.sin(race.river.direction(t+5)-race.river.direction(race.station));
         }
         double delta = Math.atan2(Math.sin(error), Math.cos(error));
         row(race,delta,.13);

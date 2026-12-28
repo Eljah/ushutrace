@@ -1,19 +1,23 @@
 package ru.eljah.ushu;
 
 import com.badlogic.gdx.Gdx;
+import ru.eljah.ushu.sim.LoadPlan;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 
 /** Sprite atlas in the body coordinate system. The triangle grid follows the frame's
  * actual pose each tick, including roll and pitch. Only self-occlusion is quantised. */
 final class HullArt {
-    private final Texture frame=Paint.texture("hull.png"), packs=Paint.texture("packs.png");
+    private final Texture frame=Paint.texture("hull.png"), packs=Paint.texture("packs.png"),
+        seats=Paint.texture("saddles.png");
     private final ShaderProgram shader=new ShaderProgram(Gdx.files.internal("assets/turn.vert"),
                                                        Gdx.files.internal("assets/turn.frag"));
     private final float[] verts=new float[13*13*5];
     private final short[] indices=new short[12*12*6];
     private final Layer hull=new Layer(400,288,5,72,.28,1.52,2.76);
-    private final Layer cargo=new Layer(128,112,16,78,.64,.82,.99);
+    private final Layer cargo=new Layer(128,112,16,78,.61,.87,1.01);
+    private final Layer aft=new Layer(128,112,16,64,.51,1.03,1.10);
+    private final Layer saddle=new Layer(84,84,24,78,.54,.55,.65);
     private static final class Layer {
         final int w,h,cols;
         final double ppm,z,a,b;
@@ -24,11 +28,13 @@ final class HullArt {
     HullArt(){
         if(!shader.isCompiled())Gdx.app.error("Hull",shader.getLog());
     }
-    void dispose(){frame.dispose();packs.dispose();shader.dispose();}
+    void dispose(){frame.dispose();packs.dispose();seats.dispose();shader.dispose();}
     void draw(Raft boat,Paint p,int group,double station,double angle){
-        boolean bare=group<0;
-        Texture tex=bare?frame:packs;
-        Layer l=bare?hull:cargo;
+        boolean bare=group<0,seat=group>=3;
+        double right=seat?LoadPlan.bag(group-3).x:0;
+        if(seat)group-=3;
+        Texture tex=bare?frame:seat?seats:packs;
+        Layer l=bare?hull:seat?saddle:group==2?aft:cargo;
         double steps=Turn.angle(angle);
         int a=(int)steps,b=(a+1)%Turn.COUNT;
         int i=bare?Turn.frame(a):group*Turn.COUNT+a;
@@ -53,9 +59,9 @@ final class HullArt {
             double f=(row*2./ny-1)*l.b;
             for(int col=0;col<=nx;col++){
                 double x=(col*2./nx-1)*l.a;
-                verts[n++]=(float)boat.x(x,f+station,l.z);
-                verts[n++]=(float)boat.y(x,f+station,l.z);
-                verts[n++]=blended?DepthInk.packed(boat.depth(x,f+station,l.z)-(bare?0:packLift(x,f,sn,cs))):
+                verts[n++]=(float)boat.x(x+right,f+station,l.z);
+                verts[n++]=(float)boat.y(x+right,f+station,l.z);
+                verts[n++]=blended?DepthInk.packed(boat.depth(x+right,f+station,l.z)-(bare?0:seat?-.048:packLift(x,f,sn,cs))):
                         com.badlogic.gdx.graphics.Color.WHITE_FLOAT_BITS;
                 if(blended){
                     verts[n++]=(float)x;
@@ -74,7 +80,7 @@ final class HullArt {
         p.batch.draw(tex,verts,0,n,indices,0,k);
         if(blended)p.batch.setShader(null);
     }
-    // The cargo artwork is projected onto a plane at z=.64. Its lower
+    // The cargo artwork is projected onto a mid-height plane. Its lower
     // edges would cut holes in the near leg if assigned the lid's depth.
     // Bound the lift along the view ray by the sides of BakeHull.pack().
     static double packLift(double x,double f,double sn,double cs){

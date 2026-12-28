@@ -28,10 +28,17 @@
                 <goals><goal>run</goal></goals>
                 <configuration>
                   <target>
+                    <mkdir dir="${project.build.directory}/hull-tool"/>
+                    <javac destdir="${project.build.directory}/hull-tool" encoding="UTF-8" release="17"
+                           includeantruntime="false" includes="BakeHull.java,ru/eljah/ushu/sim/LoadPlan.java">
+                      <src path="${project.basedir}/../tools"/>
+                      <src path="${project.basedir}/src/main/java"/>
+                    </javac>
                     <exec executable="java" dir="${project.basedir}/.." failonerror="true">
                       <arg value="-Djava.awt.headless=true"/>
                       <arg value="-Xmx512m"/>
-                      <arg value="tools/BakeHull.java"/>
+                      <arg value="-cp"/><arg value="${project.build.directory}/hull-tool"/>
+                      <arg value="BakeHull"/>
                     </exec>
                     <exec executable="java" dir="${project.basedir}/.." failonerror="true">
                       <arg value="-Djava.awt.headless=true"/>

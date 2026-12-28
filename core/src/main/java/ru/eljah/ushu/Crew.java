@@ -7,33 +7,36 @@ import ru.eljah.ushu.sim.Boat;
 final class Crew {
     static final class Friend {
         final String name, role, detail;
-        final int age, trips, kg, power, skill, hat, coat, vest;
+        final int age, trips, kg, power, skill, hat;
         Friend(String name, String role, String detail, int age, int trips, int kg,
-               int power, int skill, int hat, int coat, int vest) {
+               int power, int skill, int hat) {
             this.name=name; this.role=role; this.detail=detail;
             this.age=age; this.trips=trips; this.kg=kg;
             this.power=power; this.skill=skill;
-            this.hat=hat; this.coat=coat; this.vest=vest;
+            this.hat=hat;
         }
     }
 
     static final Friend[] TEAM = {
-        new Friend("Ләйсән","Заводила","Спорит с картой. Задаёт чёткий ритм.",22,8,60,98,112,0xe54e31,0x15858a,0xffc43c),
-        new Friend("Булат","Штурман","Молчун. Умеет выправить курс за гребок.",25,14,82,111,110,0x3367a7,0x354d79,0xff8036),
-        new Friend("Аня","Фотограф","Восторженная. Налегает на весло с азартом.",20,1,58,104,83,0xffb926,0x853a53,0xff8a43),
-        new Friend("Егор","Механик","Педант. Одинаково точен на обоих бортах.",23,5,68,90,108,0x77914b,0x647043,0x2cb9bd),
-        new Friend("Илдар","Спринтер","Не умеет ждать. Гребёт мощно и широко.",21,3,79,119,91,0xde382e,0xbf3931,0xffc126),
-        new Friend("Зилә","Капитан","Невозмутима. Выверяет каждый зацеп.",26,21,65,94,120,0xc28dbc,0x873b70,0xff8531),
-        new Friend("Глеб","Скалолаз","Добряк. Вытянет с мели, воду ещё изучает.",27,2,91,120,86,0x352b32,0xe8a12a,0xef4e33),
-        new Friend("Аида","Байдарочница","Любит риск. Точно кладёт весло в дугу.",24,11,71,107,115,0x4d79af,0x265990,0xffc135),
-        new Friend("Гөлназ","Краевед","Наблюдательна. Лёгкая рука, бережёт силы.",20,4,54,84,107,0xffdfad,0x6f8541,0xf8703d)
+        new Friend("Ләйсән","Заводила","Спорит с картой. Задаёт чёткий ритм.",22,8,60,98,112,0xe54e31),
+        new Friend("Булат","Штурман","Молчун. Умеет выправить курс за гребок.",25,14,82,111,110,0x3367a7),
+        new Friend("Аня","Фотограф","Восторженная. Налегает на весло с азартом.",20,1,58,104,83,0xffb926),
+        new Friend("Егор","Механик","Педант. Одинаково точен на обоих бортах.",23,5,68,90,108,0x77914b),
+        new Friend("Илдар","Спринтер","Не умеет ждать. Гребёт мощно и широко.",21,3,79,119,91,0xde382e),
+        new Friend("Зилә","Капитан","Невозмутима. Выверяет каждый зацеп.",26,21,65,94,120,0xc28dbc),
+        new Friend("Глеб","Скалолаз","Добряк. Вытянет с мели, воду ещё изучает.",27,2,91,120,86,0x352b32),
+        new Friend("Аида","Байдарочница","Любит риск. Точно кладёт весло в дугу.",24,11,71,107,115,0x4d79af),
+        new Friend("Гөлназ","Краевед","Наблюдательна. Лёгкая рука, бережёт силы.",20,4,54,84,107,0xffdfad)
     };
 
     final int[] seats = {0,1,2,3,4,5};
     final Preferences prefs;
+    private final Outfit[] outfits=new Outfit[6];
+    Outfit outfit(int seat){return outfits[seat];}
     Crew(Preferences prefs) {
         this.prefs=prefs;
         for(int i=0;i<6;i++){
+            outfits[i]=new Outfit(prefs,i);
             int id=prefs.getInteger("seat"+i, i);
             if(id>=0&&id<TEAM.length) choose(i,id);
         }
@@ -47,6 +50,7 @@ final class Crew {
     }
     void save(){
         for(int i=0;i<6;i++) prefs.putInteger("seat"+i,seats[i]);
+        for(int i=0;i<6;i++) outfits[i].save(prefs,i);
         prefs.flush();
     }
     String[] names(){

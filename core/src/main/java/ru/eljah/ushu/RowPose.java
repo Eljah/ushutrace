@@ -1,6 +1,7 @@
 package ru.eljah.ushu;
 
 import ru.eljah.ushu.sim.Boat;
+import ru.eljah.ushu.sim.LoadPlan;
 import ru.eljah.ushu.sim.FootPush;
 import static java.lang.Math.*;
 
@@ -67,13 +68,13 @@ final class RowPose {
     // Keep both grips on that shaft and solve the arms as in an ordinary stroke.
     void recline(double now){
         double x=hip.x,y=hip.y,s=side;
-        double breath=.008*sin(now*1.7);
+        double breath=LoadPlan.SEAT_RISE+.008*sin(now*1.7);
         twist=.10*s;look=-s*.25;roll=-s*.31;power=lag=0;
         neck.set(x-.07*s,y-.399,.788+breath);
         head.set(x-.122*s,y-.546,.90+breath);
         out.root.set(neck.x+.202*s,neck.y-.020,neck.z);
         in.root.set(neck.x-.202*s,neck.y+.020,neck.z);
-        blade.set(x+s*1.135,y+.047,.687);
+        blade.set(x+s*1.135,y+.047,.687+LoadPlan.SEAT_RISE);
         axis.set(-s,-.1,.049);axis.unit();
         out.hand.along(blade,axis,LOWER);in.hand.along(blade,axis,TOP);
         out.bend(s,0);in.bend(-s,0);
@@ -115,7 +116,7 @@ final class RowPose {
         double turn=p.turn(),drive=p.extension(),stow=p.stow(),lookAt=p.look();
         double sn=sin(angle),cs=cos(angle);
         double slide=p.slide(b);
-        hip.set(a+sn*slide*turn,f+cs*slide*turn,.545);
+        hip.set(a+sn*slide*turn,f+cs*slide*turn,LoadPlan.PELVIS);
         twist+=(angle-twist)*turn;
         look+=(angle-look)*lookAt;
         roll*=1-lookAt;
@@ -150,7 +151,14 @@ final class RowPose {
             wrist.z+follow*(blade.z+axis.z*grip-wrist.z));
         wrist.set(wrist.x+(hip.x+sign*.251*right-.128*bow-wrist.x)*release,
             wrist.y+(hip.y-sign*.251*bow-.128*right-wrist.y)*release,
-            wrist.z+(.565-wrist.z)*release);
+            wrist.z+(LoadPlan.PELVIS+.02-wrist.z)*release);
+        // Sweep the upper grip forward around the raised knee. Passing straight
+        // through the shoulder would reverse the elbow's bend plane.
+        if(grip==TOP){
+            double arc=.19*4*release*(1-release);
+            wrist.x+=arc*bow;
+            wrist.y+=arc*right;
+        }
         double dx=wrist.x-shoulder.x,dy=wrist.y-shoulder.y,dz=wrist.z-shoulder.z;
         double reach=(UPPER_ARM+FOREARM-.008)/sqrt(max(.00001,dx*dx+dy*dy+dz*dz));
         if(reach<1)wrist.set(shoulder.x+dx*reach,shoulder.y+dy*reach,shoulder.z+dz*reach);
@@ -178,7 +186,7 @@ final class RowPose {
         // length from pelvis to collar, including at full reach.
         double dx=side*(.041+.075*power+.145*(offset-.58));
         double dy=forward*(.127+.17*power)+.045+.012*breath-.093*rest+.032*shift;
-        hip.set(a,f,.545);
+        hip.set(a,f,LoadPlan.PELVIS);
         double height=.489+.007*breath+(Crew.TEAM[id].kg-70)*.0008;
         twist=-side*forward*(.26+.39*power-.16*rest+.075*shift);
         // Beyond the ends, lean and turn the working shoulder towards the

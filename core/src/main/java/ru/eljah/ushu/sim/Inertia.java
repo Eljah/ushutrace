@@ -6,7 +6,7 @@ final class Inertia {
     final double[] i = new double[9];
     final double[] inverse = new double[9];
 
-    void rebuild(double[] crew) {
+    void rebuild(double[] crew,boolean touring) {
         mass = cx = cy = cz = 0;
         for (int j = 0; j < 9; j++) i[j] = 0;
         // Two thin shells, axis along the boat.
@@ -16,8 +16,13 @@ final class Inertia {
             add(32, side * Boat.PONTOON_OFFSET, 0, .14, cross, r2, cross);
         }
         box(52, 0, 0, .28, 1.9, 3.6, .2);
+        if(touring)for(int k=0;k<LoadPlan.count();k++){
+            LoadPlan.Item item=LoadPlan.item(k);
+            box(item.kg,item.x,item.y,item.z,item.w,item.length,item.height);
+        }
+        double riderZ=.79+(touring?LoadPlan.SEAT_RISE:0);
         for (int k = 0; k < 6; k++) {
-            box(crew[k], Boat.seatX(k), Boat.seatY(k), .79, .48, .58, .92);
+            box(crew[k], Boat.seatX(k), Boat.seatY(k), riderZ, .48, .58, .92);
         }
         cx /= mass;
         cy /= mass;

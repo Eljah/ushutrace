@@ -7,7 +7,7 @@ package ru.eljah.ushu.sim;
  * positive roll lowers the starboard pontoon. Pass elapsed time in seconds.
  */
 public final class Boat {
-    public static final double PONTOON_OFFSET=.89, PONTOON_RADIUS=.31, BEAM=2*(PONTOON_OFFSET+PONTOON_RADIUS);
+    public static final double PONTOON_OFFSET=LoadPlan.TUBE, PONTOON_RADIUS=.31, BEAM=2*(PONTOON_OFFSET+PONTOON_RADIUS);
     private static final double G = 9.81, RHO = 1000;
     // Full-face braking and working-stroke effective area. See docs/paddle-brake.md.
     private static final double FACE_AREA = .0768, FACE_CD = 1.50, DRIVE_CDA = .05 * 1.25;
@@ -16,6 +16,7 @@ public final class Boat {
     private static final double DL = 4.8 / SLICES;
     private final Flow river;
     private final Inertia body = new Inertia();
+    private final boolean touring;
     private final double[] kg = new double[6], strength = new double[6], technique = new double[6];
     private final Paddle[] paddles = new Paddle[6];
     private final FootPush[] feet = new FootPush[6];
@@ -32,7 +33,11 @@ public final class Boat {
     private double clearTime;
     private boolean touching, grounded;
 
-    public Boat(Flow river) {
+    public Boat(Flow river) {this(river,false);}
+
+    /** Bare boat for controlled trials or a fully loaded expedition. */
+    public Boat(Flow river,boolean touring) {
+        this.touring=touring;
         this.river = river;
         for (int i = 0; i < 6; i++) {
             kg[i] = 72;
@@ -40,24 +45,44 @@ public final class Boat {
             paddles[i] = new Paddle(i);
             feet[i] = new FootPush(i);
         }
-        body.rebuild(kg);
+        body.rebuild(kg,touring);
         reset();
     }
 
-    public static double seatX(int seat) { return (seat & 1) == 0 ? -PONTOON_OFFSET : PONTOON_OFFSET; }
-    public static double seatY(int seat) { return (1 - seat / 2) * 1.35; }
+    public static double seatX(int seat) { return LoadPlan.seatX(seat); }
+    public static double seatY(int seat) { return LoadPlan.seatY(seat); }
 
     public void setCrew(int seat, double weightKg, double power, double skill) {
         if (!(weightKg > 0 && power > 0 && skill > 0)) throw new IllegalArgumentException("Crew values must be positive");
         kg[seat] = weightKg;
         strength[seat] = power;
         technique[seat] = skill;
-        body.rebuild(kg);
+        body.rebuild(kg,touring);
     }
 
     public double mass() { return body.mass; }
     /** At least one slice is supported by the bed. This is independent of a bank hit. */
     public boolean grounded() { return grounded; }
+    /** A reach may narrow the surface water column without changing its
+     * permanent bed, for example where wood rests across a deep pool. */
+    public interface Surface {
+        void adjust(double x,double y,double station,Water sample);
+    }
+    public static final class Water {
+        public double depth,u,v;
+        public boolean timber;
+        public double slopeX,slopeY;
+    }
+    private final Water water=new Water();
+    private Surface surface;
+    public void surface(Surface value){surface=value;}
+    private void sample(double px,double py,double s){
+        water.timber=false;
+        water.depth=river.depth(px,py);
+        water.u=river.vx(px,py);
+        water.v=river.vy(px,py);
+        if(surface!=null)surface.adjust(px,py,s,water);
+    }
     public static final class Sounding {
         public double minDepth, meanSpeed;
     }
@@ -69,9 +94,9 @@ public final class Boat {
         for (int i = 0; i < SLICES; i++) {
             double b = (i - (SLICES - 1) * .5) * DL;
             double px = worldX(a,b,.14), py = worldY(a,b,.14);
-            min = Math.min(min, river.depth(px, py));
-            double u = river.vx(px,py), v = river.vy(px,py);
-            sum += Math.sqrt(u*u + v*v);
+            sample(px,py,station);
+            min = Math.min(min,water.depth);
+            sum += Math.sqrt(water.u*water.u + water.v*water.v);
         }
         reading.minDepth = min;
         reading.meanSpeed = sum / SLICES;
@@ -156,8 +181,9 @@ public final class Boat {
         qz = Math.sin(angle);
         rotation();
         place(offset);
-        vx = river.vx(x, y);
-        vy = river.vy(x, y);
+        sample(x,y,station);
+        vx = water.u;
+        vy = water.v;
         clearTime = 1;
         touching = grounded = false;
         restPaddles();
@@ -376,7 +402,8 @@ public final class Boat {
         double halfChord = Math.sqrt(Math.max(0, radius * radius - level * level));
         double area = radius * radius * Math.acos(level / radius) - level * halfChord;
         double wetHeight = radius - level;
-        double depth = river.depth(px, py);
+        sample(px,py,stationHere);
+        double depth = water.depth;
         if (pz + depth < radius) {
             // Subtract the part of the circular segment buried in sand.
             double bottom = Math.max(-radius, pz + depth);
@@ -392,7 +419,7 @@ public final class Boat {
         double vertical = buoyancy - RHO * (1 + .4 * Math.abs(w)) * 2 * halfChord * DL * w;
 
         // Anisotropic water drag per slice, using local current and rigid point velocity.
-        double du = river.vx(px, py) - u, dv = river.vy(px, py) - v;
+        double du = water.u - u, dv = water.v - v;
         double side = across * du - along * dv;
         double bow = along * du + across * dv;
         double lateral = RHO * wetHeight * DL * side * (.10 + .55 * Math.abs(side));
@@ -407,13 +434,12 @@ public final class Boat {
                 across * longitudinal - along * lateral, vertical);
     }
 
-    // Compliant sand contact at the keel of this slice. The bed is z = -depth.
-    // Only touching slices sample the slope. Bound it at the sand repose angle
-    // so the finite difference cannot turn a dry bank edge into a second wall.
+    // Use the wood's own normal on a submerged beam. Else sample the
+    // sand slope and bound it at the repose angle to avoid a second wall.
     private void bed(double px, double py, double pz, double u, double v, double w, double depth) {
-        double dx = (river.depth(px + .25, py) - river.depth(px - .25, py)) * 2;
-        double dy = (river.depth(px, py + .25) - river.depth(px, py - .25)) * 2;
-        double scale = Math.max(1, Math.sqrt(dx*dx + dy*dy) / .65);
+        double dx = water.timber?water.slopeX:(river.depth(px + .25, py) - river.depth(px - .25, py)) * 2;
+        double dy = water.timber?water.slopeY:(river.depth(px, py + .25) - river.depth(px, py - .25)) * 2;
+        double scale = Math.max(1, Math.sqrt(dx*dx + dy*dy) / (water.timber?1.4:.65));
         double inv = 1 / Math.sqrt(dx*dx + dy*dy + scale*scale);
         double nx = dx * inv, ny = dy * inv, nz = scale * inv;
         double speed = nx * u + ny * v + nz * w;
@@ -451,7 +477,8 @@ public final class Boat {
         if (pz >= .11) return;
         // Only the intersection of the 22 cm blade and the water column grips water.
         double wet = Math.min(1, (.11 - pz) / .22);
-        wet -= Math.max(0, .11 - pz - river.depth(px, py)) / .22;
+        sample(px,py,station);
+        wet -= Math.max(0, .11 - pz - water.depth) / .22;
         if (wet <= 0) return;
         double du = r00 * p.dx + r01 * p.dy, dv = r10 * p.dx + r11 * p.dy;
         double speed = Math.sqrt(du*du + dv*dv);
@@ -461,7 +488,7 @@ public final class Boat {
         double nx = p.bracing() ? along : du / speed, ny = p.bracing() ? across : dv / speed;
         double u = vx + wy * (pz - cz) - wz * (py - cy) + du;
         double v = vy + wz * (px - cx) - wx * (pz - cz) + dv;
-        double relative = (river.vx(px, py) - u) * nx + (river.vy(px, py) - v) * ny;
+        double relative = (water.u - u) * nx + (water.v - v) * ny;
         // Only the part of slip generated by the paddler's own motion
         // gets the working-stroke reduction. A held blade, or the excess
         // slip when back-paddling against a moving hull, uses its full face.

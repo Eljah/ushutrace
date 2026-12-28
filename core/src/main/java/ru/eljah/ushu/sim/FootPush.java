@@ -9,7 +9,7 @@ import static java.lang.Math.*;
  */
 public final class FootPush {
     // The contact and the on-screen IK share exactly the same reach limits.
-    public static final double THIGH=.335, SHIN=.295, TOE=.132, SOLE=.105, HIP=.566;
+    public static final double THIGH=.335, SHIN=.295, TOE=.132, SOLE=.105, HIP=LoadPlan.PELVIS+.021;
     private static final double LENGTH=THIGH+SHIN-.004;
     private static final double PLANT=.49, RELEASE=.84, END=1.40;
     private final int seat;
@@ -74,7 +74,7 @@ public final class FootPush {
     void observe(Boat b,double ax,double ay,double az,double ar,
                  double bx,double by,double bz,double br,double fx,double fy){
         double sx=Boat.seatX(seat),sy=Boat.seatY(seat);
-        double hx=b.worldX(sx,sy,.54),hy=b.worldY(sx,sy,.54);
+        double hx=b.worldX(sx,sy,LoadPlan.PELVIS),hy=b.worldY(sx,sy,LoadPlan.PELVIS);
         double dx=bx-ax,dy=by-ay;
         double t=max(0,min(1,((hx-ax)*dx+(hy-ay)*dy)/max(1e-9,dx*dx+dy*dy)));
         double px=ax+t*dx,py=ay+t*dy,pz=az+t*(bz-az),r=ar+t*(br-ar);
@@ -139,8 +139,8 @@ public final class FootPush {
         if(!planted||age>=RELEASE)return;
         double h=targetZ(b),d=sqrt(a*a+f*f);
         // A sliding hull can carry a boot past the end. No air kicks.
-        double dx=b.worldX(Boat.seatX(seat),Boat.seatY(seat),.54)-anchorX;
-        double dy=b.worldY(Boat.seatX(seat),Boat.seatY(seat),.54)-anchorY;
+        double dx=b.worldX(Boat.seatX(seat),Boat.seatY(seat),LoadPlan.PELVIS)-anchorX;
+        double dy=b.worldY(Boat.seatX(seat),Boat.seatY(seat),LoadPlan.PELVIS)-anchorY;
         if(d<.18||required(d,h,f/d)>travel(f/d)||h<-.02||h>.74||dx*normalX+dy*normalY<.13){
             planted=false;return;
         }
