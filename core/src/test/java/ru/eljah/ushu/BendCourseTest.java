@@ -1,12 +1,61 @@
 package ru.eljah.ushu;
 
 import org.junit.Test;
+import com.badlogic.gdx.Preferences;
+import java.lang.reflect.Proxy;
 import ru.eljah.ushu.sim.GeoRiver;
 import ru.eljah.ushu.sim.Boat;
 import static java.lang.Math.*;
 import static org.junit.Assert.*;
 
 public class BendCourseTest {
+    private final Crew crew=new Crew((Preferences)Proxy.newProxyInstance(
+        Preferences.class.getClassLoader(),new Class<?>[]{Preferences.class},
+        (proxy,method,args)->args[1]));
+
+    @Test public void bendLinksKeepOriginalMapAndApproachFromPort() throws Exception {
+        GeoRiver river=MappedCourseTest.open(BendCourse.ORIGIN);
+        Race race=new Race(river,TreeGapTest.inventory());
+        assertEquals(BendCourse.APEX.length,BendCourse.LAUNCH.length);
+        for(String invalid:new String[]{null,"","0","6","349","-1"})assertEquals(0,BendCourse.index(invalid));
+        for(int i=0;i<BendCourse.LAUNCH.length;i++){
+            assertEquals(i,BendCourse.index(Integer.toString(i+1)));
+            race.startAtBend(crew,i);
+            assertEquals(i!=0,race.partial());
+            assertEquals(BendCourse.LAUNCH[i],race.boat.station,0);
+            assertEquals(race.station,river.station(race.boat.x,race.boat.y,race.station),1e-6);
+            assertEquals(19,race.gaps.length);
+            assertEquals(0,race.hits);
+            assertEquals(0,race.penalty());
+            for(TreeGap gap:race.gaps)assertFalse(gap.touches(race.boat));
+            if(i==3){
+                assertEquals(84739,river.origin()+race.station,0);
+                assertEquals(river.center(349)-3,river.offset(race.boat.x,race.boat.y,349),1e-6);
+                assertEquals(8,race.countedGaps());
+                assertEquals(345,race.gaps[race.next-1].s,0);
+                assertEquals(380,race.gaps[race.next].s,0);
+            }
+            Pilot pilot=new Pilot();
+            double exit=min(600,BendCourse.APEX[i]+30);
+            while(race.station<exit&&race.time<75){
+                double before=race.station;
+                pilot.steer(race);
+                race.step(1./60);
+                assertTrue(abs(race.station-before)<.1);
+            }
+            assertTrue("Failed at bend "+(i+1),race.station>=exit);
+            assertEquals("Penalty at bend "+(i+1),0,race.penalty());
+        }
+        race.startAtBend(crew,3);
+        assertEquals(349,race.station,0);
+        assertEquals(0,race.time,0);
+        race.startAtBend(crew,0);
+        assertFalse(race.partial());
+        assertEquals(19,race.countedGaps());
+        assertEquals(0,race.next);
+        assertEquals(0,race.boat.station,0);
+    }
+
     @Test public void alternatesBetweenShallowBarsAndDeepOuterBanks() throws Exception {
         GeoRiver river=MappedCourseTest.open(BendCourse.ORIGIN);
         assertEquals(BendCourse.ORIGIN,river.origin(),0);

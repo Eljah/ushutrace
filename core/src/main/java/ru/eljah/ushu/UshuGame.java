@@ -76,10 +76,14 @@ public final class UshuGame extends ApplicationAdapter {
         return this;
     }
     public UshuGame openView(String pageName,String mode,String hero){
+        return openView(pageName,mode,hero,null);
+    }
+    public UshuGame openView(String pageName,String mode,String hero,String bend){
         planOnLoad="trip".equals(pageName);
         practiceOnLoad="mill".equals(pageName);
         localOnLoad="local".equals(pageName);
         bendsOnLoad="bends".equals(pageName);
+        brief.bendIndex=bendsOnLoad?BendCourse.index(bend):0;
         floodOnLoad="flood".equals(pageName);
         sketchOnLoad="game".equals(mode);
         study.selectHero(hero);
@@ -214,6 +218,7 @@ public final class UshuGame extends ApplicationAdapter {
     private void to(Page next){
         languageOpen=false;
         if(next==Page.TITLE){
+            brief.bendIndex=0;
             tripVoice=false;
             finalCamp=null;
             back=Page.TITLE;
@@ -235,8 +240,12 @@ public final class UshuGame extends ApplicationAdapter {
         tripVoice=false;
         accumulator=0;
         to(Page.RUN);
-        demo=assisted=automatic;
-        race.start(crew); lastContacts=0; view.reset();
+        if(race==bends)race.startAtBend(crew,brief.bendIndex);
+        else race.start(crew);
+        demo=automatic;
+        assisted=automatic||race.partial();
+        lastContacts=0;
+        view.reset();
     }
     private void use(Race next){
         race=next;
@@ -323,6 +332,10 @@ public final class UshuGame extends ApplicationAdapter {
             if(bends==null)bends=new Race(new GeoRiver(mapData,BendCourse.ORIGIN),inventory);
             use(bends);
             to(Page.SCOUT);
+            return;
+        }
+        if(race==bends&&page==Page.SCOUT&&id>=StageBrief.LAUNCH&&id<StageBrief.LAUNCH+BendCourse.LAUNCH.length){
+            brief.bendIndex=id-StageBrief.LAUNCH;
             return;
         }
         if((race==bends||race==floodRace)&&page==Page.SCOUT&&(id==StageBrief.CREW||id==DEMO)){
@@ -813,7 +826,7 @@ public final class UshuGame extends ApplicationAdapter {
     // Stack readouts below the right-hand controls without adding hit targets.
     private void instruments(Boat b,double x,double top){
         double d=Math.max(0,race.river.distance(race.station)),total=race.river.distance(race.length());
-        String progress=race.gaps.length==0?t("Без завалов"):t("Чисто ")+race.hits+" / "+race.gaps.length;
+        String progress=race.countedGaps()==0?t("Без завалов"):t("Чисто ")+race.hits+" / "+race.countedGaps();
         if(race.mill!=null)progress=race.mill.cleared?t("Выровняй курс"):race.station<race.mill.s?
             t("Гряда · ")+(int)Math.ceil(race.mill.s-race.station)+t(" м"):t("Проведи корму");
         p.box(x,top-72,285,72,14,INK,.80);
@@ -988,7 +1001,8 @@ public final class UshuGame extends ApplicationAdapter {
             p.mid(time(race.time+race.penalty()),x,y+121,69,GOLD);
             p.mid(t("Время ")+time(race.time)+t("    ·    Штраф ")+race.penalty()+t(" с"),x,y+51,24,IVORY);
             p.midFit(t("Завалы ")+race.treeContacts+t("   ·   Берег ")+race.boat.contacts+t("   ·   Чисто ")+race.hits,x,y+4,22,MINT,544);
-            p.mid(assisted?t("Демонстрация вне зачёта"):t("Лучшее время   ")+time(record),x,y-55,24,IVORY);
+            p.mid(race.partial()?t("ТРЕНИРОВКА")+"   ·   "+t("Вне зачёта"):
+                assisted?t("Демонстрация вне зачёта"):t("Лучшее время   ")+time(record),x,y-55,24,IVORY);
             button(PLAY,t("Ещё раз"),x-211,y-154,422,64,true);
             button(HOME,t("В меню"),x-211,y-231,422,58,false);
         }

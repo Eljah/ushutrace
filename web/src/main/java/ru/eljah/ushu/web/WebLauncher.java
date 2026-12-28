@@ -46,7 +46,7 @@ public final class WebLauncher extends GwtApplication {
         }
         game.language(language(),WebLauncher::changeLanguage);
         return game.openView(Window.Location.getParameter("view"),Window.Location.getParameter("mode"),
-                Window.Location.getParameter("hero"));
+            Window.Location.getParameter("hero"),Window.Location.getParameter("bend"));
     }
 
     /** GWT normally opens the MP3 URL again for playback, even after preloading it. */

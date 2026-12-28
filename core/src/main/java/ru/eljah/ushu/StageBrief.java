@@ -9,7 +9,8 @@ import static ru.eljah.ushu.Paint.*;
 /** A chart of the actual reach, turned so downstream runs up the page.
  * Only the fixed remains of the dam are known before casting off. */
 final class StageBrief {
-    static final int CREW=-62,VOICE=-63,EXIT=-64;
+    static final int CREW=-62,VOICE=-63,EXIT=-64,LAUNCH=-230;
+    int bendIndex;
     private static final String[] NAMES={"Мочалище","За поворотом","Связки","Мельница"};
     private static final String[][] NOTES={
         {"Отработай табан и короткий гребок.","Смотри, как течение сносит корму.",
@@ -82,10 +83,11 @@ final class StageBrief {
             p.line(a+82,ty,tx-3,ty,1,IVORY,.64);
             p.text(t("Гряда"),a+17,ty,18,IVORY);
         }
-        p.oval(u(0,0),v(0,0),7*scale,7*scale,GOLD,1);
+        int start=r.stage==0&&r.flood==null?BendCourse.LAUNCH[bendIndex]:0;
+        p.oval(u(0,start),v(0,start),7*scale,7*scale,GOLD,1);
         p.oval(u(0,count),v(0,count),7*scale,7*scale,MINT,1);
         if(r.flood!=null)p.text(t("Старт"),u(0,0)+16*scale,v(0,0)-10*scale,18*scale,GOLD);
-        else p.mid(t("Старт"),u(0,0),v(0,0)-22*scale,18*scale,GOLD);
+        else if(start==0)p.mid(t("Старт"),u(0,0),v(0,0)-22*scale,18*scale,GOLD);
         if(r.stage==0)p.text(t("Финиш"),u(0,count)+16*scale,v(0,count),18*scale,MINT);
         else p.mid(r.mill==null?t("Стоянка"):t("Выход"),u(0,count),v(0,count)+22,18,MINT);
         p.line(a+18,b+26*scale,a+18+k*20,b+26*scale,3*scale,IVORY,.8);
@@ -117,6 +119,7 @@ final class StageBrief {
         }
         for(int i=0;i<BendCourse.APEX.length;i++){
             double s=BendCourse.APEX[i],a=u(0,s),b=v(0,s);
+            if(bendIndex>0&&bendIndex==i)p.oval(a,b,18*scale,18*scale,IVORY,1);
             p.oval(a,b,14*scale,14*scale,INK,1);
             p.oval(a,b,12*scale,12*scale,GOLD,1);
             p.mid(""+(i+1),a,b,16*scale,INK);
@@ -152,6 +155,7 @@ final class StageBrief {
         for(int i=0;i<BendCourse.APEX.length;i++){
             int s=BendCourse.APEX[i];
             double line=y-(95+i*42)*z,t=BendCourse.turn(f,s);
+            if(bendIndex>0&&bendIndex==i)p.box(q-6,line-20*z,w+12,40*z,9,0x376158,.95);
             p.rect(q,line+20*z,w,z,MINT,.20);
             p.mid(""+(i+1),q+6*z,line,20*z,GOLD);
             p.text(s+t(" м"),q+27*z,line,19*z,IVORY);
@@ -160,9 +164,14 @@ final class StageBrief {
             p.mid(metres(BendCourse.depth(f,s,t>0)),q+w*.70,line,20*z,0xffcf89);
             p.mid(metres(BendCourse.depth(f,s,t<0)),q+w*.91,line,20*z,MINT);
         }
-        p.textFit(t("На карте песочная полоса отмечает мель."),q,y-317*z,21*z,IVORY,w);
-        p.textFit(t("Оставь корме место для разворота."),q,y-350*z,21*z,IVORY,w);
-        if(best>0)p.text(t("Лучшее время   ")+(int)best/60+t(" мин ")+(int)best%60+t(" с"),q,y-397*z,19*z,GOLD);
+        double step=w*.82/BendCourse.LAUNCH.length;
+        p.textFit(t("Старт"),q,y-328*z,22*z,MINT,w*.16);
+        for(int i=0;i<BendCourse.LAUNCH.length;i++)
+            g.button(LAUNCH+i,BendCourse.LAUNCH[i]+t(" м"),q+.18*w+i*step,y-354*z,step-6,52*z,i==bendIndex);
+        String note=bendIndex>0?t("Поворот")+" "+(bendIndex+1)+"   ·   "+t("ТРЕНИРОВКА")+"   ·   "+t("Вне зачёта"):
+            best>0?t("Лучшее время   ")+(int)best/60+t(" мин ")+(int)best%60+t(" с"):
+            t("На карте песочная полоса отмечает мель.");
+        p.textFit(note,q,y-389*z,21*z,bendIndex>0||best>0?GOLD:IVORY,w);
         g.button(UshuGame.DEMO,t("С рулевым"),q,y-486*z,w*.43,65*z,false);
         g.button(CREW,t("На воду"),q+w*.46,y-486*z,w*.54,65*z,true);
     }

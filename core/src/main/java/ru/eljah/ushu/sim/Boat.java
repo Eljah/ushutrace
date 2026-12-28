@@ -131,16 +131,23 @@ public final class Boat {
     }
 
     public void reset() {
+        reset(0,0);
+    }
+
+    /** Launch at a surveyed station with a preferred offset from mid-channel. */
+    public void reset(double start, double offset) {
         contacts = 0;
-        station = 0;
-        x = river.east(river.center(0),0);
-        y = river.north(river.center(0),0);
-        rescue();
+        station = start;
+        launch(offset);
     }
 
     /** Re-launch along the local tangent. Keep the bank collision counter. */
     public void rescue() {
         station = Math.min(River.LENGTH, Math.max(0, river.station(x,y,station)));
+        launch(0);
+    }
+
+    private void launch(double offset) {
         river.locate(station);
         vz = lx = ly = lz = 0;
         double angle = -.5 * river.direction(station);
@@ -148,7 +155,7 @@ public final class Boat {
         qx = qy = 0;
         qz = Math.sin(angle);
         rotation();
-        launch();
+        place(offset);
         vx = river.vx(x, y);
         vy = river.vy(x, y);
         clearTime = 1;
@@ -158,9 +165,13 @@ public final class Boat {
 
     // A point bar can cover the centreline. Try the nearest offset with room
     // for both floats, without giving the boat any downstream progress.
-    private void launch() {
-        double mid = river.center(station), best = mid;
-        double clearance = launchClearance(mid);
+    private void place(double preferred) {
+        double mid = river.center(station), best = mid+preferred;
+        double clearance = launchClearance(best);
+        if(preferred!=0 && clearance<.01){
+            best=mid;
+            clearance=launchClearance(mid);
+        }
         for (double d = .25; clearance < .01 && d < river.width(station) * .5; d += .25) {
             for (int side = -1; side <= 1; side += 2) {
                 double offset = mid + side * d;

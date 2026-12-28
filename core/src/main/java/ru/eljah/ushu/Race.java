@@ -67,6 +67,9 @@ final class Race implements Boat.Obstacles {
     }
     double time,flash;
     int next,hits,rescues,treeContacts;
+    private int firstGap;
+    int countedGaps(){return gaps.length-firstGap;}
+    boolean partial(){return firstGap>0;}
     private final boolean[] fouled;
     private double woodUntil;
     private int snag;
@@ -78,10 +81,19 @@ final class Race implements Boat.Obstacles {
         trip.reset();
         crew.configure(boat);
         station=time=flash=0;
-        next=hits=rescues=treeContacts=0;
+        firstGap=next=hits=rescues=treeContacts=0;
         woodUntil=0;
         for(int i=0;i<fouled.length;i++)fouled[i]=false;
         done=false;
+    }
+    // Keep the original 600 m map, including the logs behind the stern.
+    void startAtBend(Crew crew,int index){
+        start(crew);
+        if(index==0)return;
+        station=BendCourse.LAUNCH[index];
+        boat.reset(station,index==3?-3:0);
+        while(next<gaps.length&&gaps[next].s+3.6<=station)next++;
+        firstGap=next;
     }
     void startTrip(Crew crew){
         start(crew);
@@ -155,7 +167,7 @@ final class Race implements Boat.Obstacles {
             woodUntil=time+.26;
             if(!fouled[i]){
                 fouled[i]=true;
-                if(i<next)hits--;
+                if(i>=firstGap&&i<next)hits--;
                 treeContacts++;
                 say("Уперлись в ствол   +10 с");
             }
