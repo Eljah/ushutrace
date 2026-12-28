@@ -1,69 +1,99 @@
 package ru.eljah.ushu;
 
-import ru.eljah.ushu.sim.Flow;
-
 import static java.lang.Math.*;
 
-/** Render the two physical snags separately from an optional suspended trunk. */
+/** Draw the actual portions of each trunk visible past the river banks. */
 final class Windfall {
     private final FallenArt art;
+    private final MayBanks banks;
+    private final SceneWindow window;
+    private final Sight sight=new Sight();
     private Race race;
-    private Flow river;
-    private boolean[] highVisible;
 
     Windfall(RiverView v,MayBanks banks){
+        this.banks=banks;
+        window=v.window;
         art=new FallenArt(v,banks);
         use(v.race);
     }
-    void use(Race next){
-        race=next;river=next.river;
-        highVisible=new boolean[race.gaps.length];
-    }
+    void use(Race next){race=next;}
     void dispose(){art.dispose();}
 
-    private boolean visible(double offset,double station){
-        return TreeGap.unobstructed(river,race.boat.x,race.boat.y,race.station,offset,station);
+    // Visible intervals along one trunk. Each intervening metre of shore
+    // casts a wedge delimited by its two rays from the raft. Intersecting
+    // the trunk with the wedge avoids popping a whole gap into view when
+    // just one tip clears the headland. No sampling in screen pixels.
+    static final class Sight {
+        private static final int CAPACITY=1+2*(SceneWindow.END-SceneWindow.START);
+        final double[] start=new double[CAPACITY],end=new double[CAPACITY];
+        int count;
+        private double x,y,u,v,lo,hi;
+        void reset(double x,double y,double u,double v){
+            this.x=x;this.y=y;this.u=u;this.v=v;
+            count=1;start[0]=0;end[0]=1;
+        }
+        // Values of a linear half-plane test at the two ends of the log.
+        private boolean clip(double a,double b){
+            if(a<0&&b<0)return false;
+            if(a<0)lo=max(lo,a/(a-b));
+            if(b<0)hi=min(hi,a/(a-b));
+            return lo<hi;
+        }
+        void shade(double ax,double ay,double bx,double by){
+            double cross=ax*by-ay*bx;
+            if(abs(cross)<1e-9)return;
+            double sign=cross>0?1:-1;
+            double a=(ax*y-ay*x)*sign,b=(ax*v-ay*u)*sign;
+            double c=(x*by-y*bx)*sign,d=(u*by-v*bx)*sign;
+            lo=0;hi=1;
+            if(!clip(a,b)||!clip(c,d)||!clip(a+c-abs(cross),b+d-abs(cross)))return;
+            for(int i=count-1;i>=0;i--){
+                if(hi<=start[i]||lo>=end[i])continue;
+                if(lo>start[i]){
+                    if(hi<end[i]){start[count]=hi;end[count++]=end[i];}
+                    end[i]=lo;
+                }else if(hi<end[i])start[i]=hi;
+                else{count--;start[i]=start[count];end[i]=end[count];}
+            }
+        }
     }
 
-    // A point of land can hide the root, leaving a broken tip in plain sight.
-    // Follow the actual diagonal trunk back from that tip, in world metres.
-    private double exposed(FallenTree t,double s){
-        int steps=max(2,min(22,(int)ceil(t.length/.65)));
-        for(int i=steps;i>0;i--){
-            double u=(double)i/steps,x=t.x(u),y=t.y(u);
-            double local=river.station(x,y,s);
-            if(!visible(river.offset(x,y,local),local))return (i+1.)/steps;
+    private void expose(double x,double y,double u,double v,double first,double last){
+        double east=race.boat.x,north=race.boat.y;
+        sight.reset(x-east,y-north,u-east,v-north);
+        // A cape can be beside the boat on a different arm. Clipping the
+        // range at the boat's integer station would reveal entire chunks
+        // of the trunk at once. Leave only the trunk's own landing exposed.
+        for(int s=window.first;s<window.last&&sight.count>0;s++)for(int side=0;side<2;side++){
+            if(!window.bank(side,s)||(s+1>first-1&&s<last+1))continue;
+            if(banks.buried(side,s)||banks.buried(side,s+1))continue;
+            BankProfile a=banks.profile(side,s),b=banks.profile(side,s+1);
+            sight.shade(a.east-east,a.north-north,b.east-east,b.north-north);
         }
-        return 0;
     }
-    void low(double bottom,double top){
-        if(race.flood!=null)for(Flood.Piece piece:race.flood.pieces){
-            if(piece.last<bottom||piece.first>top)continue;
-            art.draw(piece.tree,piece.first<=race.station+3.2?0:exposed(piece.tree,piece.s));
-        }
+
+    private void draw(FallenTree tree,double first,double last){
+        if(last<window.first||first>window.last)return;
+        expose(tree.rootX,tree.rootY,tree.tipX,tree.tipY,first,last);
+        for(int j=0;j<sight.count;j++)art.draw(tree,sight.start[j],sight.end[j]);
+    }
+    void low(){
+        if(race.flood!=null)for(Flood.Piece piece:race.flood.pieces)
+            draw(piece.tree,piece.first,piece.last);
         for(int i=race.gaps.length-1;i>=0;i--){
             TreeGap g=race.gaps[i];
-            double s=g.s;
-            highVisible[i]=false;
-            if(s<bottom||s>top)continue;
-            boolean near=s<=race.station+3.2;
-            boolean open=near||visible(race.centre(i),s);
-            // Keep the training course's reveal rule. In the campaign one
-            // broken tip may already be visible before the passage opens.
-            if(!open&&race.stage==0)continue;
-            highVisible[i]=g.overhead()&&open;
-            boolean clip=!near&&race.stage>0;
-            art.draw(g.port,clip?exposed(g.port,s):0);
-            art.draw(g.starboard,clip?exposed(g.starboard,s):0);
+            draw(g.port,min(g.s,g.port.rootStation),max(g.s,g.port.rootStation));
+            draw(g.starboard,min(g.s,g.starboard.rootStation),max(g.s,g.starboard.rootStation));
         }
     }
 
-    void high(double bottom,double top){
-        for(int i=highVisible.length-1;i>=0;i--)if(highVisible[i]){
+    void high(){
+        for(int i=race.gaps.length-1;i>=0;i--){
             TreeGap g=race.gaps[i];
-            double s=g.s;
-            if(s<bottom||s>top)continue;
-            art.suspended(g);
+            if(!g.overhead()||g.s<window.first||g.s>window.last)continue;
+            double a=g.fromLeft?g.portEnd:g.starboardEnd,b=g.fromLeft?g.starboardEnd:g.portEnd;
+            expose(g.axisX(a),g.axisY(a),g.axisX(b),g.axisY(b),g.s,g.s);
+            for(int j=0;j<sight.count;j++)art.suspended(g,sight.start[j],sight.end[j]);
         }
     }
 }

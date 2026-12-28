@@ -24,6 +24,9 @@ public class LanguageTest {
                 Language.select(Language.code(i));
                 assertEquals("уңлар алга",v.label(14));
                 assertEquals(new String[]{"Справа вперёд","right side forward","уңлар алга","пурла могыр ончыко"}[i],v.meaning(14));
+                assertEquals("барыгыз алга",v.label(16));
+                assertEquals("барыгыз табан",v.label(17));
+                assertEquals(new String[]{"Все гребцы вперёд","everyone forward","бергә алга","пырля ончыко"}[i],v.meaning(16));
                 for(String row:table.split("\n")){
                     if(row.startsWith("#"))continue;
                     String[] values=row.split("\t");
@@ -35,6 +38,23 @@ public class LanguageTest {
             }
             Language.select("unknown");
             assertEquals("ru",Language.code());
+        }finally{Language.select("ru");}
+    }
+
+    @Test public void crewButtonAndRiverTermsUseTheLocalVocabulary() throws Exception{
+        Language.load(asset("labels.txt"));
+        try{
+            Language.select("tt");
+            assertEquals("Бергә",Language.t("Все"));
+            assertEquals("Тәгәрмән шарлавыгы",Language.t("Порог Мельница"));
+            assertEquals("Шарлавыкка",Language.t("К порогу"));
+            assertEquals("Шарлавыкта",Language.t("На пороге"));
+            Language.select("mhr");
+            assertEquals("Пырля",Language.t("Все"));
+            assertEquals("Вакш кӱ лондем",Language.t("Порог Мельница"));
+            assertEquals("Кӱ лондем деке",Language.t("К порогу"));
+            assertEquals("Кӱ лондемыште",Language.t("На пороге"));
+            assertEquals("Эҥер мугыр-влак",Language.t("Крутые излучины"));
         }finally{Language.select("ru");}
     }
 }

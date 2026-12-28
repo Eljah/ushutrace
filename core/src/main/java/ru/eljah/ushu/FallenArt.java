@@ -102,16 +102,19 @@ final class FallenArt {
 
     // A single sloping trunk. Both forks and both ends use the same
     // axis as the six head contacts. Never mark its highest point.
-    void suspended(TreeGap g){
+    void suspended(TreeGap g,double start,double stop){
         double near=g.fromLeft?g.portEnd:g.starboardEnd;
         double far=g.fromLeft?g.starboardEnd:g.portEnd;
         FallenTree t=g.fromLeft?g.port:g.starboard;
         tint=dry(t);
-        fork(g,t,near,true);
-        fork(g,t,far,false);
+        if(start==0)fork(g,t,near,true);
+        if(stop==1)fork(g,t,far,false);
+        double span=far-near;
+        far=near+span*stop;
+        near+=span*start;
         weathered(t);
-        strip(ROW[t.species],g.axisX(near),g.axisY(near),g.axisZ(near),TreeGap.OVERHEAD_RADIUS,.08,
-            g.axisX(far),g.axisY(far),g.axisZ(far),TreeGap.OVERHEAD_RADIUS,.995);
+        strip(ROW[t.species],g.axisX(near),g.axisY(near),g.axisZ(near),TreeGap.OVERHEAD_RADIUS,.08+.915*start,
+            g.axisX(far),g.axisY(far),g.axisZ(far),TreeGap.OVERHEAD_RADIUS,.08+.915*stop);
         if(t.old&&wear!=null)p.batch.setShader(null);
     }
     private void fork(TreeGap g,FallenTree t,double d,boolean high){
@@ -126,11 +129,11 @@ final class FallenArt {
         strip(row,u,h,.68*z,.123,.36,g.axisX(d+back*.13),g.axisY(d+back*.13),z+run,.067,.99);
     }
 
-    void draw(FallenTree t,double start){
-        if(start>=1)return;
+    void draw(FallenTree t,double start,double limit){
+        if(start>=limit)return;
         double x=v.x(t.x(start),t.y(start),t.z(start)),y=v.y(t.x(start),t.y(start),t.z(start));
-        double a=v.x(t.tipX,t.tipY,t.tipZ),b=v.y(t.tipX,t.tipY,t.tipZ);
-        double pad=(t.hasCrown()?4.3:2.6)*max(v.k(t.x(start),t.y(start),t.z(start)),v.k(t.tipX,t.tipY,t.tipZ));
+        double a=v.x(t.x(limit),t.y(limit),t.z(limit)),b=v.y(t.x(limit),t.y(limit),t.z(limit));
+        double pad=(t.hasCrown()?4.3:2.6)*max(v.k(t.x(start),t.y(start),t.z(start)),v.k(t.x(limit),t.y(limit),t.z(limit)));
         if(min(x,a)>p.w+pad||max(x,a)<-pad||min(y,b)>p.h+pad||max(y,b)<-pad)return;
         ux=(t.tipX-t.rootX)/t.length;
         uy=(t.tipY-t.rootY)/t.length;
@@ -146,9 +149,9 @@ final class FallenArt {
         double end=t.hasCrown()?(t.gnawedButt()?.93:.995):.84+.08*t.noise(129);
         double begin=t.roots?.004:max(.174,end-t.length/(43*t.radius));
         if(!t.roots&&t.end!=0)begin=min(begin,end-.19);
-        shadow(t,start);
-        if(t.jam)driftwood(t,start);
-        branches(t,max(start,butt));
+        shadow(t,start,limit);
+        if(t.jam)driftwood(t,start,limit);
+        branches(t,max(start,butt),limit);
         drawBranches(t,false);
         weathered(t);
         // Keep all projected pieces collinear while the bark disappears
@@ -156,33 +159,36 @@ final class FallenArt {
         int pieces=min(40,max(8,(int)ceil(t.length/.27)));
         for(int i=0;i<pieces;i++){
             double u=max(max(start,butt),stop*i/pieces),w=stop*(i+1)/pieces;
+            if(limit<1)w=min(w,limit);
             if(w<=u)continue;
             strip(row,t.x(u),t.y(u),t.z(u),t.rad(u),begin+(end-begin)*u/stop,
                 t.x(w),t.y(w),t.z(w),t.rad(w),begin+(end-begin)*w/stop);
         }
         if(t.old&&wear!=null)p.batch.setShader(null);
-        if(t.roots&&start<.10)roots(t);
+        if(t.roots&&start==0)roots(t);
         if(butt>0&&start==0){
             double e=t.x(butt),n=t.y(butt),z=t.z(butt);
             gnaw(t,v.x(e,n,z),v.y(e,n,z),x,y,t.rad(butt)*v.k(e,n,z),1);
         }
         drawBranches(t,true);
-        if(t.sawCut())cutFace(t,stop,width);
-        else if(t.old)broken(t,1,1);
+        if(limit==1){
+            if(t.sawCut())cutFace(t,stop,width);
+            else if(t.old)broken(t,1,1);
+        }
         if(start==0&&t.drift)broken(t,0,-1);
-        ripples(t,start);
+        ripples(t,start,limit);
     }
 
-    private void shadow(FallenTree t,double start){
+    private void shadow(FallenTree t,double start,double limit){
         double x=v.x(t.x(start),t.y(start),0),y=v.y(t.x(start),t.y(start),0);
-        double a=v.x(t.tipX,t.tipY,0),b=v.y(t.tipX,t.tipY,0);
+        double a=v.x(t.x(limit),t.y(limit),0),b=v.y(t.x(limit),t.y(limit),0);
         double r=t.rad(start)*v.k(t.x(start),t.y(start),0);
-        double q=t.rad(1)*v.k(t.tipX,t.tipY,0);
+        double q=t.rad(limit)*v.k(t.x(limit),t.y(limit),0);
         double nx=b-y,ny=x-a,n=sqrt(nx*nx+ny*ny+.0001);nx/=n;ny/=n;
         float clear=pack(0x182123,0);
         int pieces=min(10,max(3,(int)ceil(t.length)));
         for(int i=0;i<pieces;i++){
-            double u=start+(1-start)*i/pieces,w=start+(1-start)*(i+1)/pieces;
+            double u=start+(limit-start)*i/pieces,w=start+(limit-start)*(i+1)/pieces;
             double ax=v.x(t.x(u),t.y(u),0),ay=v.y(t.x(u),t.y(u),0);
             double bx=v.x(t.x(w),t.y(w),0),by=v.y(t.x(w),t.y(w),0);
             double ra=2.22*(r+(q-r)*i/pieces),rb=2.22*(r+(q-r)*(i+1)/pieces);
@@ -196,12 +202,12 @@ final class FallenArt {
     }
     /** Interlocked armfuls of twigs collected against the upstream face.
      * Thin debris never extends the blocking geometry into the passage. */
-    private void driftwood(FallenTree t,double start){
+    private void driftwood(FallenTree t,double start,double limit){
         int n=min(66,16+(int)(t.length*6));
         for(int i=0;i<n;i++){
             int id=1200+i*11;
             double u=.065+.63*t.noise(id);
-            if(u<start||t.z(u)<-.30)continue;
+            if(u<start||u>limit||t.z(u)<-.30)continue;
             double room=(1-u)*t.length*.59;
             double len=min(room*.76,.29+1.64*t.noise(id+1));
             double sweep=min(room*.30,.69)*(.6+t.noise(id+2));
@@ -223,11 +229,11 @@ final class FallenArt {
         }
     }
 
-    private void ripples(FallenTree t,double start){
+    private void ripples(FallenTree t,double start,double limit){
         int n=min(26,3+(int)(2*t.length));
         for(int i=0;i<n;i++){
             double u=(i+t.noise(i+450))/n;
-            if(u<start||t.z(u)>1.38*t.rad(u))continue;
+            if(u<start||u>limit||t.z(u)>1.38*t.rad(u))continue;
             double x=t.x(u),y=t.y(u),k=v.k(x,y,0);
             double speedX=v.r.vx(x,y),speedY=v.r.vy(x,y);
             double flow=min(1.45,sqrt(speedX*speedX+speedY*speedY));
@@ -252,10 +258,10 @@ final class FallenArt {
         double x0,y0,x1,y1,z1,x2,y2,z2,k,r,fx,fy,fz;
         boolean front;
     }
-    private void branches(FallenTree t,double start){
+    private void branches(FallenTree t,double start,double limit){
         count=0;
         for(FallenTree.Limb l:t.branches()){
-            if(l.u<start||max(l.z,l.z+l.dz)<-.22)continue;
+            if(l.u<start||l.u>limit||max(l.z,l.z+l.dz)<-.22)continue;
             Bough b=boughs[count++];
             b.limb=l;
             b.x0=v.x(l.x,l.y,l.z);b.y0=v.y(l.x,l.y,l.z);

@@ -83,7 +83,8 @@ public class TimberSeatTest {
     }
 
     @Test public void stumpOnOverlappingBendFindsDryGroundAlongItsBank()throws Exception{
-        for(int start:new int[]{63600,133800}){
+        // Neighbouring arms overlap here even with locally unfolded banks.
+        for(int start:new int[]{73585,73620}){
             GeoRiver river=MappedCourseTest.open(start);
             WaterFootprint water=new WaterFootprint(river,-36,660);
             int corrected=0;

@@ -31,8 +31,8 @@ final class MayBanks {
         int kind,tint,link;
         double x,y,w,h,alpha,lean,shade;
     }
-    private final Plant[] plants=new Plant[3200];
-    private final int[] list=new int[4*(RiverView.AHEAD+RiverView.EXTRA+40)];
+    private Plant[] plants=new Plant[3200];
+    private final int[] list=new int[4*(RiverView.AHEAD+40)];
     private int count,first,last;
 
     MayBanks(RiverView view){
@@ -54,10 +54,23 @@ final class MayBanks {
             bank[1][i-FROM]=new BankProfile(v.r,i,1);
         }
         water=new WaterFootprint(v.r,FROM,TO);
-        for(int side=0;side<2;side++)for(int i=0;i<TO-FROM;i++)
+        int sites=0;
+        for(int side=0;side<2;side++)for(int i=0;i<TO-FROM;i++){
             planting[side][i]=new BankPlanting(water,bank[side][i],bank[side][i+1]);
+            sites+=planting[side][i].sites.size();
+        }
+        if(sites>plants.length){
+            Plant[] pool=new Plant[sites];
+            System.arraycopy(plants,0,pool,0,plants.length);
+            plants=pool;
+        }
     }
     void dispose(){sheet.dispose();if(soil!=null)soil.dispose();}
+
+    void frame(double sn,double cs){
+        v.window.scan(bank,FROM,v.b.x,v.b.y,sn,cs,v.camera,v.zoom,p.w,p.h,v.base,v.lens);
+    }
+    BankProfile profile(int side,int station){return bank[side][station-FROM];}
 
     boolean buried(int side,int station){
         return !planting[side][station-FROM].edge[0];
@@ -105,15 +118,21 @@ final class MayBanks {
         count=0;
         for(int i=0;i<list.length;i++)list[i]=-1;
         if(soil!=null)p.batch.setShader(soil);
-        for(BankProfile[] side:bank){
-            project(row[0],side[foot-FROM],foot);
+        for(int index=0;index<2;index++){
+            BankProfile[] side=bank[index];
+            boolean connected=false;
             for(int s=foot;s<top;s++){
+                if(!v.window.bank(index,s)){connected=false;continue;}
                 int t=(s-foot)&1;
                 float[] a=row[t],b=row[1-t];
+                if(!connected)project(a,side[s-FROM],s);
                 project(b,side[s+1-FROM],s+1);
+                connected=true;
                 for(int i=0;i<50;i+=5){
                     if((a[i]<0&&a[i+5]<0&&b[i]<0&&b[i+5]<0)||
-                        (a[i]>p.w&&a[i+5]>p.w&&b[i]>p.w&&b[i+5]>p.w))continue;
+                        (a[i]>p.w&&a[i+5]>p.w&&b[i]>p.w&&b[i+5]>p.w)||
+                        (a[i+1]<0&&a[i+6]<0&&b[i+1]<0&&b[i+6]<0)||
+                        (a[i+1]>p.h&&a[i+6]>p.h&&b[i+1]>p.h&&b[i+6]>p.h))continue;
                     System.arraycopy(a,i,strip,0,10);
                     System.arraycopy(b,i+5,strip,10,5);
                     System.arraycopy(b,i,strip,15,5);
@@ -122,9 +141,8 @@ final class MayBanks {
             }
         }
         if(soil!=null)p.batch.setShader(null);
-        // Fill both banks nearest the boat first so that distant reeds
-        // cannot exhaust the sprite budget for the foreground.
         for(int i=first;i<last;i++)for(int side=0;side<2;side++){
+            if(!v.window.bank(side,i+FROM))continue;
             BankPlanting patch=planting[side][i];
             for(int j=0;j<patch.sites.size();j++)put(bank[side][i],patch.sites.get(j));
         }
@@ -202,9 +220,11 @@ final class MayBanks {
             double gap=(abs(x-p.w*.5)-w*.33)/p.h;
             // The canopy stays in front. Thin only the trees across the line of sight.
             alpha=.17+.83*smooth(.045,.285,gap+max(0,depth-7)*.008);
-            if(y<v.base&&y+h>v.base-.21*p.h)alpha*=.62+.38*smooth(.06,.24,gap);
+            double across=(1-smooth(-.04,.04,(y-v.base)/p.h))*smooth(-.25,-.17,(y+h-v.base)/p.h);
+            alpha*=1-.38*across*(1-smooth(.06,.24,gap));
         }
-        if(alpha<.01||count>=plants.length)return;
+        alpha*=smooth(-11,-8,depth);
+        if(alpha<.01)return;
         if(kind!=ROOTS){
             double shade=tree?.21:.11;
             if(y>0&&x>=0&&x<=p.w){
@@ -216,6 +236,7 @@ final class MayBanks {
         if(kind==BIRCH||kind==ALDER)tint=mix(tint,0x96bac8,.38);
         if(kind==STEMS||kind==SEDGE||kind==WILLOW)tint=mix(tint,0xffd987,.13+.37*noise(seed+73));
         if(dist>5)tint=mix(tint,0x746e6b,smooth(5,14,dist)*.53);
+        if(plants[count]==null)plants[count]=new Plant();
         Plant obj=plants[count];obj.kind=kind;
         int direction=kind==ROOTS?a.side:kind==STEMS?-a.side:noise(seed+6)<.5?1:-1;
         // Anchor at the opaque foot in the 246 x 498 crop. The trunks
@@ -236,14 +257,16 @@ final class MayBanks {
 
     /** Small scallops of wet sand and mud break up the surveyed waterline.
      *  Subdivide the same one-metre segments as the water, in their local normals. */
-    private void fringe(BankProfile[] side,BankPlanting[] patches){
+    private void fringe(int index){
+        BankProfile[] side=bank[index];
+        BankPlanting[] patches=planting[index];
         int line=0;
         boolean connected=false;
         for(int s=first;s<last;s++){
             BankProfile a=side[s],b=side[s+1];
             // Keep the one-metre terrain mesh in the distance. Subpixel
             // mud scallops and individual grains only add shimmer there.
-            if(v.forward(a.east,a.north)>56){connected=false;continue;}
+            if(!v.window.bank(index,s+FROM)||v.forward(a.east,a.north)>56){connected=false;continue;}
             if(a.bar>.26){
                 wrack(a,b,patches[s],highWater,a.seed+1701);
                 wrack(a,b,patches[s],PointBar.stage(highWater,20),a.seed+3503);
@@ -328,7 +351,7 @@ final class MayBanks {
     }
 
     void shoreline(){
-        for(int i=0;i<2;i++)fringe(bank[i],planting[i]);
+        for(int i=0;i<2;i++)fringe(i);
         // Flatten the translucent silhouettes at the foot of the plants onto the water.
         for(int i=0;i<count;i++){
             Plant t=plants[i];

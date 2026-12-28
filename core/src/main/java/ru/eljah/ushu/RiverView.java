@@ -6,6 +6,7 @@ import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 import ru.eljah.ushu.sim.Boat;
 import ru.eljah.ushu.sim.Flow;
 import static ru.eljah.ushu.Paint.*;
+import static ru.eljah.ushu.SceneWindow.*;
 
 /** Pinhole camera over the stern side of the course. Painter's order for the two banks. */
 final class RiverView {
@@ -63,7 +64,7 @@ final class RiverView {
 
     void reset(){
         r=race.river;
-        yaw=course(race.station);
+        yaw=course(r,race.station);
         for(int i=0;i<moteX.length;i++) resetMote(i,race.station-9+noise(i*883+7)*49);
     }
     void resetMote(int i,double y){
@@ -109,7 +110,7 @@ final class RiverView {
         raft.draw(true);
         offsetX=0;
     }
-    private double course(double s){
+    static double course(Flow r,double s){
         // A circular mean stays continuous through the north/south wrap.
         double a=r.direction(s-6),c=r.direction(s),d=r.direction(s+7),e=r.direction(s+14);
         return Math.atan2(Math.sin(a)+3*Math.sin(c)+2*Math.sin(d)+Math.sin(e),
@@ -127,7 +128,7 @@ final class RiverView {
     void draw(double time,double dt){
         now=time;
         double s=race.station;
-        double delta=course(s)-yaw;
+        double delta=course(r,s)-yaw;
         if(dt>0) yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-4*dt));
         sn=Math.sin(yaw);
         cs=Math.cos(yaw);
@@ -141,27 +142,19 @@ final class RiverView {
         double c=r.center(s+5);
         double look=lateral(r.east(c,s+5),r.north(c,s+5));
         camera=.14*Math.max(-5,Math.min(5,look));
-        int at=Math.max(START,Math.min(END,(int)Math.floor(s)));
-        int foot=Math.max(START,at-BEHIND),top=Math.min(END,at+AHEAD);
-        // At a hairpin the end of the usual viewing window can still be
-        // beside the raft. Include scenery beyond the buried inner bank.
-        int first=foot,last=top;
-        for(int j=foot;j<=top;j++)if(banks.buried(0,j)||banks.buried(1,j)){
-            first=Math.max(START,Math.min(first,j-EXTRA));
-            last=Math.min(END,Math.max(last,j+EXTRA));
-        }
-        int size=last-first,centre=at-first;
+        banks.frame(sn,cs);
+        int first=window.waterFirst,size=window.waterLast-first;
         for(int j=0;j<=size;j++)waterRow(strips[j],first+j);
         waterOnScreen.project(strips,size);
-        banks.ground(first,last);
-        surface(first,size,centre);
+        banks.ground(window.first,window.last);
+        surface(first,size);
         motes(dt);
         banks.shoreline();
         if(race.mill!=null)MillView.draw(this,race.mill,false);
-        else logs.low(first,last);
+        else logs.low();
         raft.draw(false);
         if(race.mill!=null)MillView.draw(this,race.mill,true);
-        else logs.high(first,last);
+        else logs.high();
         // Bank trees are nearest the camera, even when the boat is pinned.
         banks.canopy();
         float fog=pack(weather.horizon,weather==Weather.FOG?.76:weather==Weather.RAIN?.38:.20),clear=pack(weather.horizon,0);
@@ -170,11 +163,11 @@ final class RiverView {
     }
 
     // The hydraulic grid is cell-centred. Include both actual banks and all 17 centres.
-    static final int AHEAD=120, EXTRA=26;
-    private static final int START=-25, END=650, BEHIND=13, SPAN=BEHIND+AHEAD;
+    static final int AHEAD=120;
+    final SceneWindow window=new SceneWindow();
     private static final int BANDS=WaterFootprint.BANDS, LAST=(BANDS+1)*5;
-    private final float[][] strips=new float[SPAN+2*EXTRA+1][LAST+5];
-    final WaterFootprint waterOnScreen=new WaterFootprint(SPAN+2*EXTRA);
+    private final float[][] strips=new float[END-START+1][LAST+5];
+    final WaterFootprint waterOnScreen=new WaterFootprint(END-START);
     private static int waterByte(double v){return (int)Math.max(0,Math.min(255,v+.5));}
     // Flow is immutable for a reach. Store the surveyed east, north,
     // elevation, packed flow and lateral offset once per cell. Only the
@@ -216,7 +209,7 @@ final class RiverView {
             v[i+2]=q[i+3];v[i+3]=q[i+4];v[i+4]=station;
         }
     }
-    private void surface(int first,int size,int centre) {
+    private void surface(int first,int size) {
         if(water!=null){
             // Rows are at integer metres. The fractional bits carry the
             // blend weight only where the opposite arm actually overlaps.
@@ -225,7 +218,7 @@ final class RiverView {
                 float[] row=strips[j];
                 for(int k=0;k<4;k++){
                     int i=side==0?k*5:LAST-k*5;
-                    if(!waterOnScreen.behind(row[i],row[i+1],centre,Math.abs(j-centre)+1))break;
+                    if(!waterOnScreen.behind(row[i],row[i+1],0,j+1))break;
                     row[i+4]+=(4-k)/16f;
                 }
             }
@@ -236,11 +229,9 @@ final class RiverView {
             water.setUniformf("camera",(float)base,(float)zoom,(float)(.5*p.w),
                 (float)Math.sin(yaw+.65));
         }
-        // Where the river doubles back, the visible window must not cut
-        // across the raft with the far leg's edge. Paint its local strip last.
-        int lo=0,hi=size-1;
-        while(lo<=hi){
-            int j=centre-lo>hi-centre?lo++:hi--;
+        // Keep the overlap order fixed in survey space. Re-sorting around
+        // floor(station) swapped entire patches of water as the boat moved.
+        for(int j=size-1;j>=0;j--){
             if(!waterOnScreen.inFrame(j,p.w,p.h))continue;
             float[] a=strips[j],b=strips[j+1];
             if(water==null){

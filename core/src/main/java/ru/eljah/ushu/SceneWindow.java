@@ -1,0 +1,54 @@
+package ru.eljah.ushu;
+
+import static java.lang.Math.*;
+
+/** Conservative frustum test on the surveyed one-metre strips.
+ * A reach behind the boat in chainage can be directly ahead in the camera. */
+final class SceneWindow {
+    static final int START=-25,END=650;
+    private final boolean[][] ground=new boolean[2][END-START];
+    int first,last,waterFirst,waterLast;
+
+    boolean bank(int side,int s){return ground[side][s-START];}
+
+    // Four screen edges, with padding for tree crowns and dangling roots.
+    // At z>=0 the widest horizontal section of the frustum is at water level.
+    private static int outside(double x,double y,double sn,double cs,double camera,
+                               double half,double lens,double near,double far){
+        double d=x*sn+y*cs,l=x*cs-y*sn-camera;
+        double side=half*max(.33,1+d*lens)+7;
+        return (d>far?1:0)|(d<near?2:0)|(l>side?4:0)|(l< -side?8:0);
+    }
+
+    void scan(BankProfile[][] banks,int from,double east,double north,double sn,double cs,
+              double camera,double zoom,double width,double height,double base,double lens){
+        double half=width*.5/zoom,rise=height-base;
+        double far=rise/(.65*zoom-rise*lens)+6;
+        first=waterFirst=END;last=waterLast=START;
+        int prevLeft=0,prevRight=0,prevWater=0;
+        for(int s=START;s<=END;s++){
+            BankProfile a=banks[0][s-from],b=banks[1][s-from];
+            int outer=a.dist.length-1;
+            double ax=a.east-east,ay=a.north-north,bx=b.east-east,by=b.north-north;
+            double high=max(a.height[outer],b.height[outer]);
+            double near=-max(11,(base/zoom+.76*high)/.65);
+            int l=outside(ax,ay,sn,cs,camera,half,lens,near,far);
+            int r=outside(bx,by,sn,cs,camera,half,lens,near,far);
+            int left=l&outside(ax+a.de*a.dist[outer],ay+a.dn*a.dist[outer],sn,cs,camera,half,lens,near,far);
+            int right=r&outside(bx+b.de*b.dist[outer],by+b.dn*b.dist[outer],sn,cs,camera,half,lens,near,far);
+            // Adjacent sections can straddle a corner even when neither
+            // has an endpoint on screen. Reject only on a common plane.
+            if(s>START){
+                int i=s-1-START;
+                ground[0][i]=(left&prevLeft)==0;
+                ground[1][i]=(right&prevRight)==0;
+                boolean water=(l&r&prevWater)==0;
+                if(water){waterFirst=min(waterFirst,s-1);waterLast=s;}
+                if(water||ground[0][i]||ground[1][i]){first=min(first,s-1);last=s;}
+            }
+            prevLeft=left;prevRight=right;prevWater=l&r;
+        }
+        if(last<first)first=last=START;
+        if(waterLast<waterFirst)waterFirst=waterLast=START;
+    }
+}

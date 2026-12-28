@@ -14,24 +14,24 @@ public class BankPlantingTest {
     @Test public void returningBankCannotPlantAcrossTheBoatAt349m() throws Exception {
         GeoRiver river=new GeoRiver(atlas(),BendCourse.ORIGIN);
         WaterFootprint water=new WaterFootprint(river,-36,660);
-        // Two birches and a shrub from the web frame. Interpolate their
-        // original anchors rather than relying on identical JVM/GWT seeds.
-        for(double[] sample:new double[][]{{369.19,12.12},{369.46,10.10},{391.18,1.31}}){
-            int s=(int)sample[0];
-            BankProfile a=new BankProfile(river,s,-1),b=new BankProfile(river,s+1,-1);
-            double t=sample[0]-s,d=sample[1];
-            double e=(a.east+d*a.de)*(1-t)+(b.east+d*b.de)*t;
-            double n=(a.north+d*a.dn)*(1-t)+(b.north+d*b.dn)*t;
-            // They look dry from the downstream leg alone.
-            assertFalse(new WaterFootprint(river,s,s+1).covers(e,n));
-            double local=river.station(e,n,349);
-            assertTrue(local>=346&&local<349);
-            assertTrue(river.waterDepth(river.offset(e,n,local),local)>1);
-            assertTrue(water.covers(e,n));
+        // Look for trees that would be planted in the approach if the
+        // returning bank tested only its own one-metre strip. The exact
+        // sites change with the shape of the bend and JVM/GWT seeds.
+        int rejected=0;
+        for(int s=365;s<400;s++){
+            BankPlanting localOnly=patch(river,new WaterFootprint(river,s,s+1),s,-1);
+            BankPlanting actual=patch(river,water,s,-1);
+            for(BankPlanting.Site tree:localOnly.sites){
+                double local=river.station(tree.e,tree.n,349);
+                if(local<346||local>=350||river.waterDepth(river.offset(tree.e,tree.n,local),local)<=1)continue;
+                assertTrue(water.covers(tree.e,tree.n));
+                for(BankPlanting.Site site:actual.sites)assertNotEquals(tree.seed,site.seed);
+                rejected++;
+            }
         }
-        // The hidden shore should leave neither a line of sand nor reeds.
-        BankPlanting hidden=patch(river,water,389,-1);
-        for(boolean edge:hidden.edge)assertFalse(edge);
+        assertTrue(rejected>=3);
+        // The inner shore now exists on both legs of this bend.
+        for(boolean edge:patch(river,water,389,-1).edge)assertTrue(edge);
         BankPlanting right=patch(river,water,349,1);
         for(boolean edge:right.edge)assertTrue(edge);
         assertFalse(right.sites.isEmpty());
@@ -44,6 +44,13 @@ public class BankPlantingTest {
                     d<=river.left(local)+.01||d>=river.right(local)-.01);
             }
         }
+    }
+
+    @Test public void separateMeandersStillHideSubmergedShore() throws Exception {
+        GeoRiver river=new GeoRiver(atlas(),73825);
+        WaterFootprint water=new WaterFootprint(river,-36,660);
+        // A different reach, 247 metres around the loop, covers this edge.
+        for(boolean edge:patch(river,water,83,1).edge)assertFalse(edge);
     }
 
     private static BankPlanting patch(GeoRiver river,WaterFootprint water,int s,int side){

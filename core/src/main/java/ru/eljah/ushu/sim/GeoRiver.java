@@ -43,6 +43,77 @@ public final class GeoRiver implements Flow {
             if(norm<.001)throw new IllegalArgumentException("Zero length tangent");
             sn[i]=dx/norm;cs[i]=dy/norm;
         }
+        for(int i=0;i<ROWS-1;i++){
+            double dx=e[i+1]-e[i],dy=n[i+1]-n[i];
+            double advance=min(dx*sn[i]+dy*cs[i],dx*sn[i+1]+dy*cs[i+1]);
+            if(advance<=insideSweep(i)){
+                unfold();
+                break;
+            }
+        }
+    }
+
+    // For the interpolated tangent T, the Jacobian of (station, offset)
+    // changes sign if the inside edge sweeps back faster than the axis
+    // advances. In unnormalised coordinates the rotation term is bounded
+    // by halfWidth * |sin(turn)| / min|T| = halfWidth * |T1-T0|.
+    private double insideSweep(int i){
+        double ds=sn[i+1]-sn[i],dc=cs[i+1]-cs[i];
+        double[] toe=sn[i+1]*cs[i]-cs[i+1]*sn[i]>0?rightToe:leftToe;
+        double edge=max(.5*w[i]+toe[i],.5*w[i+1]+toe[i+1]);
+        return edge*sqrt(ds*ds+dc*dc);
+    }
+
+    /** Open folded bends in the game mesh once, before placing any timber,
+     * banks or boats. Atlas chainage, widths and all hydraulic cells stay fixed. */
+    private void unfold(){
+        // Distribute excessive turns over neighbouring rows. Use the short
+        // arc through south, leaving the entry and exit bearings unchanged.
+        final double limit=toRadians(24);
+        for(int pass=0;pass<80;pass++){
+            boolean changed=false;
+            for(int i=0;i<ROWS-1;i++){
+                double turn=atan2(sn[i+1]*cs[i]-cs[i+1]*sn[i],sn[i]*sn[i+1]+cs[i]*cs[i+1]);
+                double share=.5*(turn-max(-limit,min(limit,turn)));
+                if(abs(share)<1e-7)continue;
+                double a=atan2(sn[i],cs[i])+share,b=atan2(sn[i+1],cs[i+1])-share;
+                sn[i]=sin(a);cs[i]=cos(a);sn[i+1]=sin(b);cs[i+1]=cos(b);
+                changed=true;
+            }
+            if(!changed)break;
+        }
+        // Keep a margin on the inner bank and limit sideways shear. The
+        // two 45-degree projections require forward - |sideways| to exceed
+        // the sweep even at the endpoints of the interpolated tangent.
+        int count=2*(ROWS-1);
+        double[] ux=new double[count],uy=new double[count],target=new double[ROWS-1],dual=new double[count];
+        for(int i=0;i<ROWS-1;i++){
+            double x=sn[i]+sn[i+1],y=cs[i]+cs[i+1],scale=1/sqrt(2*(x*x+y*y));
+            ux[2*i]=(x+y)*scale;uy[2*i]=(y-x)*scale;
+            ux[2*i+1]=(x-y)*scale;uy[2*i+1]=(y+x)*scale;
+            target[i]=2*scale*(insideSweep(i)+.85);
+        }
+        // Dual coordinate projection. A quadratic falloff spreads each
+        // correction over the adjacent banks without moving distant rows.
+        final int span=15;
+        for(int pass=0;pass<64;pass++){
+            boolean changed=false;
+            for(int k=0;k<count;k++){
+                int i=k/2;
+                double gap=ux[k]*(e[i+1]-e[i])+uy[k]*(n[i+1]-n[i]);
+                double add=max(-dual[k],(target[i]-gap)*.5);
+                if(abs(add)<1e-7)continue;
+                dual[k]+=add;
+                changed=true;
+                for(int j=0;j<span;j++){
+                    double t=1-(double)j/span,v=add*t*t;
+                    int a=i-j,b=i+1+j;
+                    if(a>=0){e[a]-=v*ux[k];n[a]-=v*uy[k];}
+                    if(b<ROWS){e[b]+=v*ux[k];n[b]+=v*uy[k];}
+                }
+            }
+            if(!changed)break;
+        }
     }
     private static double smoothed(byte[] bytes,int pos){
         return (f32(bytes,pos-RECORD)+2*f32(bytes,pos)+f32(bytes,pos+RECORD))*.25;
@@ -73,7 +144,7 @@ public final class GeoRiver implements Flow {
     }
     public double origin(){return origin;}
     public double distance(double s){return s;}
-    // The OSM axis stays at d=0. Only the two outer strips take up bank retreat.
+    // The axis of the game mesh stays at d=0. Only the two outer strips take up bank retreat.
     public double center(double s){return .5*(interp(rightToe,s)-interp(leftToe,s));}
     public double width(double s){return interp(w,s)+interp(leftToe,s)+interp(rightToe,s);}
     public double left(double s){return -.5*interp(w,s)-interp(leftToe,s);}
