@@ -4,6 +4,10 @@
 
 [Логотип и значки игры](https://eljah.github.io/ushutrace/brand/) · [Исходники и варианты](docs/brand/README.md)
 
+[Поездка из Казани в Мочалище](https://eljah.github.io/ushutrace/?view=journey&lang=ru) · [В автобусе](web/src/main/site/journey/bus.webp) · [У моста](web/src/main/site/journey/bank.webp) · [На воду](web/src/main/site/journey/start.webp)
+
+Пока загружается игра, ПАЗ едет от Казани до Мочалища. Нажми на любую открытку, чтобы рассмотреть рисунок. Листай стрелками или смахивай в сторону. Нажми на деталь для увеличения и перетаскивай изображение. Открытая картинка останется на экране, когда игра загрузится. По ссылке на поездку вся заставка ждёт нажатия «К игре».
+
 [У бревна на 241 м](https://eljah.github.io/ushutrace/?view=logs&lang=ru) · [У бревна на 330 м](https://eljah.github.io/ushutrace/?view=logs&bend=4&lang=ru) · [Белка и бобр перед крутым поворотом](https://eljah.github.io/ushutrace/?view=bends&bend=4&mode=play&lang=ru)
 
 [После половодья](https://eljah.github.io/ushutrace/?view=flood) · [Крутые излучины](https://eljah.github.io/ushutrace/?view=bends) · [Три дня до Мельницы](https://eljah.github.io/ushutrace/?view=trip) · [Порог отдельно](https://eljah.github.io/ushutrace/?view=mill) · [Излучины](https://eljah.github.io/ushutrace/atlas/bends/?s=111670&e=8) · [Играть в браузере](https://eljah.github.io/ushutrace/) · [Осмотр 360°](https://eljah.github.io/ushutrace/?view=boat) · [Сравнить гребцов](https://eljah.github.io/ushutrace/?view=compare) · [Атлас русла](https://eljah.github.io/ushutrace/atlas/) · [Расчёт и исходные данные](docs/hydrology.md)

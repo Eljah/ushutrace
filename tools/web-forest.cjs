@@ -6,7 +6,7 @@ const root=path.resolve(process.argv[2]||'web/target/site');
 const server=http.createServer((req,res)=>{
  const u=new URL(req.url,'http://localhost').pathname.replace(/^\/ushutrace\//,'');const file=path.resolve(root,u||'index.html');
  if(!file.startsWith(root+'/')||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);res.end();return;}
- res.setHeader('Content-Type',({'.mp3':'audio/mpeg','.js':'application/javascript','.html':'text/html','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.txt':'text/plain; charset=utf-8'})[path.extname(file)]||'application/octet-stream');
+ res.setHeader('Content-Type',({'.css':'text/css','.webp':'image/webp','.mp3':'audio/mpeg','.js':'application/javascript','.html':'text/html','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.txt':'text/plain; charset=utf-8'})[path.extname(file)]||'application/octet-stream');
  fs.createReadStream(file).pipe(res);
 });
 (async()=>{
