@@ -59,6 +59,9 @@ final class JourneyWood {
     }
     private TreeGap make(int id){
         int start=id*CELL;
+        // Paired blowdowns are specific to the narrow Yushut. Do not grow a
+        // fictitious 60 m barrier across the confluence or an Ilet island.
+        if(river.hasIlet()&&start+CELL>GeoRiver.MOUTH-50)return null;
         for(Site item:sites)if(item.metre>=start&&item.metre<start+CELL){
             TreeGap g=place(max(start+10,min(start+90,item.metre)),true,item.left,false);
             if(g!=null)return g;

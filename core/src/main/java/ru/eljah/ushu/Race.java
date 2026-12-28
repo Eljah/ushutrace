@@ -38,6 +38,9 @@ final class Race implements Boat.Obstacles {
     static Race journey(byte[] map,double origin,String inventory){
         return new Race(GeoRiver.journey(map,origin),inventory);
     }
+    static Race journey(byte[] map,byte[] ilet,double origin,String inventory){
+        return new Race(GeoRiver.journey(map,ilet,origin),inventory);
+    }
     static Race flood(byte[] map,String inventory,String data){
         GeoRiver f=new GeoRiver(map,PointBar.ORIGIN);
         return new Race(f,inventory,0,null,new Flood(f,inventory,data));
@@ -84,7 +87,27 @@ final class Race implements Boat.Obstacles {
     int next,hits,rescues,treeContacts;
     private int firstGap;
     int countedGaps(){return gaps.length-firstGap;}
-    boolean partial(){return firstGap>0||launch>0;}
+    private boolean atlasStart;
+    boolean partial(){return atlasStart||firstGap>0||launch>0;}
+    void startFromAtlas(Crew crew,AtlasLaunch point){
+        // Leave a hull length to cross the finish when selecting the last row.
+        double end=length()-5, wanted=Math.max(0,Math.min(end,point.at-river.origin()));
+        startAt(crew,wanted);
+        atlasStart=true;
+        for(int step=0;step*5<=length()+5;step++)for(int sign=1;sign>=-1;sign-=2){
+            double s=wanted+sign*step*5;
+            if(s<0||s>end||step==0&&sign<0)continue;
+            station=launch=s;
+            refreshWindow();
+            if(point.place(this)){
+                milestones=(int)(station/River.LENGTH);
+                next=0;
+                while(next<gaps.length&&gaps[next].s+3.6<=station)next++;
+                return;
+            }
+        }
+        throw new IllegalStateException("No open water on route");
+    }
     private final boolean[] fouled;
     private double woodUntil;
     private TreeGap snag;
@@ -97,6 +120,7 @@ final class Race implements Boat.Obstacles {
     }
     void startAt(Crew crew,double distance){
         if(!journey()&&distance!=0)throw new IllegalArgumentException("Local reach");
+        atlasStart=false;
         trip.reset();
         crew.configure(boat);
         station=time=flash=0;

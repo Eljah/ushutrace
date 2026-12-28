@@ -172,6 +172,22 @@ public final class Boat {
         launch(offset);
     }
 
+    /** Test the exact requested launch relative to mid-channel. On success
+     * reset here, otherwise leave the boat where it was. Race checks wood. */
+    public boolean tryPlace(double distance,double offset) {
+        if(!(Math.abs(distance)<Double.POSITIVE_INFINITY&&Math.abs(offset)<Double.POSITIVE_INFINITY))return false;
+        if(river instanceof GeoRiver&&(distance<0||distance>((GeoRiver)river).remaining()))return false;
+        double a=river.direction(distance);
+        river.locate(distance);
+        double free=launchClearance(distance,river.center(distance)+offset,Math.cos(a),Math.sin(a));
+        if(!(free>=.01)){
+            river.locate(station);
+            return false;
+        }
+        reset(distance,offset);
+        return true;
+    }
+
     /** Re-launch along the local tangent. Keep the bank collision counter. */
     public void rescue() {
         double limit = river instanceof GeoRiver && ((GeoRiver)river).isJourney()
@@ -201,15 +217,23 @@ public final class Boat {
     // for both floats, without giving the boat any downstream progress.
     private void place(double preferred) {
         double mid = river.center(station), best = mid+preferred;
-        double clearance = launchClearance(best);
-        if(preferred!=0 && clearance<.01){
+        boolean nearest=river instanceof GeoRiver&&((GeoRiver)river).hasIlet();
+        double left=river.left(station),right=river.right(station);
+        if(nearest)best=Math.max(left,Math.min(right,best));
+        double clearance = launchClearance(station,best,across,along);
+        if(!nearest&&preferred!=0 && clearance<.01){
             best=mid;
-            clearance=launchClearance(mid);
+            clearance=launchClearance(station,mid,across,along);
         }
-        for (double d = .25; clearance < .01 && d < river.width(station) * .5; d += .25) {
+        // An atlas click on sand or an island should send us to the closest
+        // open water, even if that is a different arm from the centreline.
+        double start=nearest?best:mid,step=nearest?.10:.25;
+        double span=nearest?Math.max(start-left,right-start):river.width(station)*.5;
+        for (double d = step; clearance < .01 && d < span; d += step) {
             for (int side = -1; side <= 1; side += 2) {
-                double offset = mid + side * d;
-                double candidate = launchClearance(offset);
+                double offset = start + side * d;
+                if(offset<left||offset>right)continue;
+                double candidate = launchClearance(station,offset,across,along);
                 if (candidate > clearance) {
                     best = offset;
                     clearance = candidate;
@@ -222,14 +246,15 @@ public final class Boat {
         z = Math.max(0, -clearance);
     }
 
-    private double launchClearance(double offset) {
-        x = river.east(offset,station);
-        y = river.north(offset,station);
+    private double launchClearance(double station,double offset,double cs,double sn) {
+        double x = river.east(offset,station);
+        double y = river.north(offset,station);
         double clearance = Double.MAX_VALUE;
         for (int side = -1; side <= 1; side += 2) {
             for (int i = 0; i < SLICES; i++) {
                 double b = (i - (SLICES - 1) * .5) * DL;
-                double px = worldX(side * PONTOON_OFFSET, b, .14), py = worldY(side * PONTOON_OFFSET, b, .14);
+                double px = x + cs * side * PONTOON_OFFSET + sn * b;
+                double py = y - sn * side * PONTOON_OFFSET + cs * b;
                 double s = river.station(px,py,station), d = river.offset(px,py,s);
                 double radius = radius(b);
                 if (d < river.left(s) + radius || d > river.right(s) - radius) return -.17;
@@ -408,8 +433,25 @@ public final class Boat {
             double gap = port ? lateralHere - left : right - lateralHere;
             double slope = port ? river.left(stationHere+.5) - river.left(stationHere-.5)
                                 : river.right(stationHere+.5) - river.right(stationHere-.5);
+            IletInlet inlet=river instanceof GeoRiver?((GeoRiver)river).inlet:null;
+            if(port&&inlet!=null&&Math.abs(stationHere+river.origin()-GeoRiver.MOUTH)<135){
+                double inset=inlet.inset(px,py);
+                if(inset>gap){gap=inset;slope=0;}
+            }
             double angle = river instanceof GeoRiver ? river.direction(stationHere) : 0;
             wallClearance = bank(px, py, pz, gap, slope, port ? 1 : -1, radius, u, v, angle);
+        }
+        // A dry Ilet island can support the tube above the water plane.
+        // Do not feed negative water depths to the submerged segment formula.
+        if(river instanceof GeoRiver&&((GeoRiver)river).onIlet(stationHere)){
+            double ground=-((GeoRiver)river).signedDepth(px,py);
+            if(ground>0){
+                if(pz-radius<ground){
+                    water.timber=false;
+                    bed(px,py,pz-radius,u-wy*radius,v+wx*radius,w,-ground);
+                }
+                return;
+            }
         }
         if (pz >= radius) return;
         double level = Math.max(-radius, pz);
@@ -451,8 +493,8 @@ public final class Boat {
     // Use the wood's own normal on a submerged beam. Else sample the
     // sand slope and bound it at the repose angle to avoid a second wall.
     private void bed(double px, double py, double pz, double u, double v, double w, double depth) {
-        double dx = water.timber?water.slopeX:(river.depth(px + .25, py) - river.depth(px - .25, py)) * 2;
-        double dy = water.timber?water.slopeY:(river.depth(px, py + .25) - river.depth(px, py - .25)) * 2;
+        double dx = water.timber?water.slopeX:(bedDepth(px + .25, py) - bedDepth(px - .25, py)) * 2;
+        double dy = water.timber?water.slopeY:(bedDepth(px, py + .25) - bedDepth(px, py - .25)) * 2;
         double scale = Math.max(1, Math.sqrt(dx*dx + dy*dy) / (water.timber?1.4:.65));
         double inv = 1 / Math.sqrt(dx*dx + dy*dy + scale*scale);
         double nx = dx * inv, ny = dy * inv, nz = scale * inv;
@@ -465,6 +507,12 @@ public final class Boat {
         double friction = -.32 * support / (.06 + Math.sqrt(a*a + b*b + c*c));
         apply(px, py, pz, nx * support + a * friction,
                 ny * support + b * friction, nz * support + c * friction);
+    }
+
+    private double bedDepth(double px,double py){
+        if(river instanceof GeoRiver&&((GeoRiver)river).onIlet(station))
+            return ((GeoRiver)river).signedDepth(px,py);
+        return river.depth(px,py);
     }
 
     private double bank(double px, double py, double pz, double gap, double slope, int side,

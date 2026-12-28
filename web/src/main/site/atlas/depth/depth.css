@@ -131,3 +131,6 @@ footer p+p{margin-top:10px}
 
 #sample{position:absolute;left:50%;transform:translateX(-50%);bottom:8px;white-space:pre;border-radius:10px;background:#113f3de8;color:#fff;padding:6px 11px;font-size:14px;font-weight:650;pointer-events:none}
 @media(max-width:490px){#sample{left:auto;transform:none;right:49px;padding:4px 7px;font-size:12px}th{line-height:1.15}}
+
+select{font-family:sans-serif!important;min-height:38px}
+nav #launch{color:#ffce85;font-weight:600}

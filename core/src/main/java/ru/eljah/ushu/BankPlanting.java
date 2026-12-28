@@ -118,6 +118,10 @@ final class BankPlanting {
 
     private void put(WaterFootprint water,BankProfile a,BankProfile b,int seed,int kind,double dist,double metres){
         double f=noise(seed+23);
+        if(a.geo!=null&&a.geo.hasIlet()){
+            double metre=a.geo.origin()+a.station+f;
+            if(abs(metre-IletBridge.RAIL)<3.8||abs(metre-ru.eljah.ushu.sim.GeoRiver.FINISH)<6)return;
+        }
         if(a.flood>0&&kind!=SEDGE&&abs(a.geo.origin()+a.station+f-ReachLandmarks.RAIL
                 -.26*a.side*(dist+a.geo.width(a.station)*.5))<1.85)return;
         if(kind!=SEDGE&&noise(seed+551)<a.meadow+(b.meadow-a.meadow)*f)return;

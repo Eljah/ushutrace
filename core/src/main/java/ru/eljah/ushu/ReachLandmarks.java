@@ -14,6 +14,7 @@ final class ReachLandmarks {
     final double rail,low,high;
     private final ArrayList<Post> posts=new ArrayList<>();
     private boolean surveyed;
+    final IletBridge[] bridges;
 
     ReachLandmarks(GeoRiver river){
         f=river;
@@ -22,6 +23,9 @@ final class ReachLandmarks {
         low=l+.21*(r-l);high=l+.78*(r-l);
         posts.add(new Post(rail,ex(low),ny(low),.325));
         posts.add(new Post(rail,ex(high),ny(high),.325));
+        bridges=f.hasIlet()?new IletBridge[]{new IletBridge(f,false),new IletBridge(f,true)}:new IletBridge[0];
+        for(IletBridge b:bridges)for(double d:new double[]{b.lo,b.hi})
+            posts.add(new Post(b.s,f.east(d,b.s),f.north(d,b.s),b.radius));
         mill=new MillTrial(river,true);
         for(double d:mill.piles)
             posts.add(new Post(mill.s,f.east(d,mill.s),f.north(d,mill.s),mill.radius));
@@ -44,9 +48,19 @@ final class ReachLandmarks {
         }
         surveyed=true;
     }
+    boolean clear(Boat b){
+        if(!surveyed&&abs(b.station-rail)<140)floodTrees();
+        for(Post post:posts)if(abs(post.s-b.station)<7){
+            double dx=post.x-b.x,dy=post.y-b.y;
+            if(abs(dx*cos(b.yaw)-dy*sin(b.yaw))<1.25+post.r&&
+                    abs(dx*sin(b.yaw)+dy*cos(b.yaw))<2.54+post.r)return false;
+        }
+        return true;
+    }
     void resolve(Boat b,double dt){
         boolean forest=abs(rail-b.station)<140;
-        if(!forest&&abs(mill.s-b.station)>5)return;
+        if(!forest&&abs(mill.s-b.station)>7&&(bridges.length==0||
+                abs(bridges[0].s-b.station)>7&&abs(bridges[1].s-b.station)>7))return;
         if(forest&&!surveyed)floodTrees();
         for(Post post:posts)if(abs(post.s-b.station)<7)post.resolve(b,dt);
     }
@@ -81,6 +95,7 @@ final class ReachLandmarks {
 
     void draw(RiverView v,boolean front){
         MillView.draw(v,mill,front);
+        for(IletBridge bridge:bridges)bridge.draw(v,front);
         double ahead=rail-v.race.station;
         if(ahead>78||ahead< -13)return;
         if(ahead>20&&!TreeGap.unobstructed(f,v.b.x,v.b.y,v.race.station,0,rail))return;

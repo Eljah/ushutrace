@@ -10,6 +10,19 @@ final class Pilot {
         Flow f=race.river;
         double s=race.station;
         if(Math.abs(f.origin()+s-MillTrial.CREST)<36)return target;
+        if(f.origin()+s>GeoRiver.MOUTH){
+            // Commit to one arm before the island, stay in it until the stern
+            // clears. Respect the other arm when handed the helm mid-passage.
+            double metre=f.origin()+s,d=f.offset(race.boat.x,race.boat.y,s);
+            if(metre>146905&&metre<147138){
+                double side=d>8&&metre>146940?1:-1;
+                return side*(side<0?12:14)*ramp(metre,146965,147080);
+            }
+            if(metre>148895&&metre<149083){
+                double side=d< -18&&metre>148938?-31:11;
+                return side*ramp(metre,148955,149025);
+            }
+        }
         double centre=f.center(s+8);
         if(race.next<race.gaps.length&&race.visible(race.next)){
             TreeGap gap=race.gaps[race.next];
@@ -45,6 +58,10 @@ final class Pilot {
             return centre+side*Math.min(1,(s+30-t)/10);
         }
         return target;
+    }
+    private double ramp(double s,double first,double last){
+        double t=Math.max(0,Math.min(1,Math.min((s-first+60)/48,(last+58-s)/48)));
+        return t*t*(3-2*t);
     }
     void steer(Race race) {
         if (race.done) return;

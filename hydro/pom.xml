@@ -28,6 +28,12 @@
                   <arg value="data"/><arg value="target"/>
                   <arg value="../web/src/main/site/atlas/flow"/>
                 </java>
+                <java classname="ru.eljah.ushu.hydro.Ilet" fork="true" failonerror="true"
+                      dir="${project.basedir}" maxmemory="256m">
+                  <classpath><path refid="maven.runtime.classpath"/></classpath>
+                  <arg value="data"/><arg value="../docs/data/ilet-ways.csv"/><arg value="target"/>
+                  <arg value="../web/src/main/site/atlas/flow/z144.bin"/>
+                </java>
               </target>
             </configuration>
           </execution>

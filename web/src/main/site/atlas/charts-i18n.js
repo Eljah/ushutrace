@@ -5,7 +5,7 @@ window.ushut.add(`
 Атлас глубин|Depth atlas|Тирәнлекләр атласы|Келгыт атлас
 Атлас русла|River atlas|Елга атласы|Эҥер атлас
 Берега|Banks|Ярлар|Сер-влак
-В игру →|Play →|Уенга →|Модышко →
+На воду отсюда|Launch here|Моннан башлау|Тыгыч тӱҥалаш
 Высокая вода · 20 м³/с в устье|High water · 20 m³/s at the mouth|Ташу · тамакта 20 м³/с|Кугу вӱд · мучаште 20 м³/с
 Глубины Юшута|Depths of the Yushut|Юшут тирәнлекләре|Ӱшӱтын келгытше
 Этап расчёта|Simulation stage|Исәпләү этабы|Шотлымо этап
@@ -180,7 +180,7 @@ window.ushut.add(`
 Исток|Source|Чишмә башы|Эҥер тӱҥалтыш
 Мочалище|Mochalishche|Мочалище|Мочалище
 Мельница|Mill|Тәгәрмән|Вакш
-Илеть|Ilet|Иләт|Элнет
+Илеть|Ilet|Илләт|Элнет
 Л|L|С|Ш
 П|R|У|П
 С ↑|N ↑|Т ↑|Й ↑
@@ -252,5 +252,12 @@ window.ushut.charts = (() => {
     document.getElementById('right').textContent=t(curved?
       (right?'Правый · внутренний':'Правый · внешний'):(short?'Правый':'Правый берег'));
   }
-  return {tr,unit,locale,suffix,banks};
+  function launch(s,strip){
+    // Historical grids store their short terminal section as a float32.
+    const at=s>140250?140252.818:s;
+    const link=document.getElementById('launch');
+    link.href='../../?view=river&at='+at+'&j='+strip+suffix;
+    link.textContent=tr('На воду отсюда')+' · № '+(strip+1)+' →';
+  }
+  return {tr,unit,locale,suffix,banks,launch};
 })();

@@ -1,12 +1,15 @@
 package ru.eljah.ushu;
 
 import ru.eljah.ushu.sim.Flow;
+import ru.eljah.ushu.sim.GeoRiver;
+import ru.eljah.ushu.sim.IletInlet;
 import static java.lang.Math.*;
 
 /** Union of the water triangles, in survey metres or in the current frame.
  * At a hairpin a point can belong to several sections. The local station
  * used for navigation intentionally picks just one of them. */
 final class WaterFootprint {
+    private IletInlet inlet;
     static final int BANDS=17;
     private static final int STRIDE=BANDS+2, BLOCK=16;
     private final double[] xs,ys;
@@ -56,6 +59,7 @@ final class WaterFootprint {
 
     // Shift in either direction. Only newly exposed rows require chart lookups.
     void survey(Flow river,int from,int shift){
+        inlet=river instanceof GeoRiver?((GeoRiver)river).inlet:null;
         int rows=strips.length+1,keep=rows-abs(shift);
         left.reset();entered.reset();
         if(keep>0){
@@ -124,7 +128,7 @@ final class WaterFootprint {
         return box.left<=width&&box.right>=0&&box.bottom<=height&&box.top>=0;
     }
 
-    boolean covers(double x,double y){return behind(x,y,0,-1);}
+    boolean covers(double x,double y){return inlet!=null&&inlet.inset(x,y)>=0||behind(x,y,0,-1);}
 
     // Only count strips already painted farther along the course than
     // the two faces incident on this vertex. Never fade onto bare ground.

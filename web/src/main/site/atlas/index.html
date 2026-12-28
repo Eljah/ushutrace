@@ -4,19 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#123e3d">
-  <title>Юшут · Атлас русла</title>
+  <title>Юшут и Илеть · Атлас русла</title>
   <link rel="icon" type="image/svg+xml" href="../ushut.svg?v=meander">
-  <link rel="stylesheet" href="style.css?v=hairpin5">
+  <link rel="stylesheet" href="style.css?v=ilet1">
   <script src="../lang.js"></script>
-  <script src="lang-atlas.js?v=hairpin5"></script>
-  <script defer src="atlas.js?v=hairpin5"></script>
+  <script src="lang-atlas.js?v=ilet1"></script>
+  <script defer src="atlas.js?v=ilet1"></script>
 </head>
 <body>
 <header>
   <img alt="" src="../ushut.svg?v=meander" width="38" height="38">
-  <h1>Юшут</h1><span class="sub">Атлас русла</span>
+  <h1>Юшут <span>· Илеть</span></h1><span class="sub">Атлас русла</span>
   <span class="region" id="region">Марий Эл</span>
-  <nav><a href="https://github.com/Eljah/ushutrace/blob/main/docs/river-atlas.md" target="_blank" rel="noopener">Методика ↗</a><a href="../">В игру →</a></nav>
+  <nav><a href="https://github.com/Eljah/ushutrace/blob/main/docs/river-atlas.md" target="_blank" rel="noopener">Методика ↗</a><a id="topLaunch">На воду отсюда <span>→</span></a></nav>
 </header>
 <main>
   <section class="geo" aria-label="Карта и время">
@@ -66,7 +66,7 @@
   <section class="details">
     <div class="place">
       <div class="flex">
-        <h2>По оси реки от истока</h2>
+        <h2 id="course">Юшут</h2>
         <button id="focus" class="link">Приблизить ↗</button>
       </div>
       <div class="flex">
@@ -74,9 +74,11 @@
         <div class="arrows"><button id="prev" title="Выше по течению" aria-label="Предыдущее сечение">←</button><button id="next" title="Ниже по течению" aria-label="Следующее сечение">→</button></div>
       </div>
       <select id="structure" aria-label="Выбрать излучину или сооружение">
-        <option value="" disabled>Излучины, Мельница и мосты</option>
+        <option value="" disabled>Излучины, Мельница, слияние и мосты</option>
       </select>
       <small id="obstacle" hidden></small>
+      <a class="launch" id="launch">На воду отсюда <span id="launchCell">→</span></a>
+      <small>При мелководье или препятствии старт смещается к ближайшей свободной воде.</small>
     </div>
     <div class="section">
       <div class="flex"><h3>Поперечник</h3><button class="link" id="export" title="Скачать все 17 ячеек поперечника для выбранной эпохи">Створ · CSV ↓</button></div>
@@ -108,18 +110,15 @@
       <canvas id="profile" tabindex="0" aria-label="Высоты вдоль реки в метрах. Нажмите, чтобы перейти к сечению."></canvas>
       <small id="banks"></small>
     </div>
-    <div class="start">
-      <a class="launch" id="launch" href="../">На воду отсюда <span>→</span></a>
-      <small>Игра выберет ближайший доступный старт. Глубины, течение и берега соответствуют срезу «72 ч».</small>
-    </div>
-    <p class="note">По всей реке рассчитаны 28 052 створа с шагом 5 м, по 17 полос в каждом. На графике один пиксель объединяет несколько створов. Синяя линия показывает наибольшую глубину в этой группе, зелёная — среднее из средних глубин. Подпись под графиком показывает значения в выбранной точке.</p>
+    <p class="note">По всей реке рассчитаны 29 888 створов с шагом 5 м, по 17 полос в каждом. На графике один пиксель объединяет несколько створов. Синяя линия показывает наибольшую глубину в этой группе, зелёная — среднее из средних глубин. Подпись под графиком показывает значения в выбранной точке.</p>
     <p class="note">Средние слева и справа рассчитаны с учётом ширины полос, без центральной. Первая полоса у левого берега. Смещение на поперечнике отсчитывается от левого края.</p>
-    <p class="note">Все срезы соответствуют одной высокой воде. За три цикла расход в устье трижды падает до 3 м³/с и возвращается к 20 м³/с. Основа оценки для 1 мая — <a href="https://open-meteo.com/en/docs/flood-api" target="_blank" rel="noopener">GloFAS / Open-Meteo ↗</a> за 1997–2020 годы.</p>
+    <p class="note">Для Илети показан один майский срез при любой эпохе Юшута. <span>Серо-голубым показана Илеть выше слияния, за пределами расчёта.</span></p>
+    <p class="note"><b>Юшут</b> · <span>Все срезы соответствуют одной высокой воде. За три цикла расход в устье трижды падает до 3 м³/с и возвращается к 20 м³/с. Основа оценки для 1 мая —</span> <a href="https://open-meteo.com/en/docs/flood-api" target="_blank" rel="noopener">GloFAS / Open-Meteo ↗</a> за 1997–2020 годы.</p>
     <p class="note">На поперечнике взгляд направлен по течению. Линия старта и текущий профиль отсчитаны от своих уровней воды. Глубины и скорости рассчитаны для песчаного русла. Для навигации нужны натурные промеры. На общем плане русло показано шире, цвет передаёт среднее по сечению.</p>
     <p class="note">Створы мостов и Мельницы взяты из OSM. Тёмные точки показывают модельные сваи. Их размеры, расположение и форма гряды заданы сценарием. Скорость усреднена по всей ширине полосы, включая опору.</p>
     <p class="note">Деревья расставлены по сценарию. Переключатель скрывает их на карте и сохраняет влияние на расчёт потока.</p>
     <p class="note">Ширина сглажена для расчёта. Источник указан для ближайшей вершины OSM. <a href="https://github.com/Eljah/ushutrace/blob/main/hydro/data/width.csv" target="_blank" rel="noopener">Исходные оценки ширины в 3 505 точках ↗</a></p>
-    <p class="note">Предыдущие эксперименты · <a id="depthStudy" href="depth/">Три профиля</a> · <a id="bend" href="bends/">Излучины</a> · <a id="bankStudy" href="banks/">Берега</a></p>
+    <p class="note" id="history">Предыдущие эксперименты · <a id="depthStudy" href="depth/">Три профиля</a> · <a id="bend" href="bends/">Излучины</a> · <a id="bankStudy" href="banks/">Берега</a></p>
   </section>
 </main>
 <noscript>Включите JavaScript. · Enable JavaScript. · JavaScript кабызыгыз. · JavaScript чӱктӧза.</noscript>

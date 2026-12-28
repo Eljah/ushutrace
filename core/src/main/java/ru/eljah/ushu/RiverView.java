@@ -5,6 +5,8 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 import ru.eljah.ushu.sim.Boat;
 import ru.eljah.ushu.sim.Flow;
+import ru.eljah.ushu.sim.GeoRiver;
+import ru.eljah.ushu.sim.IletInlet;
 import static ru.eljah.ushu.Paint.*;
 import static ru.eljah.ushu.SceneWindow.*;
 
@@ -256,7 +258,32 @@ final class RiverView {
             v[i+2]=(float)q[i+3];v[i+3]=(float)q[i+4];v[i+4]=station;
         }
     }
+    // The incoming arm shares the water shader, projection and land mask.
+    // Draw from upstream to the overlap, then feather the main river onto it.
+    private void incoming(IletInlet inlet){
+        int stride=LAST+5;
+        for(int y=240;y>=-22;y-=2){
+            double e=inlet.axis(y),n=inlet.north+y,w=inlet.halfWidth(y);
+            for(int j=0;j<=BANDS+1;j++){
+                double u=(double)j/(BANDS+1),d=w*(1-2*u);
+                int i=stride+5*j;
+                waterVertices[i]=(float)x(e+d,n,0);waterVertices[i+1]=(float)this.y(e+d,n,0);
+                double depth=IletInlet.depth(w-Math.abs(d));
+                waterVertices[i+2]=Color.toFloatBits(waterByte(255*u),waterByte(80+87.5*Math.sqrt(depth)),
+                        waterByte(IletInlet.speed(depth)*100),128);
+                waterVertices[i+3]=(float)-d;waterVertices[i+4]=-y;
+            }
+            if(y<240){
+                if(water!=null)p.batch.draw(p.white,waterVertices,0,waterVertices.length,waterFaces,0,waterFaces.length);
+                else p.quad(waterVertices[0],waterVertices[1],waterVertices[LAST],waterVertices[LAST+1],
+                        waterVertices[stride+LAST],waterVertices[stride+LAST+1],waterVertices[stride],waterVertices[stride+1],0x70543c,1);
+            }
+            System.arraycopy(waterVertices,stride,waterVertices,0,stride);
+        }
+    }
     private void surface(int first,int size) {
+        IletInlet inlet=r instanceof GeoRiver&&Math.abs(r.origin()+race.station-GeoRiver.MOUTH)<350?
+                ((GeoRiver)r).inlet:null;
         if(water!=null){
             // Rows are at integer metres. The fractional bits carry the
             // blend weight only where the opposite arm actually overlaps.
@@ -265,7 +292,8 @@ final class RiverView {
                 float[] row=strips[j];
                 for(int k=0;k<4;k++){
                     int i=side==0?k*5:LAST-k*5;
-                    if(!waterOnScreen.behind(row[i],row[i+1],0,j+1))break;
+                    double[] q=cached(first+j);
+                    if((inlet==null||inlet.inset(q[i],q[i+1])<0)&&!waterOnScreen.behind(row[i],row[i+1],0,j+1))break;
                     row[i+4]+=(4-k)/16f;
                 }
             }
@@ -276,6 +304,7 @@ final class RiverView {
             water.setUniformf("camera",(float)base,(float)zoom,(float)(.5*p.w),
                 (float)Math.sin(yaw+.65));
         }
+        if(inlet!=null)incoming(inlet);
         // Keep the overlap order fixed in survey space. Re-sorting around
         // floor(station) swapped entire patches of water as the boat moved.
         for(int j=size-1;j>=0;j--){

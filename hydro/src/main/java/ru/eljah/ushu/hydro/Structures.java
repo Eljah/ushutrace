@@ -127,10 +127,12 @@ final class Structures {
         }
     }
 
-    String json(){
+    String json(){return json(0);}
+
+    String json(int rowOffset){
         List<String> rows=new ArrayList<>();
         for(Site z:sites){
-            rows.add("{\"i\":"+z.i+",\"s\":"+z.s+",\"osm\":"+z.osm+",\"type\":\""+z.type+
+            rows.add("{\"i\":"+(z.i+rowOffset)+",\"s\":"+z.s+",\"osm\":"+z.osm+",\"type\":\""+z.type+
                 "\",\"label\":\""+z.name.replace("\\","\\\\").replace("\"","\\\"")+"\",\"centres\":"+
                 Arrays.toString(z.centres)+",\"diameter\":"+z.diameter+",\"slot\":"+z.slot+
                 ",\"slotWidth\":"+z.slotWidth+",\"loss\":"+loss[z.i]+"}");

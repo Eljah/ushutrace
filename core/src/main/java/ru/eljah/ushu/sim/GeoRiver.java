@@ -10,21 +10,25 @@ public final class GeoRiver implements Flow {
     private static final int M=17, STEP=5, PAD=5, ROWS=PAD+131, HEADER=20, RECORD=28+6*M;
     // USH3 omits the final, fractional chainage. Valley clips its last sample
     // to the end of the source polyline (hydro/data/osm.csv).
-    private static final double MOUTH=140252.818;
+    public static final double MOUTH=140252.818, FINISH=149434.138;
+    // In the combined survey the last partial interval of the Yushut
+    // is replaced by a full interval across the mouth. Ilet row 0 is 140255 m.
+    private static final int JOIN=(int)(MOUTH/STEP)+1, LAST=(int)(FINISH/STEP)+1;
 
     private static final class Axis {
         private static final int SPAN=15;
-        final byte[] data;
+        final byte[] data,ilet;
         final int size;
         final double length;
         final double[] e,n,w,l,r,sn,cs,leftToe,rightToe;
         final int[] starts;
         final int available;
 
-        Axis(byte[] a){
+        Axis(byte[] a,byte[] extension){
             data=a;
-            size=i32(a,4);
-            length=size==(int)ceil(MOUTH/STEP)+1?MOUTH:(size-1)*STEP;
+            ilet=extension;
+            size=ilet==null?i32(a,4):LAST+1;
+            length=ilet!=null?FINISH:size==JOIN+1?MOUTH:(size-1)*STEP;
             e=new double[size]; n=new double[size]; w=new double[size];
             l=new double[size]; r=new double[size];
             leftToe=new double[size]; rightToe=new double[size];
@@ -32,19 +36,20 @@ public final class GeoRiver implements Flow {
             starts=new int[size];
             int run=0,count=0;
             for(int i=0;i<size;i++){
-                int k=HEADER+i*RECORD;
+                byte[] bytes=source(i);
+                int k=record(i);
                 boolean edge=i==0||i==size-1;
-                // Don't apply a uniform stencil across the short final interval.
-                boolean smooth=!edge&&i<size-2;
-                e[i]=smooth?smoothed(a,k):f32(a,k);
-                n[i]=smooth?smoothed(a,k+4):f32(a,k+4);
-                w[i]=f32(a,k+8);l[i]=f32(a,k+12);r[i]=f32(a,k+16);
-                leftToe[i]=f32(a,k+20);rightToe[i]=f32(a,k+24);
-                if(!edge&&w[i]+leftToe[i]+rightToe[i]>=4)run++;else run=0;
-                if(run>=ROWS)starts[count++]=i-ROWS+1+PAD;
+                e[i]=f32(bytes,k);n[i]=f32(bytes,k+4);
+                w[i]=f32(bytes,k+8);l[i]=f32(bytes,k+12);r[i]=f32(bytes,k+16);
+                leftToe[i]=f32(bytes,k+20);rightToe[i]=f32(bytes,k+24);
+                if((ilet!=null||!edge)&&w[i]+leftToe[i]+rightToe[i]>=4)run++;else run=0;
+                if(ilet==null){
+                    if(run>=ROWS)starts[count++]=i-ROWS+1+PAD;
+                }else if(run>=3)starts[count++]=i-1; // A launch needs the bow and stern, not a 600 m heat.
             }
             available=count;
             if(available==0)throw new IllegalArgumentException("No navigable reach");
+            smooth(e);smooth(n);
             for(int i=0;i<size;i++){
                 int a0=max(0,i-2),a1=min(size-1,i+2);
                 double dx=e[a1]-e[a0],dy=n[a1]-n[a0],norm=sqrt(dx*dx+dy*dy);
@@ -70,7 +75,21 @@ public final class GeoRiver implements Flow {
             if(lo>=0)unfold(lo,hi);
         }
 
+        // A single smoothing pass across both files. The last interval
+        // has a non-uniform length, so leave its endpoints unchanged.
+        private void smooth(double[] a){
+            double previous=a[0];
+            for(int i=1;i<size-2;i++){
+                double v=a[i];
+                a[i]=(previous+2*v+a[i+1])*.25;
+                previous=v;
+            }
+        }
+        byte[] source(int i){return ilet!=null&&i>=JOIN?ilet:data;}
+        int record(int i){return HEADER+(ilet!=null&&i>=JOIN?i-JOIN:i)*RECORD;}
+
         int choose(double s){
+            if(ilet!=null&&s==0)return 0;
             if(!(s>=0&&s<=1e6))s=START;
             int lo=0,hi=available-1;
             while(lo<hi){
@@ -149,36 +168,53 @@ public final class GeoRiver implements Flow {
     // The game supplies the same immutable map byte array for all starts.
     // Keep just its latest axis. Each open race owns its sampling state.
     private static Axis cached;
-    private static synchronized Axis axis(byte[] a){
-        if(a.length<HEADER || i32(a,0)!=0x55534833 || i32(a,8)!=M || i32(a,12)!=STEP ||
+    private static void validate(byte[] a){
+        if(a==null || a.length<HEADER || i32(a,0)!=0x55534833 || i32(a,8)!=M || i32(a,12)!=STEP ||
             i32(a,16)!=EPOCH || i32(a,4)<ROWS+2 || a.length!=HEADER+(long)i32(a,4)*RECORD)
-            throw new IllegalArgumentException("Bad Yushut survey");
-        if(cached==null||cached.data!=a)cached=new Axis(a);
+            throw new IllegalArgumentException("Bad USH3 survey");
+    }
+    private static synchronized Axis axis(byte[] a,byte[] ilet){
+        validate(a);
+        if(ilet!=null){
+            validate(ilet);
+            if(i32(a,4)!=JOIN+1||i32(ilet,4)!=LAST+1-JOIN)
+                throw new IllegalArgumentException("Wrong USH3 confluence");
+        }
+        if(cached==null||cached.data!=a||cached.ilet!=ilet)cached=new Axis(a,ilet);
         return cached;
     }
 
     private final Axis axis;
     private final int first,origin,lo,hi;
     private final double baseE,baseN,lastStation;
+    public final IletInlet inlet;
     private final boolean journey;
-    private double ref,lastEast=Double.NaN,lastNorth,u,v,h;
+    private double ref,lastEast=Double.NaN,lastNorth,u,v,h,elevation;
 
-    public GeoRiver(byte[] a,double wanted){this(a,wanted,false);}
+    public GeoRiver(byte[] a,double wanted){this(a,null,wanted,false);}
 
     /** A continuous reach in one metric frame, including the river behind the launch. */
-    public static GeoRiver journey(byte[] a,double wanted){return new GeoRiver(a,wanted,true);}
-    private GeoRiver(byte[] a,double wanted,boolean journey){
-        axis=axis(a);
+    public static GeoRiver journey(byte[] a,double wanted){return new GeoRiver(a,null,wanted,true);}
+    /** Full survey through the confluence to the A-295 bridge. Zero retains
+     * the source as the coordinate origin, even in unnavigable headwaters. */
+    public static GeoRiver journey(byte[] map,byte[] ilet,double wanted){
+        return new GeoRiver(map,ilet,wanted,true);
+    }
+    private GeoRiver(byte[] a,byte[] ilet,double wanted,boolean journey){
+        axis=axis(a,ilet);
         this.journey=journey;
         first=axis.choose(wanted);
         origin=first*STEP;
-        baseE=f32(a,HEADER+first*RECORD);
-        baseN=f32(a,HEADER+first*RECORD+4);
+        baseE=f32(axis.source(first),axis.record(first));
+        baseN=f32(axis.source(first),axis.record(first)+4);
         lo=journey?0:first-PAD;
         hi=journey?axis.size-1:first-PAD+ROWS-1;
         lastStation=journey?axis.length-origin:(hi-first)*STEP;
+        inlet=ilet==null?null:new IletInlet(this);
     }
     public boolean isJourney(){return journey;}
+    public boolean hasIlet(){return axis.ilet!=null;}
+    boolean onIlet(double s){return hasIlet()&&origin+s>=MOUTH;}
     public double remaining(){return axis.length-origin;}
 
     // A distance-driven scenario, not a second hydraulic solution. The survey
@@ -192,6 +228,10 @@ public final class GeoRiver implements Flow {
     }
     public double stageRise(double s){
         if(!journey)return 0;
+        // The Ilet survey already describes day 3. In the one mixed
+        // interval only the upstream row contributes a stage correction.
+        if(axis.ilet!=null&&origin+s>(JOIN-1)*STEP)
+            return LOW*max(0,(JOIN*STEP-origin-s)/STEP);
         double t=(origin+s-FALL)/RECESSION;
         return t<=0?PEAK:t>=1?LOW:PEAK+(LOW-PEAK)*t;
     }
@@ -204,9 +244,6 @@ public final class GeoRiver implements Flow {
         return t<=0?0:t*t*(3-2*t)*(side<0?4.8:2.6);
     }
 
-    private static double smoothed(byte[] bytes,int pos){
-        return (f32(bytes,pos-RECORD)+2*f32(bytes,pos)+f32(bytes,pos+RECORD))*.25;
-    }
     private static int i16(byte[] a,int k){return (a[k]&255)|(a[k+1]<<8);}
     private static int i32(byte[] a,int k){return (i16(a,k)&65535)|(i16(a,k+2)<<16);}
     private static double f32(byte[] a,int k){return Float.intBitsToFloat(i32(a,k));}
@@ -324,21 +361,34 @@ public final class GeoRiver implements Flow {
     private int cells(int row){
         int slot=row&(CACHE-1),offset=slot*STRIDE;
         if(tags[slot]!=row+1){
-            int k=HEADER+row*RECORD+28;
+            byte[] bytes=axis.source(row);
+            int k=axis.record(row)+28;
             for(int j=0;j<M;j++,k+=6){
-                int cell=offset+j*3,depth=i16(axis.data,k);
+                int cell=offset+j*3,depth=i16(bytes,k);
                 if(depth==0){
-                    field[cell]=-ExposedBed.height(row*M+j);
+                    field[cell]=bytes==axis.ilet?-islandHeight(row,j):-ExposedBed.height(row*M+j);
                     field[cell+1]=field[cell+2]=0;
                 }else{
                     field[cell]=depth*.001;
-                    field[cell+1]=i16(axis.data,k+2)*.001;
-                    field[cell+2]=i16(axis.data,k+4)*.001;
+                    field[cell+1]=i16(bytes,k+2)*.001;
+                    field[cell+2]=i16(bytes,k+4)*.001;
                 }
             }
             tags[slot]=row+1;
         }
         return offset;
+    }
+
+    // Dry Ilet polygons have no surveyed elevation. Give the edge a low
+    // lip and raise the interior according to nearby land in the 3x3 stencil.
+    private double islandHeight(int i,int j){
+        int dry=0;
+        for(int r=max(JOIN,i-1);r<=min(axis.size-1,i+1);r++){
+            int k=axis.record(r)+28;
+            for(int b=max(0,j-1);b<=min(M-1,j+1);b++)
+                if(i16(axis.ilet,k+b*6)==0)dry++;
+        }
+        return .12+.07*(dry-1);
     }
 
     private double channel(double c,double t,int component){
@@ -441,13 +491,31 @@ public final class GeoRiver implements Flow {
         double t=direction(s),east=sin(t),north=cos(t);
         double d=(x-eastAxis(s))*north-(y-northAxis(s))*east;
         double c=column(d,s),y0=row(s);
-        h=max(0,depthAt(d,s,c,y0));
+        elevation=-depthAt(d,s,c,y0);
+        h=max(0,-elevation);
         double along=velocity(c,y0,1,s,d,h),cross=velocity(c,y0,2,s,d,h);
         u=h>1e-9?east*along+north*cross:0;
         v=h>1e-9?north*along-east*cross:0;
+        // Blend over the last half-cell. In the opening the nominal port
+        // boundary is an inner seam, not a dry bank across the incoming flow.
+        if(c<0&&inlet!=null&&abs(origin+s-MOUTH)<135){
+            double depth=IletInlet.depth(inlet.inset(x,y));
+            if(depth>0){
+                double blend=min(1,-2*c);
+                h+=(depth-h)*blend;
+                elevation=-h;
+                u*=1-blend;
+                v+=(-IletInlet.speed(depth)-v)*blend;
+            }
+        }
         return d;
     }
     public double vx(double x,double y){sample(x,y);return u;}
     public double vy(double x,double y){sample(x,y);return v;}
     public double depth(double x,double y){sample(x,y);return h;}
+    // Outside the water, bed contact still needs the island's elevation.
+    double signedDepth(double x,double y){
+        sample(x,y);
+        return -elevation;
+    }
 }

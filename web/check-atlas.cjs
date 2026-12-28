@@ -59,3 +59,43 @@ for (const epoch of snapshots){
   }
   console.log({epoch,deepest,station,strip,dry});
 }
+
+// The combined grid replaces the short Yushut endpoint with the next full
+// five-metre station. The Ilet has one May field, shared by all epochs.
+const ilet=JSON.parse(read('data/ilet-meta.json')), split=n-1, total=split+ilet.n;
+assert.equal(total,29888);
+assert.ok(Math.abs(ilet.mouth-at(split,10))<.01);
+const tail=read('data/ilet-geo.bin',ilet.n*44),zf=read('data/ilet-z.bin',ilet.n*12);
+const ff=read('data/ilet-e.bin',ilet.n*m*8);
+const col=(k,j)=>tail.readFloatLE(k*44+j*4);
+let previous=at(split-1,10);
+for(let k=0;k<ilet.n;k++){
+  const s=col(k,10),Q=col(k,7),w=col(k,2)/m;
+  assert.ok(s>previous&&s-previous<=step,'Ilet station '+k);
+  assert.ok(Math.abs(s-(k===ilet.n-1?ilet.mouth+ilet.length:step*(split+k)))<.01);
+  previous=s;
+  assert.equal(col(k,8),5);
+  assert.ok(Number.isFinite(zf.readFloatLE(k*12))&&Q>0&&w>0);
+  assert.equal(zf.readFloatLE(k*12+4),0);
+  assert.equal(zf.readFloatLE(k*12+8),0);
+  let flow=0,rounding=1e-5;
+  for(let j=0;j<m;j++){
+    const p=8*(k*m+j);
+    const h=ff.readInt16LE(p)/1000,u=ff.readInt16LE(p+2)/1000;
+    assert.ok(h>=0&&u>=0);
+    if(!h){assert.equal(u,0);assert.equal(ff.readInt16LE(p+4),0);}
+    assert.equal(ff.readInt16LE(p+6),0);
+    flow+=w*h*u;
+    rounding+=w*(.0005*(h+u)+.00000025);
+  }
+  assert.ok(Math.abs(flow-Q)<=rounding,'Ilet discharge mismatch '+s);
+}
+assert.equal(ilet.structures.length,2);
+for(const site of ilet.structures){
+  assert.equal(site.type,'bridge');
+  assert.ok(site.i>=split&&site.i<total&&Math.abs(col(site.i-split,10)-site.s)<=step/2);
+  assert.ok(site.diameter>0&&site.centres.length&&site.centres.every(c=>c>0&&c<1));
+}
+assert.equal(ilet.structures[1].i,total-1);
+assert.ok(ilet.inlet.length>1&&ilet.inlet.every(([lon,lat,w])=>Number.isFinite(lon+lat)&&w>0));
+console.log({total,ilet:ilet.n,finish:ilet.mouth+ilet.length});
