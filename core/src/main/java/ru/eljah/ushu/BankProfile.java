@@ -30,12 +30,22 @@ final class BankProfile {
         double patch=patch(d,23,side*765);
         bar=PointBar.cover(river,s,side);
         toe=PointBar.exposed(river,s,side)>0?PointBar.bed(river,x,s):0;
-        steep=(1-bar)*smooth(.02,.96,.16+.114*hill+.53*outer+.18*(patch-.5));
+        // On the broad Ilet a high valley side 45–120 m away does not
+        // imply an eroded face at the waterline. Bring the two profiles
+        // together smoothly in the confluence instead of flipping at a row.
+        double ilet=geo!=null&&geo.hasIlet()?smooth(GeoRiver.MOUTH-20,GeoRiver.MOUTH,d):0;
+        double face=smooth(.02,.96,.16+.114*hill+.53*outer+.18*(patch-.5));
+        if(ilet>0)face+=ilet*(cutBank(river,s,side)-face);
+        steep=(1-bar)*face;
         marsh=(1-bar)*(1-steep)*smooth(.01,.84,patch(d,14,side*11)-.06*hill+.26*outer+.084);
         double beach=(.54+.91*patch+.75*max(0,-outer)+.36*patch(d,3,54*side))*(1-.84*marsh);
-        ledge=.09+beach*(1-steep)+.41*steep+.12*noise(seed+408)+bar*min(6.2,.34*river.width(s));
-        rise=max(toe+.05,.065+.046*ledge+steep*(.79+.96*patch(d,11,side*612)+.13*noise(seed+411)));
-        slope=max(.015,min(.29,hill/42+.038+.044*steep));
+        // Most of the emerging Ilet bar is already inside the hydraulic
+        // mesh. Add only a short backshore before last year's vegetation.
+        ledge=.09+(beach+ilet*.85)*(1-steep)+.41*steep+.12*noise(seed+408)
+                +bar*min(6.2-4*ilet,.34*river.width(s));
+        rise=max(toe+.05,.065+.046*ledge+steep*(.79+.96*patch(d,11,side*612)+.13*noise(seed+411)
+                +ilet*.45*smooth(0,10,hill)));
+        slope=max(.015,min(.29,hill/(42+40*ilet)+.038+.044*steep));
         wood=smooth(0,1,.11+.42*steep+.55*patch(d,35,side*241)+.20*patch-.28*marsh);
         light=patch(d,4.2,side*19)*.42+patch*.39+.19*noise(seed+31);
         dist=new double[]{0,.145*ledge,.29*ledge,.82*ledge,ledge,ledge+.09,ledge+.42,ledge+1.2,ledge+4,ledge+11,ledge+21};
@@ -44,6 +54,42 @@ final class BankProfile {
     }
     double elevation(double distance){
         return distance>=ledge?rise+(distance-ledge)*slope:toe+(rise-toe)*distance/ledge;
+    }
+    // Visual proxy for erosion, not an extra force on the boat. Compare
+    // depth-integrated momentum per unit width (rho cancels). The outer
+    // three hydraulic strips contribute with decreasing weight towards
+    // midstream. A sheltered shoal breaks contact with the bank.
+    private static double marginFlow(Flow f,int s,int side){
+        double m=0,contact=1;
+        for(int j=0;j<3;j++){
+            double d=f.stripCenter(side<0?j:WaterFootprint.BANDS-1-j,s);
+            double h=f.waterDepth(d,s);
+            if(h<=0)break;
+            double u=f.speed(d,s),v=f.drift(d,s);
+            m+=contact*(j==0?.55:j==1?.30:.15)*h*(u*u+v*v);
+            contact*=smooth(0,.25,h);
+        }
+        return m;
+    }
+    private static double cut(Flow f,int s,int side){
+        double near=marginFlow(f,s,side),far=marginFlow(f,s,-side);
+        // Nearly equal forces or two slow margins give two low banks.
+        // Keep the sign while filtering so the opposing flows cancel
+        // where the channel switches side instead of raising two faces.
+        double contrast=(near-far)/max(.01,near+far);
+        return signum(contrast)*smooth(.08,.48,max(near,far))*smooth(.05,.61,abs(contrast));
+    }
+    private static double cutBank(Flow f,int s,int side){
+        int from=s-((int)f.origin()+s)%5;
+        return max(0,soften(cut(f,from-5,side),cut(f,from,side),
+                cut(f,from+5,side),cut(f,from+10,side),(s-from)*.2));
+    }
+    // Cubic B-spline on 5 m sections. A wet/dry cell changing state must
+    // not flip an entire cliff in one metre. Use only for the backshore,
+    // keeping the signed hydraulic bed at the water's edge untouched.
+    static double soften(double a,double b,double c,double d,double t){
+        double u=1-t;
+        return (a*u*u*u+b*(4+t*t*(3*t-6))+c*(4+u*u*(3*u-6))+d*t*t*t)/6;
     }
     static double smooth(double l,double h,double x){
         double a=max(0,min(1,(x-l)/(h-l)));return a*a*(3-2*a);

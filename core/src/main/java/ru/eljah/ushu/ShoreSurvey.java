@@ -17,10 +17,24 @@ final class ShoreSurvey {
     int from,sites;
     private boolean continuous;
     private int base,block;
+    private double look0,look1;
+    boolean splitBank;
+    private static final int SAMPLE=8, SEARCH=480, RADIUS=(SEARCH+160)/SAMPLE;
+    private final double[] axisE=new double[2*RADIUS+1],axisN=new double[axisE.length],
+            span=new double[axisE.length];
+
+    // The sign is the bank across which the return runs. Samples belong
+    // to fixed stations, so a cache shift, a restart or backing up gives
+    // exactly the same camera, even between the 16 m survey updates.
+    double neck(double station){
+        return look0+(look1-look0)*(station/STEP-block);
+    }
 
     int start(){return base+SceneWindow.START;}
-    private static int base(Flow flow,double s){
+    private int base(Flow flow,double s){
         int centre=STEP*(int)floor(s/STEP)+STEP/2;
+        int shift=returningArm(flow,centre);
+        if(shift!=0)return centre-312+shift;
         // A long returning arm can be only a few metres away in plan.
         // Slide the existing cache towards that arm in advance instead
         // of adding extra geometry or changing its size on every bend.
@@ -30,7 +44,6 @@ final class ShoreSurvey {
         // Penalise either boundary inside the padded view cone so the
         // water mesh does not end visibly across a neighbouring loop.
         double best=Double.MAX_VALUE;
-        int shift=0;
         for(int d=0;d<=184;d+=8){
             for(int sign=-1;sign<=1;sign+=2){
                 int at=centre+sign*d;
@@ -41,6 +54,56 @@ final class ShoreSurvey {
         }
         return centre-312+shift;
     }
+
+    // A narrow isthmus is two opposite reaches with dry land in between.
+    // Compare the facing waterlines, not just the distance between axes.
+    // Search past the current cache ends: its middle can be on a straight
+    // while a neighbouring loop first enters the frame around the next bend.
+    private int returningArm(Flow f,int centre){
+        look0=look1=0;
+        // Cache the coarse axis once per 16 m block, outside the frame loop.
+        for(int i=0;i<axisE.length;i++){
+            int s=centre+(i-RADIUS)*SAMPLE;
+            axisE[i]=f.east(0,s);axisN[i]=f.north(0,s);span[i]=f.width(s);
+        }
+        int lo=centre,hi=centre;
+        for(int i=RADIUS-112/SAMPLE;i<=RADIUS+160/SAMPLE;i++){
+            int s=centre+(i-RADIUS)*SAMPLE;
+            double angle=f.direction(s),sn=sin(angle),cs=cos(angle);
+            double best=Double.MAX_VALUE;
+            int partner=0,side=0;
+            for(int j=i-SEARCH/SAMPLE;j<=i+SEARCH/SAMPLE;j++){
+                if(abs(j-i)<112/SAMPLE)continue;
+                double dx=axisE[j]-axisE[i],dy=axisN[j]-axisN[i];
+                double distance=dx*dx+dy*dy;
+                if(distance>=best)continue;
+                double reach=.5*(span[i]+span[j])+24;
+                int t=centre+(j-RADIUS)*SAMPLE;
+                if(distance>reach*reach||cos(angle-f.direction(t))>-.55)continue;
+                double across=dx*cs-dy*sn;
+                if(across*across<.75*distance)continue;
+                best=distance;partner=t;side=across>0?1:-1;
+            }
+            if(side==0)continue;
+            double a=side<0?f.left(s):f.right(s),b=side<0?f.left(partner):f.right(partner);
+            double dx=f.east(b,partner)-f.east(a,s),dy=f.north(b,partner)-f.north(a,s);
+            // Don't promote an overlap of the two surveyed water meshes
+            // to a second navigable lane, or turn a broad valley into a neck.
+            double gap=sqrt(dx*dx+dy*dy);
+            if(gap>=24||side*(dx*cs-dy*sn)<2)continue;
+            lo=min(lo,partner);hi=max(hi,partner);
+            double weight=side*(1-BankProfile.smooth(12,24,gap));
+            double v=weight*(1-BankProfile.smooth(8,52,abs(s-centre+8)));
+            if(abs(v)>abs(look0))look0=v;
+            v=weight*(1-BankProfile.smooth(8,52,abs(s-centre-8)));
+            if(abs(v)>abs(look1))look1=v;
+        }
+        // Keep a full camera range past the entrance AND both sides of
+        // the neck. Reserve 113 m around the boat for the local approach.
+        splitBank=lo<centre||hi>centre;
+        if(hi-centre>225||centre-lo>225)return max(-224,min(224,(hi+lo)/2-centre));
+        return 0;
+    }
     private static double pressure(Flow flow,double e,double n,int s,double sn,double cs){
         double x=flow.east(0,s)-e,y=flow.north(0,s)-n;
         double front=x*sn+y*cs,side=abs(x*cs-y*sn);
@@ -49,6 +112,8 @@ final class ShoreSurvey {
     }
     void survey(Flow flow,boolean travelling,double s,ShoreLife life,TreeGap[] gaps){
         continuous=travelling;
+        splitBank=false;
+        look0=look1=0;
         water=travelling?journey:local;
         block=(int)floor(s/STEP);
         load(flow,travelling?base(flow,s):0,life,gaps,true);

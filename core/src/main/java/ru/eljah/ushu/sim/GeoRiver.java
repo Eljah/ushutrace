@@ -214,7 +214,7 @@ public final class GeoRiver implements Flow {
     }
     public boolean isJourney(){return journey;}
     public boolean hasIlet(){return axis.ilet!=null;}
-    boolean onIlet(double s){return hasIlet()&&origin+s>=MOUTH;}
+    public boolean onIlet(double s){return hasIlet()&&origin+s>=MOUTH;}
     public double remaining(){return axis.length-origin;}
 
     // A distance-driven scenario, not a second hydraulic solution. The survey
@@ -365,8 +365,10 @@ public final class GeoRiver implements Flow {
             int k=axis.record(row)+28;
             for(int j=0;j<M;j++,k+=6){
                 int cell=offset+j*3,depth=i16(bytes,k);
-                if(depth==0){
-                    field[cell]=bytes==axis.ilet?-islandHeight(row,j):-ExposedBed.height(row*M+j);
+                if(depth<=0){
+                    // Ilet uses signed millimetres for newly exposed sand.
+                    // Exact zero is reserved for the permanent OSM islands.
+                    field[cell]=depth<0?depth*.001:bytes==axis.ilet?-islandHeight(row,j):-ExposedBed.height(row*M+j);
                     field[cell+1]=field[cell+2]=0;
                 }else{
                     field[cell]=depth*.001;
@@ -377,6 +379,34 @@ public final class GeoRiver implements Flow {
             tags[slot]=row+1;
         }
         return offset;
+    }
+
+    /** Permanent land may carry bushes. Freshly emerged sand stays bare. */
+    public boolean islandAt(double d,double s){
+        if(!onIlet(s))return false;
+        int i=max(JOIN,(int)(row(s)+.5)),j=(int)floor(column(d,s)+.5);
+        return j>=0&&j<M&&i16(axis.ilet,axis.record(i)+28+6*j)==0;
+    }
+
+    /** Dry intervals [start,end] on the Ilet mini-map, as fractions of
+     * the section from port to starboard. At most M+1 entries. Intersect
+     * the signed bed with the surface, preserving the narrow island arms. */
+    public int iletStrands(double s,double[] spans){
+        if(!onIlet(s)||s>lastStation)return 0;
+        double t=row(s);
+        int i=min(hi-1,(int)t),a=cells(i),b=cells(i+1),n=0;
+        double prev=0;
+        for(int j=0;j<M;j++,a+=3,b+=3){
+            double h=field[a]+(t-i)*(field[b]-field[a]);
+            if(j==0){
+                if(h<=0)spans[n++]=0;
+            }else if((h<=0)!=(prev<=0)){
+                spans[n++]=(j-.5+prev/(prev-h))/M;
+            }
+            prev=h;
+        }
+        if(prev<=0)spans[n++]=1;
+        return n;
     }
 
     // Dry Ilet polygons have no surveyed elevation. Give the edge a low
@@ -439,7 +469,10 @@ public final class GeoRiver implements Flow {
         double edge=side<0?left(s):right(s),z=bed(edge,s);
         if(z<=0)return 0;
         double prev=edge;
-        for(int i=0;i<M/2;i++){
+        // The low channel on the Ilet can be entirely on one side of
+        // the axis. Follow the connected beach up to the first wet strip.
+        int limit=onIlet(s)?M:M/2;
+        for(int i=0;i<limit;i++){
             double d=stripCenter(side<0?i:M-1-i,s);
             double next=bed(d,s);
             if(next<0){
@@ -453,12 +486,30 @@ public final class GeoRiver implements Flow {
     }
     public double bed(double d,double s){return -depthAt(d,s,column(d,s),row(s));}
     public double waterDepth(double d,double s){return max(0,-bed(d,s));}
-    // Retain the atlas core flow. Friction damps the thin layer over newly
-    // exposed bars. A very small fraction of the nearby current reaches
-    // the rough forest floor and falls to zero at the new shoreline.
+    // Positive contribution of emerged sand and islands to a mixed section.
+    private double dryHeight(int i,int j,double x){
+        int k=cells(i)+3*j;
+        return (1-x)*max(0,-field[k])+x*max(0,-field[k+3]);
+    }
+    // Unlike the stage adjustment on the Yushut, the Ilet velocities are
+    // already solved at the playable stage, including shallow wet cells.
+    // Along a wet/dry edge the velocity must vanish at the interpolated
+    // waterline, not at the dry cell centre a few metres further inland.
+    private double iletVelocity(double c,double t,int component,double depth){
+        double u=channel(c,t,component);
+        if(u==0)return 0;
+        double x=max(0,min(M-1,c));
+        int i=min(hi-1,(int)t),j=min(M-2,(int)x);
+        double a=dryHeight(i,j,x-j),b=dryHeight(i+1,j,x-j);
+        double above=(a+(t-i)*(b-a))*max(0,1-2*abs(c-x));
+        return u*depth/(depth+above);
+    }
+    // A very small fraction of the nearby current reaches the rough
+    // forest floor and falls to zero at the new shoreline.
     private double velocity(double c,double t,int component,double s,double d,double depth){
         if(depth<=0)return 0;
         if(!journey)return channel(c,t,component);
+        if(onIlet(s))return iletVelocity(c,t,component,depth);
         if(c<0||c>M-1){
             int side=c<0?-1:1;
             double fringe=floodplain(side,s);

@@ -2,6 +2,11 @@ package ru.eljah.ushu;
 
 import org.junit.Test;
 import ru.eljah.ushu.sim.Flow;
+import ru.eljah.ushu.sim.GeoRiver;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import static org.junit.Assert.*;
 
 public class BankProfileTest {
@@ -60,5 +65,64 @@ public class BankProfileTest {
                 assertTrue(b.height[j]>=b.height[j-1]);
             }
         }
+    }
+
+    private static byte[] survey(String name)throws Exception{
+        return Files.readAllBytes(Paths.get("src/main/resources/assets/"+name+".bin"));
+    }
+
+    @Test public void iletCutFollowsTheCurrentEvenWhenBothValleySidesAreHigh()throws Exception{
+        byte[] y=survey("yushut");
+        // Identical planform and two high valley sides. Swap the deep jet
+        // and newly emerged bar, then leave only gently flowing water.
+        for(int jet:new int[]{-1,1,0}){
+            byte[] i=survey("ilet");
+            ByteBuffer data=ByteBuffer.wrap(i).order(ByteOrder.LITTLE_ENDIAN);
+            for(int row=98;row<=102;row++){
+                int k=20+row*130;
+                data.putFloat(k+12,10);
+                data.putFloat(k+16,10);
+                for(int j=0;j<17;j++){
+                    int cell=k+28+j*6;
+                    int side=j<8?-1:1;
+                    boolean fast=side==jet,sand=side==-jet&&(j<2||j>14);
+                    data.putShort(cell,(short)(fast?1800:sand?-170:450));
+                    data.putShort(cell+2,(short)(fast?950:sand?0:160));
+                    data.putShort(cell+4,(short)0);
+                }
+            }
+            GeoRiver r=GeoRiver.journey(y,i,140755);
+            for(int side:new int[]{-1,1}){
+                BankProfile bank=new BankProfile(r,0,side);
+                if(side==jet){
+                    assertTrue(bank.steep>.8);
+                    assertTrue(bank.rise>1);
+                    assertEquals(0,bank.bar,0);
+                }else{
+                    assertTrue(bank.steep<.2);
+                    assertTrue(bank.rise<.5);
+                    if(side==-jet){
+                        assertEquals(.17,bank.toe,1e-8);
+                        assertTrue(bank.bar>.9);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test public void iletBanksAlternateAndMatchTheExposedProfile()throws Exception{
+        GeoRiver r=GeoRiver.journey(survey("yushut"),survey("ilet"),0);
+        int left=0,right=0,flat=0,bar=0;
+        for(int s=140255;s<GeoRiver.FINISH;s++){
+            BankProfile a=new BankProfile(r,s,-1),b=new BankProfile(r,s,1);
+            assertFalse("two cut banks at "+s,a.steep>.48&&b.steep>.48);
+            if(a.steep>.48)left++;
+            else if(b.steep>.48)right++;
+            else flat++;
+            assertEquals(r.bed(r.left(s),s),a.height[0],1e-8);
+            assertEquals(r.bed(r.right(s),s),b.height[0],1e-8);
+            if(a.bar>.5||b.bar>.5)bar++;
+        }
+        assertTrue(left>0&&right>0&&flat>0&&bar>0);
     }
 }

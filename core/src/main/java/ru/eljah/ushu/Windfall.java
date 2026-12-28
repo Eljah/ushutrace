@@ -78,6 +78,10 @@ final class Windfall {
         for(int j=0;j<sight.count;j++)art.draw(tree,sight.start[j],sight.end[j]);
     }
     void low(){
+        if(race.islandWood!=null)for(int i=race.islandWood.trees.size()-1;i>=0;i--){
+            FallenTree t=race.islandWood.trees.get(i);
+            draw(t,t.rootStation-1,t.rootStation+6);
+        }
         if(race.flood!=null)for(Flood.Piece piece:race.flood.pieces)
             draw(piece.tree,piece.first,piece.last);
         for(int i=race.gaps.length-1;i>=0;i--){

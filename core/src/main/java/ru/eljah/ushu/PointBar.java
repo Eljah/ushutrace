@@ -86,6 +86,13 @@ final class PointBar {
      * Sample original atlas sections, since interpolating just one metre away
      * from a dry section can already give centimetres of water. */
     static double cover(Flow f,int s,int side){
+        if(f instanceof GeoRiver&&((GeoRiver)f).onIlet(s)){
+            // At intermediate stage the low-water channel can cross a
+            // straight flood bed. Follow the connected sand, not curvature.
+            int start=s-(int)((s+f.origin())%STEP);
+            return BankProfile.soften(sand(f,start-STEP,side),sand(f,start,side),
+                    sand(f,start+STEP,side),sand(f,start+2*STEP,side),(s-start)/(double)STEP);
+        }
         double cover=0;
         int start=s-(int)((s+f.origin())%STEP);
         for(int t=start-25;t<=s+15;t+=STEP){
@@ -99,5 +106,8 @@ final class PointBar {
             cover=max(cover,strength*(1-BankProfile.smooth(0,extent,abs(s-t))));
         }
         return cover;
+    }
+    private static double sand(Flow f,int s,int side){
+        return BankProfile.smooth(0,min(3,.05*f.width(s)),exposed(f,s,side));
     }
 }

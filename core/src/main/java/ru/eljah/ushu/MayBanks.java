@@ -57,6 +57,7 @@ final class MayBanks {
         reserve();
     }
     int start(){return survey.start();}
+    double neck(double s){return survey.neck(s);}
     int follow(double s){
         int shift=survey.follow(v.r,s,v.wildlife.life,v.race.gaps);
         if(shift!=0)reserve();
@@ -131,7 +132,11 @@ final class MayBanks {
         count=0;
         for(int i=0;i<list.length;i++)list[i]=-1;
         if(soil!=null)p.batch.setShader(soil);
-        for(int index=0;index<2;index++){
+        // Where the two 21 m forest skirts overlap, lay down distant
+        // soil first. Both waterlines must keep their own wet margin.
+        int passes=survey.splitBank?2:1;
+        for(int pass=0;pass<passes;pass++)for(int index=0;index<2;index++){
+            int begin=passes==2&&pass==0?40:0,end=pass==0?50:40;
             BankProfile[] side=bank[index];
             boolean connected=false;
             for(int s=foot;s<top;s++){
@@ -141,7 +146,7 @@ final class MayBanks {
                 if(!connected)project(a,side[s-survey.from],s);
                 project(b,side[s+1-survey.from],s+1);
                 connected=true;
-                for(int i=0;i<50;i+=5){
+                for(int i=begin;i<end;i+=5){
                     if((a[i]<0&&a[i+5]<0&&b[i]<0&&b[i+5]<0)||
                         (a[i]>p.w&&a[i+5]>p.w&&b[i]>p.w&&b[i+5]>p.w)||
                         (a[i+1]<0&&a[i+6]<0&&b[i+1]<0&&b[i+6]<0)||
@@ -321,8 +326,16 @@ final class MayBanks {
             // mud scallops and individual grains only add shimmer there.
             if(!v.window.bank(index,s+survey.from)||v.forward(a.east,a.north)>56){connected=false;continue;}
             if(a.bar>.26){
-                wrack(a,b,patches[s],highWater,a.seed+1701);
-                wrack(a,b,patches[s],PointBar.stage(highWater,20),a.seed+3503);
+                if(a.geo!=null&&a.geo.onIlet(a.station)){
+                    // Strand reeds on the emerged backshore, independent
+                    // of the Yushut stage or where the player launched.
+                    double toe=.5*(a.toe+b.toe),rise=.5*(a.rise+b.rise)-toe;
+                    wrack(a,b,patches[s],toe+.83*rise,a.seed+1701);
+                    wrack(a,b,patches[s],toe+.43*rise,a.seed+3503);
+                }else{
+                    wrack(a,b,patches[s],highWater,a.seed+1701);
+                    wrack(a,b,patches[s],PointBar.stage(highWater,20),a.seed+3503);
+                }
             }
             for(int j=0;j<(s==last-1?STEPS+1:STEPS);j++){
                 if(!patches[s].edge[j]){connected=false;continue;}
@@ -332,6 +345,7 @@ final class MayBanks {
                 double de=a.de+(b.de-a.de)*f,dn=a.dn+(b.dn-a.dn)*f;
                 double notch=noise(seed+3738);
                 double fade=1-smooth(.12,.69,a.bar+(b.bar-a.bar)*f);
+                if(a.toe>0||b.toe>0)fade*=1-smooth(0,.035,a.toe+(b.toe-a.toe)*f);
                 // Do not run the old mud rim across the exposed sand cells.
                 if(fade==0){connected=false;continue;}
                 double d=(.05+.25*notch)*fade;

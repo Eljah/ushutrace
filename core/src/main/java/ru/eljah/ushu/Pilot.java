@@ -10,19 +10,6 @@ final class Pilot {
         Flow f=race.river;
         double s=race.station;
         if(Math.abs(f.origin()+s-MillTrial.CREST)<36)return target;
-        if(f.origin()+s>GeoRiver.MOUTH){
-            // Commit to one arm before the island, stay in it until the stern
-            // clears. Respect the other arm when handed the helm mid-passage.
-            double metre=f.origin()+s,d=f.offset(race.boat.x,race.boat.y,s);
-            if(metre>146905&&metre<147138){
-                double side=d>8&&metre>146940?1:-1;
-                return side*(side<0?12:14)*ramp(metre,146965,147080);
-            }
-            if(metre>148895&&metre<149083){
-                double side=d< -18&&metre>148938?-31:11;
-                return side*ramp(metre,148955,149025);
-            }
-        }
         double centre=f.center(s+8);
         if(race.next<race.gaps.length&&race.visible(race.next)){
             TreeGap gap=race.gaps[race.next];
@@ -59,12 +46,83 @@ final class Pilot {
         }
         return target;
     }
-    private double ramp(double s,double first,double last){
-        double t=Math.max(0,Math.min(1,Math.min((s-first+60)/48,(last+58-s)/48)));
-        return t*t*(3-2*t);
+    // Choose a continuous track through the wide Ilet at the actual stage.
+    // Test the entire width of the raft and both pier lines. The hard cost
+    // of stranding dominates the preference for a deeper, faster channel.
+    private static final int ROWS=32, LANES=85;
+    private static final double STEP=5, PITCH=1.5;
+    private final double[] cost=new double[LANES],prev=new double[LANES],track=new double[ROWS];
+    private final int[] parent=new int[ROWS*LANES];
+    private Flow reach;
+    private double origin;
+    private static double lane(int j){return (j-LANES/2)*PITCH;}
+    private double laneCost(Race race,double d,double s){
+        Flow f=race.river;
+        if(d<f.left(s)+2||d>f.right(s)-2)return 1e5;
+        for(IletBridge b:race.landmarks.bridges)if(Math.abs(b.s-s)<8){
+            double gap=Math.min(Math.abs(b.lo-d),Math.abs(b.hi-d))-b.radius;
+            if(gap<4)return 1e5;
+        }
+        double depth=Math.min(f.waterDepth(d,s),Math.min(f.waterDepth(d-1.4,s),f.waterDepth(d+1.4,s)));
+        if(depth<.21)return 1e4;
+        double shore=Math.min(f.waterDepth(d-3,s),f.waterDepth(d+3,s));
+        return 3-Math.min(2,depth)-.7*Math.min(1.2,f.speed(d,s))
+                +150*Math.max(0,.32-depth)+4*Math.max(0,.7-shore)+.004*Math.abs(d);
+    }
+    private void planIlet(Race race,double offset){
+        reach=race.river;
+        origin=STEP*Math.floor(race.station/STEP);
+        for(int i=0;i<ROWS;i++){
+            double s=origin+i*STEP;
+            for(int j=0;j<LANES;j++){
+                double d=lane(j),diff=d-offset;
+                double score;
+                // A new plan must start in this arm of the river, even if
+                // the other arm is deeper throughout its length.
+                if(i==0)score=Math.abs(diff)>3?1e8:.8*diff*diff;
+                else{
+                    score=Double.MAX_VALUE;
+                    for(int k=Math.max(0,j-2);k<=Math.min(LANES-1,j+2);k++){
+                        double v=prev[k]+.4*(k-j)*(k-j);
+                        if(v<score){score=v;parent[i*LANES+j]=k;}
+                    }
+                }
+                cost[j]=score+laneCost(race,d,s);
+            }
+            System.arraycopy(cost,0,prev,0,LANES);
+        }
+        int best=0;
+        for(int j=1;j<LANES;j++)if(cost[j]<cost[best])best=j;
+        for(int i=ROWS-1;i>=0;i--){
+            track[i]=lane(best);best=parent[i*LANES+best];
+        }
+    }
+    private double way(double s){
+        double t=Math.max(0,Math.min(ROWS-1,(s-origin)/STEP));
+        int i=Math.min(ROWS-2,(int)t);
+        return track[i]+(track[i+1]-track[i])*(t-i);
+    }
+    private void ilet(Race race){
+        double s=race.station;
+        Boat b=race.boat;
+        Flow f=race.river;
+        double d=f.offset(b.x,b.y,s);
+        if(race.time==0||reach!=f||s<origin||s>=origin+20||Math.abs(d-way(s))>7&&s>origin+5)
+            planIlet(race,d);
+        double t=s+11;
+        double target=.25*way(t-5)+.5*way(t)+.25*way(t+5);
+        double course=Math.atan2(f.east(target,t)-b.x,f.north(target,t)-b.y);
+        double error=course-b.yaw;
+        double delta=Math.atan2(Math.sin(error),Math.cos(error));
+        delta-=.43*b.yawRate()+.35*f.drift(d,s);
+        row(race,delta,.10);
     }
     void steer(Race race) {
         if (race.done) return;
+        if(race.journey()&&race.river.origin()+race.station>=GeoRiver.MOUTH&&race.landmarks.bridges.length>0){
+            ilet(race);
+            return;
+        }
         Boat b = race.boat;
         // The cut may already be visible through a wide natural opening.
         // Start aligning at that point, never while it is hidden by the bank.

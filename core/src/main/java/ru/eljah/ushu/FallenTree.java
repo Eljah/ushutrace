@@ -9,7 +9,7 @@ import static java.lang.Math.*;
 final class FallenTree {
     static final int MAX_BOUGHS=22;
     final boolean left,roots,old,jam,drift,freshCut;
-    final int seed,species,end;
+    final int seed,species,end,strand;
     final double angle,length,radius,rootX,rootY,rootZ,tipX,tipY,tipZ;
     final double rootStation,upX,upY,tilt;
     final double stumpX,stumpY,stumpZ;
@@ -17,19 +17,28 @@ final class FallenTree {
     private final double toGapX,toGapY;
     private static final Limb[] BARE=new Limb[0];
     private Limb[] limbs;
+    // Only stranded logs cache their island supports. Shadows and twig
+    // ends can then be projected without sampling the bed every frame.
+    double[] strandBed,twigBed;
 
     FallenTree(Flow f,double s,double edge,boolean left,boolean support){
         this(f,s,edge,left,support,false);
     }
     static FallenTree drift(Flow f,int seed,double s,double rootX,double rootY,
                             double tipX,double tipY,double radius,boolean saw){
-        return new FallenTree(f,seed,s,rootX,rootY,tipX,tipY,radius,saw);
+        return new FallenTree(f,seed,s,rootX,rootY,tipX,tipY,radius,saw,-1);
+    }
+    static FallenTree stranded(Flow f,int seed,double s,double rootX,double rootY,
+                               double tipX,double tipY,double radius,int flags){
+        return new FallenTree(f,seed,s,rootX,rootY,tipX,tipY,radius,false,flags);
     }
     private FallenTree(Flow f,int id,double s,double x,double y,double a,double b,
-                       double r,boolean saw){
-        toGapX=toGapY=0;seed=id;freshCut=saw;old=true;roots=false;jam=false;drift=true;
+                       double r,boolean saw,int flags){
+        strand=flags<0?-1:flags&3;
+        toGapX=toGapY=0;seed=id;freshCut=saw;old=flags<0||(flags&4)==0;roots=false;
+        jam=strand>=0&&noise(19)<.52;drift=true;
         stumpX=stumpY=stumpZ=0;
-        species=(int)(6*noise(7));end=saw?2:0;
+        species=(int)((old?6:5)*noise(7));end=saw?2:0;
         double heading=f.direction(s);
         upX=-sin(heading);upY=-cos(heading);
         left=f.offset(x,y,s)<f.center(s);
@@ -40,7 +49,7 @@ final class FallenTree {
         angle=toDegrees(asin(min(1,abs((dx*upX+dy*upY)/length))));
         radius=r;taper=driftTaper(id);
         tilt=0;
-        double[] seat=TimberSeat.drift(f,this,s,density(seed));
+        double[] seat=TimberSeat.drift(f,this,s,old?density(seed):.57+.20*noise(41));
         rootZ=seat[0];tipZ=seat[1];
         dz=tipZ-rootZ;
         invLen2=1/(dx*dx+dy*dy+dz*dz);
@@ -51,7 +60,7 @@ final class FallenTree {
     // Extra uncut length is measured from the future cut on a transverse
     // bank fall. Keep the same root position, seed, bark and diameter.
     FallenTree(Flow f,double s,double edge,boolean left,boolean support,boolean saw,double extra){
-        this.left=left;drift=false;freshCut=saw;
+        this.left=left;strand=-1;drift=false;freshCut=saw;
         seed=(int)round((f.origin()+s)*10)*251+(left?1171:6563)+(int)round(edge*100);
         double cut=noise(11);
         end=saw?2:cut<.56?0:cut<.78?1:2;
@@ -186,18 +195,18 @@ final class FallenTree {
             double crown=(u-base)/(last-base);
             double shape=pine?1-.65*crown:.50+.50*sin(PI*crown);
             double length=min(3.25,.43*t.length)*shape*(.64+.44*t.noise(seed+1));
-            if(t.sawCut())length*=.62;
+            if(t.sawCut()||t.drift)length*=.62;
             double side=(i%2==0?1:-1)*length*(.58+.39*t.noise(seed+2));
             double reach=length*((pine?.10:.34)+.31*t.noise(seed+3));
             double ex=(t.dx*reach-t.dy*side)/t.length;
             double ey=(t.dy*reach+t.dx*side)/t.length;
-            double room=(t.tipX-x)*t.toGapX+(t.tipY-y)*t.toGapY;
+            double room=t.drift?length:(t.tipX-x)*t.toGapX+(t.tipY-y)*t.toGapY;
             // Flexible branch tips must stay behind the solid end of the
             // trunk, including when a diagonal tree points into the slot.
             double excess=max(0,ex*t.toGapX+ey*t.toGapY-.72*room);
             dx=ex-t.toGapX*excess;
             dy=ey-t.toGapY*excess;
-            dz=length*(i%6==4?-.25:.21+.62*t.noise(seed+4));
+            dz=length*(!t.drift&&i%6==4?-.25:.21+.62*t.noise(seed+4));
             r=t.rad(u)*(.18+.23*t.noise(seed+5));
             fork=min(room*.45,length*(.18+.29*t.noise(seed+6)));
         }

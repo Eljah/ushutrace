@@ -14,6 +14,67 @@ public class ShoreSurveyTest {
     }
     private static final TreeGap[] EMPTY=new TreeGap[0];
 
+    @Test public void woodedNeckKeepsBothOpposingReachesAndDryLandBetweenThem()throws Exception{
+        GeoRiver f=open();
+        ShoreSurvey world=new ShoreSurvey();
+        ShoreLife life=new ShoreLife();
+        int first=103808-GeoRiver.START,second=104208-GeoRiver.START;
+        assertTrue(cos(f.direction(first)-f.direction(second))<-.9);
+        double x=f.east(f.right(first),first),y=f.north(f.right(first),first);
+        double u=f.east(f.right(second),second),v=f.north(f.right(second),second);
+        double width=hypot(x-u,y-v);
+        assertTrue(width>9&&width<11);
+        world.survey(f,true,103675-GeoRiver.START,life,EMPTY);
+        assertEquals(0,world.neck(103675-GeoRiver.START),0);
+        for(int m:new int[]{103675,103735,103760,103795,103808,103815,104180,104208,103808}){
+            int s=m-GeoRiver.START;
+            world.follow(f,s,life,EMPTY);
+            assertTrue(world.start()<first);
+            assertTrue(world.start()+SceneWindow.END-SceneWindow.START>second);
+            assertTrue(world.water.covers(f.east(0,first),f.north(0,first)));
+            assertTrue(world.water.covers(f.east(0,second),f.north(0,second)));
+            for(int i=1;i<10;i++)assertFalse(world.water.covers(x+(u-x)*i/10,y+(v-y)*i/10));
+            if(s==first||s==second)assertTrue(world.neck(s)>.9);
+        }
+        int trees=0;
+        for(int i=-8;i<=8;i++)for(int s:new int[]{first+i,second+i}){
+            BankPlanting patch=world.planting[1][s-world.from];
+            assertTrue(patch.edge[0]);
+            for(BankPlanting.Site site:patch.sites){
+                assertFalse(world.water.covers(site.e,site.n));
+                if(site.kind<=BankPlanting.ALDER&&site.dist>0&&site.dist<width)trees++;
+            }
+        }
+        assertTrue(trees>0);
+    }
+
+    @Test public void neckFramingIsContinuousReversibleAndIndependentOfLaunch()throws Exception{
+        GeoRiver f=open();
+        ShoreSurvey world=new ShoreSurvey();
+        ShoreLife life=new ShoreLife();
+        int start=103720-GeoRiver.START;
+        world.survey(f,true,start,life,EMPTY);
+        double[] framing=new double[180];
+        for(int i=0;i<framing.length;i++){
+            int s=start+i;
+            world.follow(f,s,life,EMPTY);
+            framing[i]=world.neck(s);
+            if(i>0)assertTrue(abs(framing[i]-framing[i-1])<.04);
+        }
+        assertEquals(0,framing[0],0);
+        assertEquals(0,framing[framing.length-1],0);
+        for(int i=framing.length-1;i>=0;i--){
+            world.follow(f,start+i,life,EMPTY);
+            assertEquals(framing[i],world.neck(start+i),0);
+        }
+        GeoRiver upstream=GeoRiver.journey(Files.readAllBytes(Paths.get("src/main/resources/assets/yushut.bin")),
+                Files.readAllBytes(Paths.get("src/main/resources/assets/ilet.bin")),0);
+        world.survey(upstream,true,56790,life,EMPTY);
+        assertTrue(abs(world.neck(56790))>.85);
+        world.survey(f,false,0,life,EMPTY);
+        assertEquals(0,world.neck(300),0);
+    }
+
     @Test public void movingWindowPreservesActiveBankAndAnimalsInBothDirections()throws Exception{
         GeoRiver f=open();
         ShoreSurvey world=new ShoreSurvey();

@@ -7,12 +7,12 @@ import java.util.*;
 import static java.lang.Math.*;
 
 /**
- * Single receding-water field from the Yushut confluence to the A-295 bridge.
+ * Flood and drawdown from the Yushut confluence to the A-295 bridge.
  * The OSM axis sets chainage. External banks set the transverse envelope and
  * inner rings split the wet section. Bed elevation is inferred, not surveyed.
  */
 public final class Ilet {
-    static final double MOUTH=140252.818, END=149434.138, Q=75;
+    static final double MOUTH=140252.818, END=149434.138, Q=62,PEAK=125;
     static final int FIRST=28051,N=1837,M=Expedition.M,STEP=Valley.STEP;
     private static final double X0=48.4034013,Y0=56.1581573;
     private static double eastScale(double lat){
@@ -47,10 +47,15 @@ public final class Ilet {
     private final Map<Long,List<P>> bridges=new HashMap<>();
     final P[] axis=new P[N],normal=new P[N];
     final double[] s=new double[N],width=new double[N],heading=new double[N],dem=new double[N],
-        left=new double[N],right=new double[N],level=new double[N],q=new double[N],curvature=new double[N];
-    final double[] h=new double[N*M],u=new double[N*M],v=new double[N*M];
-    private final double[] fraction=new double[N*M];
-    final Structures works=new Structures(N+1,M); // one ghost row beyond the road crossing
+        left=new double[N],right=new double[N],q=new double[N],curvature=new double[N];
+    double[] h,u,v,level=new double[N];
+    private final double[] mixing=new double[N];
+    private final boolean[] hasIsland=new boolean[N];
+    boolean[] island;
+    double entrance;
+    Morph.Frame[] frames;
+    IletWater water;
+    final Structures works=new Structures(N,M);
     private final ByteBuffer join;
     private final int joinPos=20+FIRST*(28+6*M);
 
@@ -181,10 +186,8 @@ public final class Ilet {
     private void bridge(long osm,String name,double offset,double diameter){
         double d=min(END,round(crossing(osm)*1000)*.001);
         int i=(int)round(d/STEP)-FIRST;
-        double[] stations=Arrays.copyOf(s,N+1);
-        stations[N]=END+STEP;
         works.add(new Structures.Site("bridge",osm,name,d,i,new double[]{offset,1-offset},
-            diameter,1.2,0,0,0,0,0),stations,Arrays.copyOf(width,N+1));
+            diameter,1.2,0,0,0,0,0),s,width);
     }
     private boolean[] dryCells(){
         boolean[] dry=new boolean[N*M];
@@ -209,83 +212,152 @@ public final class Ilet {
     // Receding stage in GeoRiver at the exit of the Yushut. Water entering
     // from the left adds the remaining flow over approximately one river width.
     private static final double LOW=-.18;
-    private void flow(double datum){
-        double entrance=0;
+    static final int[] DAYS={0,1,5,17,20,23}, LABELS={0,1,6,48,96,144};
+    static double discharge(double day){
+        return blend(PEAK,Q,smooth((day-17)/6));
+    }
+    private void hydrograph(double day,double[] rates){
+        double flow=discharge(day);
+        for(int i=0;i<N;i++)rates[i]=blend(entrance,flow,mixing[i]);
+    }
+
+    // Smooth along the same strip, not across neighbouring meanders.
+    // The nearest usable profiles bridge the masked railway and road decks.
+    private static double observed(double[] a,int i,int j,double fallback){
+        double weight=0,sum=0;
+        for(int r=max(0,i-6);r<=min(N-1,i+6);r++){
+            double v=a[r*M+j];
+            if(!Double.isFinite(v))continue;
+            int w=7-abs(r-i);
+            weight+=w;
+            sum+=w*v;
+        }
+        return weight>0?sum/weight:fallback;
+    }
+    // The local water scores influence shape only. Solve for the vertical
+    // scale with Manning conveyance at the reference (game) discharge.
+    private double[] bedSeed(double slope){
+        double[] seed=new double[N*M];
+        double lag=0;
+        for(int i=0;i<N;i++){
+            double widthCell=width[i]/M;
+            double weight=1-exp(-STEP/(.65*width[i]));
+            lag+=weight*(curvature[i]-lag);
+            double turn=tanh(width[i]*lag);
+            double conveyance=0;
+            double ref=pow(.034*q[i]/width[i]/sqrt(slope),.6);
+            for(int j=0;j<M;j++){
+                int p=i*M+j;
+                if(island[p]){seed[p]=-12;continue;}
+                double t=2.*(j-M/2)/M;
+                double high=max(0,min(1,(t<0?left:right)[i]/12));
+                double prior=BendSeed.STRONG.shape(t,high,turn,width[i],ref,slope);
+                double spring=observed(water.spring,i,j,prior);
+                double summer=observed(water.summer,i,j,.75*prior);
+                // Seasonally flooded terraces lie between the dry fringe
+                // and the persistent channel. Retain a curvature prior where
+                // bank mixing or shadows weaken the water classification.
+                double score=.48*spring+.52*summer;
+                double shape=score>=.45?(1.80*(score-.45))*(.60+.40*prior):
+                    .70*(score-.45);
+                shape+=.12*(prior-.65);
+                // Decks and their shadows obscure the channel. Fade to
+                // the geometric prior in the immediate vicinity of a bridge.
+                for(var site:works.sites)
+                    shape=blend(prior,shape,smooth((abs(s[i]-site.s())-10)/60));
+                if(j>0&&island[p-1]||j<M-1&&island[p+1])shape*=.6;
+                // Preserve two open arms around each mapped island, even
+                // where one channel is narrower than a Sentinel pixel.
+                if(hasIsland[i])shape=max(.32*prior,shape);
+                if(abs(t)<.30)shape=max(.08*prior,shape);
+                seed[p]=shape;
+                double drag=(1-.28*turn*t)/(.034+.011*pow(t,4));
+                conveyance+=widthCell*pow(max(0,shape),5./3)*drag;
+            }
+            double scale=pow(q[i]/(sqrt(slope)*conveyance),.6);
+            for(int j=0;j<M;j++){
+                int p=i*M+j;
+                if(island[p])continue;
+                double h0=join.getShort(joinPos+28+6*j)*.001+LOW;
+                double signed=seed[p]>0?seed[p]*scale:.68*tanh(seed[p]*scale/.68);
+                seed[p]=blend(h0,signed,mixing[i]);
+            }
+        }
+        return seed;
+    }
+
+    private void flow(double datum,int steps){
         for(int j=0;j<M;j++){
             int at=joinPos+28+6*j;
             entrance+=(.001*join.getShort(at)+LOW)*.001*join.getShort(at+2)*join.getFloat(joinPos+8)/M;
         }
-        // Effective friction slope from the lower-quantile valley trend.
         double[] trend=Valley.waterProfile(dem,s);
-        double slope=max(.00010,min(.0004,(trend[0]-trend[N-1])/(END-MOUTH)));
-        double bend=0;
-        boolean[] dry=dryCells();
+        double slope=max(.00012,min(.0004,(trend[0]-trend[N-1])/(END-MOUTH)));
+        island=dryCells();
         for(int i=0;i<N;i++){
-            double run=s[i]-MOUTH,mix=smooth(run/65),jet=mix*exp(-run/110);
-            q[i]=blend(entrance,Q,mix);
-            bend+=min(1,STEP/(width[i]*.6))*(curvature[i]-bend);
-            double b=width[i]/M,turn=tanh(bend*width[i]);
-            double ref=pow(q[i]*.034/width[i]/sqrt(slope),.6);
-            double capacity=0;
-            for(int j=0;j<M;j++){
-                int p=i*M+j;
-                if(dry[p])continue;
-                double t=2.*(j-M/2)/M,high=max(0,min(1,(t<0?left:right)[i]/12));
-                h[p]=BendSeed.STRONG.shape(t,high,turn,width[i],ref,slope);
-                // Taper each channel towards the shoreline of the island.
-                if((j>0&&dry[p-1])||(j<M-1&&dry[p+1]))h[p]*=.56;
-                else if((j>1&&dry[p-2])||(j<M-2&&dry[p+2]))h[p]*=.88;
-                u[p]=(1-.28*turn*t-.36*jet*t)*works.open[p]/works.resistance[p]/(.034+.011*pow(t,4));
-                capacity+=b*pow(h[p],5./3)*u[p];
-            }
-            double scale=pow(q[i]/(sqrt(slope)*capacity),.6),flux=0,area=0;
-            for(int j=0;j<M;j++){
-                int p=i*M+j,at=joinPos+28+6*j;
-                h[p]=blend(join.getShort(at)*.001+LOW,h[p]*scale,mix);
-                u[p]=blend(join.getShort(at+2)*.001,u[p]*cbrt(h[p]*h[p])*sqrt(slope),mix);
-                area+=b*h[p]*works.open[p];
-                flux+=b*h[p]*u[p];
-            }
-            double sum=0;
-            for(int j=0;j<M;j++){
-                int p=i*M+j;
-                u[p]*=q[i]/flux;
-                double dq=b*h[p]*u[p];
-                fraction[p]=(sum+.5*dq)/q[i];
-                sum+=dq;
-            }
-            if(!(abs(sum-q[i])<1e-7))throw new IllegalStateException("Continuity at "+s[i]);
-            level[i]=(i==0?datum:level[i-1])-slope*(s[i]-(i==0?MOUTH:s[i-1]))
-                -works.loss[i]*pow(q[i]/area,2)/(2*9.81);
+            mixing[i]=smooth((s[i]-MOUTH)/65);
+            level[i]=datum-slope*(s[i]-MOUTH);
+            for(int j=0;j<M;j++)hasIsland[i]|=island[i*M+j];
         }
-        for(int i=0;i<N;i++){
-            int a=max(0,i-1),c=min(N-1,i+1);
-            double dx=s[c]-s[a],dw=(width[c]-width[a])/dx;
-            for(int j=0;j<M;j++){
-                int p=i*M+j;
-                if(h[p]<=0)continue;
-                double t=(double)(j-M/2)/M,jac=max(.2,1-curvature[i]*width[i]*t);
-                // Difference in cumulative flux, with a left-side source at the
-                // confluence. Limit unresolved lateral jets around small islands.
-                double df=((1-fraction[c*M+j])*q[c]-(1-fraction[a*M+j])*q[a])/dx;
-                double lateral=t*dw*u[p]+df/(h[p]*jac);
-                v[p]=blend(join.getShort(joinPos+32+6*j)*.001,max(-.65*u[p],min(.65*u[p],lateral)),
-                    smooth((s[i]-MOUTH)/35));
+        hydrograph(23.,q);
+        double[] seed=bedSeed(slope);
+        frames=Morph.seasonal(s,width,curvature,level,left,right,q,M,works,
+                seed,island,DAYS,steps,this::hydrograph);
+        // Align the playable stage once. Independent vertical offsets for
+        // the historical frames would erase the fall and move the bed.
+        double referenceStage=datum-slope*(s[0]-MOUTH);
+        double delta=referenceStage-frames[frames.length-1].surface()[0];
+        for(int k=0;k<frames.length;k++){
+            var f=frames[k];
+            double[] rates=new double[N];
+            hydrograph(DAYS[k],rates);
+            double wet=0;
+            for(int i=0;i<N;i++){
+                double flux=0;
+                f.surface()[i]+=delta;
+                for(int j=0;j<M;j++){
+                    int p=i*M+j,at=joinPos+28+6*j;
+                    double depth=f.surface()[i]-delta-f.bed()[p];
+                    if(island[p])depth=0;
+                    else if(mixing[i]<1){
+                        double joinDepth=.001*join.getShort(at)+LOW+(f.surface()[i]-referenceStage);
+                        depth=blend(joinDepth,depth,mixing[i]);
+                        f.along()[p]=blend(.001*join.getShort(at+2),f.along()[p],mixing[i]);
+                        f.cross()[p]=blend(.001*join.getShort(at+4),f.cross()[p],mixing[i]);
+                    }
+                    f.bed()[p]=island[p]?f.bed()[p]+delta:f.surface()[i]-depth;
+                    f.depth()[p]=depth;
+                    if(depth>0){
+                        flux+=width[i]/M*depth*f.along()[p];
+                        wet+=width[i]/M;
+                    }else f.along()[p]=f.cross()[p]=0;
+                }
+                for(int j=0;j<M;j++)f.along()[i*M+j]*=rates[i]/flux;
             }
+            System.out.printf(Locale.ROOT,"Ilet day %d, Q %.2f m3/s, wet %.2f m, in/out %.3f/%.3f m3, erosion/deposition %.2f/%.2f m3, residual %.3g m3, Fr %.3f%n",
+                    DAYS[k],rates[N-1],wet/N,f.inM3(),f.outM3(),f.erodedM3(),f.depositedM3(),f.residualM3(),f.maxFroude());
         }
-        System.out.printf(Locale.ROOT,"Ilet: %.3f + %.3f = %.3f m3/s, slope %.7f%n",entrance,Q-entrance,Q,slope);
+        var game=frames[frames.length-1];
+        h=game.depth();u=game.along();v=game.cross();level=game.surface();
     }
 
-    Ilet(Path data,Path ways,Path game,Path z)throws Exception{
+    // The satellite sampler needs the identical geometry before the water
+    // observations exist. It must never depend on the calculated depths.
+    Ilet(Path data,Path ways,Path game)throws Exception{
         join=ByteBuffer.wrap(Files.readAllBytes(game)).order(ByteOrder.LITTLE_ENDIAN);
         if(join.getInt(0)!=0x55534833||join.getInt(4)!=FIRST+1||join.getInt(8)!=M||join.getInt(12)!=STEP
             ||join.getInt(16)!=144)throw new IOException("Unexpected Yushut field");
-        ByteBuffer levels=ByteBuffer.wrap(Files.readAllBytes(z)).order(ByteOrder.LITTLE_ENDIAN);
         read(ways,data.resolve("ilet-banks.csv"));
         geometry(new Terrain(data.resolve("N56E048.hgt.gz")));
         bridge(195670640,"Железнодорожный мост через Илеть",.20,1);
         bridge(57017909,"Автомост А-295 через Илеть",.22,1.2);
-        flow(levels.getFloat(FIRST*12)+LOW);
+    }
+
+    Ilet(Path data,Path ways,Path game,Path z)throws Exception{
+        this(data,ways,game);
+        ByteBuffer levels=ByteBuffer.wrap(Files.readAllBytes(z)).order(ByteOrder.LITTLE_ENDIAN);
+        water=IletWater.read(data.resolve("ilet-water.bin"));
+        flow(levels.getFloat(FIRST*12)+LOW,4);
     }
     private String inlet(boolean local){
         List<String> parts=new ArrayList<>();
@@ -301,9 +373,37 @@ public final class Ilet {
         if(!(abs(t)<32.767))throw new IllegalStateException("Invalid hydraulic field");
         return (short)round(1000*t);
     }
+    private short depth(Morph.Frame f,int k){
+        // Reserve zero for the OSM islands. Bare sand is negative, wet
+        // centres are positive even for a film thinner than half a mm.
+        if(island[k])return 0;
+        double d=f.depth()[k];
+        return (short)(d>0?max(1,mm(d)):min(-1,mm(d)));
+    }
+    private void exportFrames(Path atlas)throws IOException{
+        ByteBuffer scores=buffer(N*M*2);
+        for(double[] values:new double[][]{water.spring,water.summer})
+            for(double t:values)scores.put((byte)(Double.isFinite(t)?round(t*254):255));
+        Files.write(atlas.resolve("ilet-water.bin"),scores.array());
+        for(int a=0;a<frames.length;a++){
+            var f=frames[a];
+            ByteBuffer cells=buffer(N*M*8),levels=buffer(N*12);
+            for(int i=0;i<N;i++){
+                levels.putFloat((float)f.surface()[i]).putFloat(0).putFloat(0);
+                for(int j=0;j<M;j++){
+                    int p=i*M+j;
+                    cells.putShort(depth(f,p)).putShort(mm(f.along()[p])).putShort(mm(f.cross()[p]))
+                        .putShort(mm(f.bed()[p]-frames[0].bed()[p]));
+                }
+            }
+            String id=a==frames.length-1?"":Integer.toString(LABELS[a]);
+            Files.write(atlas.resolve("ilet-e"+id+".bin"),cells.array());
+            Files.write(atlas.resolve("ilet-z"+id+".bin"),levels.array());
+        }
+    }
     void write(Path target)throws IOException{
         Path atlas=Files.createDirectories(target.resolve("atlas/data"));
-        ByteBuffer geo=buffer(N*44),cells=buffer(N*M*8),levels=buffer(N*12),game=buffer(20+N*(28+6*M));
+        ByteBuffer geo=buffer(N*44),game=buffer(20+N*(28+6*M));
         game.putInt(0x55534833).putInt(N).putInt(M).putInt(STEP).putInt(144);
         double e=join.getFloat(joinPos),n=join.getFloat(joinPos+4);
         P prev=new P(0,0);
@@ -315,22 +415,21 @@ public final class Ilet {
             prev=p;
             for(double a:new double[]{p.lon(),p.lat(),width[i],dem[i],left[i],right[i],level[i],q[i],5,heading[i],s[i]})
                 geo.putFloat((float)a);
-            levels.putFloat((float)level[i]).putFloat(0).putFloat(0);
+
             for(double a:new double[]{e,n,width[i],left[i],right[i],0,0})game.putFloat((float)a);
             for(int j=0;j<M;j++){
                 int k=i*M+j;
-                short depth=mm(h[k]),along=mm(u[k]),cross=mm(v[k]);
-                cells.putShort(depth).putShort(along).putShort(cross).putShort((short)0);
+                short depth=depth(frames[frames.length-1],k),along=mm(u[k]),cross=mm(v[k]);
                 game.putShort(depth).putShort(along).putShort(cross);
             }
         }
         Files.write(target.resolve("ilet.bin"),game.array());
         Files.write(atlas.resolve("ilet-geo.bin"),geo.array());
-        Files.write(atlas.resolve("ilet-e.bin"),cells.array());
-        Files.write(atlas.resolve("ilet-z.bin"),levels.array());
+        exportFrames(atlas);
         Files.writeString(atlas.resolve("ilet-meta.json"),String.format(Locale.ROOT,
-            "{\"n\":%d,\"mouth\":%.3f,\"length\":%.3f,\"discharge\":%.1f,\"structures\":[%s],\"inlet\":%s,\"localInlet\":%s}\n",
-            N,MOUTH,END-MOUTH,Q,works.json(FIRST),inlet(false),inlet(true)));
+            "{\"n\":%d,\"mouth\":%.3f,\"length\":%.3f,\"discharge\":%.1f,\"days\":%s,\"stages\":%s,\"entrance\":%.9f,\"structures\":[%s],\"inlet\":%s,\"localInlet\":%s}\n",
+            N,MOUTH,END-MOUTH,Q,Arrays.toString(DAYS),Arrays.toString(Arrays.stream(DAYS).mapToDouble(Ilet::discharge).toArray()),entrance,works.json(FIRST),inlet(false),inlet(true)));
+        IletDrift.write(target);
     }
     public static void main(String[] args)throws Exception{
         if(args.length!=4)throw new IllegalArgumentException("Ilet data ilet-ways.csv target z144.bin");

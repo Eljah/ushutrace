@@ -36,6 +36,7 @@ final class AtlasLaunch {
                 double d=n>count?(left+right)*.5:target+sign*step*n;
                 if(d<left||d>right||sign==1&&(n==0||n>count))continue;
                 if(!race.boat.tryPlace(s,d-f.center(s))||!race.landmarks.clear(race.boat))continue;
+                if(race.islandWood!=null&&race.islandWood.resolve(race.boat,0))continue;
                 boolean clear=true;
                 for(TreeGap g:race.gaps)if(g.first-5<=s&&g.last+5>=s&&g.touches(race.boat)){clear=false;break;}
                 if(clear)return true;

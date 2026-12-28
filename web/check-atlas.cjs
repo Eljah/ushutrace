@@ -61,34 +61,90 @@ for (const epoch of snapshots){
 }
 
 // The combined grid replaces the short Yushut endpoint with the next full
-// five-metre station. The Ilet has one May field, shared by all epochs.
+// five-metre station. The Ilet reuses the file labels, but its time unit
+// is days and the final (game) frame has no suffix.
 const ilet=JSON.parse(read('data/ilet-meta.json')), split=n-1, total=split+ilet.n;
 assert.equal(total,29888);
 assert.ok(Math.abs(ilet.mouth-at(split,10))<.01);
-const tail=read('data/ilet-geo.bin',ilet.n*44),zf=read('data/ilet-z.bin',ilet.n*12);
-const ff=read('data/ilet-e.bin',ilet.n*m*8);
+assert.deepEqual(ilet.days,[0,1,5,17,20,23]);
+assert.equal(ilet.stages.length,snapshots.length);
+assert.ok(ilet.stages.every(q=>Number.isFinite(q)&&q>ilet.entrance)&&ilet.entrance>0);
+assert.ok(ilet.stages.slice(0,4).every(q=>q===ilet.stages[0]));
+assert.ok(ilet.stages[3]>ilet.stages[4]&&ilet.stages[4]>ilet.stages[5]);
+assert.equal(ilet.stages.at(-1),ilet.discharge);
+const tail=read('data/ilet-geo.bin',ilet.n*44);
 const col=(k,j)=>tail.readFloatLE(k*44+j*4);
-let previous=at(split-1,10);
+const scores=read('data/ilet-water.bin',2*ilet.n*m);
+let previous=at(split-1,10),spring=0,summer=0;
 for(let k=0;k<ilet.n;k++){
-  const s=col(k,10),Q=col(k,7),w=col(k,2)/m;
+  const s=col(k,10);
   assert.ok(s>previous&&s-previous<=step,'Ilet station '+k);
   assert.ok(Math.abs(s-(k===ilet.n-1?ilet.mouth+ilet.length:step*(split+k)))<.01);
   previous=s;
   assert.equal(col(k,8),5);
-  assert.ok(Number.isFinite(zf.readFloatLE(k*12))&&Q>0&&w>0);
-  assert.equal(zf.readFloatLE(k*12+4),0);
-  assert.equal(zf.readFloatLE(k*12+8),0);
-  let flow=0,rounding=1e-5;
+  assert.ok(col(k,2)>0&&col(k,7)>0);
+  const deck=ilet.structures.some(site=>Math.abs(s-site.s)<=10);
   for(let j=0;j<m;j++){
-    const p=8*(k*m+j);
-    const h=ff.readInt16LE(p)/1000,u=ff.readInt16LE(p+2)/1000;
-    assert.ok(h>=0&&u>=0);
-    if(!h){assert.equal(u,0);assert.equal(ff.readInt16LE(p+4),0);}
-    assert.equal(ff.readInt16LE(p+6),0);
-    flow+=w*h*u;
-    rounding+=w*(.0005*(h+u)+.00000025);
+    const a=scores[k*m+j],b=scores[(ilet.n+k)*m+j];
+    if(deck){assert.equal(a,255);assert.equal(b,255);}
+    else if(a!==255&&b!==255){spring+=a;summer+=b;}
   }
-  assert.ok(Math.abs(flow-Q)<=rounding,'Ilet discharge mismatch '+s);
+}
+assert.ok(spring>summer&&summer>0,'Ilet seasonal observations missing or reversed');
+
+let first,firstZ,firstBars,last;
+for(const [index,epoch] of snapshots.entries()){
+  const suffix=epoch===epochs?'':epoch,day=ilet.days[index],stage=ilet.stages[index];
+  const f=read('data/ilet-e'+suffix+'.bin',ilet.n*m*8);
+  const z=read('data/ilet-z'+suffix+'.bin',ilet.n*12);
+  if(index===0){first=f;firstZ=z;}
+  else assert.ok(!last.equals(f),'Duplicate Ilet field at day '+day);
+  last=f;
+  let bars=0,islands=0,scour=0,deposit=0;
+  for(let k=0;k<ilet.n;k++){
+    const s=col(k,10),width=col(k,2)/m,water=z.readFloatLE(k*12);
+    const t=Math.min(1,Math.max(0,(s-ilet.mouth)/65));
+    const q=ilet.entrance+(stage-ilet.entrance)*t*t*(3-2*t);
+    assert.ok(Number.isFinite(water));
+    assert.equal(z.readFloatLE(k*12+4),0);
+    assert.equal(z.readFloatLE(k*12+8),0);
+    if(epoch===epochs){
+      assert.equal(water,col(k,6));
+      assert.ok(Math.abs(q-col(k,7))<1e-5);
+    }
+    let flow=0,rounding=1e-5;
+    for(let j=0;j<m;j++){
+      const p=8*(k*m+j),h=f.readInt16LE(p)/1000,u=f.readInt16LE(p+2)/1000;
+      const start=first.readInt16LE(p)/1000,dz=f.readInt16LE(p+6)/1000;
+      assert.equal(h===0,start===0,'Ilet island mask '+s+' '+j);
+      if(day===0||h===0)assert.equal(dz,0);
+      if(dz<0)scour++;
+      if(dz>0)deposit++;
+      if(h>0){
+        assert.ok(u>=0);
+        flow+=width*h*u;
+        // A wet film thinner than 0.5 mm is encoded as +1 mm to reserve
+        // zero for islands. Only the along-flow velocity transports volume.
+        const dh=h===.001?.001:.0005;
+        rounding+=width*(dh*u+.0005*(h+dh));
+      }else{
+        assert.equal(u,0);
+        assert.equal(f.readInt16LE(p+4),0);
+        if(h===0)islands++;else bars++;
+      }
+      // Outside the confluence blend the two signed depths may round by
+      // 1 mm near zero, bed change by 0.5 mm, plus float32 surfaces.
+      if(t===1&&h!==0){
+        const shift=water-firstZ.readFloatLE(k*12)+start-h-dz;
+        assert.ok(Math.abs(shift)<.00251,'Ilet bed mismatch on day '+day+' at '+s+' strip '+(j+1));
+      }
+    }
+    assert.ok(Math.abs(flow-q)<=rounding,'Ilet discharge mismatch on day '+day+' at '+s);
+  }
+  assert.ok(islands>0);
+  if(day===0)firstBars=bars;
+  if(epoch===epochs)assert.ok(bars>firstBars&&scour>0&&deposit>0);
+  console.log({day,stage,bars,islands,scour,deposit});
 }
 assert.equal(ilet.structures.length,2);
 for(const site of ilet.structures){

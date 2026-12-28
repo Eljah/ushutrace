@@ -19,14 +19,21 @@ final class WoodFlow implements Boat.Surface {
         this(river,gaps,flood,null);
     }
     WoodFlow(Flow river,TreeGap[] gaps,Flood flood,WoodFlow previous){
+        this(river,gaps,flood,previous,null);
+    }
+    WoodFlow(Flow river,TreeGap[] gaps,Flood flood,WoodFlow previous,IslandWood island){
         this.river=river;
-        logs=new Patch[2*gaps.length+(flood==null?0:flood.pieces.length)];
+        int countWet=0;
+        if(island!=null)for(FallenTree t:island.trees)if(wetted(t))countWet++;
+        logs=new Patch[2*gaps.length+(flood==null?0:flood.pieces.length)+countWet];
         int i=0;
         for(TreeGap g:gaps){
             logs[i++]=reuse(previous,g.port,g.s);
             logs[i++]=reuse(previous,g.starboard,g.s);
         }
         if(flood!=null)for(Flood.Piece p:flood.pieces)logs[i++]=new Patch(river,p.tree,p.s);
+        if(island!=null)for(FallenTree t:island.trees)
+            if(wetted(t))logs[i++]=reuse(previous,t,t.rootStation);
         // Include the bow and blade even when queried at the centre station.
         int low=Integer.MAX_VALUE,high=-1;
         for(Patch p:logs){low=min(low,p.first);high=max(high,p.last);}
@@ -38,6 +45,9 @@ final class WoodFlow implements Boat.Surface {
         for(Patch p:logs)for(int s=p.first;s<=p.last;s++)rows[s-base][--count[s-base]]=p;
     }
 
+    private boolean wetted(FallenTree t){
+        return t.rootZ<t.radius||t.tipZ<t.rad(1);
+    }
     private Patch reuse(WoodFlow previous,FallenTree tree,double s){
         Patch active=previous==null?null:previous.patch(tree);
         return active==null?new Patch(river,tree,s):active;

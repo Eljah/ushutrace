@@ -66,16 +66,19 @@ public class IletTest {
             double flux=0;
             for(int j=0;j<M;j++){
                 int k=i*M+j;
-                assertTrue(r.h[k]>=0&&r.u[k]>=0&&Double.isFinite(r.v[k]));
-                if(r.h[k]==0){
+                assertTrue(Double.isFinite(r.h[k])&&r.u[k]>=0&&Double.isFinite(r.v[k]));
+                if(r.h[k]<=0){
                     assertEquals(0,r.u[k],0);
                     assertEquals(0,r.v[k],0);
-                    dry=true;
+                    dry|=r.h[k]==0;
                 }
                 flux+=r.h[k]*r.u[k]*r.width[i]/M;
             }
             if(dry){
-                assertTrue(r.h[i*M+1]>0&&r.h[(i+1)*M-2]>0);
+                double left=0,right=0;
+                for(int j=0;j<M&&r.h[i*M+j]!=0;j++)left=max(left,r.h[i*M+j]);
+                for(int j=M-1;j>=0&&r.h[i*M+j]!=0;j--)right=max(right,r.h[i*M+j]);
+                assertTrue(left>.3&&right>.3);
                 if(!previous)islands++;
             }
             previous=dry;
@@ -91,6 +94,7 @@ public class IletTest {
     @Test public void samePhysicalCellsInAtlasAndGameAndContinuousEntry()throws Exception{
         Path output=tmp.getRoot().toPath(),data=output.resolve("atlas/data");
         r.write(output);
+        assertEquals(-1L,Files.mismatch(ASSETS.resolve("ilet-drift.bin"),output.resolve("ilet-drift.bin")));
         ByteBuffer game=load(output.resolve("ilet.bin")),geo=load(data.resolve("ilet-geo.bin")),
             z=load(data.resolve("ilet-z.bin")),cells=load(data.resolve("ilet-e.bin"));
         for(int word:new int[]{0x55534833,N,M,STEP,144})assertEquals(word,game.getInt());
@@ -113,5 +117,53 @@ public class IletTest {
         assertEquals(N*12,z.capacity());
         assertEquals(N*M*8,cells.capacity());
         assertEquals(20+N*130,game.capacity());
+    }
+
+    @Test public void sedimentAndRiverDischargeAcrossPeakAndRecession(){
+        assertArrayEquals(new int[]{0,1,5,17,20,23},DAYS);
+        double[] wet=new double[DAYS.length];
+        for(int t=0;t<DAYS.length;t++){
+            var frame=r.frames[t];
+            assertEquals(0,frame.residualM3(),1e-5);
+            assertTrue(frame.maxFroude()<1);
+            for(int i=0;i<N;i++){
+                double flux=0;
+                for(int j=0;j<M;j++){
+                    int p=i*M+j;
+                    double h=frame.depth()[p];
+                    if(!r.island[p])assertEquals(h,frame.surface()[i]-frame.bed()[p],1e-9);
+                    if(h>0){
+                        flux+=h*frame.along()[p]*r.width[i]/M;
+                        wet[t]+=r.width[i]/M/N;
+                    }else{
+                        assertEquals(0,frame.along()[p],0);
+                        assertEquals(0,frame.cross()[p],0);
+                    }
+                }
+                if(r.s[i]>=MOUTH+65)assertEquals(discharge(DAYS[t]),flux,1e-8);
+            }
+        }
+        assertTrue(r.frames[3].depositedM3()>1000&&r.frames[3].erodedM3()>1000);
+        assertTrue(wet[3]>wet[4]&&wet[4]>wet[5]);
+        assertTrue(wet[5]>31&&wet[5]<48);
+        assertTrue(r.frames[3].surface()[0]-r.frames[5].surface()[0]>.5);
+    }
+
+    @Test public void persistentWaterCarriesMoreFlowAndSwitchesBanks(){
+        double deep=0,shallow=0,fast=0,slow=0;
+        int summer=0,spring=0;
+        for(int p=0;p<N*M;p++){
+            if(r.island[p]||r.h[p]<=0)continue;
+            if(r.water.summer[p]>.8){
+                deep+=r.h[p];fast+=r.u[p];summer++;
+            }else if(r.water.summer[p]<.2&&r.water.spring[p]>.65){
+                shallow+=r.h[p];slow+=r.u[p];spring++;
+            }
+        }
+        assertTrue(summer>5000&&spring>500);
+        assertTrue(deep/summer>shallow/spring+.5&&fast/summer>slow/spring+.20);
+        int a=(141705-140255)/STEP*M,b=(143215-140255)/STEP*M;
+        assertTrue(r.h[a+14]>2&&r.u[a+14]>1&&r.h[a]<0);
+        assertTrue(r.h[b+2]>2&&r.u[b+2]>1&&r.h[b+16]<0);
     }
 }

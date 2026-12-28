@@ -22,7 +22,8 @@ public class IletRiverTest {
         assertEquals(GeoRiver.FINISH,local.origin()+local.remaining(),1e-8);
         assertEquals(149430,GeoRiver.journey(y,i,GeoRiver.FINISH).origin(),0);
         ByteBuffer map=ByteBuffer.wrap(i).order(ByteOrder.LITTLE_ENDIAN);
-        int first=20+130*((int)(local.origin()/5)-28051),dry=0;
+        int first=20+130*((int)(local.origin()/5)-28051),island=0,sand=0;
+        double[] spans=new double[18];
         double dx=map.getFloat(first),dy=map.getFloat(first+4);
         for(int k=0;k<map.getInt(4);k++){
             double s=min(140255+5*k,GeoRiver.FINISH),a=s-local.origin();
@@ -33,23 +34,46 @@ public class IletRiverTest {
             assertEquals(r.direction(s),local.direction(a),1e-10);
             assertEquals(r.east(0,s),local.east(0,a)+dx,1e-7);
             assertEquals(r.north(0,s),local.north(0,a)+dy,1e-7);
+            int n=r.iletStrands(s,spans);
+            assertEquals(0,n%2);
+            double left=n>0&&spans[0]==0?spans[1]:0;
+            double right=n>0&&spans[n-1]==1?1-spans[n-2]:0;
+            assertEquals(left*r.width(s),r.exposedWidth(-1,s),1e-7);
+            assertEquals(right*r.width(s),r.exposedWidth(1,s),1e-7);
+            for(int z=0;z<n;z++){
+                if(z>0)assertTrue(spans[z]>=spans[z-1]);
+                if(spans[z]>0&&spans[z]<1)
+                    assertEquals(0,r.bed(r.left(s)+spans[z]*r.width(s),s),1e-7);
+            }
             for(int j=0;j<17;j++){
                 int offset=20+130*k+28+6*j;
                 double d=r.stripCenter(j,s),depth=.001*map.getShort(offset);
-                assertEquals(depth,r.waterDepth(d,s),1e-8);
+                assertEquals(max(0,depth),r.waterDepth(d,s),1e-8);
+                assertEquals(depth==0,r.islandAt(d,s));
+                boolean onSand=false;
+                for(int z=0;z<n;z+=2)
+                    onSand|=(j+.5)/17>=spans[z]&&(j+.5)/17<=spans[z+1];
+                assertEquals(depth<=0,onSand);
                 if(depth>0){
                     assertEquals(depth,local.waterDepth(d,a),1e-8);
                     assertEquals(.001*map.getShort(offset+2),r.speed(d,s),1e-8);
                     assertEquals(.001*map.getShort(offset+4),r.drift(d,s),1e-8);
                 }else{
-                    dry++;
-                    assertTrue(r.bed(d,s)>.1);
+                    if(depth==0){
+                        island++;
+                        assertTrue(r.bed(d,s)>.1);
+                    }else{
+                        sand++;
+                        assertEquals(-depth,r.bed(d,s),1e-8);
+                        assertEquals(-depth,local.bed(d,a),1e-8);
+                    }
                     assertEquals(0,r.speed(d,s),1e-9);
                     assertEquals(0,r.drift(d,s),1e-9);
                 }
             }
         }
-        assertTrue(dry>0);
+        assertTrue(island>0);
+        assertTrue(sand>0);
         assertEquals(-.18,r.stageRise(140250),1e-10);
         double up=r.waterDepth(0,140250),down=r.waterDepth(0,140255);
         assertEquals(.5*(up+down),r.waterDepth(0,140252.5),1e-8);
@@ -60,6 +84,33 @@ public class IletRiverTest {
         assertEquals(old.waterDepth(0,140250-old.origin()),r.waterDepth(0,140250),1e-9);
         // The first race keeps its geometry when another survey replaces the cache.
         assertEquals(down,r.waterDepth(0,140255),1e-10);
+    }
+
+    @Test public void sandIsNotAnIslandAndTheCurrentStopsExactlyAtTheShore()throws Exception{
+        byte[] ilet=survey("ilet");
+        ByteBuffer map=ByteBuffer.wrap(ilet).order(ByteOrder.LITTLE_ENDIAN);
+        int k=20+130*100+28;
+        map.putShort(k,(short)-200);
+        map.putShort(k+6,(short)100);
+        map.putShort(k+8,(short)300);
+        map.putShort(k+10,(short)-60);
+        GeoRiver r=GeoRiver.journey(survey("yushut"),ilet,0);
+        int s=140755;
+        double a=r.stripCenter(0,s),b=r.stripCenter(1,s);
+        double shore=a+(b-a)*2/3;
+        double[] spans=new double[18];
+        assertTrue(r.iletStrands(s,spans)>=2);
+        assertEquals(0,spans[0],0);
+        assertEquals(shore,r.left(s)+spans[1]*r.width(s),1e-8);
+        assertEquals(shore-r.left(s),r.exposedWidth(-1,s),1e-8);
+        assertFalse(r.islandAt(a,s));
+        assertEquals(.2,r.bed(a,s),1e-8);
+        assertEquals(0,r.speed(a,s),1e-8);
+        assertEquals(0,r.speed(shore,s),1e-8);
+        assertEquals(0,r.drift(shore,s),1e-8);
+        assertEquals(.15,r.speed(.5*(b+shore),s),1e-8);
+        assertEquals(.3,r.speed(b,s),1e-8);
+        assertEquals(-.06,r.drift(b,s),1e-8);
     }
 
     @Test public void projectionAndBothFloatsCrossTheSeamAndFinish()throws Exception{
@@ -134,5 +185,14 @@ public class IletRiverTest {
             assertEquals(0,b.z,1e-8);
             assertTrue(b.minDepth(-1)>.14&&b.minDepth(1)>.14);
         }
+    }
+
+    @Test public void inletAndYushutSupplyThePlayableStage(){
+        double flux=0;
+        for(int j=0;j<3940;j++){
+            double h=IletInlet.depth(19.7-abs(.01*(j+.5)-19.7));
+            flux+=h*IletInlet.speed(h)*.01;
+        }
+        assertEquals(62,15.5+flux,.01);
     }
 }

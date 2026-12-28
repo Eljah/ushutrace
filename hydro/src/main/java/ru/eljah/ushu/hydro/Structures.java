@@ -80,7 +80,7 @@ final class Structures {
 
     void add(Site site,double[] s,double[] width){
         int i=site.i;
-        if(i<1||i>=s.length-1||sites.stream().anyMatch(t->t.i==i||t.osm==site.osm))
+        if(i<1||i>=s.length||i==s.length-1&&!"bridge".equals(site.type)||sites.stream().anyMatch(t->t.i==i||t.osm==site.osm))
             throw new IllegalArgumentException("Duplicate or boundary crossing "+site.osm);
         boolean mill="mill".equals(site.type),pontoon="pontoon".equals(site.type);
         if((!mill && !pontoon && !"bridge".equals(site.type)) || site.loss<0 ||

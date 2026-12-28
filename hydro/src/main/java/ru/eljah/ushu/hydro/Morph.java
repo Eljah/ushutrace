@@ -429,6 +429,10 @@ public final class Morph {
                 if (depth[p] <= 0) { v[p] = capacity[p] = 0; continue; }
                 // Continuity in normalised width coordinates. Side inflow joins proportionally.
                 double df = (fraction[c*m+j]-fraction[a*m+j])/(s[c]-s[a]);
+                // The upstream Ilet enters on the left. Use the discharge
+                // to the right of this strip through the mixing reach.
+                if(island!=null && q[a]!=q[c])
+                    df=((1-fraction[a*m+j])*q[a]-(1-fraction[c*m+j])*q[c])/(q[i]*(s[c]-s[a]));
                 double slope=banks==null?x[j]*widthGradient[i]:centreGradient[p];
                 double jac=banks==null?metric(i,x[j]):centreMetric[p];
                 double cross = slope*u[p] - q[i]*df/(depth[p]*jac);
@@ -494,10 +498,72 @@ public final class Morph {
         throw new ArithmeticException("Stage did not converge at station " + i);
     }
 
+    /** Fixed planform, mobile bed. The supplied cross-sections describe a
+     * reference stage. Once initialised we never re-impose the observed shape.
+     * A masked cell is land for all stages, including the upstream faces of
+     * the islands. Its sand flux is diverted to the two adjacent channels. */
+    static Frame[] seasonal(double[] s,double[] width,double[] curvature,double[] level,
+            double[] left,double[] right,double[] referenceQ,int m,Structures works,
+            double[] signedDepth,boolean[] land,int[] days,int steps,
+            java.util.function.BiConsumer<Double,double[]> hydrograph){
+        int n=s.length;
+        Morph model=new Morph(s,width,curvature,level,left,right,referenceQ,referenceQ,m,null,works);
+        model.island=land;
+        for(int p=0;p<n*m;p++){
+            model.bed[p]=model.initial[p]=level[p/m]-signedDepth[p];
+            if(land[p]){
+                model.fixed[p]=true;
+                model.inverseN[p]=0;
+            }
+        }
+        int perDay=86400/EPOCH_SECONDS*steps;
+        double dt=86400./perDay;
+        Frame[] frames=new Frame[days.length];
+        for(int k=0,next=0;k<=days[days.length-1]*perDay;k++){
+            double day=(double)k/perDay;
+            double previous=model.q[n-1];
+            hydrograph.accept(day,model.q);
+            if(model.q[n-1]!=previous)
+                model.tailWater=model.normalStage(model.outletSlope,model.initial);
+            if(k>0)model.transport(dt);
+            model.hydraulics();
+            model.checkMobileFlow(k/steps,k%steps);
+            if(k==days[next]*perDay){
+                Frame f=model.snapshot(k/steps);
+                if(Math.abs(f.residualM3())>1e-5)throw new ArithmeticException("Sediment budget at "+day);
+                frames[next++]=f;
+            }
+        }
+        return frames;
+    }
+
+    private boolean[] island;
+    private static final double ACTIVE_LAYER=.50;
+    private static double mobility(double room){
+        double t=clamp(room/ACTIVE_LAYER,0,1);
+        return t*t;
+    }
+    private void divertSand(int start){
+        for(int a=0;a<m;a++){
+            if(depth[start+a]>0)continue;
+            int b=a;
+            while(b+1<m&&depth[start+b+1]<=0)b++;
+            if(a==0&&b==m-1)throw new IllegalStateException("No wet channel");
+            for(int j=a;j<=b;j++){
+                double right=a==0?1:b==m-1?0:(j-a+1.)/(b-a+2);
+                if(a>0)upstream[a-1]+=(1-right)*upstream[j];
+                if(b+1<m)upstream[b+1]+=right*upstream[j];
+                upstream[j]=0;
+            }
+            a=b;
+        }
+    }
+
     private void transport(double dt) {
         Arrays.fill(upstream, 0);
         for (int i = 0; i < n; i++) {
             int start = i*m;
+            if(island!=null)divertSand(start);
             // Flux is continuous through each internal face, including across width changes.
             for (int j = 0; j < m; j++) {
                 int p = start+j;
@@ -509,6 +575,13 @@ public final class Morph {
                 // Immutable crest cells pass the incoming solids to the next
                 // mobile cell without lending or absorbing bed material.
                 double change = fixed[p] ? 0 : (target-incoming)*(-Math.expm1(-ds[i]/length));
+                if(island!=null){
+                    // Do not build a dry wall by continuing to deposit the
+                    // upstream flux in an already emerged strip. The excess
+                    // stays in transit. Limit scour to the mobile sand layer.
+                    double room=change>0?bed[p]-initial[p]+ACTIVE_LAYER:Math.min(depth[p],initial[p]+ACTIVE_LAYER-bed[p]);
+                    change*=mobility(room);
+                }
                 double maxChange = solidArea*(.003+.035*depth[p])/dt;
                 if (Math.abs(change) > maxChange) {
                     limited++;
@@ -525,6 +598,13 @@ public final class Morph {
                 int p = start+j;
                 if(fixed[p-1] || fixed[p]){edge[j]=0; continue;}
                 double face = ds[i]*metric(i, (double)j/m-.5);
+                if(island!=null){
+                    // No suspended delivery across a dry edge or a fixed
+                    // substrate. Use the same mobility on the shared face.
+                    double room=Math.min(depth[p],depth[p-1]);
+                    room=Math.min(room,ACTIVE_LAYER-Math.max(Math.abs(bed[p]-initial[p]),Math.abs(bed[p-1]-initial[p-1])));
+                    face*=mobility(room);
+                }
                 double h = .5*(depth[p-1]+depth[p]);
                 double tilt = .5*(drift(i,j-1)+drift(i,j)) + clamp(7*h*bend[i], -.40, .40);
                 double transfer = dt*face*tilt*(tilt > 0 ? capacity[p-1] : capacity[p]);

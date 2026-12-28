@@ -50,7 +50,7 @@ final class BankPlanting {
             edge[j]=!water.covers(e,n);
         }
         scatter(water,a,b);
-        if(a.side<0&&a.geo!=null&&a.geo.hasIlet()&&a.geo.origin()+a.station>146900)
+        if(a.side<0&&a.geo!=null&&a.geo.onIlet(a.station))
             islandPlants(a);
     }
 
@@ -61,6 +61,7 @@ final class BankPlanting {
             int seed=a.seed+j*2327;
             double s=a.station+.1+.8*noise(seed+16);
             double d=a.geo.stripCenter(j,s)+1.9*(noise(seed+11)-.5);
+            if(!a.geo.islandAt(d,s))continue;
             double z=a.geo.bed(d,s);
             if(z<.16||noise(seed)<.45)continue;
             // Keep a bare strand at the waterline. No tall trees on the
@@ -145,8 +146,8 @@ final class BankPlanting {
             double metre=a.geo.origin()+a.station+f;
             if(abs(metre-IletBridge.RAIL)<3.8||abs(metre-ru.eljah.ushu.sim.GeoRiver.FINISH)<6)return;
         }
-        if(a.flood>0&&kind!=SEDGE&&abs(a.geo.origin()+a.station+f-ReachLandmarks.RAIL
-                -.26*a.side*(dist+a.geo.width(a.station)*.5))<1.85)return;
+        if(a.geo!=null&&a.geo.isJourney()&&YushutBridge.onApproach(
+                a.geo.origin()+a.station+f,a.side*(dist+a.geo.width(a.station)*.5)))return;
         if(kind!=SEDGE&&noise(seed+551)<a.meadow+(b.meadow-a.meadow)*f)return;
         // Bare beach below the wrack line. Only last year's grass reaches
         // down the upper slope. Keep the willow fringe and trees above it.

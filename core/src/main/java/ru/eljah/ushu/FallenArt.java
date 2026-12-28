@@ -45,6 +45,8 @@ final class FallenArt {
     private int dry(FallenTree t){
         int colour=mix(0xe9d7b5,0xfffdf1,t.noise(101));
         if(t.old)colour=mix(0xcfd8dd,0xfffef2,t.noise(102));
+        if(t.strand==0)colour=mix(colour,0xe3d0b7,.29);
+        if(t.strand==2)colour=mix(colour,0x947253,.38);
         if(v.weather!=Weather.SUN)colour=mix(colour,0xb8c5d2,.57);
         return colour;
     }
@@ -150,7 +152,9 @@ final class FallenArt {
         double begin=t.roots?.004:max(.174,end-t.length/(43*t.radius));
         if(!t.roots&&t.end!=0)begin=min(begin,end-.19);
         shadow(t,start,limit);
-        if(t.jam)driftwood(t,start,limit);
+        if(t.strand>=0){
+            if(t.jam)strand(t,start,limit);
+        }else if(t.jam)driftwood(t,start,limit);
         branches(t,max(start,butt),limit);
         drawBranches(t,false);
         weathered(t);
@@ -179,6 +183,38 @@ final class FallenArt {
         ripples(t,start,limit);
     }
 
+    // Sand, unlike the water surface, rises up the island. Project the
+    // contact shadow onto that slope and snare small twigs at bark height.
+    private double support(FallenTree t,double u){
+        if(t.strandBed==null)return 0;
+        double q=u*(t.strandBed.length-1);
+        int i=min((int)q,t.strandBed.length-2);
+        return t.strandBed[i]+(q-i)*(t.strandBed[i+1]-t.strandBed[i]);
+    }
+    private void strand(FallenTree t,double start,double limit){
+        int pieces=6+(int)(2.8*t.length);
+        if(t.twigBed==null)t.twigBed=new double[pieces];
+        for(int i=0;i<pieces;i++){
+            int seed=2345+i*7;
+            double u=.06+.88*t.noise(seed);
+            if(u<start||u>limit||t.z(u)<-.02)continue;
+            double a=max(0,u-(.15+.52*t.noise(seed+1))/t.length);
+            double b=min(1,u+(.12+.45*t.noise(seed+2))/t.length);
+            double q=(.65+t.noise(seed+3))*t.rad(u)*(i%4==0?-1:1);
+            double dx=uy*q,dy=-ux*q;
+            double x=t.x(a)+dx*.37,y=t.y(a)+dy*.37;
+            double e=t.x(b)+1.6*dx,n=t.y(b)+1.6*dy;
+            double z=max(0,t.z(a)+t.rad(a)*.45);
+            if(t.twigBed[i]==0)t.twigBed[i]=max(0,-TimberSeat.depth(v.race.river,e,n,t.rootStation))+.012;
+            double h=t.twigBed[i];
+            double px=v.x(x,y,z),py=v.y(x,y,z),tx=v.x(e,n,h),ty=v.y(e,n,h);
+            double r=(.013+.026*t.noise(seed+4))*v.k(x,y,z);
+            int c=mix(0x624530,0xd3ad77,t.noise(seed+5));
+            wood(px,py,tx,ty,r,.24*r,c,1);
+            if((i&3)==0)wood(.6*px+.4*tx,.6*py+.4*ty,v.x(e-dx,n-dy,h+.05),
+                    v.y(e-dx,n-dy,h+.05),.74*r,.16*r,c,1);
+        }
+    }
     private void shadow(FallenTree t,double start,double limit){
         double x=v.x(t.x(start),t.y(start),0),y=v.y(t.x(start),t.y(start),0);
         double a=v.x(t.x(limit),t.y(limit),0),b=v.y(t.x(limit),t.y(limit),0);
@@ -189,8 +225,9 @@ final class FallenArt {
         int pieces=min(10,max(3,(int)ceil(t.length)));
         for(int i=0;i<pieces;i++){
             double u=start+(limit-start)*i/pieces,w=start+(limit-start)*(i+1)/pieces;
-            double ax=v.x(t.x(u),t.y(u),0),ay=v.y(t.x(u),t.y(u),0);
-            double bx=v.x(t.x(w),t.y(w),0),by=v.y(t.x(w),t.y(w),0);
+            double z=support(t,u),h=support(t,w);
+            double ax=v.x(t.x(u),t.y(u),z),ay=v.y(t.x(u),t.y(u),z);
+            double bx=v.x(t.x(w),t.y(w),h),by=v.y(t.x(w),t.y(w),h);
             double ra=2.22*(r+(q-r)*i/pieces),rb=2.22*(r+(q-r)*(i+1)/pieces);
             float ca=i==0?clear:pack(0x182123,.68*smooth(-.37,.02,t.z(u)));
             float cb=i==pieces-1?clear:pack(0x182123,.68*smooth(-.37,.02,t.z(w)));

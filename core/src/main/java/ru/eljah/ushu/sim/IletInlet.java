@@ -27,5 +27,9 @@ public final class IletInlet {
         return y< -22||y>240?-1:halfWidth(y)-abs(e-axis(y));
     }
     public static double depth(double inset){return min(1.95,max(0,inset)*.36);}
-    public static double speed(double depth){return .89*min(1,max(0,depth)/1.35);}
+    // Effective area integrates depth * min(1, depth / 1.35) across
+    // the 39.4 m inlet. The other 15.5 m³/s come from the Yushut.
+    private static final double AREA=2*(1.35*1.35/3+(.5*1.95*1.95-.5*1.35*1.35)
+            +1.95*(.36*19.70-1.95))/.36;
+    public static double speed(double depth){return (62-15.5)/AREA*min(1,max(0,depth)/1.35);}
 }

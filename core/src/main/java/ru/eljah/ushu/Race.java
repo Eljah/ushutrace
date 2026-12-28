@@ -9,6 +9,7 @@ import ru.eljah.ushu.sim.GeoRiver;
 final class Race implements Boat.Obstacles {
     TreeGap[] gaps;
     WoodFlow wood;
+    IslandWood islandWood;
     private final JourneyWood route;
     private double launch;
     int milestones;
@@ -40,6 +41,11 @@ final class Race implements Boat.Obstacles {
     }
     static Race journey(byte[] map,byte[] ilet,double origin,String inventory){
         return new Race(GeoRiver.journey(map,ilet,origin),inventory);
+    }
+    static Race journey(byte[] map,byte[] ilet,double origin,String inventory,byte[] drift){
+        Race r=journey(map,ilet,origin,inventory);
+        r.islandWood=new IslandWood((GeoRiver)r.river,drift);
+        return r;
     }
     static Race flood(byte[] map,String inventory,String data){
         GeoRiver f=new GeoRiver(map,PointBar.ORIGIN);
@@ -111,7 +117,7 @@ final class Race implements Boat.Obstacles {
     }
     private final boolean[] fouled;
     private double woodUntil;
-    private TreeGap snag;
+    private double snag;
     boolean onWood(){return woodUntil>time;}
     String message="";
     boolean done;
@@ -130,7 +136,7 @@ final class Race implements Boat.Obstacles {
         for(int i=0;i<fouled.length;i++)fouled[i]=false;
         launch=distance>0?Math.min(distance,length()-.01):0;
         milestones=(int)(launch/River.LENGTH);
-        snag=null;
+        snag=0;
         if(journey()){
             station=launch;
             route.reset();
@@ -144,7 +150,8 @@ final class Race implements Boat.Obstacles {
         TreeGap[] nearby=route.window(station,gaps);
         if(gaps==nearby)return;
         gaps=nearby;
-        wood=new WoodFlow(river,gaps,null,wood);
+        if(islandWood!=null)islandWood.window(station);
+        wood=new WoodFlow(river,gaps,null,wood,islandWood);
         boat.surface(wood);
         next=0;
         while(next<gaps.length&&(route.passed(gaps[next])||gaps[next].s+3.6<=launch))next++;
@@ -215,7 +222,7 @@ final class Race implements Boat.Obstacles {
         boolean wood=onWood();
         if(wood){
             // The penalty action restarts upstream of the obstruction.
-            double s=Math.max(0,Math.min(station,snag.first-(journey()?22:5)));
+            double s=Math.max(0,Math.min(station,snag-(journey()?22:5)));
             boat.station=s;
             boat.x=river.east(river.center(s),s);
             boat.y=river.north(river.center(s),s);
@@ -225,13 +232,17 @@ final class Race implements Boat.Obstacles {
     }
     @Override public void resolve(Boat b,double dt){
         if(journey())landmarks.resolve(b,dt);
+        if(islandWood!=null&&islandWood.resolve(b,dt)){
+            snag=b.station;
+            woodUntil=time+.26;
+        }
         // Even after passing a gap we can back into either trunk. Never disable
         // the collision after the single penalty for an encounter.
         for(int i=0;i<gaps.length;i++){
             TreeGap g=gaps[i];
             if(b.station<g.first-5||b.station>g.last+5)continue;
             if(!g.resolve(b,dt))continue;
-            snag=g;
+            snag=g.first;
             woodUntil=time+.26;
             if(journey()?!route.touched(g):!fouled[i]){
                 if(journey()){

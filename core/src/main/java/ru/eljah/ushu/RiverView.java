@@ -28,7 +28,7 @@ final class RiverView {
     Weather weather=Weather.SUN;
     boolean close;
     private int framing=0;
-    private double zoomRatio;
+    private double zoomRatio,neckPan;
     void closeUp(){framing=2;close=true;zoomRatio=0;}
     void changeZoom(){
         framing=(framing+1)%3;
@@ -164,6 +164,11 @@ final class RiverView {
         sn=Math.sin(yaw);
         cs=Math.cos(yaw);
         double survey=Math.min(.071,Math.max(.045,p.w/p.h/(r.width(s)+7)));
+        // Expose the opposite current through the trees of a narrow neck.
+        // Keep both closer views under manual control and the boat in view.
+        double neck=framing==0?banks.neck(s):0;
+        double wide=Math.max(.032,Math.min(.041,p.w/p.h/52.));
+        survey+=(wide-survey)*Math.abs(neck);
         // Open up the approach to the two Ilet bridges, so a high deck
         // stays below the instruments. Manual zoom always takes precedence.
         if(race.landmarks!=null)for(IletBridge bridge:race.landmarks.bridges){
@@ -171,18 +176,24 @@ final class RiverView {
             double blend=BankProfile.smooth(-25,2,ahead)*(1-BankProfile.smooth(34,73,ahead));
             survey+=(.032-survey)*blend;
         }
+        if(race.landmarks!=null)for(YushutBridge bridge:race.landmarks.crossings){
+            double ahead=bridge.s-s;
+            double blend=BankProfile.smooth(-19,0,ahead)*(1-BankProfile.smooth(24,55,ahead));
+            survey+=(.042-survey)*blend;
+        }
         double ratio=close?.142:framing==1?.093:survey;
-        if(zoomRatio<=0||dt==0)zoomRatio=ratio;
-        else zoomRatio+=(ratio-zoomRatio)*(1-Math.exp(-9*dt));
+        double blend=zoomRatio<=0||dt==0?1:1-Math.exp(-9*dt);
+        zoomRatio+=(ratio-zoomRatio)*blend;
+        neckPan+=(neck-neckPan)*blend;
         base=p.h*(.375+.105*Math.max(0,(zoomRatio-.09)/.052));
         zoom=p.h*zoomRatio;
         // The journey has a permanent forward margin, including the mouth.
         // Keep the lens independent of both the window and score milestones.
         lens=surveyLens(zoom,p.h-base,race.journey()?0:s);
-        if(zoomRatio<.045)lens+=.007*BankProfile.smooth(.032,.045,.077-zoomRatio);
+        if(zoomRatio<.045)lens+=.007*BankProfile.smooth(.032,.045,.077-zoomRatio)*(1-Math.abs(neckPan));
         double c=r.center(s+5);
         double look=lateral(r.east(c,s+5),r.north(c,s+5));
-        camera=.14*Math.max(-5,Math.min(5,look));
+        camera=.14*Math.max(-5,Math.min(5,look))+2*neckPan;
         banks.frame(sn,cs);
         int first=window.waterFirst,size=window.waterLast-first;
         for(int j=0;j<=size;j++)waterRow(strips[j],first+j);

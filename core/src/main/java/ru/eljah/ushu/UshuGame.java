@@ -32,7 +32,7 @@ public final class UshuGame extends ApplicationAdapter {
     private Paint p;
     private Crew crew;
     private Race race,local,finalCamp,bends,floodRace;
-    private byte[] mapData,iletData;
+    private byte[] mapData,iletData,driftData;
     private String inventory;
     private boolean assistedAtCamp,demoAtCamp;
     private final StageBrief brief=new StageBrief();
@@ -142,8 +142,9 @@ public final class UshuGame extends ApplicationAdapter {
         mapData=Gdx.files.internal("assets/yushut.bin").readBytes();
         inventory=Gdx.files.internal("assets/wood.json").readString("UTF-8");
         iletData=Gdx.files.internal("assets/ilet.bin").readBytes();
+        driftData=Gdx.files.internal("assets/ilet-drift.bin").readBytes();
         if(!riverOnLoad)atlas=null;
-        race=local=Race.journey(mapData,iletData,atlas==null?requested:atlas.origin(),inventory);
+        race=local=Race.journey(mapData,iletData,atlas==null?requested:atlas.origin(),inventory,driftData);
         recordKey="ilet-a295-"+GeoRiver.EPOCH+"-"+(int)race.river.origin();
         // Survey only the visible reach, even when entering via a deep link.
         if(bendsOnLoad)race=bendCourse();
@@ -270,7 +271,7 @@ public final class UshuGame extends ApplicationAdapter {
             if(atlas!=null){
                 atlas=null;
                 if(local.river.origin()!=GeoRiver.START){
-                    local=Race.journey(mapData,iletData,GeoRiver.START,inventory);
+                    local=Race.journey(mapData,iletData,GeoRiver.START,inventory,driftData);
                     recordKey="ilet-a295-"+GeoRiver.EPOCH+"-"+GeoRiver.START;
                 }
             }
@@ -1083,6 +1084,7 @@ public final class UshuGame extends ApplicationAdapter {
         }
     }
     private final double[] miniX=new double[90],miniY=new double[90];
+    private final double[] miniSand=new double[WaterFootprint.BANDS+1];
 
     private void map(){
         Boat b=race.boat;
@@ -1112,18 +1114,15 @@ public final class UshuGame extends ApplicationAdapter {
         for(int i=0;i<count;i++){miniX[i]=x+scale*miniX[i];miniY[i]=y+scale*miniY[i];}
         for(int i=0;i<84;i+=2)
             p.quad(miniX[i],miniY[i],miniX[i+1],miniY[i+1],miniX[i+3],miniY[i+3],miniX[i+2],miniY[i+2],0x4d958e,1);
-        if(race.journey()&&f.origin()+race.station>=GeoRiver.MOUTH){
-            // Draw only actual dry cells in the next 42 m. Leave both arms open.
-            double m=f.origin()+race.station;
-            if((m>146920&&m<147086)||(m>148910&&m<149031)){
-                for(int i=0;i<84;i+=2){
-                    double s=race.station+i/2;
-                    for(int j=0;j<17;j++){
-                        if(f.waterDepth(f.stripCenter(j,s),s)>0)continue;
-                        double dx=(miniX[i+1]-miniX[i])/17,dy=(miniY[i+1]-miniY[i])/17;
-                        p.line(miniX[i]+j*dx,miniY[i]+j*dy,miniX[i]+(j+1)*dx,miniY[i]+(j+1)*dy,
-                                Math.max(1.2,scale*1.5),0xdcb179,1);
-                    }
+        if(race.journey()&&f instanceof GeoRiver&&((GeoRiver)f).onIlet(race.station+42)){
+            GeoRiver geo=(GeoRiver)f;
+            for(int i=0;i<84;i+=2){
+                int nDry=geo.iletStrands(race.station+i/2,miniSand);
+                double dx=miniX[i+1]-miniX[i],dy=miniY[i+1]-miniY[i];
+                for(int j=0;j<nDry;j+=2){
+                    double u=miniSand[j],v=miniSand[j+1];
+                    p.line(miniX[i]+u*dx,miniY[i]+u*dy,miniX[i]+v*dx,miniY[i]+v*dy,
+                            Math.max(1.2,scale*1.5),0xdcb179,1);
                 }
             }
             for(IletBridge bridge:race.landmarks.bridges){

@@ -14,7 +14,8 @@ public class IletJourneyTest {
         Preferences.class.getClassLoader(),new Class<?>[]{Preferences.class},(o,m,a)->a[1]));
     private Race river(int origin)throws Exception{
         return Race.journey(Files.readAllBytes(Paths.get("src/main/resources/assets/yushut.bin")),
-                Files.readAllBytes(Paths.get("src/main/resources/assets/ilet.bin")),origin,TreeGapTest.inventory());
+                Files.readAllBytes(Paths.get("src/main/resources/assets/ilet.bin")),origin,TreeGapTest.inventory(),
+                Files.readAllBytes(Paths.get("src/main/resources/assets/ilet-drift.bin")));
     }
     @Test public void bothChannelsAndDryIslandAreLaunchable()throws Exception{
         Race r=river(GeoRiver.START);
@@ -92,6 +93,19 @@ public class IletJourneyTest {
         r.startFromAtlas(crew,AtlasLaunch.parse("149430","8"));
         assertEquals(149430,r.station+r.river.origin(),1e-7);
         assertFalse(r.done);
+    }
+    @Test public void pilotClearsIletShoalsAndPiersWithoutRescue()throws Exception{
+        Race r=river(GeoRiver.START);
+        r.startAt(crew,GeoRiver.MOUTH-r.river.origin()-73);
+        Pilot pilot=new Pilot();
+        for(int i=0;i<60*6000&&!r.done;i++){
+            pilot.steer(r);
+            r.step(1./60);
+            if(r.boat.grounded())fail("Grounded at "+(r.station+r.river.origin()));
+        }
+        assertTrue("Stopped at "+(r.station+r.river.origin()),r.done);
+        assertEquals(0,r.boat.contacts);
+        assertEquals(0,r.rescues);
     }
     @Test public void oneClockToTheRoadBridge()throws Exception{
         Race r=river(GeoRiver.START);
