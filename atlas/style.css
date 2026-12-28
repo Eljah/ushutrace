@@ -82,7 +82,7 @@ h3{font:700 21px/1.35 Georgia,serif;letter-spacing:-.35px}
 .launch{font-size:16px;color:white;padding:12px 18px;background:#155650;font-weight:600;border-radius:10px;gap:7px}
 .launch:hover{background:var(--ink);text-decoration:none}
 .place .launch{margin-top:12px}
-.launch+small{margin-top:6px}
+.launch+small,.launch+small[hidden]+small{margin-top:6px}
 #launchCell{font-size:14px;color:#ffdfaa;white-space:nowrap}
 #estimate[hidden],#history[hidden]{display:none}
 #course{color:#17645d}
@@ -192,3 +192,16 @@ h1{white-space:nowrap}
 @media(max-width:460px){header h1{font-size:18px}.epochs small{font-size:10px}}
 @media(max-width:380px){header h1{font-size:16px}.epochs>div:first-of-type{max-width:88px}}
 @media(max-width:345px){header h1 span{display:none}}
+
+#gameLevel[hidden],#seasonal[hidden]{display:none}
+#gameLevel{color:#205e59;font-weight:600}
+#seasonal{margin-top:9px}
+#seasons{height:36px;touch-action:pan-y}
+#seasonal small{margin:3px 0 10px 40px;font-size:11px}
+#seasonal a{color:#12635c;text-decoration:underline;text-underline-offset:2px}
+#duration{white-space:nowrap}
+@media(max-width:550px){
+  #duration{white-space:normal;line-height:1.15}
+  .epochs>div:first-of-type{width:88px}
+  #seasonal small{margin-left:0}
+}

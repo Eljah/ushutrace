@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#123e3d">
   <title>Юшут и Илеть · Атлас русла</title>
   <link rel="icon" type="image/svg+xml" href="../ushut.svg?v=meander">
-  <link rel="stylesheet" href="style.css?v=ilet1">
-  <script src="../lang.js"></script>
-  <script src="lang-atlas.js?v=ilet1"></script>
-  <script defer src="atlas.js?v=ilet1"></script>
+  <link rel="stylesheet" href="style.css?v=season1">
+  <script src="../lang.js?v=3"></script>
+  <script src="lang-atlas.js?v=season1"></script>
+  <script defer src="atlas.js?v=season1"></script>
 </head>
 <body>
 <header>
@@ -78,6 +78,7 @@
       </select>
       <small id="obstacle" hidden></small>
       <a class="launch" id="launch">На воду отсюда <span id="launchCell">→</span></a>
+      <small id="gameLevel" hidden>На Илети игра всегда начинается при среднем уровне воды из последнего среза.</small>
       <small>При мелководье или препятствии старт смещается к ближайшей свободной воде.</small>
     </div>
     <div class="section">
@@ -85,6 +86,10 @@
       <div class="flex" id="sides"><span id="left"></span><span id="width"></span><span id="right"></span></div>
       <canvas id="cross" tabindex="0" role="slider" aria-valuemin="1" aria-valuemax="17" aria-label="Глубины поперёк русла. Выберите полосу мышью или стрелками"></canvas>
       <div class="flex" id="crossKey"><span id="selectedStage"></span><span id="initial">Старт</span></div>
+      <div id="seasonal" hidden>
+        <canvas id="seasons" role="slider" tabindex="0" aria-label="Sentinel-2" aria-valuemin="1" aria-valuemax="17"></canvas>
+        <small><a href="https://github.com/Eljah/ushutrace/blob/main/docs/ilet-water.md" target="_blank" rel="noopener">Sentinel-2 ↗</a> · <span id="wetLegend">Чем темнее синий, тем увереннее видна вода.</span></small>
+      </div>
       <div class="metrics" id="reading">
         <div><span id="cellNo">От левого края</span><strong id="offset">—</strong></div>
         <div>Глубина<strong id="depth">—</strong></div>
@@ -112,7 +117,8 @@
     </div>
     <p class="note">По всей реке рассчитаны 29 888 створов с шагом 5 м, по 17 полос в каждом. На графике один пиксель объединяет несколько створов. Синяя линия показывает наибольшую глубину в этой группе, зелёная — среднее из средних глубин. Подпись под графиком показывает значения в выбранной точке.</p>
     <p class="note">Средние слева и справа рассчитаны с учётом ширины полос, без центральной. Первая полоса у левого берега. Смещение на поперечнике отсчитывается от левого края.</p>
-    <p class="note">Для Илети показан один майский срез при любой эпохе Юшута. <span>Серо-голубым показана Илеть выше слияния, за пределами расчёта.</span></p>
+    <p class="note"><b>Илеть</b> · <span>Шесть положений шкалы соответствуют разному времени на двух реках. На Илети показаны 17 суток высокой воды и 6 суток спада. Сухие полосы входят в среднюю глубину с нулём.</span> <span>Серо-голубым показана Илеть выше слияния, за пределами расчёта.</span></p>
+    <p class="note">Две полосы под поперечником Илети показывают воду по шести снимкам Sentinel-2. Весенняя полоса показывает разлив, летняя помогает найти глубокую протоку. Глубина и скорость рассчитаны по модели.</p>
     <p class="note"><b>Юшут</b> · <span>Все срезы соответствуют одной высокой воде. За три цикла расход в устье трижды падает до 3 м³/с и возвращается к 20 м³/с. Основа оценки для 1 мая —</span> <a href="https://open-meteo.com/en/docs/flood-api" target="_blank" rel="noopener">GloFAS / Open-Meteo ↗</a> за 1997–2020 годы.</p>
     <p class="note">На поперечнике взгляд направлен по течению. Линия старта и текущий профиль отсчитаны от своих уровней воды. Глубины и скорости рассчитаны для песчаного русла. Для навигации нужны натурные промеры. На общем плане русло показано шире, цвет передаёт среднее по сечению.</p>
     <p class="note">Створы мостов и Мельницы взяты из OSM. Тёмные точки показывают модельные сваи. Их размеры, расположение и форма гряды заданы сценарием. Скорость усреднена по всей ширине полосы, включая опору.</p>

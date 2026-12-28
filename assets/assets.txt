@@ -50,7 +50,8 @@ i:assets/footwear.png:assets/footwear-ae2ad7dffcb9704efb39182fbdedecf1.png:24769
 a:assets/splash.mp3:assets/splash-ff871f28f67ccc165c63ff109c113c52.mp3:20523:audio/mpeg:1
 b:assets/turn.frag:assets/turn-8fe395ab31d833644da7e1150dcafc8c.frag:533:application/unknown:1
 a:assets/raven.mp3:assets/raven-1930238db8060a76cd715b7a84dbb83e.mp3:21644:audio/mpeg:1
-b:assets/ilet.bin:assets/ilet-2bf52e20600c13239ce0cc2fc722ddb4.bin:238830:application/octet-stream:1
+b:assets/ilet-drift.bin:assets/ilet-drift-e8ebe16c4f41ec8f004701a554ee7d3a.bin:1134:application/octet-stream:1
+b:assets/ilet.bin:assets/ilet-83516bf7892dffc01f99db2b70f78eb9.bin:238830:application/octet-stream:1
 i:assets/laysan-arms.png:assets/laysan-arms-091421da1fc7ad9cc3a4d8722d230df2.png:1508511:image/png:1
 i:assets/friends.jpg:assets/friends-edfb7ce6fc16cb7b7803a3a724711017.jpg:429310:image/jpeg:1
 b:assets/turn.vert:assets/turn-1195073db5afcb250b94de2b93b6a2ef.vert:750:application/unknown:1
