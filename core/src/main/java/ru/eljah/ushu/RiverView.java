@@ -19,6 +19,7 @@ final class RiverView {
     final Raft raft;
     final Wildlife wildlife;
     private final MayBanks banks;
+    private YushutBridge putInBridge;
     private final Windfall logs;
     ShaderProgram water;
     double camera,base,zoom,now,yaw;
@@ -27,7 +28,7 @@ final class RiverView {
     // Sine and cosine of the downward viewing angle (normal view ~40°).
     double pitch=.65,lift=.76;
     static double launchView(Race race){
-        if(!race.journey()||race.river.origin()!=GeoRiver.START)return 0;
+        if(!race.atPutIn())return 0;
         return 1-BankProfile.smooth(2,13,race.station);
     }
     private void tilt(double launch){
@@ -95,6 +96,8 @@ final class RiverView {
 
     void reset(){
         r=race.river;
+        putInBridge=race.atPutIn()&&!race.journey()?
+            new YushutBridge((GeoRiver)r,YushutBridge.Site.MOCHALISHCHE):null;
         wildlife.life.reset();
         raft.clearTrails();
         yaw=course(r,race.station);
@@ -220,6 +223,7 @@ final class RiverView {
         if(race.mill!=null)MillView.draw(this,race.mill,false);
         else logs.low();
         if(race.landmarks!=null)race.landmarks.draw(this,false);
+        if(putInBridge!=null)putInBridge.draw(this,false);
         raft.draw(false);
         if(race.mill!=null)MillView.draw(this,race.mill,true);
         else logs.high();

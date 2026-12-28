@@ -360,6 +360,7 @@ public final class UshuGame extends ApplicationAdapter {
         else if(race.trip.camp)race.resumeTrip(crew);
         else race.startTrip(crew);
         lastContacts=race.boat.contacts;
+        waiting=race.atPutIn()&&race.time==0&&!demo;
         if(race.time==0)view.raft.drawn=true;
         view.reset();
         voice.setNames(crew.names());
@@ -507,7 +508,7 @@ public final class UshuGame extends ApplicationAdapter {
                 if(race.mill!=null)retryMill();
                 else if(race.trip.active&&(page==Page.FINISH||page==Page.PAUSE))plan(race.stage==0?0:1);
                 else {
-                    boolean shore=page!=Page.CREW&&race.journey()&&race.river.origin()==GeoRiver.START&&atlas==null&&(!riverOnLoad||from==0);
+                    boolean shore=page!=Page.CREW&&race.journey()&&race.atPutIn()&&atlas==null&&(!riverOnLoad||from==0);
                     start(false);
                     waiting=shore;
                 }
@@ -1026,7 +1027,7 @@ public final class UshuGame extends ApplicationAdapter {
                 boolean moved=Math.abs(atlas.at-at)>.01||f.atlasStrip(f.offset(b.x,b.y,race.station),race.station)!=atlas.band+1;
                 p.box(mid-219,94,438,38,12,INK,.91);
                 p.midFit(t(moved?"Свободная вода ·":"Сплав по атласу ·")+" "+StageBrief.km(at)+t(" км"),mid,113,19,moved?GOLD:IVORY,418);
-            }else if(race.journey()&&race.river.origin()==GeoRiver.START&&!race.partial()){
+            }else if(race.atPutIn()&&!race.partial()){
                 p.box(mid-170,94,340,38,12,INK,.91);
                 p.midFit(t("Мочалище · левый берег"),mid,113,19,IVORY,320);
             }

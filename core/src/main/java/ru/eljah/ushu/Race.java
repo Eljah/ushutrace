@@ -79,10 +79,21 @@ final class Race implements Boat.Obstacles {
         previousPenalty=camp==null?0:camp.penalty();
         if(camp!=null)trip.inherit(camp.trip);
     }
+    // The short expedition and the first day of the campaign use the same
+    // put-in on their local hydraulic grid, without the long-route stage rise.
+    boolean atPutIn(){return river instanceof GeoRiver&&river.origin()==GeoRiver.START;}
+    private void moor(){
+        if(!atPutIn()||!boat.moorLeft())return;
+        boolean clear=landmarks==null||landmarks.clear(boat);
+        for(TreeGap g:gaps)if(g.first<5&&g.last> -5&&g.touches(boat))clear=false;
+        if(!clear)boat.reset(station,0);
+    }
+
     void depart(Crew crew){
         if(stage==0)throw new IllegalStateException("No campaign");
         crew.configure(boat);
         if(!practice)trip.launch(crew,boat);
+        if(stage==1)moor();
         if(mill!=null){
             mill.launch(boat);
             station=boat.station;
@@ -144,11 +155,7 @@ final class Race implements Boat.Obstacles {
             route.reset();
             refreshWindow();
             boat.reset(station,0);
-            if(!partial()&&river.origin()==GeoRiver.START&&boat.moorLeft()){
-                boolean clear=landmarks.clear(boat);
-                for(TreeGap g:gaps)if(g.first<5&&g.last> -5&&g.touches(boat))clear=false;
-                if(!clear)boat.reset(station,0);
-            }
+            if(!partial())moor();
         }
         done=false;
     }
@@ -178,6 +185,7 @@ final class Race implements Boat.Obstacles {
     void startTrip(Crew crew){
         start(crew);
         trip.launch(crew,boat);
+        if(!journey())moor();
     }
     void resumeTrip(Crew crew){
         if(trip.camp)trip.launch(crew,boat);

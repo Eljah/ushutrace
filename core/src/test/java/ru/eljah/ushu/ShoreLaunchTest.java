@@ -58,6 +58,24 @@ public class ShoreLaunchTest {
                     r.boat.worldY(side*Boat.PONTOON_OFFSET,-2.4,.14))>1.5);
         }
     }
+    @Test public void campaignAndLocalTripUseTheSameShoreOnlyOnDeparture()throws Exception{
+        Race first=Race.course(map("yushut"),TreeGapTest.inventory(),1,null);
+        first.depart(crew);
+        Race local=new Race(MappedCourseTest.open(GeoRiver.START),TreeGapTest.inventory());
+        local.startTrip(crew);
+        for(Race r:new Race[]{first,local}){
+            assertTrue(r.atPutIn());
+            assertEquals(1,RiverView.launchView(r),0);
+            assertEquals(-90,yaw(r),5);
+            for(int side:new int[]{-1,1}){
+                assertTrue(gap(r,side,2.4)<.1);
+                assertTrue(gap(r,side,-2.4)>4.7);
+            }
+            r.station=14;
+            assertEquals(0,RiverView.launchView(r),0);
+        }
+    }
+
     @Test public void releaseOnlyOnceThenTurnWithPaddles()throws Exception{
         Race r=descent();
         for(int i=0;i<300;i++)r.step(1./60);
