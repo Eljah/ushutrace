@@ -52,7 +52,7 @@ final class MillReport {
         double k=min(1.3,max(0,(p.h-720)/820)),x=(p.w-1016)*.5,top=p.h*.5+345+410*k;
         double y=top-84-83*k;
         p.rect(0,0,p.w,p.h,0x081e22,.81);
-        p.text(m.passed?t("Мельница пройдена"):t("Мельница"),x+1,top-21-k*15,36+5*k,IVORY);
+        p.textFit(m.passed?t(r.practice?"Мельница пройдена":"Антистапель · Мельница"):t("Мельница"),x+1,top-21-k*15,36+5*k,IVORY,444);
         p.text(t(m.reason),x+2,top-60-37*k,20+2*k,m.passed?MINT:CORAL);
         double label=top-14-k*9,value=top-51-k*23;
         p.mid(t("На пороге"),x+540,label,17+6*k,MINT);
@@ -68,7 +68,7 @@ final class MillReport {
         y-=327+511*k;
         g.button(HOME,t("В меню"),x,y,235,65+50*k,false);
         if(record>0&&!assisted)p.mid(t("Рекорд   ")+time(record),x+441,y+33+25*k,22+6*k,MINT);
-        else if(count>0)p.mid(t("Выбери строку приказа"),x+441,y+33+25*k,19+5*k,MINT);
+        else if(count>0)p.midFit(t("Выбери команду в журнале"),x+441,y+33+25*k,19+5*k,MINT,385);
         g.button(RETRY,r.practice?t("Ещё попытка"):t("С последнего привала"),x+641,y,375,65+50*k,true);
     }
 
@@ -102,7 +102,7 @@ final class MillReport {
         ox=x+28-sx*lo;oy=(a+b)*.5;
         p.box(x,top-height,1016,height,18,PANEL,.97);
         double label=top-24-10*k,font=18+5*k;
-        p.text(t("След лодки"),x+21,label,22+6*k,IVORY);
+        p.textFit(t("След катамарана"),x+21,label,22+6*k,IVORY,184);
         p.line(x+216,label,x+243,label,4,GOLD,1);
         p.text(t("Нос"),x+254,label,font,IVORY);
         p.line(x+333,label,x+360,label,4,WAKE,1);
@@ -149,7 +149,7 @@ final class MillReport {
         MillLog l=r.log;
         p.box(x,top-h,1016,h,18,PANEL,.98);
         double header=top-26-24*k;
-        p.text(t("Приказы"),x+20,header,24+k*9,IVORY);
+        p.text(t("Команды"),x+20,header,24+k*9,IVORY);
         if(count==0){
             p.mid(t("До конца попытки команд не было"),x+508,top-h*.52,24+6*k,MINT);
             return;
@@ -162,7 +162,7 @@ final class MillReport {
         g.button(NEXT,">",x+801,header-nav*.5,90,nav,false);
         g.button(LAST,">>",x+904,header-nav*.5,90,nav,false);
         double font=16+8*k,cap=top-64-72*k;
-        p.text(t("Приказ"),x+24,cap,font,MINT);
+        p.text(t("Команда"),x+24,cap,font,MINT);
         p.text(t("Гребец"),x+156,cap,font,MINT);
         p.text(t("Ход"),x+363,cap,font,MINT);
         p.text(t("Задержка"),x+507,cap,font,MINT);

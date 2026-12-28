@@ -172,9 +172,17 @@ final class YushutBridge {
         }
     }
 
+    // A high parapet on the near edge projects across the hull even
+    // after the stern has cleared the deck. Switch passes while the deck
+    // is still faded, before the left-bank launch below Mochalishche.
+    boolean foreground(double station){
+        double ahead=s-station;
+        return ahead<h+1.8&&ahead> -h-3;
+    }
+
     void draw(RiverView v,boolean front){
         double ahead=s-v.race.station;
-        if(ahead>85||ahead< -18||front!=(ahead<h+1.8))return;
+        if(ahead>85||ahead< -18||front!=foreground(v.race.station))return;
         if(ahead>24&&!TreeGap.unobstructed(f,v.b.x,v.b.y,v.race.station,0,s))return;
         double fade=1-BankProfile.smooth(65,85,ahead);
         if(site==Site.PONTOON){pontoon(v,fade);return;}

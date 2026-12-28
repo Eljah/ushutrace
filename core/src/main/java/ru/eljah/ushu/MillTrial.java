@@ -109,7 +109,7 @@ final class MillTrial {
         double dir=f.direction(station);
         if(cleared&&cos(b.yaw-dir)>=cos(MAX_YAW)&&b.vx*sin(dir)+b.vy*cos(dir)>0){
             passed=true;
-            reason="Вся рама прошла порог";
+            reason="Оба баллона прошли порог";
         }else if(station>=LENGTH+10)fail("Не выровняли курс после слива");
     }
 }

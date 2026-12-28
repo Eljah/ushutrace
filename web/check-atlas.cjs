@@ -9,7 +9,7 @@ const read = (path, size) => {
   if (size!==undefined) assert.equal(buf.length,size,path);
   return buf;
 };
-const {n,across:m,step,epochs,snapshots}=JSON.parse(read('data/meta.json'));
+const {n,across:m,step,epochs,snapshots,start:launch}=JSON.parse(read('data/meta.json'));
 assert.equal(n,28052);
 assert.equal(m,17);
 assert.deepEqual(snapshots,[0,1,6,48,96,144]);
@@ -154,4 +154,58 @@ for(const site of ilet.structures){
 }
 assert.equal(ilet.structures[1].i,total-1);
 assert.ok(ilet.inlet.length>1&&ilet.inlet.every(([lon,lat,w])=>Number.isFinite(lon+lat)&&w>0));
+
+// The game overlay begins at the actual launch, not at either the bridge
+// centre or the first station of the complete hydrological survey.
+const route=read('data/journey.bin'),word=k=>route.readInt16LE(k*2);
+const from=word(2),rows=word(3),stride=word(6),shallow=word(7);
+assert.deepEqual(Array.from({length:12},(_,k)=>word(k)),
+  [0x524a,1,from,total-from,step,m,28,480,0,0,0,0]);
+assert.equal(from*step,launch);
+assert.equal(route.length,2*(12+rows*stride));
+const game=(i,k)=>word(12+(i-from)*stride+k);
+const high=field(epochs),highZ=surface(epochs);
+const shoals=[0,0],sand=[0,0],meadows=[0,0];
+let permanent=0;
+for(let i=from;i<total;i++){
+  const side=i<split?0:1,rise=game(i,27);
+  if(i>=split)assert.equal(rise,0);
+  else if(i>from)assert.ok(rise<=game(i-1,27),'Recession reversed at '+i);
+  for(let j=0;j<m;j++){
+    const h=game(i,j);
+    if(i>=split){
+      // The last Ilet frame is already at the playable stage. Preserve
+      // each permanent island as zero, distinct from negative bare sand.
+      assert.equal(h,last.readInt16LE(8*((i-split)*m+j)));
+    }else{
+      const p=8*(i*m+j),wet=high.readInt16LE(p);
+      // Where the atlas clips depth at zero, reconstruct the elevation
+      // from the initial profile and the signed bed change, in mm.
+      const depth=wet || initial.readInt16LE(p)-high.readInt16LE(p+6)
+        +1000*(highZ.readFloatLE(i*12)-z0.readFloatLE(i*12));
+      assert.ok(h!==0&&Math.abs(h-depth-rise)<(wet?1.01:2.51),'Journey depth '+i+' '+j);
+    }
+    if(h===0)permanent++;
+    else if(h<0)sand[side]++;
+    else if(h<shallow)shoals[side]++;
+  }
+  for(let bank=0;bank<2;bank++){
+    const edge=game(i,17+bank),beach=game(i,19+bank),tint=game(i,21+bank);
+    const cover=game(i,23+bank),bar=game(i,25+bank);
+    assert.ok(edge>0&&beach>=0&&bar>=0&&tint>=0&&tint<=1000&&cover>=0&&cover<=1000);
+    assert.equal(beach>0,tint>0);
+    if(cover>0&&(i===from||game(i-1,23+bank)===0))meadows[bank]++;
+  }
+  assert.ok(game(i,25)+game(i,26)<game(i,17)+game(i,18),'Channel closed at '+i);
+}
+assert.ok(game(from,27)>0&&game(split-1,27)===-180);
+assert.ok(permanent>0&&sand.every(Boolean)&&shoals.every(Boolean)&&meadows.every(Boolean));
+const coverAt=s=>[game(s/step,23),game(s/step,24)];
+assert.deepEqual(coverAt(launch),[1000,0]);
+assert.deepEqual(coverAt(98725),[0,0]);
+assert.deepEqual(coverAt(114310),[0,1000]);
+assert.deepEqual(coverAt(120010),[1000,1000]);
+assert.ok(game(140500/step,26)>game(140500/step,18)); // right bar crosses the axis
+assert.ok(game(141705/step,25)>3000&&game(141705/step,26)===0);
+console.log({launch,rows,shoals,sand,permanent,meadows});
 console.log({total,ilet:ilet.n,finish:ilet.mouth+ilet.length});

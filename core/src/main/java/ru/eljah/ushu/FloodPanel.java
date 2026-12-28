@@ -123,6 +123,6 @@ final class FloodPanel {
                 t("17 дней на пике   ·   Спад на 30% за 6 дней");
         p.textFit(footer,q,y-396*z,18*z,IVORY,w);
         g.button(UshuGame.DEMO,t("С рулевым"),q,y-486*z,w*.43,65*z,false);
-        g.button(StageBrief.CREW,t("На воду"),q+w*.46,y-486*z,w*.54,65*z,true);
+        g.button(StageBrief.CREW,t("Стапель"),q+w*.46,y-486*z,w*.54,65*z,true);
     }
 }

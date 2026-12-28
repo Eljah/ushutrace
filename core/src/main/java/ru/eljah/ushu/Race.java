@@ -99,8 +99,7 @@ final class Race implements Boat.Obstacles {
         // Leave a hull length to cross the finish when selecting the last row.
         double end=length()-.01;
         double wanted=point.at>=river.origin()+end?length()-5:Math.max(0,point.at-river.origin());
-        startAt(crew,wanted);
-        atlasStart=true;
+        startAt(crew,wanted,true);
         for(int step=0;step*5<=length()+5;step++)for(int sign=1;sign>=-1;sign-=2){
             double s=wanted+sign*step*5;
             if(s<0||s>end||step==0&&sign<0)continue;
@@ -126,8 +125,11 @@ final class Race implements Boat.Obstacles {
         startAt(crew,0);
     }
     void startAt(Crew crew,double distance){
+        startAt(crew,distance,false);
+    }
+    private void startAt(Crew crew,double distance,boolean fromAtlas){
         if(!journey()&&distance!=0)throw new IllegalArgumentException("Local reach");
-        atlasStart=false;
+        atlasStart=fromAtlas;
         trip.reset();
         crew.configure(boat);
         station=time=flash=0;
@@ -142,6 +144,11 @@ final class Race implements Boat.Obstacles {
             route.reset();
             refreshWindow();
             boat.reset(station,0);
+            if(!partial()&&river.origin()==GeoRiver.START&&boat.moorLeft()){
+                boolean clear=landmarks.clear(boat);
+                for(TreeGap g:gaps)if(g.first<5&&g.last> -5&&g.touches(boat))clear=false;
+                if(!clear)boat.reset(station,0);
+            }
         }
         done=false;
     }
@@ -228,7 +235,7 @@ final class Race implements Boat.Obstacles {
             boat.y=river.north(river.center(s),s);
         }
         boat.rescue(); station=boat.station; woodUntil=0; rescues++;
-        say(wood?"Снялись со ствола   +20 с":"Снялись с мели   +20 с");
+        say(wood?"Снялись с бревна   +20 с":"Снялись с мели   +20 с");
     }
     @Override public void resolve(Boat b,double dt){
         if(journey())landmarks.resolve(b,dt);
@@ -253,7 +260,7 @@ final class Race implements Boat.Obstacles {
                     if(i>=firstGap&&i<next)hits--;
                 }
                 treeContacts++;
-                say("Уперлись в ствол   +10 с");
+                say("Упёрлись в бревно   +10 с");
             }
         }
     }
@@ -292,7 +299,7 @@ final class Race implements Boat.Obstacles {
                 if(journey())route.pass(g);
                 if(journey()?!route.touched(g):!fouled[next]){
                     hits++;
-                    say(g.overhead()?"Прошли под стволом!":"Прошли между деревьями!");
+                    say(g.overhead()?"Прошли под стволом!":"Прошли в просвет!");
                 }
                 next++;
             }

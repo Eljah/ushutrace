@@ -19,8 +19,8 @@ final class StageBrief {
          "До поворота оставь запас для манёвра.","Проверь, кто выбыл из экипажа."},
         {"За первым просветом будет следующий.","Начинай разворот, когда выйдет корма.",
          "Проверь время отклика на обоих бортах.","Медленным дай команду заранее."},
-        {"Пройди разрыв между камнями всей рамой.","У правого берега остались три сваи.",
-         "На выходе выровняй лодку по течению.","Допустимое отклонение курса до 25°."}
+        {"Пройди проран обоими баллонами.","У правого берега остались три сваи.",
+         "На выходе выровняй катамаран по струе.","Допустимое отклонение курса до 25°."}
     };
     private final double[] x=new double[1202],y=new double[1202];
     private double cx,cy,k,sn,cs;
@@ -86,9 +86,12 @@ final class StageBrief {
         int start=r.stage==0&&r.flood==null?BendCourse.LAUNCH[bendIndex]:0;
         p.oval(u(0,start),v(0,start),7*scale,7*scale,GOLD,1);
         p.oval(u(0,count),v(0,count),7*scale,7*scale,MINT,1);
-        if(r.flood!=null)p.text(t("Старт"),u(0,0)+16*scale,v(0,0)-10*scale,18*scale,GOLD);
-        else if(start==0)p.mid(t("Старт"),u(0,0),v(0,0)-22*scale,18*scale,GOLD);
-        if(r.stage==0)p.text(t("Финиш"),u(0,count)+16*scale,v(0,count),18*scale,MINT);
+        if(r.flood!=null)p.text(t("Стапель"),u(0,0)+16*scale,v(0,0)-10*scale,18*scale,GOLD);
+        else if(start==0)p.mid(t("Стапель"),u(0,0),v(0,0)-22*scale,18*scale,GOLD);
+        if(r.stage==0){
+            double x=u(0,count),tx=x+146*scale<a+w?x+16*scale:x-144*scale;
+            p.textFit(t("Антистапель"),tx,v(0,count),18*scale,MINT,128*scale);
+        }
         else p.mid(r.mill==null?t("Стоянка"):t("Выход"),u(0,count),v(0,count)+22,18,MINT);
         p.line(a+18,b+26*scale,a+18+k*20,b+26*scale,3*scale,IVORY,.8);
         p.text(t("20 м"),a+18,b+43*scale,15*scale,IVORY);
@@ -165,17 +168,17 @@ final class StageBrief {
             p.mid(metres(BendCourse.depth(f,s,t<0)),q+w*.91,line,20*z,MINT);
         }
         double step=w*.82/BendCourse.LAUNCH.length;
-        p.textFit(t("Старт"),q,y-328*z,22*z,MINT,w*.16);
+        p.textFit(t("Стапель"),q,y-328*z,22*z,MINT,w*.16);
         for(int i=0;i<BendCourse.LAUNCH.length;i++)
             g.button(LAUNCH+i,BendCourse.LAUNCH[i]+t(" м"),q+.18*w+i*step,y-354*z,step-6,52*z,i==bendIndex);
         String note=bendIndex>0?t("Поворот")+" "+(bendIndex+1)+"   ·   "+t("ТРЕНИРОВКА")+"   ·   "+t("Вне зачёта"):
             best>0?t("Лучшее время   ")+(int)best/60+t(" мин ")+(int)best%60+t(" с"):
-            t("На карте песочная полоса отмечает мель.");
+            t("На карте мель отмечена цветом песка.");
         p.textFit(note,q,y-389*z,21*z,bendIndex>0||best>0?GOLD:IVORY,w*.65);
         g.button(LOG_START,t("К бревну")+" · "+BendCourse.logStart(bendIndex)+t(" м"),
             q+w*.665,y-414*z,w*.335,48*z,false);
         g.button(UshuGame.DEMO,t("С рулевым"),q,y-486*z,w*.43,65*z,false);
-        g.button(CREW,t("На воду"),q+w*.46,y-486*z,w*.54,65*z,true);
+        g.button(CREW,t("Стапель"),q+w*.46,y-486*z,w*.54,65*z,true);
     }
     void render(UshuGame g,Paint p,Race r){
         boolean tall=p.h>p.w*1.26;
@@ -210,6 +213,6 @@ final class StageBrief {
             g.button(TripPanel.GUIDE,t("С рулевым"),q,controls+82,w*.49,59,false);
             g.button(VOICE,t("Голос"),q+w*.51,controls+82,w*.49,59,false);
         }else g.button(VOICE,t("Проверить голосовые команды"),q,controls+82,w,59,false);
-        g.button(CREW,r.practice?t("К порогу"):t("Экипаж и старт"),q,controls,w,67,true);
+        g.button(CREW,r.practice?t("К порогу"):t("Экипаж и стапель"),q,controls,w,67,true);
     }
 }

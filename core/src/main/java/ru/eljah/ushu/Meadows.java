@@ -4,6 +4,10 @@ package ru.eljah.ushu;
 final class Meadows {
     private Meadows(){}
     static double cover(double metre,int side){
+        // The staging area downstream of the Mochalishche deck is a
+        // small riverside clearing missed by the coarse canopy filter.
+        if(side<0&&metre>=98680&&metre<98725)
+            return BankProfile.smooth(0,6,Math.min(metre-98680,98725-metre));
         int[] ranges=side<0?MeadowData.LEFT:MeadowData.RIGHT;
         int lo=0,hi=ranges.length/2;
         while(lo<hi){

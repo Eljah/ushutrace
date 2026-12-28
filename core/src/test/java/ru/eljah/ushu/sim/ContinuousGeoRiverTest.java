@@ -39,7 +39,7 @@ public class ContinuousGeoRiverTest {
 
     @Test public void aSingleFrameWorksThroughBendsAndPastTheShortLastInterval()throws Exception{
         GeoRiver r=GeoRiver.journey(atlas(),GeoRiver.START);
-        assertEquals(41542.818,r.remaining(),1e-8);
+        assertEquals(41557.818,r.remaining(),1e-8);
         for(double s=-r.origin();s<=r.remaining()+5;s+=.5){
             inverse(r,s,r.left(s)+.005);
             inverse(r,s,r.right(s)-.005);
@@ -94,7 +94,7 @@ public class ContinuousGeoRiverTest {
         assertEquals(low,r.stageRise(r.remaining()*.5+8400),1e-12);
         double last=peak;
         int dry=0;
-        for(int i=98710;i<=140250;i+=5){
+        for(int i=GeoRiver.START;i<=140250;i+=5){
             double a=i-r.origin(),b=i-down.origin();
             assertEquals(r.stageRise(a),down.stageRise(b),1e-10);
             assertTrue(r.stageRise(a)<=last);

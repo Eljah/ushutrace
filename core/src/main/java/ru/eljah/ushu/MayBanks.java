@@ -201,7 +201,7 @@ final class MayBanks {
         }
         // A low ochre fringe, damp apricot sand, then a pale backshore.
         // Keep the canopy's dappled lighting out of this open patch.
-        double bar=smooth(.08,.78,a.bar);
+        double bar=a.sandCover();
         if(bar>0){
             double sky=sunny?.83+.17*a.light:v.weather==Weather.RAIN?0:.35;
             int wet=mix(0x89684d,0xd5ad76,sky),dry=mix(0xa08b72,0xf6dfb8,sky);

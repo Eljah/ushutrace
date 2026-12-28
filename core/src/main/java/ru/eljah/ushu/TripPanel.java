@@ -82,7 +82,7 @@ final class TripPanel {
         p.textFit(t(person.name)+"  ·  "+t(person.role),x+80,top,tall?31:24,GOLD,345);
         p.textFit(t("Опыт ")+pct(trip.experience(hero)),x+435,top,tall?26:21,IVORY,168);
         p.textFit(t("Отклик ")+pct(trip.response(hero)),x+612,top,tall?26:21,IVORY,201);
-        p.text(trip.out(hero)?t("Не гребёт"):place<0?t("Запас"):t("Старт ")+ms(trip.delay(hero)),x+823,top,tall?22:18,trip.out(hero)?0xff9981:MINT);
+        p.textFit(trip.out(hero)?t("Не гребёт"):place<0?t("Запас"):t("Задержка")+" "+ms(trip.delay(hero)),x+823,top,tall?22:18,trip.out(hero)?0xff9981:MINT,182);
         double note=top-(tall?59:37);
         if(!trip.active){
             p.textFit(t("Опыт помогает выбрать манёвр. Отклик даёт точный гребок по команде."),x+19,note,tall?23:19,MINT,966);

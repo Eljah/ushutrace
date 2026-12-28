@@ -38,11 +38,11 @@ const server=http.createServer(async (req,res)=>{
  console.log('First thumbnails',previews);
  await page.click('[data-full="bank"]');
  await page.waitForFunction(()=>!document.getElementById('full').hidden);
- assert.equal(await page.innerText('#caption'),'У моста');
+ assert.equal(await page.innerText('#caption'),'Сборка у моста');
  await page.keyboard.press('ArrowRight');
  await page.waitForFunction(()=>!document.getElementById('full').hidden && new URL(document.getElementById('full').src).pathname.endsWith('/start.webp'));
  assert(await page.evaluate(()=>new URL(document.querySelector('[data-full=start] img').src).search===new URL(document.getElementById('full').src).search));
- assert.equal(await page.innerText('#caption'),'На воду');
+ assert.equal(await page.innerText('#caption'),'Стапель');
  assert.equal(await page.locator('#full').evaluate(x=>x.naturalWidth),1536);
  await page.click('#zoom');
  assert(await page.locator('#picture').evaluate(el=>el.scrollWidth>el.clientWidth));
@@ -50,7 +50,7 @@ const server=http.createServer(async (req,res)=>{
  await page.click('#zoom');
  await page.click('#next');
  await page.waitForFunction(()=>!document.getElementById('full').hidden && document.getElementById('full').src.endsWith('/bus.webp'));
- assert.equal(await page.innerText('#caption'),'В автобусе');
+ assert.equal(await page.innerText('#caption'),'Заброска');
  console.log('PASS full images, zoom, drag, navigation');
  depart();
  await page.waitForSelector('#enter',{state:'visible'});
@@ -61,7 +61,7 @@ const server=http.createServer(async (req,res)=>{
  assert.equal(values[values.length-1],1);
  assert(values.every((x,i)=>i===0||x>=values[i-1]));
  assert(await page.locator('#photo').isVisible());
- assert.equal(await page.innerText('#caption'),'В автобусе');
+ assert.equal(await page.innerText('#caption'),'Заброска');
  await page.keyboard.press('Escape');
  await page.waitForSelector('#launch',{state:'detached'});
  await page.waitForSelector('canvas:visible',{state:'visible'});

@@ -10,7 +10,7 @@ final class Valley {
     static final int STEP=5;
     // Bed calibration and the May 1 flow are distinct. See docs/hydrology.md.
     static final double REFERENCE_MOUTH=13, MAY_MOUTH=20;
-    static final double BRIDGE=98684.807, START=98710;
+    static final double BRIDGE=98684.807, START=98695;
     static final String[] QUALITY={"MODEL","INTERPOLATED","S2_MIXED","S2_SINGLE","S2_CONFIRMED"};
     final int n;
     final double length;

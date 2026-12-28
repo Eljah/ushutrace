@@ -14,6 +14,7 @@
   <dependencies>
     <dependency><groupId>ru.eljah</groupId><artifactId>ushutrace-hydro</artifactId><version>${project.version}</version><scope>provided</scope></dependency>
     <dependency><groupId>ru.eljah</groupId><artifactId>ushutrace-core</artifactId></dependency>
+    <dependency><groupId>junit</groupId><artifactId>junit</artifactId><version>4.13.2</version><scope>test</scope></dependency>
     <dependency>
       <groupId>com.badlogicgames.gdx</groupId><artifactId>gdx-backend-gwt</artifactId><version>${gdx.version}</version>
     </dependency>
@@ -46,6 +47,12 @@
                 <copy todir="target/site"><fileset dir="src/main/site"/></copy>
                 <delete><fileset dir="target/site/atlas/data" erroronmissingdir="false" includes="e*.bin,z*.bin,balances.csv"/></delete>
                 <copy todir="target/site/atlas"><fileset dir="../hydro/target/atlas" includes="data/river.bin,data/meta.json,data/relief.jpg,data/ilet-*.bin,data/ilet-meta.json"/></copy>
+                <java classname="ru.eljah.ushu.JourneyAtlas" fork="true" failonerror="true"
+                      dir="${project.basedir}" maxmemory="128m">
+                  <classpath refid="maven.runtime.classpath"/>
+                  <arg value="../core/src/main/resources/assets"/>
+                  <arg value="target/site/atlas/data/journey.bin"/>
+                </java>
                 <copy file="../docs/data/bend-game.csv" todir="target/site/atlas/bends"/>
                 <java classname="com.google.gwt.dev.Compiler" fork="true" failonerror="true"
                       dir="${project.basedir}" maxmemory="2304m">

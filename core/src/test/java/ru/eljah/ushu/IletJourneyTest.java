@@ -109,7 +109,7 @@ public class IletJourneyTest {
     }
     @Test public void oneClockToTheRoadBridge()throws Exception{
         Race r=river(GeoRiver.START);
-        assertEquals(50724.138,r.length(),1e-7);
+        assertEquals(50739.138,r.length(),1e-7);
         r.startAt(crew,GeoRiver.MOUTH-r.river.origin()-.012);
         r.time=51;
         r.command(8,false);

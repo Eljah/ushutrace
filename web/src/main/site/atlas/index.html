@@ -6,17 +6,18 @@
   <meta name="theme-color" content="#123e3d">
   <title>Юшут и Илеть · Атлас русла</title>
   <link rel="icon" type="image/svg+xml" href="../ushut.svg?v=meander">
-  <link rel="stylesheet" href="style.css?v=season1">
+  <link rel="stylesheet" href="style.css?v=route2">
   <script src="../lang.js?v=3"></script>
-  <script src="lang-atlas.js?v=season1"></script>
-  <script defer src="atlas.js?v=season1"></script>
+  <script src="lang-atlas.js?v=route2"></script>
+  <script defer src="route-layer.js?v=route2"></script>
+  <script defer src="atlas.js?v=route2"></script>
 </head>
 <body>
 <header>
   <img alt="" src="../ushut.svg?v=meander" width="38" height="38">
   <h1>Юшут <span>· Илеть</span></h1><span class="sub">Атлас русла</span>
   <span class="region" id="region">Марий Эл</span>
-  <nav><a href="https://github.com/Eljah/ushutrace/blob/main/docs/river-atlas.md" target="_blank" rel="noopener">Методика ↗</a><a id="topLaunch">На воду отсюда <span>→</span></a></nav>
+  <nav><a href="https://github.com/Eljah/ushutrace/blob/main/docs/river-atlas.md" target="_blank" rel="noopener">Методика ↗</a><a id="topLaunch">Стапель здесь <span>→</span></a></nav>
 </header>
 <main>
   <section class="geo" aria-label="Карта и время">
@@ -27,6 +28,12 @@
         <button data-layer="1" aria-pressed="false">Скорость</button>
         <button data-layer="3" aria-pressed="false" title="Размыв и намыв песка с начала расчёта">Дно</button>
         <button data-layer="2" aria-pressed="false" title="Источник оценки ширины">Источник ширины</button>
+      </div>
+      <div class="card" id="banksKey" hidden>
+        <label><input type="checkbox" id="routeBanks" checked><b>В игре</b></label>
+        <span><i class="shoal"></i><span>Мель</span> &lt; <span id="sandLimit"></span></span>
+        <span><i class="bar"></i><span>Коса</span></span>
+        <span><i class="clearing"></i><span>Поляна</span></span>
       </div>
       <div class="zoom card">
         <button id="fit" title="Показать всю реку">Вся река</button>
@@ -73,11 +80,15 @@
         <label class="distance"><input id="distance" aria-label="Километры от начала оси OSM" inputmode="decimal"> км</label>
         <div class="arrows"><button id="prev" title="Выше по течению" aria-label="Предыдущее сечение">←</button><button id="next" title="Ниже по течению" aria-label="Следующее сечение">→</button></div>
       </div>
-      <select id="structure" aria-label="Выбрать излучину или сооружение">
-        <option value="" disabled>Излучины, Мельница, слияние и мосты</option>
+      <select id="structure" aria-label="Выбрать место на маршруте">
+        <option value="" disabled>Излучины, мосты, косы и поляны</option>
       </select>
       <small id="obstacle" hidden></small>
-      <a class="launch" id="launch">На воду отсюда <span id="launchCell">→</span></a>
+      <div id="gameBanks" hidden>
+        <small id="gameReading"></small>
+        <a id="putIn" hidden><span>Стапель · Мочалище</span> ↗</a>
+      </div>
+      <a class="launch" id="launch">Стапель здесь <span id="launchCell">→</span></a>
       <small id="gameLevel" hidden>На Илети игра всегда начинается при среднем уровне воды из последнего среза.</small>
       <small>При мелководье или препятствии старт смещается к ближайшей свободной воде.</small>
     </div>

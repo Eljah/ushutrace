@@ -70,7 +70,7 @@ public class RiverPack {
         int magic=f.getInt(),rows=f.getInt(),cols=f.getInt(),step=f.getInt(),epoch=f.getInt();
         if(magic!=0x55534833||rows*ROW+HEADER!=b.length||cols!=COLS||step!=5)throw new IllegalArgumentException();
         System.out.printf("rows=%d cols=%d step=%d epoch=%d bytes=%d whole file gzip=%d%n",rows,cols,step,epoch,b.length,roundTrip(b,Mode.RAW));
-        for(int start:new int[]{0,98710/step}){
+        for(int start:new int[]{0,(int)Valley.START/step}){
             System.out.printf("From s=%d m, %d rows, %d bytes plus header%n",step*start,rows-start,(rows-start)*ROW);
             for(int block:new int[]{rows,200,400,1000}){
                 for(Mode mode:Mode.values()){

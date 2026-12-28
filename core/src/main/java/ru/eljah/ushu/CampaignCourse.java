@@ -1,14 +1,14 @@
 package ru.eljah.ushu;
 
 import ru.eljah.ushu.sim.Flow;
-import ru.eljah.ushu.sim.GeoRiver;
 
 /** Three independent surveyed reaches. Distances start at zero after each portage.
  * All wood here is scenario wood. CampaignCourseTest checks that the atlas has
  * no inventory entries inside these reaches. Free runs use TreeGap.layout. */
 final class CampaignCourse {
     private CampaignCourse(){}
-    private static final int[] ORIGINS={GeoRiver.START,105250,119080};
+    // Keep the hand-placed first training slalom anchored to its own survey row.
+    private static final int[] ORIGINS={98710,105250,119080};
 
     // Station, signed opening centre (+ to starboard), wet width, overhead clearance.
     // All values in metres. Zero clearance denotes open sky.

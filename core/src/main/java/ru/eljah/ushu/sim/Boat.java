@@ -31,7 +31,7 @@ public final class Boat {
     private double lx, ly, lz, wx, wy, wz;
     private double cx, cy, cz, fx, fy, fz, tx, ty, tz;
     private double across, along;
-    private double clearTime;
+    private double clearTime, pushOff;
     private boolean touching, grounded;
 
     public Boat(Flow river) {this(river,false);}
@@ -197,20 +197,51 @@ public final class Boat {
     }
 
     private void launch(double offset) {
-        river.locate(station);
-        vz = lx = ly = lz = 0;
-        double angle = -.5 * river.direction(station);
-        qw = Math.cos(angle);
-        qx = qy = 0;
-        qz = Math.sin(angle);
-        rotation();
+        orient(river.direction(station));
         place(offset);
         sample(x,y,station);
         vx = water.u;
         vy = water.v;
+    }
+
+    private void orient(double heading) {
+        river.locate(station);
+        pushOff = 0;
+        vx = vy = vz = lx = ly = lz = wx = wy = wz = 0;
+        double angle = -.5 * heading;
+        qw = Math.cos(angle);
+        qx = qy = 0;
+        qz = Math.sin(angle);
+        rotation();
         clearTime = 1;
         touching = grounded = false;
         restPaddles();
+    }
+
+    /** Start at rest, bows at the left waterline. Use the actual bank
+     * tangent so that both bow tips meet the shore as the channel widens. */
+    public boolean moorLeft() {
+        double a=station-PONTOON_OFFSET,b=station+PONTOON_OFFSET;
+        double de=river.east(river.left(b),b)-river.east(river.left(a),a);
+        double dn=river.north(river.left(b),b)-river.north(river.left(a),a);
+        double heading=Math.atan2(de,dn)-Math.PI/2;
+        double cs=Math.cos(heading),sn=Math.sin(heading);
+        double edge=river.left(station);
+        // Search only the bow's reach along the cross-section. The
+        // clearance check samples all 24 slices including submerged wood.
+        double half=.5*SLICES*DL;
+        for(int i=0;i<=30;i++){
+            double d=edge+half+.01*i;
+            if(launchClearance(station,d,cs,sn,true)<.01)continue;
+            contacts=0;
+            orient(heading);
+            x=river.east(d,station);
+            y=river.north(d,station);
+            z=0;
+            pushOff=.48;
+            return true;
+        }
+        return false;
     }
 
     // A point bar can cover the centreline. Try the nearest offset with room
@@ -299,6 +330,14 @@ public final class Boat {
         centreAndOmega();
         fx = fy = tx = ty = tz = 0;
         fz = -G * body.mass;
+        if(pushOff>0){
+            // Both bow paddlers push against the shore until arm extension.
+            // Combined force at the bow enters the normal rigid-body solver.
+            double thrust=2*340*Math.min(pushOff,dt)/dt;
+            apply(worldX(0,2.35,.35),worldY(0,2.35,.35),worldZ(0,2.35,.35),
+                    -r01*thrust,-r11*thrust,0);
+            pushOff=Math.max(0,pushOff-dt);
+        }
         touching = grounded = false;
         for (int side = -1; side <= 1; side += 2) {
             for (int i = 0; i < SLICES; i++) pontoon(side * PONTOON_OFFSET, (i - (SLICES - 1) * .5) * DL);

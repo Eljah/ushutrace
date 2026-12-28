@@ -18,7 +18,7 @@ public class MappedCourseTest {
 
     @Test public void axisAndVectorRotation() throws Exception {
         GeoRiver r=open(GeoRiver.START);
-        assertEquals(98710,r.origin(),.001);
+        assertEquals(98695,r.origin(),.001);
         double turn=0;
         for(int i=0;i<=600;i+=3){
             double x=r.east(0,i),y=r.north(0,i),t=r.direction(i);

@@ -5,7 +5,9 @@ import static java.lang.Math.*;
 /** One shared georeferenced axis. Dynamics use metres east/north of a fixed launch.
  * Angles are clockwise from north. Only the active hydraulic rows are unpacked. */
 public final class GeoRiver implements Flow {
-    public static final int START=98710;
+    // First 5 m survey row with room to cast off and swing below the
+    // downstream edge of the road bridge (98 684.8 m, deck half-width 4.35 m).
+    public static final int START=98695;
     public static final int EPOCH=144;
     private static final int M=17, STEP=5, PAD=5, ROWS=PAD+131, HEADER=20, RECORD=28+6*M;
     // USH3 omits the final, fractional chainage. Valley clips its last sample

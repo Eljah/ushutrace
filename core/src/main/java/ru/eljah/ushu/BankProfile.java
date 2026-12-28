@@ -55,6 +55,8 @@ final class BankProfile {
     double elevation(double distance){
         return distance>=ledge?rise+(distance-ledge)*slope:toe+(rise-toe)*distance/ledge;
     }
+    // Fraction of the backshore painted as bare sand in MayBanks and the atlas.
+    double sandCover(){return smooth(.08,.78,bar);}
     // Visual proxy for erosion, not an extra force on the boat. Compare
     // depth-integrated momentum per unit width (rho cancels). The outer
     // three hydraulic strips contribute with decreasing weight towards

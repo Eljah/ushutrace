@@ -506,7 +506,11 @@ public final class UshuGame extends ApplicationAdapter {
             case PLAY: case RESET:
                 if(race.mill!=null)retryMill();
                 else if(race.trip.active&&(page==Page.FINISH||page==Page.PAUSE))plan(race.stage==0?0:1);
-                else start(false);
+                else {
+                    boolean shore=page!=Page.CREW&&race.journey()&&race.river.origin()==GeoRiver.START&&atlas==null&&(!riverOnLoad||from==0);
+                    start(false);
+                    waiting=shore;
+                }
                 break;
             case DEMO: start(true); break;
             case ATLAS:
@@ -724,7 +728,7 @@ public final class UshuGame extends ApplicationAdapter {
         p.batch.draw(p.title,(float)x,(float)(y+66),465,186);
         int m=(int)race.river.origin();
         String km=m/1000+Language.decimal()+(m%1000<100?"0":"")+(m%1000<10?"0":"")+m%1000;
-        p.text((m==GeoRiver.START?t("Мочалище"):t("Старт"))+"   ·   "+km+t(" км"),x+4,y+52,25,IVORY);
+        p.textFit((m==GeoRiver.START?t("Стапель · Мочалище"):t("Стапель"))+"   ·   "+km+t(" км"),x+4,y+52,25,IVORY,544);
         button(TripPanel.PLAN,t("Три дня до Мельницы"),x,y-48,306,64,true);
         button(PLAY,t("До моста А-295"),x+317,y-48,237,64,false);
         button(TRAIN,t("Порог Мельница"),x+317,y-117,237,53,false);
@@ -869,7 +873,7 @@ public final class UshuGame extends ApplicationAdapter {
         p.text(t(c.role)+"   ·   "+c.trips+" "+(c.trips==1?t("сплав"):c.trips<5?t("сплава"):t("сплавов")),x,y-196,25,GOLD);
         p.textFit(t(c.detail),x,y-236,23,IVORY,960);
         p.text(c.kg+t(" кг      Сила ")+c.power+t("%      Техника ")+c.skill+"%",x,y-278,21,MINT);
-        button(PLAY,t("На воду"),x+712,y-293,266,68,true);
+        button(PLAY,t("Стапель"),x+712,y-293,266,68,true);
     }
     private void microphone(){
         double x=w*.5-490,y=h*.5;
@@ -899,9 +903,9 @@ public final class UshuGame extends ApplicationAdapter {
         double x=w*.5-490,y=h*.5;
         String[] lines={
             t("К корме — гребок вперёд, к носу — табан. Быстрее жест — сильнее гребок."),
-            t("Л и П — глубина и скорость воды под каждым баллоном. На мели песок тормозит лодку."),
+            t("Л и П — глубина и скорость течения под баллонами. На мели катамаран тормозит."),
             t("Коснись гребца, чтобы опустить весло в воду. Коснись ещё раз, чтобы поднять."),
-            t("Клик по воде за кормовым гребцом — поставить или убрать руль."),
+            t("Коснись воды за кормовым, чтобы поставить весло на руль или поднять его."),
             t("Короткий жест — одному. Вдоль борта — троим. Между баллонами — всем."),
             t("За носом или кормой веди весло вбок. Чтобы погасить поворот, греби другим бортом."),
             t("Прижало к бревну — ближний гребец оттолкнётся ногами. Ствол +10 с, берег +5 с."),
@@ -969,7 +973,7 @@ public final class UshuGame extends ApplicationAdapter {
         }
         if(b.grounded()){
             p.box(x+119,bottom-43,166,36,12,INK,.9);
-            p.midFit(t("Касание дна"),x+202,bottom-25,19,GOLD,154);
+            p.midFit(t("Задели дно"),x+202,bottom-25,19,GOLD,154);
         }
     }
     private void rudderPad(boolean port){
@@ -1021,13 +1025,16 @@ public final class UshuGame extends ApplicationAdapter {
                 double at=f.origin()+race.station;
                 boolean moved=Math.abs(atlas.at-at)>.01||f.atlasStrip(f.offset(b.x,b.y,race.station),race.station)!=atlas.band+1;
                 p.box(mid-219,94,438,38,12,INK,.91);
-                p.midFit(t(moved?"Ближайшая вода ·":"Старт по атласу ·")+" "+StageBrief.km(at)+t(" км"),mid,113,19,moved?GOLD:IVORY,418);
+                p.midFit(t(moved?"Свободная вода ·":"Сплав по атласу ·")+" "+StageBrief.km(at)+t(" км"),mid,113,19,moved?GOLD:IVORY,418);
+            }else if(race.journey()&&race.river.origin()==GeoRiver.START&&!race.partial()){
+                p.box(mid-170,94,340,38,12,INK,.91);
+                p.midFit(t("Мочалище · левый берег"),mid,113,19,IVORY,320);
             }
-            button(CAST_OFF,t("На воду"),mid-115,18,230,64,true);
+            button(CAST_OFF,t("Стапель"),mid-115,18,230,64,true);
         }else if(race.time<9&&!demo&&!view.close&&race.flash<=0&&!race.onWood()) {
             p.box(mid-263,96,526,39,12,INK,.85);
-            p.midFit(t(race.time<4?"Клик по гребцу — опустить или поднять весло":
-                "Клик по воде за кормовым гребцом — поставить или убрать руль."),mid,116,20,IVORY,506);
+            p.midFit(t(race.time<4?"Касание гребца — опустить или поднять весло":
+                "Коснись воды за кормовым, чтобы поставить весло на руль или поднять его."),mid,116,20,IVORY,506);
         }
         map();
         for(int i=0;i<6;i++)if(b.planted(i)){
@@ -1171,7 +1178,7 @@ public final class UshuGame extends ApplicationAdapter {
             button(ATLAS,t("Атлас здесь   ·   ")+StageBrief.km(race.river.origin()+race.station)+t(" км"),x-211,y-289,422,45,false);
         } else {
             p.box(x-287,y-286,574,572,32,INK,.97);
-            p.midFit(race.trip.active?t("Три дня пройдены"):race.journey()?t("Мост А-295 через Илеть"):t("Финиш"),x,y+210,44,IVORY,544);
+            p.midFit(race.trip.active?t("Антистапель · три дня сплава"):race.journey()?t("Антистапель · мост А-295"):t("Антистапель"),x,y+210,44,IVORY,544);
             p.mid(time(race.time+race.penalty()),x,y+121,69,GOLD);
             p.mid(t("Время ")+time(race.time)+t("    ·    Штраф ")+race.penalty()+t(" с"),x,y+51,24,IVORY);
             p.midFit(t("Завалы ")+race.treeContacts+t("   ·   Берег ")+race.boat.contacts+t("   ·   Чисто ")+race.hits,x,y+4,22,MINT,544);
