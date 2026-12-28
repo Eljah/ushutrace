@@ -63,8 +63,8 @@ final class MayBanks {
         return shift;
     }
     private void reserve(){
-        if(survey.sites>plants.length){
-            Plant[] pool=new Plant[survey.sites+512];
+        if(survey.sites+512>plants.length){
+            Plant[] pool=new Plant[survey.sites+1024];
             System.arraycopy(plants,0,pool,0,plants.length);
             plants=pool;
         }
@@ -163,12 +163,13 @@ final class MayBanks {
             if(a!=null&&a.tree==null&&a.opacity>0)putAnimal(a);
         }
         for(int i=first;i<last;i++)for(int side=0;side<2;side++){
-            if(!v.window.bank(side,i+survey.from))continue;
             BankPlanting patch=planting[side][i];
+            if(patch.island!=null)for(Site site:patch.island)put(bank[side][i],site,null,true);
+            if(!v.window.bank(side,i+survey.from))continue;
             int station=i+survey.from;
             ShoreLife.Animal a=life.at(station);
             if(a!=null&&(a.tree==null||a.side!=bank[side][i].side||!a.inSight(v.r,v.b)))a=null;
-            for(int j=0;j<patch.sites.size();j++)put(bank[side][i],patch.sites.get(j),a);
+            for(int j=0;j<patch.sites.size();j++)put(bank[side][i],patch.sites.get(j),a,false);
         }
     }
 
@@ -246,7 +247,7 @@ final class MayBanks {
         t.link=list[slot];list[slot]=count++;
     }
 
-    private void put(BankProfile a,Site site,ShoreLife.Animal animal){
+    private void put(BankProfile a,Site site,ShoreLife.Animal animal,boolean island){
         int seed=site.seed,kind=site.kind;
         double e=site.e,n=site.n,z=site.z,dist=site.dist,metres=site.metres;
         double depth=v.forward(e,n);
@@ -265,7 +266,7 @@ final class MayBanks {
         // Only validated trees on the inundated flood fringe may stand
         // in the water. All other plant roots must still project onto land.
         boolean flooded=tree&&dist<0&&a.flood>0;
-        if(!flooded&&x>=0&&x<=p.w&&y>=0&&v.waterOnScreen.covers(x,y)){
+        if(!island&&!flooded&&x>=0&&x<=p.w&&y>=0&&v.waterOnScreen.covers(x,y)){
             if(z<=0)return;
             double dry=dryFoot(e,n,z);
             x=v.x(e,n,dry);y=v.y(e,n,dry);

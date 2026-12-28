@@ -28,10 +28,13 @@ final class AtlasLaunch {
         double left=f.left(s)+1.1,right=f.right(s)-1.1;
         if(left>right)return false;
         target=max(left,min(right,target));
-        for(int n=0;n<=1+(int)ceil(4*(right-left));n++){
+        double step=min(.25,max(.035,(right-left)*.12));
+        int count=(int)ceil(max(target-left,right-target)/step);
+        for(int n=0;n<=count+1;n++){
+            // Even a very narrow channel may fit the boat exactly at centre.
             for(int sign=-1;sign<=1;sign+=2){
-                double d=target+sign*.25*n;
-                if(d<left||d>right||sign==1&&n==0)continue;
+                double d=n>count?(left+right)*.5:target+sign*step*n;
+                if(d<left||d>right||sign==1&&(n==0||n>count))continue;
                 if(!race.boat.tryPlace(s,d-f.center(s))||!race.landmarks.clear(race.boat))continue;
                 boolean clear=true;
                 for(TreeGap g:race.gaps)if(g.first-5<=s&&g.last+5>=s&&g.touches(race.boat)){clear=false;break;}

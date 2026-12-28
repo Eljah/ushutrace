@@ -179,7 +179,7 @@ public final class Boat {
         if(river instanceof GeoRiver&&(distance<0||distance>((GeoRiver)river).remaining()))return false;
         double a=river.direction(distance);
         river.locate(distance);
-        double free=launchClearance(distance,river.center(distance)+offset,Math.cos(a),Math.sin(a));
+        double free=launchClearance(distance,river.center(distance)+offset,Math.cos(a),Math.sin(a),true);
         if(!(free>=.01)){
             river.locate(station);
             return false;
@@ -247,6 +247,9 @@ public final class Boat {
     }
 
     private double launchClearance(double station,double offset,double cs,double sn) {
+        return launchClearance(station,offset,cs,sn,false);
+    }
+    private double launchClearance(double station,double offset,double cs,double sn,boolean checkTimber) {
         double x = river.east(offset,station);
         double y = river.north(offset,station);
         double clearance = Double.MAX_VALUE;
@@ -258,7 +261,14 @@ public final class Boat {
                 double s = river.station(px,py,station), d = river.offset(px,py,s);
                 double radius = radius(b);
                 if (d < river.left(s) + radius || d > river.right(s) - radius) return -.17;
-                clearance = Math.min(clearance, river.depth(px,py) + .14 - radius);
+                // A submerged trunk can support the hull without intersecting
+                // the exposed part of the log. Test the actual water column.
+                double depth;
+                if(checkTimber&&surface!=null){
+                    sample(px,py,s);
+                    depth=water.depth;
+                }else depth=river.depth(px,py);
+                clearance = Math.min(clearance, depth + .14 - radius);
             }
         }
         return clearance;

@@ -91,7 +91,8 @@ final class Race implements Boat.Obstacles {
     boolean partial(){return atlasStart||firstGap>0||launch>0;}
     void startFromAtlas(Crew crew,AtlasLaunch point){
         // Leave a hull length to cross the finish when selecting the last row.
-        double end=length()-5, wanted=Math.max(0,Math.min(end,point.at-river.origin()));
+        double end=length()-.01;
+        double wanted=point.at>=river.origin()+end?length()-5:Math.max(0,point.at-river.origin());
         startAt(crew,wanted);
         atlasStart=true;
         for(int step=0;step*5<=length()+5;step++)for(int sign=1;sign>=-1;sign-=2){

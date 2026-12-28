@@ -35,6 +35,9 @@ final class BankPlanting {
         short treeCode(){return MayTree.code(seed);}
     }
     final ArrayList<Site> sites=new ArrayList<>(10);
+    // Sand islands are inside the surveyed width. Their dry mesh belongs
+    // to the river surface pass, so keep these plants out of the bank mask.
+    ArrayList<Site> island;
     final boolean[] edge=new boolean[STEPS+1];
 
     BankPlanting(WaterFootprint water,BankProfile a,BankProfile b){
@@ -47,6 +50,26 @@ final class BankPlanting {
             edge[j]=!water.covers(e,n);
         }
         scatter(water,a,b);
+        if(a.side<0&&a.geo!=null&&a.geo.hasIlet()&&a.geo.origin()+a.station>146900)
+            islandPlants(a);
+    }
+
+    private void islandPlants(BankProfile a){
+        double m=a.geo.origin()+a.station;
+        if(abs(m-IletBridge.RAIL)<5)return;
+        for(int j=1;j<16;j++){
+            int seed=a.seed+j*2327;
+            double s=a.station+.1+.8*noise(seed+16);
+            double d=a.geo.stripCenter(j,s)+1.9*(noise(seed+11)-.5);
+            double z=a.geo.bed(d,s);
+            if(z<.16||noise(seed)<.45)continue;
+            // Keep a bare strand at the waterline. No tall trees on the
+            // low sand spits or in the opening under the railway.
+            int kind=z<.26||noise(seed+1)<.42?SEDGE:noise(seed+2)<.65?WILLOW:STEMS;
+            double height=kind==SEDGE?.2+.38*noise(seed+3):.64+1.22*noise(seed+3);
+            if(island==null)island=new ArrayList<>(3);
+            island.add(new Site(a,seed,kind,1,height,a.geo.east(d,s),a.geo.north(d,s),z));
+        }
     }
 
     private void scatter(WaterFootprint water,BankProfile a,BankProfile b){

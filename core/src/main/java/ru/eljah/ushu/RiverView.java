@@ -164,6 +164,13 @@ final class RiverView {
         sn=Math.sin(yaw);
         cs=Math.cos(yaw);
         double survey=Math.min(.071,Math.max(.045,p.w/p.h/(r.width(s)+7)));
+        // Open up the approach to the two Ilet bridges, so a high deck
+        // stays below the instruments. Manual zoom always takes precedence.
+        if(race.landmarks!=null)for(IletBridge bridge:race.landmarks.bridges){
+            double ahead=bridge.s-s;
+            double blend=BankProfile.smooth(-25,2,ahead)*(1-BankProfile.smooth(34,73,ahead));
+            survey+=(.032-survey)*blend;
+        }
         double ratio=close?.142:framing==1?.093:survey;
         if(zoomRatio<=0||dt==0)zoomRatio=ratio;
         else zoomRatio+=(ratio-zoomRatio)*(1-Math.exp(-9*dt));
@@ -172,6 +179,7 @@ final class RiverView {
         // The journey has a permanent forward margin, including the mouth.
         // Keep the lens independent of both the window and score milestones.
         lens=surveyLens(zoom,p.h-base,race.journey()?0:s);
+        if(zoomRatio<.045)lens+=.007*BankProfile.smooth(.032,.045,.077-zoomRatio);
         double c=r.center(s+5);
         double look=lateral(r.east(c,s+5),r.north(c,s+5));
         camera=.14*Math.max(-5,Math.min(5,look));

@@ -68,6 +68,31 @@ public class IletJourneyTest {
             for(BankPlanting.Site p:patch.sites)assertTrue(f.inlet.inset(p.e,p.n)<0);
         }
     }
+    @Test public void islandPlantsOnlyRootInDryCells()throws Exception{
+        GeoRiver f=(GeoRiver)river(GeoRiver.START).river;
+        int at=146940-GeoRiver.START,count=0;
+        WaterFootprint water=new WaterFootprint(f,at-30,at+160);
+        for(int i=at;i<at+155;i++){
+            BankPlanting p=new BankPlanting(water,new BankProfile(f,i,-1),new BankProfile(f,i+1,-1));
+            if(p.island==null)continue;
+            for(BankPlanting.Site site:p.island){
+                double s=f.station(site.e,site.n,i);
+                assertTrue(f.bed(f.offset(site.e,site.n,s),s)>.15);
+                assertTrue(abs(s+f.origin()-IletBridge.RAIL)>4);
+                count++;
+            }
+        }
+        assertTrue(count>30);
+    }
+    @Test public void launchAboveSubmergedLogFindsRoomForTheLoadedTube()throws Exception{
+        Race r=river(GeoRiver.START);
+        r.startFromAtlas(crew,AtlasLaunch.parse("98930","15"));
+        assertEquals(98930,r.station+r.river.origin(),1e-7);
+        assertTrue(r.boat.minDepth(1)>.17);
+        r.startFromAtlas(crew,AtlasLaunch.parse("149430","8"));
+        assertEquals(149430,r.station+r.river.origin(),1e-7);
+        assertFalse(r.done);
+    }
     @Test public void oneClockToTheRoadBridge()throws Exception{
         Race r=river(GeoRiver.START);
         assertEquals(50724.138,r.length(),1e-7);
