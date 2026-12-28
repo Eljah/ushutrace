@@ -67,6 +67,7 @@ final class RiverView {
     void reset(){
         r=race.river;
         wildlife.life.reset();
+        raft.clearTrails();
         yaw=course(r,race.station);
         for(int i=0;i<moteX.length;i++) resetMote(i,race.station-9+noise(i*883+7)*49);
     }
@@ -74,9 +75,14 @@ final class RiverView {
         moteX[i]=r.left(y)+(.035+noise(i+157)*.93)*r.width(y);
         moteY[i]=y;
     }
+    // GWT's double-precision product can lose low bits of the planting seed.
+    // Both half-word products are exact on JS and preserve Java's low 32 bits.
+    private static int product(int n,int k){
+        return (n&65535)*k+(((n>>>16)*(k&65535))<<16);
+    }
     static double noise(int n){
-        int s=n*747796405+289133645;
-        s=((s>>>((s>>>28)+4))^s)*277803737;
+        int s=product(n,747796405)+289133645;
+        s=product((s>>>((s>>>28)+4))^s,277803737);
         return (((s>>>22)^s)&0xffffff)/16777216.;
     }
     // Rotate the world about the raft. Forward is depth in the camera plane.
@@ -139,7 +145,7 @@ final class RiverView {
         double ratio=close?.142:framing==1?.093:survey;
         if(zoomRatio<=0||dt==0)zoomRatio=ratio;
         else zoomRatio+=(ratio-zoomRatio)*(1-Math.exp(-9*dt));
-        base=p.h*(.375+.053*Math.max(0,(zoomRatio-.09)/.052));
+        base=p.h*(.375+.105*Math.max(0,(zoomRatio-.09)/.052));
         zoom=p.h*zoomRatio;
         lens=surveyLens(zoom,p.h-base,s);
         double c=r.center(s+5);

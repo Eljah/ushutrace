@@ -18,6 +18,11 @@ public class MillLogTest {
         assertEquals(-1,log.order(1).brace);
         assertEquals(0,log.order(2).brace);
         assertTrue(log.order(2).back);
+        log.brace(5,Race.RUDDER,10,Double.NaN,6);
+        log.brace(5,Race.RUDDER,10,10.5,7);
+        assertEquals(4,log.size());
+        assertEquals(Race.RUDDER,log.order(3).brace);
+        assertEquals(10.5,log.order(3).start,0);
     }
 
     @Test public void recordsIssueOrderEvenIfAnotherSeatMovesFirst(){

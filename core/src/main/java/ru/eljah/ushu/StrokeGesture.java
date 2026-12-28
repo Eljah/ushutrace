@@ -93,10 +93,19 @@ final class StrokeGesture {
         return end*along[n-1]>2.4&&(end>0?low>=-.5:high<=.5);
     }
 
+    // Only a tap can turn that water patch into a rudder command. Keep
+    // the centre aisle clear and use the boat axes frozen at touch-down.
+    private int sternTap(){
+        double x=abs(across[0]),aft=-along[0];
+        if(aft<2.02||aft>3.65||x>1.90||x<(aft<2.40?.58:.40))return -1;
+        return across[0]<0?4:5;
+    }
+
     // Selection follows the whole trace, including sparse touch events. A single
     // swipe down the outside of a tube can start right beside the bow paddler.
     private int pick(){
         if(n==1&&person>=0)return person;
+        if(n==1&&sternTap()>=0)return sternTap();
         double low=along[0],high=low,loX=across[0],hiX=loX,length=0,sum=0;
         for(int i=1;i<n;i++){
             double dx=across[i]-across[i-1],dy=along[i]-along[i-1];
@@ -138,6 +147,7 @@ final class StrokeGesture {
         }
         if(length<tap){
             if(water&&person>=0)race.plant(person);
+            else if(water&&sternTap()>=0)race.rudder(sternTap());
             else race.command(target,false);
         }
         else if(water&&target<6&&(endReach(minY,maxY)||reachFromPerson(minY,maxY))){

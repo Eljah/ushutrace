@@ -20,8 +20,8 @@ final class TripPanel {
         int a=c.seats[seat],b=c.seats[seat^1];
         if(trip.out(a)||trip.out(b))return t("Одно весло в паре не работает");
         int lo=Math.min(a,b),hi=Math.max(a,b);
-        if(lo==0&&trip.day<3)return t("Ләйсән ускоряет ответ напарника");
-        if(lo==2&&hi==8)return t("Гөлназ поможет Ане на второй день");
+        if(lo==0&&trip.day<3)return t("Лейсан ускоряет ответ напарника");
+        if(lo==2&&hi==8)return t("Гульназ поможет Ане на второй день");
         if(lo==3&&hi==7)return t("С Егором Аида лучше слушается");
         if(lo==4&&hi==6)return t("Гонка силовиков снижает точность");
         return t("Напарник   ·   ")+t(c.at(seat^1).name);

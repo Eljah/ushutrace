@@ -55,6 +55,16 @@ final class DepthInk {
         if(p.batch.getShader()!=ink)p.batch.setShader(ink);
         p.batch.draw(p.white,q,0,20,p.indices,0,6);
     }
+    // Two projected sections of the same curved blade, one depth per vertex.
+    void panel(double[] a,double[] b,int edge,int rgb){
+        float color=Paint.pack(rgb,1);
+        int i=edge*3;
+        vertex(0,a[i],a[i+1],a[i+2],color);
+        vertex(5,b[i],b[i+1],b[i+2],color);
+        vertex(10,b[i+3],b[i+4],b[i+5],color);
+        vertex(15,a[i+3],a[i+4],a[i+5],color);
+        emit();
+    }
     void line(double x,double y,double z,double u,double v,double d,double r,int rgb){
         float color=Paint.pack(rgb,1);
         double dx=u-x,dy=v-y;

@@ -40,6 +40,25 @@ final class ShoreLife {
                     return beat>1.1?0:beat%.26<.09?2:beat%.26<.18?1:0;
             }
         }
+        // A pair of bounds as a boat approaches, followed by a still pose.
+        // Start and finish with paws on the surveyed shelf.
+        double hop(double time){
+            if(species!=SQUIRREL&&species!=RAVEN)return 0;
+            double t=(time+noise(seed+22)*8)%(species==SQUIRREL?4.8:5.8);
+            if(t>.93)return 0;
+            double part=min(1,t%.49/.37);
+            return 4*part*(1-part)*(species==SQUIRREL?.19:.12);
+        }
+        double perch(double time){
+            // Move up the same trunk in two short steps between tapping bouts.
+            double beat=(time+noise(seed+22)*8)%6.6;
+            return .19+.048*noise(seed+39)+.028*(BankProfile.smooth(1.3,1.5,beat)
+                +BankProfile.smooth(1.8,2,beat)-2*BankProfile.smooth(4.8,5.4,beat));
+        }
+        boolean inSight(Flow f,Boat b){
+            double bank=side<0?f.left(s)+.20:f.right(s)-.20;
+            return TreeGap.clearRay(f,b.x,b.y,b.station,bank,s);
+        }
     }
 
     final Animal[] at=new Animal[601];
@@ -47,7 +66,7 @@ final class ShoreLife {
     double body,head,wag;
     private double last=Double.NaN;
 
-    void survey(Flow river,WaterFootprint water,BankProfile[][] bank,BankPlanting[][] planting,int from){
+    void survey(Flow river,WaterFootprint water,BankProfile[][] bank,BankPlanting[][] planting,int from,TreeGap... gaps){
         reset();
         int origin=(int)river.origin();
         for(int i=0;i<at.length;i++)at[i]=null;
@@ -78,13 +97,15 @@ final class ShoreLife {
                             if(b.elevation(dist)>.25||b.toe>.09)continue;
                             score+=b.marsh-.4*b.bar;
                         }else if(species==SQUIRREL){
-                            score+=.67*b.wood-.55*b.marsh;
+                            score+=.67*b.wood-.55*b.marsh+.11*min(3,s-centre);
                         }else{
                             score+=.62*b.steep+.29*b.light;
                         }
-                        // Prefer an opening in the willow fringe.
-                        for(Site t:patch.sites)if(t.dist<dist+.35&&t.kind<=WILLOW)score-=.26;
-                        if(water.covers(b.east+dist*b.de,b.north+dist*b.dn))continue;
+                        double e=b.east+dist*b.de,n=b.north+dist*b.dn;
+                        if(water.covers(e,n))continue;
+                        // A willow from the adjacent metre can cover the entire
+                        // animal. Check the actual footprints of nearby plants.
+                        score-=clutter(planting[side],s-from,e,n);
                     }
                     if(score>best){
                         best=score;
@@ -94,8 +115,46 @@ final class ShoreLife {
             }
             if(choice!=null)at[choice.s]=choice;
         }
+        // A low shelf beside snagged branches is a feeding site. Use the
+        // actual obstacle positions, leaving the crossing and the cut open.
+        for(TreeGap gap:gaps){
+            int start=(int)round(gap.s);
+            Animal visitor=null;
+            double best=0;
+            for(int s=max(0,start-5);s<=min(start-2,at.length-1);s++){
+                for(int side=0;side<2;side++){
+                    BankProfile b=bank[side][s-from];
+                    if(!room(s,b.side)||!planting[side][s-from].edge[0]||b.toe>.09||b.elevation(.21)>.18)continue;
+                    double e=b.east+.21*b.de,n=b.north+.21*b.dn;
+                    if(water.covers(e,n))continue;
+                    double score=.6+b.marsh-.5*b.steep-.08*abs(s-start+3)-.5*clutter(planting[side],s-from,e,n);
+                    if(score>best){
+                        visitor=new Animal(BEAVER,s,b,.21,null);
+                        best=score;
+                    }
+                }
+            }
+            if(visitor!=null)at[visitor.s]=visitor;
+        }
     }
 
+    private boolean room(int s,int side){
+        for(int i=max(0,s-19);i<=min(at.length-1,s+19);i++){
+            if(at[i]!=null&&(at[i].species==BEAVER||abs(i-s)<(at[i].side==side?14:8)))return false;
+        }
+        return true;
+    }
+    private static double clutter(BankPlanting[] patches,int index,double e,double n){
+        double cost=0;
+        for(int j=max(0,index-2);j<=min(patches.length-1,index+1);j++){
+            for(Site t:patches[j].sites){
+                if(t.kind>WILLOW)continue;
+                double x=t.e-e,y=t.n-n;
+                cost+=max(0,1-(x*x+y*y)/.68)*(t.kind<=ALDER?.86:.28);
+            }
+        }
+        return min(.95,cost);
+    }
     void reset(){focus=null;last=Double.NaN;body=head=wag=0;}
     private static double wrap(double a){return atan2(sin(a),cos(a));}
 
@@ -109,12 +168,11 @@ final class ShoreLife {
             double dx=a.e-x,dy=a.n-y,d=dx*dx+dy*dy;
             if(d>26*26)continue;
             // Test the near waterline, not the inland paws or the trunk.
-            double bank=a.side<0?f.left(i)+.20:f.right(i)-.20;
-            if(!TreeGap.clearRay(f,b.x,b.y,b.station,bank,i))continue;
+            if(!a.inSight(f,b))continue;
             // Notice an approaching animal before one that is already well
             // upstream. Hysteresis keeps the muzzle steady between two banks.
-            double past=max(0,b.station-i-2.5);
-            double score=(d+4*past*past)*(a==focus?.78:1);
+            double past=max(0,b.station-i-1);
+            double score=(d+7*past*past)*(a==focus?.78:1);
             if(score<best){best=score;next=a;}
         }
         return next;
@@ -131,14 +189,14 @@ final class ShoreLife {
         last=time;
         // The paws turn more slowly than the muzzle. Respect neck travel when
         // a target passes astern or ownership changes to the opposite bank.
-        double chest=wrap(look-.78*sin(look));
+        double chest=wrap(look-(focus==null?.78:.52)*sin(look));
         if(cut){
             body=chest;head=look;wag=time*6;
         }else{
             body+=wrap(chest-body)*(1-exp(-3.4*dt));
             head+=wrap(look-head)*(1-exp(-9*dt));
             head=body+max(-1.24,min(1.24,wrap(head-body)));
-            wag+=dt*(focus==null?5.5:10.1);
+            wag+=dt*(focus==null?5.5:11.0);
         }
     }
 }

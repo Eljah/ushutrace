@@ -12,7 +12,7 @@ final class Raft {
     private final Crew crew;
     private final PaddlerArt art=new PaddlerArt();
     private final LegPose leg=new LegPose();
-    private final RowPose.Point handle=new RowPose.Point();
+    private final PaddleInk paddles;
     private final HullArt hull=new HullArt();
     private final DepthInk ink;
     private Illustration painting;
@@ -30,6 +30,7 @@ final class Raft {
         wake=0;
         leaveStudy();
     }
+    void clearTrails(){paddles.reset();}
     void leaveStudy(){
         comparison=null;solo=false;
         for(RowPose pose:art.poses)pose.reset();
@@ -47,6 +48,7 @@ final class Raft {
 
     Raft(RiverView view,Crew crew){
         this.view=view; this.crew=crew; p=view.p; b=view.b; ink=new DepthInk(p);
+        paddles=new PaddleInk(this,view,ink);
     }
     double x(double a,double f,double z){
         return view.x(b.worldX(a,f,z),b.worldY(a,f,z),b.worldZ(a,f,z));
@@ -105,7 +107,14 @@ final class Raft {
         underway=!studio;
         if(!studio){
             ripples();
-            for(int i=0;i<6;i++)if(b.busy(i)&&!b.push(i).active())splash(i);
+            for(int i=0;i<6;i++){
+                int id=crew.seats[i];
+                RowPose pose=art.poses[i];
+                pose.update(b,i,id,view.now);
+                boolean resting=view.race.trip.active&&view.race.trip.out(id);
+                if(resting)pose.recline(view.now);
+                paddles.trail(pose,i,!resting&&b.busy(i)&&!b.push(i).active());
+            }
         }
         double angle=b.yaw-view.yaw;
         hull.draw(this,p,-1,0,angle);
@@ -154,12 +163,11 @@ final class Raft {
         boolean painted=drawn;
         if(painted&&painting==null)painting=new Illustration(this,p);
         RowPose r=art.poses[i];
-        if(comparison==null)r.update(b,i,id,view.now);
+        if(!underway&&comparison==null)r.update(b,i,id,view.now);
         Expedition days=view.race.trip;
         boolean onTrip=underway&&days.active;
         boolean resting=onTrip&&days.out(id);
-        if(resting)r.recline(view.now);
-        else if(onTrip&&!b.push(i).active())r.expression(id,days.day,view.now,days.exhausted(id));
+        if(!resting&&onTrip&&!b.push(i).active())r.expression(id,days.day,view.now,days.exhausted(id));
         double yaw=b.yaw-view.yaw,clock=comparison==null?view.now:studyTime;
         if(painted)painting.select(id,resting,kit);
         for(int sign=-1;sign<=1;sign+=2){
@@ -169,11 +177,11 @@ final class Raft {
             else sketchLeg(kit);
         }
         if(painted){
-            oar(r,i);
+            paddles.draw(r,i,underway);
             paintedTorso(r,yaw);
         }else{
             torso(r,kit.jacket.torso,yaw);
-            oar(r,i);
+            paddles.draw(r,i,underway);
             arm(r.in,kit.jacket,skin);
             arm(r.out,kit.jacket,skin);
         }
@@ -282,36 +290,6 @@ final class Raft {
         bead(h.x,h.y,h.z,.071,.066,OUTLINE);
         bead(h.x,h.y,h.z+.007,.056,.052,skin);
         bead(h.x+.021,h.y,h.z+.033,.021,.016,mix(skin,0xffffcd,.53));
-    }
-
-    // Derive the handle from the rigid shaft, even after both hands let go.
-    void oar(RowPose r,int i){
-        RowPose.Point l=r.blade,top=handle,d=r.axis;
-        top.along(l,d,RowPose.TOP);
-        double ax=l.x+d.x*.225,ay=l.y+d.y*.225,az=l.z+d.z*.225;
-        bar(ax,ay,az,top.x,top.y,top.z,.052,OUTLINE);
-        bar(ax,ay,az,top.x,top.y,top.z,.027,0xc5d5d4);
-        bar(top.x-.085,top.y,top.z,top.x+.085,top.y,top.z,.053,OUTLINE);
-        double dx=d.x*.233,dy=d.y*.233,dz=d.z*.233;
-        double wet=Math.min(1,Math.max(0,(.11-b.worldZ(l.x,l.y,l.z))/.22));
-        int c=mix(0xffbe39,0x986335,wet);
-        bar(l.x+dx,l.y+dy,l.z+dz,l.x-dx,l.y-dy,l.z-dz,.17,0x5a3a37,.022);
-        bar(l.x+dx,l.y+dy,l.z+dz,l.x-dx,l.y-dy,l.z-dz,.139,c,.038);
-        bar(l.x+dx,l.y+dy,l.z+dz,l.x-dx,l.y-dy,l.z-dz,.036,mix(c,0xfff6d0,.45),.053);
-    }
-
-    void splash(int i){
-        double lx=b.bladeX(i),ly=b.bladeY(i),lz=b.bladeZ(i);
-        double wet=Math.min(1,Math.max(0,(.11-b.worldZ(lx,ly,lz))/.22));
-        if(wet>0){
-            for(int j=0;b.stroking(i)&&j<7;j++){
-                double t=(view.now*3.5+i*.372+j*.142857)%1;
-                double u=lx+((i&1)==0?-1:1)*t*(.12+.048*j),v=ly+t*.046*(j-2);
-                double z=.03+.70*t*(1-t)*wet;
-                p.oval(x(u,v,z),y(u,v,z),view.zoom*.035,view.zoom*.023,0xffefcc,(1-t)*wet);
-            }
-            p.oval(x(lx,ly,.028),y(lx,ly,.028),view.zoom*.168,view.zoom*.036,0xfff4d7,.60*wet);
-        }
     }
 
     void hair(int id,RowPose r){

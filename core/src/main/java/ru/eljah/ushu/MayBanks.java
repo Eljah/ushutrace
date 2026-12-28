@@ -29,9 +29,11 @@ final class MayBanks {
     // A single translucent batch in depth order, binned in quarter-metre intervals.
     private static final class Plant {
         int kind,tint,link;
+        short treeCode;
         ShoreLife.Animal animal;
         double x,y,w,h,alpha,lean,shade;
     }
+    private final MayTree treeMesh=new MayTree();
     private Plant[] plants=new Plant[3200];
     private final int[] list=new int[4*(RiverView.AHEAD+40)];
     private int count,first,last;
@@ -60,7 +62,7 @@ final class MayBanks {
             planting[side][i]=new BankPlanting(water,bank[side][i],bank[side][i+1]);
             sites+=planting[side][i].sites.size();
         }
-        v.wildlife.life.survey(v.r,water,bank,planting,FROM);
+        v.wildlife.life.survey(v.r,water,bank,planting,FROM,v.race.gaps);
         for(ShoreLife.Animal animal:v.wildlife.life.at)if(animal!=null&&animal.tree==null)sites++;
         if(sites>plants.length){
             Plant[] pool=new Plant[sites];
@@ -150,7 +152,8 @@ final class MayBanks {
             int station=i+FROM;
             ShoreLife.Animal[] living=v.wildlife.life.at;
             ShoreLife.Animal a=station>=0&&station<living.length?living[station]:null;
-            if(a!=null&&a.tree==null&&a.side==bank[side][i].side)putAnimal(a);
+            if(a!=null&&(a.side!=bank[side][i].side||!a.inSight(v.r,v.b)))a=null;
+            if(a!=null&&a.tree==null)putAnimal(a);
             for(int j=0;j<patch.sites.size();j++)put(bank[side][i],patch.sites.get(j),a);
         }
     }
@@ -195,11 +198,27 @@ final class MayBanks {
         }
     }
 
+    // A raised bank can project over another arm of the river. Use the same
+    // dry footing for roots and paws, keeping the surveyed position intact.
+    private double dryFoot(double e,double n,double z){
+        double low=0,high=z;
+        for(int i=0;i<7;i++){
+            double mid=(low+high)*.5;
+            if(v.waterOnScreen.covers(v.x(e,n,mid),v.y(e,n,mid)))high=mid;
+            else low=mid;
+        }
+        return low;
+    }
     private void putAnimal(ShoreLife.Animal a){
         double depth=v.forward(a.e,a.n);
         if(depth< -10||depth>34)return;
         double k=v.k(a.e,a.n,a.z),x=v.x(a.e,a.n,a.z),y=v.y(a.e,a.n,a.z);
-        if(k<6||x< -k||x>p.w+k||y< -k||y>p.h+k||v.waterOnScreen.covers(x,y))return;
+        if(k<6||x< -k||x>p.w+k||y< -k||y>p.h+k)return;
+        if(v.waterOnScreen.covers(x,y)){
+            double dry=dryFoot(a.e,a.n,a.z);
+            x=v.x(a.e,a.n,dry);y=v.y(a.e,a.n,dry);k=v.k(a.e,a.n,dry);
+            if(v.waterOnScreen.covers(x,y))return;
+        }
         if(plants[count]==null)plants[count]=new Plant();
         Plant t=plants[count];
         t.animal=a;t.x=x;t.y=y;t.h=k;t.shade=0;
@@ -221,17 +240,10 @@ final class MayBanks {
             x-=a.side*w*.24;
         }
         if(x+w<0||x-w>p.w||y+h<0||y>p.h||h<2)return;
-        // A raised bank can project over another arm of the river. Keep
-        // the trunk attached to land without clipping its crown or moving
-        // its world position. Only the apparent foot height is shortened.
+        // Only the apparent foot height is shortened.
         if(x>=0&&x<=p.w&&y>=0&&v.waterOnScreen.covers(x,y)){
             if(z<=0)return;
-            double dry=0,wet=z;
-            for(int i=0;i<7;i++){
-                double mid=(dry+wet)*.5;
-                if(v.waterOnScreen.covers(v.x(e,n,mid),v.y(e,n,mid)))wet=mid;
-                else dry=mid;
-            }
+            double dry=dryFoot(e,n,z);
             x=v.x(e,n,dry);y=v.y(e,n,dry);
             if(v.waterOnScreen.covers(x,y))return;
         }
@@ -242,6 +254,7 @@ final class MayBanks {
             alpha=.17+.83*smooth(.045,.285,gap+max(0,depth-7)*.008);
             double across=(1-smooth(-.04,.04,(y-v.base)/p.h))*smooth(-.25,-.17,(y+h-v.base)/p.h);
             alpha*=1-.38*across*(1-smooth(.06,.24,gap));
+            if(animal!=null&&animal.tree==site)alpha=max(.66,alpha);
         }
         alpha*=smooth(-11,-8,depth);
         if(alpha<.01)return;
@@ -258,6 +271,7 @@ final class MayBanks {
         if(dist>5)tint=mix(tint,0x746e6b,smooth(5,14,dist)*.53);
         if(plants[count]==null)plants[count]=new Plant();
         Plant obj=plants[count];obj.kind=kind;
+        if(tree)obj.treeCode=site.treeCode();
         obj.animal=animal!=null&&animal.tree==site?animal:null;
         int direction=kind==ROOTS?a.side:kind==STEMS?-a.side:noise(seed+6)<.5?1:-1;
         // Anchor at the opaque foot in the 246 x 498 crop. The trunks
@@ -382,23 +396,26 @@ final class MayBanks {
         }
     }
     void canopy(){
+        v.wildlife.beginShore();
         for(int bucket=list.length-1;bucket>=0;bucket--)for(int i=list[bucket];i>=0;i=plants[i].link){
             Plant t=plants[i];
             if(t.animal!=null&&t.animal.tree==null){
                 v.wildlife.shore(t.animal,t.x,t.y,t.h,t.alpha);
                 continue;
             }
-            billboard(t,t.y,t.h,t.lean,pack(t.tint,t.alpha));
+            double alpha=t.alpha*v.wildlife.cover(t.x,t.y,t.w,t.h,t.lean,t.kind<=ALDER);
+            billboard(t,t.y,t.h,t.lean,pack(t.tint,alpha));
             if(t.animal!=null){
                 // The bird's claws follow the parent trunk, including its sway.
-                double height=.21+.082*noise(t.animal.seed+39),k=t.h/t.animal.tree.metres;
+                double height=t.animal.perch(v.now),k=t.h/t.animal.tree.metres;
                 double pivot=t.kind==BIRCH||t.kind==ALDER?.45:.5;
-                if(k>6)v.wildlife.shore(t.animal,t.x+t.w*pivot+t.lean*height,
-                    t.y+t.h*height,k,t.alpha);
+                double depth=v.forward(t.animal.e,t.animal.n);
+                if(k>6&&depth<34)v.wildlife.shore(t.animal,t.x+t.w*pivot+t.lean*height,
+                    t.y+t.h*height,k,smooth(-10,-8,depth)*(1-smooth(24,34,depth)));
             }
             // Fine twigs become subpixel at survey zoom. Retain their coverage as they recede.
             if(t.h<148&&(t.kind==WILLOW||t.kind==STEMS)){
-                billboard(t,t.y,t.h,t.lean,pack(t.tint,t.alpha*.89*(1-smooth(60,148,t.h))));
+                billboard(t,t.y,t.h,t.lean,pack(t.tint,alpha*.89*(1-smooth(60,148,t.h))));
             }
         }
     }
@@ -422,6 +439,13 @@ final class MayBanks {
         p.batch.draw(sheet,strip,0,20,p.indices,0,6);
     }
     private void billboard(Plant t,double y,double h,double lean,float c){
+        if(t.kind<=ALDER){
+            treeMesh.build(t.kind,t.treeCode,t.x,y,t.w,h,lean,c);
+            int first=treeMesh.firstIndex();
+            p.batch.draw(sheet,treeMesh.vertices,0,treeMesh.vertexFloats(),
+                treeMesh.indices,first,treeMesh.indices.length-first);
+            return;
+        }
         TextureRegion tile=sprite[t.kind];
         corner(0,t.x,y,c,tile.getU(),tile.getV2());
         corner(5,t.x+t.w,y,c,tile.getU2(),tile.getV2());

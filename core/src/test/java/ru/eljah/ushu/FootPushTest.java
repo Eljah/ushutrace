@@ -87,6 +87,21 @@ public class FootPushTest {
         assertEquals(0,b.push(0).impulse(),0);
     }
 
+    @Test public void aKickCanInterruptTheRudderButCannotBeInterruptedByIt(){
+        for(int seat=4;seat<6;seat++){
+            Snag s=new Snag(seat);
+            Boat b=s.boat;
+            b.rudder(seat,true);
+            b.step(.7,s);
+            assertTrue(b.rudder(seat));
+            assertTrue(b.stroke(seat,false));
+            assertTrue(b.push(seat).active());
+            b.rudder(seat,true);
+            assertFalse(b.rudder(seat));
+            assertEquals(0,b.bladeFlow(seat).wet,0);
+        }
+    }
+
     private static double distance(RowPose.Point a,RowPose.Point b){
         return sqrt(pow(a.x-b.x,2)+pow(a.y-b.y,2)+pow(a.z-b.z,2));
     }

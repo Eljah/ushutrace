@@ -13,6 +13,10 @@ final class BendCourse {
     // Clear water between the original obstacles, in metres from ORIGIN.
     // The fourth entry starts just downstream of the log at 345 m.
     static final int[] LAUNCH={0,70,235,349,548};
+    // Practice links show both the bank and the full original obstruction 15 m ahead.
+    // The general (600 m) option goes straight to the most conspicuous overflow.
+    private static final int[] LOG={256,91,256,345,565};
+    static int logStart(int index){return LOG[index]-15;}
     private BendCourse(){}
 
     static int index(String number){

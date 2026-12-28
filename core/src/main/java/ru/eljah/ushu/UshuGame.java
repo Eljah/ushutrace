@@ -45,7 +45,8 @@ public final class UshuGame extends ApplicationAdapter {
         ZOOM=10,PAUSE=11,RECORD=12,CLEAR=13,LISTEN=14,HOME=15,TAKE=16,TEST=17,AUDIO=18,ATLAS=19,
         CLIMATE=20,INSPECT=21,SPIN=22,MOVE=23,REVERSE=24,STEP=25,FIRST_SKY=26;
     private final Fitting fitting=new Fitting();
-    private boolean kitOnLoad;
+    private boolean kitOnLoad,nearLog,directLaunch,waiting;
+    private static final int CAST_OFF=-232;
     private final Comparison study=new Comparison();
     private boolean compareOnLoad,planOnLoad,practiceOnLoad,localOnLoad,bendsOnLoad,floodOnLoad,sketchOnLoad,tripVoice;
     private static final int LOCAL=-66,TRAIN=-67,BENDS=-68,FLOOD=-69;
@@ -85,7 +86,9 @@ public final class UshuGame extends ApplicationAdapter {
         planOnLoad="trip".equals(pageName);
         practiceOnLoad="mill".equals(pageName);
         localOnLoad="local".equals(pageName);
-        bendsOnLoad="bends".equals(pageName);
+        nearLog="logs".equals(pageName);
+        bendsOnLoad=nearLog||"bends".equals(pageName);
+        directLaunch=nearLog||bendsOnLoad&&"play".equals(mode);
         brief.bendIndex=bendsOnLoad?BendCourse.index(bend):0;
         floodOnLoad="flood".equals(pageName);
         sketchOnLoad="game".equals(mode);
@@ -137,6 +140,7 @@ public final class UshuGame extends ApplicationAdapter {
                     return true;
                 }
                 if(page==Page.STUDY){study.key(key,view);return true;}
+                if(page==Page.RUN&&waiting&&key!=Z&&key!=B&&key!=C)waiting=false;
                 if(key==B&&(page==Page.ORBIT||page==Page.RUN)){act(STYLE);return true;}
                 if(page==Page.SCOUT&&race==floodRace&&(key==LEFT||key==RIGHT)){
                     brief.flood.select(key==LEFT?FloodPanel.PREV:FloodPanel.NEXT);
@@ -203,7 +207,14 @@ public final class UshuGame extends ApplicationAdapter {
         else if(planOnLoad)act(TripPanel.PLAN);
         else if(practiceOnLoad)act(TRAIN);
         else if(localOnLoad)act(LOCAL);
-        else if(bendsOnLoad)act(BENDS);
+        else if(bendsOnLoad){
+            act(BENDS);
+            if(directLaunch){
+                start(false);
+                // Do not drift past the scene while WebGL loads in a background tab.
+                waiting=true;
+            }
+        }
         else if(floodOnLoad)act(FLOOD);
         else if(compareOnLoad)act(Comparison.OPEN);
         else if(inspect)act(INSPECT);
@@ -222,7 +233,7 @@ public final class UshuGame extends ApplicationAdapter {
     private void to(Page next){
         languageOpen=false;
         if(next==Page.TITLE){
-            brief.bendIndex=0;
+            brief.bendIndex=0;nearLog=waiting=false;
             tripVoice=false;
             finalCamp=null;
             back=Page.TITLE;
@@ -249,7 +260,8 @@ public final class UshuGame extends ApplicationAdapter {
         tripVoice=false;
         accumulator=0;
         to(Page.RUN);
-        if(race==bends)race.startAtBend(crew,brief.bendIndex);
+        waiting=false;
+        if(race==bends)race.startAtBend(crew,brief.bendIndex,nearLog);
         else race.start(crew);
         demo=automatic;
         assisted=automatic||race.partial();
@@ -317,7 +329,8 @@ public final class UshuGame extends ApplicationAdapter {
     private boolean languageOpen;
     private double menuRight,menuTop,menuScale=1;
     private void act(int id) {
-        if(id==AUTOPILOT){switchHelm(true);return;}
+        if(id==CAST_OFF){waiting=false;return;}
+        if(id==AUTOPILOT){waiting=false;switchHelm(true);return;}
         if(id==LANGUAGE_MENU){languageOpen=!languageOpen;return;}
         if(id>=LANGUAGE&&id<LANGUAGE+Language.NAMES.length){
             languageOpen=false;
@@ -356,6 +369,11 @@ public final class UshuGame extends ApplicationAdapter {
             if(bends==null)bends=new Race(new GeoRiver(mapData,BendCourse.ORIGIN),inventory);
             use(bends);
             to(Page.SCOUT);
+            return;
+        }
+        if(race==bends&&page==Page.SCOUT&&id==StageBrief.LOG_START){
+            nearLog=true;
+            start(false);
             return;
         }
         if(race==bends&&page==Page.SCOUT&&id>=StageBrief.LAUNCH&&id<StageBrief.LAUNCH+BendCourse.LAUNCH.length){
@@ -466,7 +484,7 @@ public final class UshuGame extends ApplicationAdapter {
                 if(page==Page.RUN)break;
                 // Fall through when returning to the river from the pause menu.
             case RESUME:
-                to(Page.RUN);
+                waiting=false;to(Page.RUN);
                 if(tripVoice&&voice.count()>0)voice.listen();
                 tripVoice=false;
                 break;
@@ -510,7 +528,7 @@ public final class UshuGame extends ApplicationAdapter {
             spinning=false;turnX=a;turnFinger=finger;return true;
         }
         if(page!=Page.RUN) return false;
-        takeOver();
+        waiting=false;takeOver();
         StrokeGesture g=touch[finger];
         if(b>=18&&b<=82&&(Math.abs(a-139)<=115||Math.abs(a-w+139)<=115||Math.abs(a-w*.5)<=115)){
             g.begin(Math.abs(a-w*.5)<=115?8:a<w*.5?6:7,a,b,clock());
@@ -526,7 +544,7 @@ public final class UshuGame extends ApplicationAdapter {
             heard=voice.meaning(cmd);
             fade=2;
             if(page==Page.RUN){
-                takeOver();race.command(cmd/2,(cmd&1)!=0);race.say(heard);
+                waiting=false;takeOver();race.command(cmd/2,(cmd&1)!=0);race.say(heard);
             }
         }
         fade=Math.max(0,fade-dt);
@@ -542,7 +560,7 @@ public final class UshuGame extends ApplicationAdapter {
             }
             return;
         }
-        if(page!=Page.RUN)return;
+        if(page!=Page.RUN||waiting)return;
         boolean f=held(W)||held(UP)||held(SPACE),rev=held(S)||held(DOWN);
         if(f||rev||held(A)||held(D)||held(Q)||held(E)||held(LEFT)||held(RIGHT)) takeOver();
         accumulator+=dt;
@@ -809,7 +827,7 @@ public final class UshuGame extends ApplicationAdapter {
             p.box(u,v,319,46,11,id==phrase?GOLD:0x235054,1);
             p.oval(u+21,v+23,6,6,voice.trained(id)?0x53c486:id==phrase?0xaa7533:0x557473,1);
             boolean nativeText="tt".equals(Language.code());
-            p.textFit(voice.label(id),u+41,v+(nativeText?23:31),nativeText?22:19,id==phrase?INK:IVORY,266);
+            p.textFit(voice.displayPhrase(id),u+41,v+(nativeText?23:31),nativeText?22:19,id==phrase?INK:IVORY,266);
             if(!nativeText)p.textFit(voice.meaning(id),u+41,v+11,14,id==phrase?INK:MINT,266);
             hit(100+id,u,v,319,46);
         }
@@ -828,6 +846,7 @@ public final class UshuGame extends ApplicationAdapter {
             t("К корме — гребок вперёд, к носу — табан. Быстрее жест — сильнее гребок."),
             t("Л и П — глубина и скорость воды под каждым баллоном. На мели песок тормозит лодку."),
             t("Коснись гребца, чтобы опустить весло в воду. Коснись ещё раз, чтобы поднять."),
+            t("Клик по воде за кормовым гребцом — поставить или убрать руль."),
             t("Короткий жест — одному. Вдоль борта — троим. Между баллонами — всем."),
             t("За носом или кормой веди весло вбок. Чтобы погасить поворот, греби другим бортом."),
             t("Прижало к бревну — ближний гребец оттолкнётся ногами. Ствол +10 с, берег +5 с."),
@@ -836,9 +855,9 @@ public final class UshuGame extends ApplicationAdapter {
             t("1–6 — по одному, с Shift — табанить. Стрелки — ход и разворот. Z — масштаб."),
             t("Пробел — вперёд. P — пауза. M — микрофон. R — вернуться на струю за 20 с.")};
         for(int i=0;i<lines.length;i++){
-            double v=y+212-i*48;
+            double v=y+212-i*44;
             p.oval(x+5,v,4,4,GOLD,1);
-            p.textFit(lines[i],x+24,v,21.8,i<7?IVORY:MINT,950);
+            p.textFit(lines[i],x+24,v,21.8,i<8?IVORY:MINT,950);
         }
         button(RETURN,back==Page.PAUSE?t("К паузе"):t("Понятно"),x,y-319,240,60,true);
     }
@@ -909,16 +928,24 @@ public final class UshuGame extends ApplicationAdapter {
         p.box(22,top-45,260,38,12,INK,.90);
         p.midFit(turn,race.penalty()>0?111:152,top-26,17,IVORY,176);
         if(race.penalty()>0)p.mid("+"+race.penalty()+t(" с"),238,top-26,17,GOLD);
-        if(race.time<7&&!demo&&!view.close&&race.flash<=0&&!race.onWood()) {
+        if(waiting){
+            button(CAST_OFF,t("На воду"),mid-115,18,230,64,true);
+        }else if(race.time<9&&!demo&&!view.close&&race.flash<=0&&!race.onWood()) {
             p.box(mid-263,96,526,39,12,INK,.85);
-            p.midFit(t("Клик по гребцу — опустить или поднять весло"),mid,116,20,IVORY,506);
+            p.midFit(t(race.time<4?"Клик по гребцу — опустить или поднять весло":
+                "Клик по воде за кормовым гребцом — поставить или убрать руль."),mid,116,20,IVORY,506);
         }
         map();
         for(int i=0;i<6;i++)if(b.planted(i)){
             double px=view.raft.headX[i],py=view.raft.headY[i]+view.zoom*.25+7;
             p.oval(px,py,10,10,INK,1);
-            p.oval(px,py,8,8,0x5ddaff,1);
-            p.line(px-4,py,px+4,py,3,INK,1);
+            if(b.rudder(i)){
+                p.oval(px,py,8,8,GOLD,1);
+                p.line(px,py-5,px,py+5,3,INK,1);
+            }else{
+                p.oval(px,py,8,8,0x5ddaff,1);
+                p.line(px-4,py,px+4,py,3,INK,1);
+            }
         }
         button(STYLE,view.raft.drawn?t("Рисунок"):t("Эскиз"),22,h-424,152,44,view.raft.drawn);
         if(race.trip.active){
@@ -937,7 +964,7 @@ public final class UshuGame extends ApplicationAdapter {
         hit(CLIMATE,22,wy,152,44);
         Atmosphere.icon(p,view.weather,47,wy+22,29);
         p.midFit(t(view.weather.label),116,wy+22,17,IVORY,102);
-        for(int group=6;group<=(demo?7:8);group++){
+        for(int group=6;group<=(demo||waiting?7:8);group++){
             double a=group==8?mid:group==6?139:w-139;
             p.box(a-115,18,230,64,18,INK,.87);
             p.mid(group==8?t("Все"):group==6?t("Левый борт"):t("Правый борт"),a,55,22,IVORY);
@@ -945,7 +972,7 @@ public final class UshuGame extends ApplicationAdapter {
             for(int i=0;i<n;i++){
                 int seatIndex=group==8?i:i*2+(group&1);
                 p.rect(a+(i-n*.5)*22+2,29,18,4,race.trip.active&&race.trip.out(crew.seats[seatIndex])?0xff7f69:
-                        b.planted(seatIndex)?0x5ddaff:b.busy(seatIndex)?GOLD:race.trip.pending(seatIndex)?0xff9f63:MINT,1);
+                        b.rudder(seatIndex)?GOLD:b.planted(seatIndex)?0x5ddaff:b.busy(seatIndex)?GOLD:race.trip.pending(seatIndex)?0xff9f63:MINT,1);
             }
         }
         for(StrokeGesture g:touch) if(g.target!=-1){

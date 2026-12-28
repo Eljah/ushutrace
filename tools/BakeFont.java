@@ -15,6 +15,7 @@ public final class BakeFont {
         String chars = "ЁёҖҗҢңӘәӨөҮүҺһӰӱӦӧҤҥ°²Üüšäö«»·—–…";
         for (char i = 32; i <= 126; i++) chars += i;
         for (char i = 'А'; i <= 'я'; i++) chars += i;
+        chars += "İ";
         write("type", args[0], chars, 46);
         write("brush", args[1], "ЮшутСплав", 170);
     }

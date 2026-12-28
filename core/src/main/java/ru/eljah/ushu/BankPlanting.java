@@ -15,6 +15,8 @@ final class BankPlanting {
             this.seed=seed;this.kind=kind;this.dist=dist;this.metres=metres;
             this.e=e;this.n=n;this.z=z;
         }
+        // Only the visible tree needs this two-byte recipe.
+        short treeCode(){return MayTree.code(seed);}
     }
     final ArrayList<Site> sites=new ArrayList<>(10);
     final boolean[] edge=new boolean[STEPS+1];

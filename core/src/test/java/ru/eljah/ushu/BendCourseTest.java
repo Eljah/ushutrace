@@ -56,6 +56,41 @@ public class BendCourseTest {
         assertEquals(0,race.boat.station,0);
     }
 
+    @Test public void launchJustUpstreamOfSubmergedWoodAndRetryOnTheSameCourse() throws Exception {
+        GeoRiver river=MappedCourseTest.open(BendCourse.ORIGIN);
+        Race race=new Race(river,TreeGapTest.inventory());
+        for(int i=0;i<BendCourse.LAUNCH.length;i++){
+            race.startAtBend(crew,i,true);
+            double start=race.station;
+            assertEquals(BendCourse.logStart(i),start,0);
+            if(i==0)assertEquals(241,start,0);
+            assertTrue(race.partial());
+            TreeGap gap=race.gaps[race.next];
+            assertEquals(15,gap.s-start,.01);
+            for(TreeGap g:race.gaps)assertFalse(g.touches(race.boat));
+            boolean overflow=false;
+            for(FallenTree tree:new FallenTree[]{gap.port,gap.starboard}){
+                for(int n=1;n<=100;n++){
+                    double u=n*.01,x=tree.x(u),y=tree.y(u);
+                    double s=river.station(x,y,gap.s),d=river.offset(x,y,s);
+                    Boat.Water w=race.wood.at(d,s);
+                    if(w.timber&&w.depth>.17&&w.v>river.speed(d,s)+.01)overflow=true;
+                }
+            }
+            assertTrue("No passable overflow near "+start,overflow);
+            Pilot pilot=new Pilot();
+            while(race.station<gap.s+5&&race.time<40){
+                pilot.steer(race);
+                race.step(1./60);
+            }
+            assertTrue("stuck near "+start,race.station>=gap.s+5);
+            assertEquals("contact near "+start,0,race.penalty());
+            race.startAtBend(crew,i,true);
+            assertEquals(start,race.station,0);
+            assertEquals(0,race.time,0);
+        }
+    }
+
     @Test public void alternatesBetweenShallowBarsAndDeepOuterBanks() throws Exception {
         GeoRiver river=MappedCourseTest.open(BendCourse.ORIGIN);
         assertEquals(BendCourse.ORIGIN,river.origin(),0);

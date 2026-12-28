@@ -2,6 +2,7 @@ package ru.eljah.ushu.voice;
 
 import com.badlogic.gdx.Gdx;
 import static ru.eljah.ushu.Language.t;
+import static ru.eljah.ushu.Language.spokenName;
 import com.badlogic.gdx.Preferences;
 import java.util.Arrays;
 
@@ -68,7 +69,9 @@ public final class Voice {
         }
     }
 
-    public String label(int i) { return names[i/2] + (i%2 == 0 ? " алга" : " табан"); }
+    private String action(int i) { return i%2==0?" алга":" табан"; }
+    public String label(int i) { return (i<12?spokenName(names[i/2]):names[i/2])+action(i); }
+    public String displayPhrase(int i) { return (i<12?t(names[i/2]):names[i/2])+action(i); }
     public boolean trained(int i) { return templates[i] != null; }
     public int count() {
         int count = 0;
@@ -85,8 +88,12 @@ public final class Voice {
                 +t(i%2==0?" вперёд":" назад");
     }
     public String displayStatus() {
-        if(status.startsWith("Записано "))return t("Записано ")+status.substring("Записано ".length());
-        if(status.startsWith("Скажите «"))return t("Скажите «")+status.substring("Скажите «".length());
+        if(status.startsWith("Записано ")||status.startsWith("Скажите «")){
+            for(int i=0;i<COUNT;i++){
+                if(status.equals("Записано "+label(i)))return t("Записано ")+displayPhrase(i);
+                if(status.equals("Скажите «"+label(i)+"»"))return t("Скажите «")+displayPhrase(i)+"»";
+            }
+        }
         if(stream!=null&&training<0&&status.indexOf(' ')>0){
             for(int i=0;i<COUNT;i++)if(status.equals(label(i)))return meaning(i);
         }

@@ -59,7 +59,7 @@ final class Expedition {
         final double[] out=new double[StrokeGesture.SIZE],along=new double[StrokeGesture.SIZE];
         boolean waiting,independent,executing;
         double sent,due,duration,executingSent;
-        int size,brace; // +1 plant, -1 lift, 0 ordinary stroke
+        int size,brace; // 0 ordinary stroke, otherwise Race.PLANT, RUDDER or LIFT
         void clear(){waiting=independent=executing=false;brace=0;}
     }
 
@@ -223,20 +223,20 @@ final class Expedition {
         camp=false;
     }
 
-    void plant(Race race,int seat){
+    void brace(Race race,int seat,int mode){
         int id=roster[seat];
         if(camp||out(id))return;
         Order o=queue[seat];
-        if(o.waiting&&o.brace!=0){
-            // A second tap before the paddler reacts cancels the pending change.
+        if(o.waiting&&o.brace==mode){
+            // Tapping the same control again cancels a pending change.
             o.waiting=false;o.brace=0;
             return;
         }
-        o.brace=race.boat.planted(seat)?-1:1;
+        o.brace=mode;
         o.sent=race.time;
         o.due=o.sent+delay(id);
         o.waiting=true;
-        if(race.log!=null)race.log.brace(seat,o.brace>0,o.sent,Double.NaN,race.station);
+        if(race.log!=null)race.log.brace(seat,o.brace,o.sent,Double.NaN,race.station);
     }
 
     // A single slot per seat retains a custom path even after the pointer is reused.
@@ -318,9 +318,8 @@ final class Expedition {
             if(b.push(i).active())continue;
             if(o.brace!=0){
                 if(!out(roster[i])){
-                    b.plant(i,o.brace>0);
+                    race.applyBrace(i,o.brace,o.sent);
                     last[roster[i]]=race.time-o.sent;
-                    if(race.log!=null)race.log.brace(i,o.brace>0,o.sent,race.time,race.station);
                 }
                 o.clear();
                 continue;

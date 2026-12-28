@@ -12,9 +12,9 @@ final class Paddle {
     private final double[] xs=new double[N+1],ys=new double[N+1];
     private double[] pathX=new double[16],pathY=new double[16];
     private final double side,seatX,seatY,end;
-    private double time,duration,approach,fromX,fromY,fromZ,peakWet;
-    double x,y,z,dx,dy;
-    boolean busy,planted;
+    private double time,duration,approach,fromX,fromY,fromZ,fromTurn,peakWet;
+    double x,y,z,dx,dy,turn;
+    boolean busy,planted,rudder;
     private boolean lifting,lowering;
 
     Paddle(int seat) {
@@ -26,7 +26,8 @@ final class Paddle {
     }
 
     void rest(){
-        busy=planted=lifting=lowering=false;
+        busy=planted=lifting=lowering=rudder=false;
+        turn=0;
         x=seatX+side*.58;
         y=seatY+.82;
         z=.17;
@@ -35,11 +36,16 @@ final class Paddle {
 
     boolean bracing(){return planted||lifting;}
 
-    void plant(boolean down){
-        if(down==planted)return;
+    void plant(boolean down){plant(down,false);}
+
+    void plant(boolean down,boolean steer){
+        if(steer&&end>=0)return;
+        if(down==planted&&(!down||rudder==steer))return;
         fromX=x;fromY=y;fromZ=z;
+        fromTurn=turn;
         dx=dy=time=0;
-        planted=down;lifting=!down;busy=true;
+        planted=down;rudder=down&&steer;lifting=!down;busy=true;
+        lowering=false;
         peakWet=0;
     }
 
@@ -126,13 +132,15 @@ final class Paddle {
         duration=max(.27,min(1.4,seconds));
         busy=true;
         fromX=x;fromY=y;fromZ=z;
-        planted=lifting=false;
+        fromTurn=turn;
+        planted=lifting=rudder=false;
         // Keep the gesture duration for the immersed phase only.
         double a=xs[0]-x,b=ys[0]-y;
         double reach=sqrt(a*a+b*b);
         approach=reach>.04?min(.11,.025+reach*.05):0;
         if(abs(ys[0]-seatY)>.95 || abs(xs[0]-seatX)>1.05 || fromZ<.1)
             approach=max(approach,min(.36,.13+.075*reach));
+        if(fromTurn>0)approach=max(approach,.23+.15*reach);
         time=-approach;
         move(0);
         return true;
@@ -151,10 +159,40 @@ final class Paddle {
         y=ay+slide*(by-ay);
     }
 
+    // Leave room beside the hip for the inner grip. Cutting straight across
+    // on the way out of a rudder aligns the elbow with its bend axis.
+    private void swingOut(double t,double length,double amount){
+        double u=smooth(t);
+        double extra=.50*4*u*(1-u)*min(1,abs(length)/1.3)*amount;
+        x+=side*min(extra,max(0,1.05-side*(x-seatX)));
+    }
+
+    // Rotate the face while the blade is clear, then immerse it behind
+    // the stern. Reversing the order midway starts from the current pose.
+    private void steer(double targetX,double targetY){
+        double lift=LIFT*min(1,abs(.17-fromZ)/.28);
+        double a=targetX-fromX,b=targetY-fromY;
+        double travel=(rudder?1:1.25)*(.10+.13*sqrt(a*a+b*b));
+        double t=(time-lift)/travel;
+        transfer(fromX,fromY,targetX,targetY,t);
+        swingOut(t,b,abs((rudder?1:0)-fromTurn));
+        turn=fromTurn+((rudder?1:0)-fromTurn)*smooth(t);
+        double drop=(time-lift-travel)/.16;
+        lowering=planted&&drop>0&&drop<1;
+        z=lift>0&&time<lift?fromZ+(.17-fromZ)*smooth(time/lift):
+            .17+.025*max(0,4*t*(1-t))-(planted?.28*smooth(drop):0);
+        if(lifting&&t>=1)rest();
+    }
+
     void move(double dt){
         if(!busy)return;
         time+=dt;
         if(bracing()){
+            if(rudder||fromTurn>0){
+                steer(seatX+side*(rudder?.39:planted?.67:.58),
+                      seatY+(rudder?-1.41:planted?.08:.82));
+                return;
+            }
             // Reposition in the air, then plant the blade. Keep it in the water
             // until the second tap, a fresh stroke or an explicit reset.
             boolean redirect=planted&&(fromZ<.11||side*(fromX-seatX)<.35-1e-9);
@@ -169,10 +207,13 @@ final class Paddle {
         }
         if(time<0){
             double t=1+time/approach,s=smooth(t);
+            turn=fromTurn*(1-s);
             transfer(fromX,fromY,xs[0],ys[0],t);
+            if(fromTurn>0)swingOut(t,ys[0]-fromY,fromTurn);
             z=fromZ+(.06-fromZ)*s+.75*t*(1-t);
             dx=dy=0;
         }else if(time<duration){
+            turn=0;
             double t=time/duration;
             int i=min(N-1,(int)(t*N));
             double a=xs[i+1]-xs[i],b=ys[i+1]-ys[i];

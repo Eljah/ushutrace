@@ -36,13 +36,61 @@ final class Wildlife {
     private static final double[] WIDTH={.51,.46,.46, .95,.99,.97, .67,.67,.69, .26,.33,.39};
     private static final double[] HEIGHT={.53,.53,.58, .60,.61,.70, .60,.50,.63, .50,.46,.46};
     private static final double[] FOOT={.62,.61,.61, .61,.60,.60, .64,.62,.64, .86,.67,.63};
+    private static final double[] SCALE={1.67,1.33,1.50,1.78};
+    private static final double[] BASE={.55,.63,.58,.47};
+    // Let the painted animals stay recognisable on a phone. Use a single
+    // magnification for all three poses so the feet do not pump with each nod.
+    static double shoreScale(int species,double k,double zoom,double w,double h){
+        double detail=min(.049*w,.069*h)*(1-BankProfile.smooth(.40,.85,1-k/zoom));
+        return max(k*SCALE[species],detail/BASE[species]);
+    }
+
+    // Front foliage is drawn after the animal. Keep the branches and their
+    // original order, thinning only the ones that cross a nearby silhouette.
+    // The four closest encounters replace distant ones in long views.
+    private final double[] cx=new double[4],cy=new double[4],radius=new double[4],weight=new double[4];
+    private int seen;
+    void beginShore(){seen=0;}
+    double cover(double x,double y,double w,double h,double lean,boolean trunk){
+        double factor=1;
+        for(int i=0;i<min(4,seen);i++){
+            double r=radius[i],down=cy[i]-y;
+            if(down< -r||down>h+r)continue;
+            double u=max(0,min(1,down/h));
+            double extent=abs(w)*(trunk?.14+.34*BankProfile.smooth(.22,.59,u):.52);
+            double d=abs(cx[i]-(x+.5*w+u*lean))-extent;
+            if(d>=r)continue;
+            double side=1-BankProfile.smooth(.18*r,r,d);
+            double vertical=BankProfile.smooth(-r,.08*r,min(down,h-down));
+            factor=min(factor,1-weight[i]*vertical*side);
+        }
+        return factor;
+    }
+
     void shore(Animal a,double x,double y,double k,double alpha){
         int pose=a.pose(v.now),index=a.species*3+pose,tile=18+index;
-        double dx=WIDTH[index]*k*-a.side,dy=HEIGHT[index]*k;
+        double scale=shoreScale(a.species,k,v.zoom,p.w,p.h);
+        // On the near side of the trunk the beak points away from the river.
+        double dx=WIDTH[index]*scale*(a.tree==null?-a.side:a.side),dy=HEIGHT[index]*scale;
         if(a.tree!=null)y-=.35*dy;
-        else p.oval(x,y,abs(dx)*.41,k*.045,0x261b17,alpha*.52);
+        else{
+            double up=a.hop(v.now);
+            p.oval(x,y,abs(dx)*(.41-up*.56),scale*.05,0x261b17,alpha*(.58-up));
+            y+=up*k;
+        }
         x-=dx*FOOT[index];
-        float tint=Paint.pack(v.weather==Weather.SUN?0xfffaef:0xd1dfeb,alpha);
+        if(alpha>.02&&x+dx*.5>0&&x+dx*.5<p.w&&y+dy*.5>0&&y+dy*.5<p.h){
+            int n=seen++&3;
+            cx[n]=x+dx*.5;cy[n]=y+dy*.48;radius[n]=.81*max(abs(dx),dy);
+            double edge=min(min(cx[n],p.w-cx[n]),min(cy[n],p.h-cy[n]));
+            weight[n]=.91*alpha*BankProfile.smooth(.32,.62,k/v.zoom)*BankProfile.smooth(0,radius[n],edge);
+        }
+        // A soft contact edge keeps a dark bird readable against dappled bark.
+        double rim=max(1,.035*dy);
+        draw(tile,x+rim,y-rim,dx,dy,Paint.pack(0x261a16,alpha*.67));
+        draw(tile,x,y,dx,dy,Paint.pack(v.weather==Weather.SUN?0xffffff:0xe1ecf3,alpha));
+    }
+    private void draw(int tile,double x,double y,double dx,double dy,float tint){
         float du=60/1024f,dv=60/512f;
         vertex(0,x,y,tint,u(tile)-du,w(tile)+dv);
         vertex(5,x+dx,y,tint,u(tile)+du,w(tile)+dv);
@@ -57,7 +105,7 @@ final class Wildlife {
         double z=MAT.z+.5*MAT.height,s=sin(life.body),c=cos(life.body);
         double k=raft.scale(DOG.x,DOG.y,DOG.z);
         double x=raft.x(DOG.x,DOG.y,z),y=raft.y(DOG.x,DOG.y,z);
-        double h=.39+.031*abs(cos(body))+.005*sin(v.now*3);
+        double h=.39+.031*abs(cos(body))+.005*sin(v.now*3)+(life.focus==null?0:.034);
         double depth=raft.depth(DOG.x,DOG.y,z+.17);
         double hem=.085+.028*abs(cos(body));
         tail(raft,z,s,c);
@@ -74,7 +122,7 @@ final class Wildlife {
     private void tail(Raft raft,double z,double s,double c){
         double x=DOG.x-.12*s,y=DOG.y-.12*c,h=z+.122;
         for(int i=1;i<=7;i++){
-            double t=i/7.,wave=.17*sin(life.wag-t*.82)*t;
+            double t=i/7.,wave=(life.focus==null?.17:.24)*sin(life.wag-t*.82)*t;
             double aft=.12+.271*sin(t*1.65);
             double u=DOG.x-s*aft+c*wave,f=DOG.y-c*aft-s*wave;
             double l=z+.12+.145*t*t+.025*sin(life.wag+.5)*t;

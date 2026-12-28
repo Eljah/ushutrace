@@ -19,6 +19,7 @@ public final class Boat {
     private final boolean touring;
     private final double[] kg = new double[6], strength = new double[6], technique = new double[6];
     private final Paddle[] paddles = new Paddle[6];
+    private final BladeFlow[] flows = new BladeFlow[6];
     private final FootPush[] feet = new FootPush[6];
 
     public double station, x, y, z, vx, vy, vz, yaw, pitch, roll;
@@ -43,6 +44,7 @@ public final class Boat {
             kg[i] = 72;
             strength[i] = technique[i] = 1;
             paddles[i] = new Paddle(i);
+            flows[i] = new BladeFlow();
             feet[i] = new FootPush(i);
         }
         body.rebuild(kg,touring);
@@ -125,6 +127,10 @@ public final class Boat {
     public boolean busy(int i) { return paddles[i].busy || feet[i].active(); }
     public boolean planted(int i) { return paddles[i].planted; }
     public void plant(int i,boolean down) { if(!feet[i].active())paddles[i].plant(down); }
+    public boolean rudder(int i) { return paddles[i].rudder; }
+    /** Quarter turns of the face, zero for a brace, one for a stern rudder. */
+    public double rudderTurn(int i) { return paddles[i].turn; }
+    public void rudder(int i,boolean down) { if(!feet[i].active())paddles[i].plant(down,true); }
     public boolean stroking(int i) { return paddles[i].busy && !paddles[i].bracing(); }
     public boolean stroke(int i, boolean reverse) {
         if(feet[i].active())return false;
@@ -245,11 +251,15 @@ public final class Boat {
         for (int i = 0; i < n; i++) integrate(dt, obstacles);
     }
 
-    private void integrate(double dt, Obstacles obstacles) {
+    private void centreAndOmega() {
         cx = worldX(body.cx, body.cy, body.cz);
         cy = worldY(body.cx, body.cy, body.cz);
         cz = worldZ(body.cx, body.cy, body.cz);
         omega();
+    }
+
+    private void integrate(double dt, Obstacles obstacles) {
+        centreAndOmega();
         fx = fy = tx = ty = tz = 0;
         fz = -G * body.mass;
         touching = grounded = false;
@@ -471,31 +481,60 @@ public final class Boat {
         return 0;
     }
 
+    /** Reused per seat. Position in world metres, current and slip in m/s.
+     * Slip is water minus blade velocity, i.e. the direction of the trailing wake.
+     * (nx,ny) is the unit normal to the working blade face. */
+    public static final class BladeFlow {
+        public double x,y,z,wet,u,v,slipX,slipY,nx,ny;
+        private double driveSpeed;
+    }
+    public BladeFlow bladeFlow(int i){
+        centreAndOmega();
+        return bladeFlow(paddles[i],flows[i]);
+    }
+    private BladeFlow bladeFlow(Paddle p,BladeFlow f){
+        f.x=worldX(p.x,p.y,p.z);
+        f.y=worldY(p.x,p.y,p.z);
+        f.z=worldZ(p.x,p.y,p.z);
+        sample(f.x,f.y,station);
+        f.u=water.u;f.v=water.v;
+        double du = r00 * p.dx + r01 * p.dy, dv = r10 * p.dx + r11 * p.dy;
+        f.driveSpeed=Math.sqrt(du*du+dv*dv);
+        if(f.driveSpeed>=1e-8){
+            f.nx=du/f.driveSpeed;f.ny=dv/f.driveSpeed;
+        }else if(p.turn==1){
+            f.nx=across;f.ny=-along;
+        }else if(p.turn==0){
+            f.nx=along;f.ny=across;
+        }else{
+            double a=yaw+p.turn*Math.PI*.5;
+            f.nx=Math.sin(a);f.ny=Math.cos(a);
+        }
+        f.slipX=f.u-(vx+wy*(f.z-cz)-wz*(f.y-cy)+du);
+        f.slipY=f.v-(vy+wz*(f.x-cx)-wx*(f.z-cz)+dv);
+        // Only the intersection of the 22 cm blade and the water column grips water.
+        double wet=Math.min(1,(.11-f.z)/.22)-Math.max(0,.11-f.z-water.depth)/.22;
+        f.wet=p.bracing()||f.driveSpeed>=1e-8?Math.max(0,wet):0;
+        return f;
+    }
+
     private void blade(int i, Paddle p, double dt) {
         if (!p.bracing() && p.dx == 0 && p.dy == 0) return;
-        double px = worldX(p.x, p.y, p.z), py = worldY(p.x, p.y, p.z), pz = worldZ(p.x, p.y, p.z);
-        if (pz >= .11) return;
-        // Only the intersection of the 22 cm blade and the water column grips water.
-        double wet = Math.min(1, (.11 - pz) / .22);
-        sample(px,py,station);
-        wet -= Math.max(0, .11 - pz - water.depth) / .22;
-        if (wet <= 0) return;
-        double du = r00 * p.dx + r01 * p.dy, dv = r10 * p.dx + r11 * p.dy;
-        double speed = Math.sqrt(du*du + dv*dv);
-        if (speed < 1e-8 && !p.bracing()) return;
-        // A blade held across the current still has a face normal. Its local
-        // velocity includes hull translation and rotation even at zero stroke speed.
-        double nx = p.bracing() ? along : du / speed, ny = p.bracing() ? across : dv / speed;
-        double u = vx + wy * (pz - cz) - wz * (py - cy) + du;
-        double v = vy + wz * (px - cx) - wx * (pz - cz) + dv;
-        double relative = (water.u - u) * nx + (water.v - v) * ny;
+        BladeFlow f=bladeFlow(p,flows[i]);
+        double wet=f.wet;
+        if(wet<=0)return;
+        double relative=f.slipX*f.nx+f.slipY*f.ny;
         // Only the part of slip generated by the paddler's own motion
         // gets the working-stroke reduction. A held blade, or the excess
         // slip when back-paddling against a moving hull, uses its full face.
         // Blend C_D*A by speed shares, keeping a single signed water load.
         double slip = Math.abs(relative);
-        double drive = Math.min(speed, Math.max(0, -relative));
+        double drive = Math.min(f.driveSpeed, Math.max(0, -relative));
         double brake = slip - drive;
+        // Rudder flat-plate approximation: Cn = Cd * sin(incidence).
+        // Through-speed increases lateral grip, straight travel adds no yaw.
+        // At zero through-speed this reduces to pure cross-flow drag.
+        if(p.turn==1)brake=Math.sqrt(f.slipX*f.slipX+f.slipY*f.slipY);
         double resistance = DRIVE_CDA * drive / (1 + slip / (2.4 * strength[i]))
                           + FACE_CD * FACE_AREA * brake;
         // Accelerating newly entrained water gives a finite impulse only
@@ -504,6 +543,6 @@ public final class Boat {
         double effort = technique[i] * relative * (.5 * RHO * wet * resistance + entry);
         double limit = 335 * strength[i] * wet;
         double force = Math.max(-limit, Math.min(limit, effort));
-        apply(px, py, pz, nx * force, ny * force, 0);
+        apply(f.x, f.y, f.z, f.nx * force, f.ny * force, 0);
     }
 }

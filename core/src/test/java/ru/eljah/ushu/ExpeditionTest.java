@@ -161,6 +161,33 @@ public class ExpeditionTest {
         }
     }
 
+    @Test public void sternOrdersUseTheSameDelayAndOnlyIdenticalTapsCancel(){
+        race.startTrip(crew);
+        race.rudder(5);
+        assertTrue(t.pending(5));
+        ticks(10);
+        race.rudder(5);
+        assertFalse(t.pending(5));
+        race.plant(5);
+        race.rudder(5);
+        double wait=t.delay(5);
+        ticks(10);
+        assertTrue(t.pending(5));
+        assertFalse(race.boat.rudder(5));
+        ticks(120);
+        assertTrue(race.boat.rudder(5));
+        assertEquals(wait,t.lastDelay(5),.011);
+        race.plant(5);
+        ticks(120);
+        assertTrue(race.boat.planted(5));
+        assertFalse(race.boat.rudder(5));
+        race.rudder(5);
+        race.command(5,false);
+        ticks(80);
+        assertTrue(race.boat.stroking(5));
+        assertFalse(race.boat.rudder(5));
+    }
+
     @Test public void exactResponsesCopyTheWholeCurveAndOtherStrokesAreShorter(){
         race.startTrip(crew);
         at(190);

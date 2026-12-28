@@ -34,6 +34,12 @@ public final class Language {
     static String code(int i){return CODES[i];}
     static String decimal(){return current==1?".":",";}
 
+    /** Command templates are indexed by their original Tatar pronunciation. */
+    public static String spokenName(String key){
+        String[] row=labels.get(key);
+        return row==null?key:row[2];
+    }
+
     public static String t(String original){
         String[] row=labels.get(original);
         return row==null?original:row[current];

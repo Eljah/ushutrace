@@ -104,6 +104,32 @@ public class RowPoseTest {
         assertEquals(PaddlerArt.index(-.002),PaddlerArt.index(2*PI+.002));
     }
 
+    @Test public void moveBetweenSternRudderBraceAndStrokeWithoutLosingTheGrips(){
+        Boat b=new Boat(new River());
+        for(int i=4;i<6;i++)for(int id=0;id<Crew.TEAM.length;id++){
+            b.restPaddles();
+            RowPose pose=new RowPose();
+            RowPose.Point previous=new RowPose.Point(),inner=new RowPose.Point(),outer=new RowPose.Point();
+            for(int j=0;j<440;j++){
+                if(j==1||j==180||j==276)b.rudder(i,true);
+                if(j==102)b.plant(i,true);
+                if(j==230)b.rudder(i,false);
+                if(j==335)assertTrue(b.stroke(i,false));
+                b.rehearse(1./60);
+                pose.update(b,i,id,j/60.);
+                check(pose);
+                if(j>0){
+                    assertTrue(distance(pose.blade,previous)<.20);
+                    assertTrue(distance(pose.in.elbow,inner)<.20);
+                    assertTrue(distance(pose.out.elbow,outer)<.20);
+                }
+                previous.set(pose.blade.x,pose.blade.y,pose.blade.z);
+                inner.set(pose.in.elbow.x,pose.in.elbow.y,pose.in.elbow.z);
+                outer.set(pose.out.elbow.x,pose.out.elbow.y,pose.out.elbow.z);
+            }
+        }
+    }
+
     @Test public void recliningAndFatigueRespectBothGripsOnEverySeat(){
         RowPose pose=new RowPose();
         for(int i=0;i<6;i++){

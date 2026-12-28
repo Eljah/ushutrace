@@ -92,10 +92,13 @@ final class Race implements Boat.Obstacles {
     }
     // Keep the original 600 m map, including the logs behind the stern.
     void startAtBend(Crew crew,int index){
+        startAtBend(crew,index,false);
+    }
+    void startAtBend(Crew crew,int index,boolean nearLog){
         start(crew);
-        if(index==0)return;
-        station=BendCourse.LAUNCH[index];
-        boat.reset(station,index==3?-3:0);
+        if(index==0&&!nearLog)return;
+        station=nearLog?BendCourse.logStart(index):BendCourse.LAUNCH[index];
+        boat.reset(station,!nearLog&&index==3?-3:0);
         while(next<gaps.length&&gaps[next].s+3.6<=station)next++;
         firstGap=next;
     }
@@ -219,12 +222,19 @@ final class Race implements Boat.Obstacles {
     static boolean includes(int target,int seat){
         return target==seat||target==8||target==6+(seat&1);
     }
-    void plant(int seat){
+    static final int LIFT=-1, PLANT=1, RUDDER=2;
+    void plant(int seat){brace(seat,PLANT);}
+    void rudder(int seat){if(seat==4||seat==5)brace(seat,RUDDER);}
+    private void brace(int seat,int mode){
         if(done||trip.camp)return;
-        if(trip.active){trip.plant(this,seat);return;}
-        boolean down=!boat.planted(seat);
-        boat.plant(seat,down);
-        if(log!=null)log.brace(seat,down,time,time,station);
+        if(boat.planted(seat)&&boat.rudder(seat)==(mode==RUDDER))mode=LIFT;
+        if(trip.active)trip.brace(this,seat,mode);
+        else if(!boat.push(seat).active())applyBrace(seat,mode,time);
+    }
+    void applyBrace(int seat,int mode,double sent){
+        if(mode==RUDDER)boat.rudder(seat,true);
+        else boat.plant(seat,mode==PLANT);
+        if(log!=null)log.brace(seat,mode,sent,time,station);
     }
     void command(int target, boolean back){
         if(done)return;

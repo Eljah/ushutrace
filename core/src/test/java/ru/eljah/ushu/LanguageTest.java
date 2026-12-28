@@ -43,6 +43,28 @@ public class LanguageTest {
         }finally{Language.select("ru");}
     }
 
+    @Test public void namesUseTheLocalAlphabetWhileVoiceKeysStayInTatar() throws Exception{
+        Language.load(asset("labels.txt"));
+        Voice v=new Voice(null);
+        String[] names={"Лейсан","Булат","Аня","Егор","Ильдар","Зиля","Глеб","Аида","Гульназ"};
+        String[] tatar={"Ләйсән","Булат","Аня","Егор","Илдар","Зилә","Глеб","Аида","Гөлназ"};
+        String[] latin={"Läysän","Bulat","Anya","Yegor","İldar","Zilä","Gleb","Aida","Gölnaz"};
+        try{
+            for(String code:new String[]{"ru","tt","en","mhr","ru"}){
+                Language.select(code);
+                for(int i=0;i<names.length;i++){
+                    String name=Crew.TEAM[i].name;
+                    String expected=code.equals("tt")?tatar[i]:code.equals("en")?latin[i]:names[i];
+                    assertEquals(expected,Language.t(name));
+                    v.setNames(new String[]{name,"2","3","4","5","6"});
+                    assertEquals(tatar[i]+" алга",v.label(0));
+                    assertEquals(expected+" алга",v.displayPhrase(0));
+                    assertTrue(v.meaning(0).startsWith(expected+" "));
+                }
+            }
+        }finally{Language.select("ru");}
+    }
+
     @Test public void crewButtonAndRiverTermsUseTheLocalVocabulary() throws Exception{
         Language.load(asset("labels.txt"));
         try{

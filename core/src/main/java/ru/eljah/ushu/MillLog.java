@@ -41,9 +41,12 @@ final class MillLog {
         pending[seat]=null;
     }
     void brace(int seat,boolean down,double sent,double started,double station){
+        brace(seat,down?Race.PLANT:Race.LIFT,sent,started,station);
+    }
+    void brace(int seat,int mode,double sent,double started,double station){
         if(Double.isNaN(started)||pending[seat]==null||pending[seat].sent!=sent){
             sent(seat,false,sent,station);
-            pending[seat].brace=down?1:-1;
+            pending[seat].brace=mode;
         }
         if(!Double.isNaN(started))stroke(seat,false,sent,started,station);
     }

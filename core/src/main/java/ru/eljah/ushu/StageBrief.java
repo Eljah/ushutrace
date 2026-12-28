@@ -9,7 +9,7 @@ import static ru.eljah.ushu.Paint.*;
 /** A chart of the actual reach, turned so downstream runs up the page.
  * Only the fixed remains of the dam are known before casting off. */
 final class StageBrief {
-    static final int CREW=-62,VOICE=-63,EXIT=-64,LAUNCH=-230;
+    static final int CREW=-62,VOICE=-63,EXIT=-64,LOG_START=-231,LAUNCH=-230;
     int bendIndex;
     private static final String[] NAMES={"Мочалище","За поворотом","Связки","Мельница"};
     private static final String[][] NOTES={
@@ -171,7 +171,9 @@ final class StageBrief {
         String note=bendIndex>0?t("Поворот")+" "+(bendIndex+1)+"   ·   "+t("ТРЕНИРОВКА")+"   ·   "+t("Вне зачёта"):
             best>0?t("Лучшее время   ")+(int)best/60+t(" мин ")+(int)best%60+t(" с"):
             t("На карте песочная полоса отмечает мель.");
-        p.textFit(note,q,y-389*z,21*z,bendIndex>0||best>0?GOLD:IVORY,w);
+        p.textFit(note,q,y-389*z,21*z,bendIndex>0||best>0?GOLD:IVORY,w*.65);
+        g.button(LOG_START,t("К бревну")+" · "+BendCourse.logStart(bendIndex)+t(" м"),
+            q+w*.665,y-414*z,w*.335,48*z,false);
         g.button(UshuGame.DEMO,t("С рулевым"),q,y-486*z,w*.43,65*z,false);
         g.button(CREW,t("На воду"),q+w*.46,y-486*z,w*.54,65*z,true);
     }

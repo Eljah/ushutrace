@@ -176,6 +176,36 @@ public class WaterGestureTest {
         }
     }
 
+    @Test public void tapBehindEitherSternSeatSteersButDraggingFromThereStillSweeps(){
+        for(double angle:new double[]{0,.43,PI/2,PI,-1.13})for(double zoom:new double[]{33,96}){
+            Lens l=new Lens(angle,zoom);
+            for(int i=4;i<6;i++){
+                Race r=new Race();
+                double d=signum(Boat.seatX(i))*1.76;
+                double x=l.x(d,-2.93,0),y=l.y(d,-2.93,0);
+                StrokeGesture tap=l.begin(x,y);
+                tap.add(x+1,y-1);
+                tap.release(r,1.1);
+                assertTrue("angle "+angle+" seat "+i,r.boat.rudder(i));
+                r.step(.7);
+                for(int j=0;j<6;j++)assertEquals(i==j,r.boat.busy(j));
+                l.begin(x,y).release(r,1.2);
+                r.step(.7);
+                assertFalse(r.boat.busy(i));
+                l.begin(x,y).release(r,1.3);
+                l.begin(l.hx[i],l.hy[i]).release(r,1.4);
+                assertFalse(r.boat.rudder(i));
+                assertTrue(r.boat.planted(i));
+                StrokeGesture drag=l.begin(x,y);
+                drag.add(l.x(.3*d,-2.95,0),l.y(.3*d,-2.95,0));
+                drag.release(r,1.55);
+                assertTrue(r.boat.stroking(i));
+                assertFalse(r.boat.rudder(i));
+                assertFalse(r.boat.planted(i));
+            }
+        }
+    }
+
     @Test public void aCentreStrokeReachesSixAndOutsideStrokesStayOnOneSide(){
         Lens l=new Lens(-PI/2,80);
         Race r=new Race(),reverse=new Race();

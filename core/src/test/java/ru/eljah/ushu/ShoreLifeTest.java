@@ -37,7 +37,7 @@ public class ShoreLifeTest {
             if(i>0)planting[side][i-1]=new BankPlanting(water,bank[side][i-1],bank[side][i]);
         }
         ShoreLife life=new ShoreLife();
-        life.survey(f,water,bank,planting,from);
+        life.survey(f,water,bank,planting,from,new Race(f,TreeGapTest.inventory()).gaps);
         int[] counts=new int[4];
         for(Animal a:life.at)if(a!=null){
             counts[a.species]++;
@@ -53,6 +53,23 @@ public class ShoreLifeTest {
         }
         for(int count:counts)assertTrue(count>=5);
         Boat b=new Boat(f);
+        b.reset(241,0);
+        assertEquals(RAVEN,life.at[243].species);
+        assertEquals(-1,life.at[243].side);
+        assertEquals(BEAVER,life.at[254].species);
+        assertEquals(1,life.at[254].side);
+        assertTrue(life.at[243].inSight(f,b));
+        assertTrue(life.at[254].inSight(f,b));
+        life.update(f,b,0,false);
+        assertSame(life.at[243],life.focus);
+        b.reset(249,0);
+        life.update(f,b,1.1,false);
+        assertSame(life.at[254],life.focus);
+        assertTrue(life.head>0);
+        b.reset(548,0);
+        assertEquals(WOODPECKER,life.at[550].species);
+        assertTrue(life.at[550].inSight(f,b));
+        life.reset();
         b.reset(349,-3);
         life.update(f,b,0,false);
         assertNotNull(life.focus);
@@ -77,5 +94,17 @@ public class ShoreLifeTest {
         life.reset();
         life.update(f,b,0,true);
         assertNull(life.focus);
+    }
+
+    @Test public void recognisableAtNormalZoomAndSmallerAsTheBoatMovesAway(){
+        double[] heights={.55,.63,.58,.47};
+        for(int species=0;species<4;species++){
+            double normal=Wildlife.shoreScale(species,24,38,960,540)*heights[species];
+            double far=Wildlife.shoreScale(species,13,38,960,540)*heights[species];
+            double near=Wildlife.shoreScale(species,60,38,960,540)*heights[species];
+            assertTrue(normal>=34&&normal<=44);
+            assertTrue(far<normal*.68);
+            assertTrue(near>normal);
+        }
     }
 }
