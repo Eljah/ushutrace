@@ -80,7 +80,7 @@ public class ShoreLifeTest {
         life.update(f,b,0,false);
         assertEquals(still,life.wag,0);
         b.reset(375,0);
-        for(int i=1;i<=90;i++){
+        for(int i=1;i<=52;i++){
             life.update(f,b,i/60.,false);
             assertTrue(abs(life.head-life.body)<=1.241);
         }
@@ -88,23 +88,102 @@ public class ShoreLifeTest {
         assertNotNull(life.focus);
         assertEquals(BEAVER,life.focus.species);
         assertEquals(-1,life.focus.side);
-        double angle=atan2(life.focus.e-b.worldX(DOG.x,DOG.y,DOG.z),
-            life.focus.n-b.worldY(DOG.x,DOG.y,DOG.z));
+        double angle=atan2(life.focus.x-b.worldX(DOG.x,DOG.y,DOG.z),
+            life.focus.y-b.worldY(DOG.x,DOG.y,DOG.z));
         assertTrue(cos(angle-b.yaw-life.head)>.99);
+        Animal diving=life.focus;
+        life.update(f,b,2.2,false);
+        assertNotSame(diving,life.focus);
         life.reset();
         life.update(f,b,0,true);
         assertNull(life.focus);
     }
 
-    @Test public void recognisableAtNormalZoomAndSmallerAsTheBoatMovesAway(){
-        double[] heights={.55,.63,.58,.47};
-        for(int species=0;species<4;species++){
-            double normal=Wildlife.shoreScale(species,24,38,960,540)*heights[species];
-            double far=Wildlife.shoreScale(species,13,38,960,540)*heights[species];
-            double near=Wildlife.shoreScale(species,60,38,960,540)*heights[species];
-            assertTrue(normal>=34&&normal<=44);
-            assertTrue(far<normal*.68);
-            assertTrue(near>normal);
+    @Test public void animalSizeInMetresUsesOnlyTheLocalProjection(){
+        assertEquals(.26,Wildlife.width(0,1),.001);
+        assertEquals(1.05,Wildlife.width(3,1),.001);
+        assertEquals(.54,Wildlife.width(6,1),.001);
+        assertEquals(.205,Wildlife.height(9,1),.001);
+        assertEquals(1.30,RavenFlight.SPAN,.001);
+        for(int i=0;i<12;i++){
+            assertEquals(4*Wildlife.width(i,6),Wildlife.width(i,24),1e-8);
+            assertEquals(4*Wildlife.height(i,6),Wildlife.height(i,24),1e-8);
+        }
+    }
+
+    @Test public void flightsArePrecomputedAndCanBeSampledAtAnyFrameRate() throws Exception {
+        GeoRiver f=MappedCourseTest.open(BendCourse.ORIGIN);
+        WaterFootprint water=new WaterFootprint(f,-36,660);
+        BankProfile bank=new BankProfile(f,243,-1);
+        Animal bird=new Animal(RAVEN,243,bank,bank.ledge+.1,null);
+        bird.plan(f,bank,water);
+        RavenFlight path=bird.flight;
+        assertNotNull(path);
+        ShoreLife life=new ShoreLife();
+        life.at[bird.s]=bird;
+        Boat boat=new Boat(f);
+        boat.reset(241,0);
+        life.advance(f,boat,0);
+        assertFalse(bird.flying());
+        life.advance(f,boat,.3);
+        assertTrue(bird.flying());
+        assertEquals(bird.e,bird.x,1e-6);
+        assertEquals(bird.n,bird.y,1e-6);
+        for(int i=1;i<=120;i++)life.advance(f,boat,.3+i/60.);
+        double e=bird.x,n=bird.y,z=bird.height,heading=path.heading;
+        assertTrue(water.covers(e,n));
+        assertTrue(z>bank.rise+1);
+        assertTrue(hypot(e-bird.e,n-bird.n)>6);
+        assertTrue(abs(path.roll)<=.56);
+        life.advance(f,boat,bird.duration+1);
+        assertEquals(0,bird.opacity,0);
+        life.reset();
+        assertSame(path,bird.flight);
+        assertEquals(-1,bird.startled,0);
+        life.advance(f,boat,.3);
+        life.advance(f,boat,2.3);
+        assertEquals(e,bird.x,1e-8);
+        assertEquals(n,bird.y,1e-8);
+        assertEquals(z,bird.height,1e-8);
+        assertEquals(heading,path.heading,1e-8);
+    }
+
+    @Test public void approachSendsTheSquirrelInlandAndTheBeaverIntoWater() throws Exception {
+        GeoRiver f=MappedCourseTest.open(BendCourse.ORIGIN);
+        WaterFootprint water=new WaterFootprint(f,-36,660);
+        Boat boat=new Boat(f);
+        for(int kind:new int[]{BEAVER,SQUIRREL}){
+            int s=kind==BEAVER?254:283;
+            BankProfile bank=new BankProfile(f,s,kind==BEAVER?1:-1);
+            Animal a=new Animal(kind,s,bank,kind==BEAVER?.21:bank.ledge+.10,null);
+            a.plan(f,bank,water);
+            boat.reset(s-23,0);
+            a.advance(f,boat,1);
+            assertEquals(-1,a.startled,0);
+            boat.reset(s-2,0);
+            a.advance(f,boat,2);
+            assertEquals(2,a.startled,0);
+            if(kind==BEAVER){
+                assertEquals(2.85,a.splash,1e-8);
+                a.advance(f,boat,a.splash);
+                assertTrue(water.covers(a.x,a.y));
+                assertTrue(water.covers(a.slapE(),a.slapN()));
+                assertEquals(0,a.height,1e-8);
+            }else{
+                for(int i=1;i<=60;i++){
+                    a.advance(f,boat,2+a.duration*i/60);
+                    assertFalse(water.covers(a.x,a.y));
+                    assertEquals(bank.elevation(bank.ledge+.1+hypot(a.x-a.e,a.y-a.n)),a.height,1e-6);
+                }
+                assertTrue(hypot(a.x-a.e,a.y-a.n)>3);
+            }
+            a.advance(f,boat,7);
+            assertEquals(0,a.opacity,0);
+            a.reset();
+            assertEquals(a.e,a.x,0);
+            assertEquals(a.n,a.y,0);
+            assertEquals(-1,a.splash,0);
+            assertEquals(1,a.opacity,0);
         }
     }
 }

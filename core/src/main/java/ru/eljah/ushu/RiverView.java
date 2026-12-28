@@ -33,8 +33,25 @@ final class RiverView {
         close=framing==2;
     }
     String zoomLabel(){return framing==2?"–":"+";}
-    private final float[] waterVertices=new float[20];
+    private final float[] waterVertices=new float[2*(LAST+5)];
+    private final short[] waterFaces=faces(BANDS+1);
+    // One pair of rows replaces 18 independent four-vertex copies. The
+    // diagonals and back-to-front order still match WaterFootprint.
+    static short[] faces(int cells){
+        short[] indices=new short[6*cells];
+        for(int i=0;i<cells;i++){
+            int j=6*i;
+            indices[j]=(short)i;indices[j+1]=(short)(i+1);
+            indices[j+2]=indices[j+3]=(short)(i+cells+2);
+            indices[j+4]=(short)(i+cells+1);indices[j+5]=(short)i;
+        }
+        return indices;
+    }
     private final double[] moteX=new double[400],moteY=new double[400];
+    // The visible flecks are passive tracers. Between two nearby samples
+    // project their short segment in world space with the current camera.
+    private final double[] me=new double[400],mn=new double[400],mu=new double[400],mv=new double[400],
+        de=new double[400],dn=new double[400],until=new double[400];
 
     RiverView(Paint p,Race race,Crew crew){
         this.p=p; this.race=race; r=race.river; b=race.boat;
@@ -74,6 +91,7 @@ final class RiverView {
     void resetMote(int i,double y){
         moteX[i]=r.left(y)+(.035+noise(i+157)*.93)*r.width(y);
         moteY[i]=y;
+        until[i]=0;
     }
     // GWT's double-precision product can lose low bits of the planting seed.
     // Both half-word products are exact on JS and preserve Java's low 32 bits.
@@ -87,7 +105,7 @@ final class RiverView {
     }
     // Rotate the world about the raft. Forward is depth in the camera plane.
     double forward(double e,double n){return (e-b.x)*sn+(n-b.y)*cs;}
-    private double lateral(double e,double n){return (e-b.x)*cs-(n-b.y)*sn;}
+    double lateral(double e,double n){return (e-b.x)*cs-(n-b.y)*sn;}
     double k(double e,double n,double z){ return zoom/Math.max(.33,1+forward(e,n)*lens-z*.053); }
     double x(double e,double n,double z){ return p.w*.5+offsetX+(lateral(e,n)-camera)*k(e,n,z); }
     double y(double e,double n,double z){ return base+(forward(e,n)*.65+z*.76)*k(e,n,z); }
@@ -217,7 +235,9 @@ final class RiverView {
         float[] q=surveyed[station-START];
         for(int i=0;i<=LAST;i+=5){
             double e=q[i],n=q[i+1],z=q[i+2];
-            v[i]=(float)x(e,n,z);v[i+1]=(float)y(e,n,z);
+            double d=forward(e,n),k=zoom/Math.max(.33,1+d*lens-z*.053);
+            v[i]=(float)(p.w*.5+offsetX+(lateral(e,n)-camera)*k);
+            v[i+1]=(float)(base+(d*.65+z*.76)*k);
             v[i+2]=q[i+3];v[i+3]=q[i+4];v[i+4]=station;
         }
     }
@@ -252,12 +272,9 @@ final class RiverView {
                 p.quad(a[0],a[1],a[LAST],a[LAST+1],b[LAST],b[LAST+1],b[0],b[1],c,1);
                 continue;
             }
-            for(int i=0;i<LAST;i+=5){
-                System.arraycopy(a,i,waterVertices,0,10);
-                System.arraycopy(b,i+5,waterVertices,10,5);
-                System.arraycopy(b,i,waterVertices,15,5);
-                p.batch.draw(p.white,waterVertices,0,20,p.indices,0,6);
-            }
+            System.arraycopy(a,0,waterVertices,0,a.length);
+            System.arraycopy(b,0,waterVertices,a.length,b.length);
+            p.batch.draw(p.white,waterVertices,0,waterVertices.length,waterFaces,0,waterFaces.length);
         }
         if(water!=null) p.batch.setShader(null);
     }
@@ -265,28 +282,37 @@ final class RiverView {
         double glow=weather==Weather.SUN?1:weather==Weather.CLOUD?.61:weather==Weather.RAIN?.44:.31;
         for(int i=0;i<moteX.length;i++){
             double yy=moteY[i],xx=moteX[i];
-            if(yy<race.station-9||yy>race.station+40||xx<r.left(yy)||xx>r.right(yy)){
+            if(yy<race.station-9||yy>race.station+40){
                 double d=(yy-race.station+9)%49;
                 resetMote(i,race.station-9+(d<0?d+49:d));
                 continue;
             }
-            Boat.Water local=race.wood.at(xx,yy);
-            double vx=local.u,vy=local.v;
-            // No moving glints or floating leaves on a dry point bar.
-            if(local.depth<.01){
-                resetMote(i,race.station-9);
-                continue;
+            if(until[i]<=0){
+                if(xx<r.left(yy)||xx>r.right(yy)){resetMote(i,yy);continue;}
+                Boat.Water local=race.wood.at(xx,yy);
+                if(local.depth<.01){resetMote(i,race.station-9);continue;}
+                mu[i]=local.u;mv[i]=local.v;
+                me[i]=r.east(xx,yy);mn[i]=r.north(xx,yy);
+                double endX=xx+mu[i]*.37,endY=yy+mv[i]*.37;
+                de[i]=r.east(endX,endY)-me[i];
+                dn[i]=r.north(endX,endY)-mn[i];
+                // Refresh each frame over timber or flats. Stagger the
+                // rest and guard faster jets by distance as well as time.
+                double speed=Math.sqrt(mu[i]*mu[i]+mv[i]*mv[i]);
+                until[i]=local.timber||local.depth<.22?0:
+                    Math.min(.10/(speed+.001),.072+.007*(i%11));
             }
-            moteX[i]+=vx*dt; moteY[i]+=vy*dt;
-            double e=r.east(xx,yy),n=r.north(xx,yy);
-            double a=x(e,n,0),s=y(e,n,0),h=k(e,n,0),f=.5+.5*Math.sin(i*43+now*2.3);
+            double e=me[i],n=mn[i];
+            moteX[i]+=mu[i]*dt;moteY[i]+=mv[i]*dt;
+            me[i]+=de[i]*(dt/.37);mn[i]+=dn[i]*(dt/.37);until[i]-=dt;
+            double a=x(e,n,0),s=y(e,n,0),h=k(e,n,0);
             if(a<-10||a>p.w+10||s<0||s>p.h) continue;
             if(i%7==0){
                 int colour=i%2==0?0xd6a862:0xbc8045;
                 p.oval(a,s-1,h*.054,h*.025,0x342523,.36);
                 p.oval(a,s,h*.049,h*.021,colour,.5+glow*.28);
             }else {
-                double u=r.east(xx+vx*.37,yy+vy*.37),v=r.north(xx+vx*.37,yy+vy*.37);
+                double u=e+de[i],v=n+dn[i],f=.5+.5*Math.sin(i*43+now*2.3);
                 p.line(a,s,x(u,v,0),y(u,v,0),h*.022,0xfffae9,(.07+.34*f)*glow);
             }
         }

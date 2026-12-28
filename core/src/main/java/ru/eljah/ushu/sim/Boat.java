@@ -396,7 +396,9 @@ public final class Boat {
         double w = vz + wx * (py - cy) - wy * (px - cx);
 
         double stationHere = river.station(px,py,station);
-        double lateralHere = river.offset(px,py,stationHere);
+        double lateralHere = river instanceof GeoRiver
+                ? ((GeoRiver) river).pontoonOffset(px,py,stationHere,station)
+                : river.offset(px,py,stationHere);
         double left = river.left(stationHere), right = river.right(stationHere);
         double wallClearance = Double.MAX_VALUE;
         if (lateralHere < left + 1 || lateralHere > right - 1) {

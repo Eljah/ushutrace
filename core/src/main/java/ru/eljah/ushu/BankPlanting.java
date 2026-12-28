@@ -11,9 +11,25 @@ final class BankPlanting {
     static final class Site {
         final int seed,kind;
         final double dist,metres,e,n,z;
-        Site(int seed,int kind,double dist,double metres,double e,double n,double z){
+        // Immutable site details, shared across all camera positions.
+        final float aspect,lean;
+        final int direction,sunTint,cloudTint;
+        Site(BankProfile bank,int seed,int kind,double dist,double metres,double e,double n,double z){
             this.seed=seed;this.kind=kind;this.dist=dist;this.metres=metres;
             this.e=e;this.n=n;this.z=z;
+            aspect=(float)(kind<=ALDER?.38+.23*noise(seed+62):.79+.52*noise(seed+62));
+            direction=kind==ROOTS?bank.side:kind==STEMS?-bank.side:noise(seed+6)<.5?1:-1;
+            boolean supple=kind==ALDER||kind==WILLOW||kind==STEMS;
+            double slope=(noise(seed+93)-.5)*(supple?.37:.125);
+            if(supple)slope-=bank.side*.19*(1-BankProfile.smooth(.2,2.4,dist));
+            lean=(float)slope;
+            sunTint=tint(Paint.mix(0x91b9b2,0xfffce0,.19+.53*bank.light+.14*bank.side+.12*noise(seed+87)));
+            cloudTint=tint(0xaebfc8);
+        }
+        private int tint(int colour){
+            if(kind==BIRCH||kind==ALDER)colour=Paint.mix(colour,0x96bac8,.38);
+            if(kind==STEMS||kind==SEDGE||kind==WILLOW)colour=Paint.mix(colour,0xffd987,.13+.37*noise(seed+73));
+            return dist>5?Paint.mix(colour,0x746e6b,BankProfile.smooth(5,14,dist)*.53):colour;
         }
         // Only the visible tree needs this two-byte recipe.
         short treeCode(){return MayTree.code(seed);}
@@ -100,6 +116,6 @@ final class BankPlanting {
         double n=a.north+(b.north-a.north)*f+dist*(a.dn+(b.dn-a.dn)*f);
         if(water.covers(e,n))return;
         double z=max(0,a.elevation(dist)*(1-f)+b.elevation(dist)*f);
-        sites.add(new Site(seed,kind,dist,metres,e,n,z));
+        sites.add(new Site(a,seed,kind,dist,metres,e,n,z));
     }
 }

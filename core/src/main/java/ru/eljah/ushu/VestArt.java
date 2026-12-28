@@ -96,6 +96,5 @@ final class VestArt {
         shader.setUniform4fv("atlasV[0]",v,0,v.length);
         shader.setUniformf("weights",(float)Illustration.smooth(f-a),(float)Illustration.smooth(pose.power));
         p.batch.draw(sheet,vertices,0,vertices.length,indices,0,indices.length);
-        p.batch.setShader(null);
     }
 }

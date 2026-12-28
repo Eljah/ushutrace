@@ -14,6 +14,12 @@ final class ShoreLife {
         final int species,s,side,seed;
         final double e,n,z;
         final Site tree;
+        double x,y,height,screenX,painted=-1,startled=-1,splash=-1;
+        RavenFlight flight;
+        double duration,alert,age,opacity=1;
+        private double destinationE,destinationN,destinationZ;
+        private double eyeX,eyeY;
+        private boolean visible;
 
         Animal(int species,int s,BankProfile bank,double dist,Site trunk){
             this.species=species;this.s=s;side=bank.side;seed=bank.seed;
@@ -21,15 +27,79 @@ final class ShoreLife {
             e=tree==null?bank.east+dist*bank.de:tree.e;
             n=tree==null?bank.north+dist*bank.dn:tree.n;
             z=tree==null?bank.elevation(dist):tree.z;
+            x=e;y=n;height=z;
+        }
+        void plan(Flow f,BankProfile bank,WaterFootprint water){
+            reset();
+            if(species==WOODPECKER)return;
+            double variation=noise(seed+39);
+            alert=min(15,.5*f.width(s)+1.25+variation+(species==RAVEN?4:species==SQUIRREL?1.45:0));
+            if(species==RAVEN){
+                flight=new RavenFlight(this,f);
+                duration=flight.duration;
+                return;
+            }
+            if(species==BEAVER){
+                // Dive normal to this particular waterline. Keep the splash
+                // on the near side even where neighbouring bends overlap.
+                double into=min(1.46,.18*f.width(s));
+                destinationE=bank.east-into*bank.de;
+                destinationN=bank.north-into*bank.dn;
+                duration=1.68;
+                return;
+            }
+            // Six short bounds up the dry bank. Stop at the cover on this
+            // side of a neck, never race across the adjacent arm of water.
+            double metres=3.55+variation;
+            for(double d=.10;d<metres+.10;d+=.10){
+                if(water.covers(e+d*bank.de,n+d*bank.dn)){metres=max(0,d-.10);break;}
+            }
+            destinationE=e+metres*bank.de;
+            destinationN=n+metres*bank.dn;
+            destinationZ=z+metres*bank.slope;
+            duration=1.58+.3*noise(seed+41);
+        }
+        void reset(){
+            x=e;y=n;height=z;painted=startled=splash=-1;
+            opacity=1;age=0;eyeX=Double.POSITIVE_INFINITY;
+        }
+        boolean flying(){return species==RAVEN&&startled>=0;}
+        boolean diving(){return species==BEAVER&&startled>=0;}
+        double slapE(){return e+.45*(destinationE-e);}
+        double slapN(){return n+.45*(destinationN-n);}
+        void advance(Flow f,Boat boat,double time){
+            if(species==WOODPECKER){
+                height=z+tree.metres*perch(time);
+                return;
+            }
+            if(opacity==0)return;
+            if(startled<0){
+                double dx=e-boat.x,dy=n-boat.y;
+                if(time<.3||dx*dx+dy*dy>alert*alert||!inSight(f,boat))return;
+                startled=time;
+                if(species==BEAVER)splash=time+.85;
+            }
+            age=time-startled;
+            double phase=min(1,age/duration);
+            opacity=1-BankProfile.smooth(.76,1,phase);
+            if(species==RAVEN){
+                flight.sample(this,age);
+            }else{
+                double t=species==BEAVER?min(1,age/1.08):phase;
+                x=e+t*(destinationE-e);y=n+t*(destinationN-n);
+                height=species==BEAVER?z*(1-BankProfile.smooth(.01,.18,age)):z+t*(destinationZ-z);
+            }
         }
         int pose(double time){
             // Each bird or animal pauses between its short bouts of activity.
             double beat=time+noise(seed+22)*8;
             switch(species){
                 case BEAVER:
+                    if(diving())return age<.18?1:0;
                     beat%=6.4;
                     return beat<1.4?0:beat>4.4&&beat<5.7?2:1;
                 case SQUIRREL:
+                    if(startled>=0)return (age/duration*6)%1<.18?1:0;
                     beat%=4.8;
                     return beat>3.6?2:beat<2.2&&beat%.54<.39?1:0;
                 case RAVEN:
@@ -40,14 +110,18 @@ final class ShoreLife {
                     return beat>1.1?0:beat%.26<.09?2:beat%.26<.18?1:0;
             }
         }
-        // A pair of bounds as a boat approaches, followed by a still pose.
-        // Start and finish with paws on the surveyed shelf.
+        // Feet touch the profile between bounds. The shadow stays on the ground.
         double hop(double time){
             if(species!=SQUIRREL&&species!=RAVEN)return 0;
+            if(startled>=0){
+                if(species==RAVEN)return 0;
+                double t=min(1,(age/duration*6)%1/.88);
+                return 4*t*(1-t)*.115;
+            }
             double t=(time+noise(seed+22)*8)%(species==SQUIRREL?4.8:5.8);
             if(t>.93)return 0;
             double part=min(1,t%.49/.37);
-            return 4*part*(1-part)*(species==SQUIRREL?.19:.12);
+            return 4*part*(1-part)*(species==SQUIRREL?.035:.053);
         }
         double perch(double time){
             // Move up the same trunk in two short steps between tapping bouts.
@@ -56,15 +130,23 @@ final class ShoreLife {
                 +BankProfile.smooth(1.8,2,beat)-2*BankProfile.smooth(4.8,5.4,beat));
         }
         boolean inSight(Flow f,Boat b){
+            if(opacity==0)return false;
+            if(flying())return true;
+            if(abs(s-b.station)>TreeGap.REACH)return false;
+            // The dog and renderer share a bank ray. Only resample after a
+            // small real displacement, independent of turns and changes of zoom.
+            double dx=b.x-eyeX,dy=b.y-eyeY;
+            if(dx*dx+dy*dy<.0064)return visible;
+            eyeX=b.x;eyeY=b.y;
             double bank=side<0?f.left(s)+.20:f.right(s)-.20;
-            return TreeGap.clearRay(f,b.x,b.y,b.station,bank,s);
+            return visible=TreeGap.clearRay(f,b.x,b.y,b.station,bank,s);
         }
     }
 
     final Animal[] at=new Animal[601];
     Animal focus;
     double body,head,wag;
-    private double last=Double.NaN;
+    private double last=Double.NaN,clock=Double.NaN;
 
     void survey(Flow river,WaterFootprint water,BankProfile[][] bank,BankPlanting[][] planting,int from,TreeGap... gaps){
         reset();
@@ -136,6 +218,7 @@ final class ShoreLife {
             }
             if(visitor!=null)at[visitor.s]=visitor;
         }
+        for(Animal a:at)if(a!=null)a.plan(river,bank[a.side<0?0:1][a.s-from],water);
     }
 
     private boolean room(int s,int side){
@@ -155,7 +238,19 @@ final class ShoreLife {
         }
         return min(.95,cost);
     }
-    void reset(){focus=null;last=Double.NaN;body=head=wag=0;}
+    void reset(){
+        focus=null;last=clock=Double.NaN;body=head=wag=0;
+        for(Animal a:at)if(a!=null)a.reset();
+    }
+    void advance(Flow f,Boat b,double time){
+        if(time==clock)return;
+        if(time<clock)reset();
+        clock=time;
+        int s=(int)b.station;
+        for(int i=max(0,s-43);i<=min(at.length-1,s+43);i++){
+            if(at[i]!=null)at[i].advance(f,b,time);
+        }
+    }
     private static double wrap(double a){return atan2(sin(a),cos(a));}
 
     private Animal nearest(Flow f,Boat b,double x,double y){
@@ -165,13 +260,13 @@ final class ShoreLife {
         for(int i=max(0,s-14);i<=min(at.length-1,s+23);i++){
             Animal a=at[i];
             if(a==null)continue;
-            double dx=a.e-x,dy=a.n-y,d=dx*dx+dy*dy;
+            double dx=a.x-x,dy=a.y-y,d=dx*dx+dy*dy;
             if(d>26*26)continue;
             // Test the near waterline, not the inland paws or the trunk.
             if(!a.inSight(f,b))continue;
             // Notice an approaching animal before one that is already well
             // upstream. Hysteresis keeps the muzzle steady between two banks.
-            double past=max(0,b.station-i-1);
+            double past=a.flying()?max(0,(b.x-a.x)*sin(b.yaw)+(b.y-a.y)*cos(b.yaw)-1):max(0,b.station-i-1);
             double score=(d+7*past*past)*(a==focus?.78:1);
             if(score<best){best=score;next=a;}
         }
@@ -180,10 +275,11 @@ final class ShoreLife {
 
     void update(Flow f,Boat boat,double time,boolean studio){
         if(time==last)return;
+        if(!studio)advance(f,boat,time);
         double x=boat.worldX(DOG.x,DOG.y,DOG.z),y=boat.worldY(DOG.x,DOG.y,DOG.z);
         focus=studio?null:nearest(f,boat,x,y);
         double look=focus==null?1.36*sin(.98*time+.75)+.31*sin(2.42*time):
-            wrap(atan2(focus.e-x,focus.n-y)-boat.yaw)+.044*sin(time*3);
+            wrap(atan2(focus.x-x,focus.y-y)-boat.yaw)+.044*sin(time*3);
         double dt=time-last;
         boolean cut=Double.isNaN(last)||dt<0||dt>1;
         last=time;

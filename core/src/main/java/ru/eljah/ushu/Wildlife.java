@@ -15,10 +15,11 @@ final class Wildlife {
     private final Paint p;
     private final Texture atlas;
     private final ShaderProgram shader;
+    private final RavenInk raven;
     private final float[] quad=new float[20];
 
     Wildlife(RiverView view){
-        v=view;p=view.p;
+        v=view;p=view.p;raven=new RavenInk(v);
         atlas=new Texture(Gdx.files.internal("assets/wildlife.png"),true);
         atlas.setFilter(Texture.TextureFilter.MipMapLinearLinear,Texture.TextureFilter.Linear);
         shader=new ShaderProgram(Gdx.files.internal("assets/turn.vert"),Gdx.files.internal("assets/turn.frag"));
@@ -33,17 +34,13 @@ final class Wildlife {
 
     // Silhouettes are packed tightly. Each pose shares paw or claw anchors,
     // so the beaver can raise its head without sliding across the sand.
-    private static final double[] WIDTH={.51,.46,.46, .95,.99,.97, .67,.67,.69, .26,.33,.39};
-    private static final double[] HEIGHT={.53,.53,.58, .60,.61,.70, .60,.50,.63, .50,.46,.46};
+    // Pose silhouettes, in metres. Curled tails and tilted beaks do not span
+    // the entire anatomical length. Nothing depends on the viewport size.
+    private static final double[] WIDTH={.26,.25,.24, 1.05,1.01,.97, .54,.55,.54, .11,.13,.16};
+    private static final double[] HEIGHT={.26,.25,.28, .38,.43,.49, .41,.35,.44, .205,.19,.18};
     private static final double[] FOOT={.62,.61,.61, .61,.60,.60, .64,.62,.64, .86,.67,.63};
-    private static final double[] SCALE={1.67,1.33,1.50,1.78};
-    private static final double[] BASE={.55,.63,.58,.47};
-    // Let the painted animals stay recognisable on a phone. Use a single
-    // magnification for all three poses so the feet do not pump with each nod.
-    static double shoreScale(int species,double k,double zoom,double w,double h){
-        double detail=min(.049*w,.069*h)*(1-BankProfile.smooth(.40,.85,1-k/zoom));
-        return max(k*SCALE[species],detail/BASE[species]);
-    }
+    static double width(int index,double k){return k*WIDTH[index];}
+    static double height(int index,double k){return k*HEIGHT[index];}
 
     // Front foliage is drawn after the animal. Keep the branches and their
     // original order, thinning only the ones that cross a nearby silhouette.
@@ -68,32 +65,84 @@ final class Wildlife {
     }
 
     void shore(Animal a,double x,double y,double k,double alpha){
+        if(a.flying()){
+            mark(a,x,y,alpha);
+            raven.draw(a,alpha);
+            return;
+        }
         int pose=a.pose(v.now),index=a.species*3+pose,tile=18+index;
-        double scale=shoreScale(a.species,k,v.zoom,p.w,p.h);
         // On the near side of the trunk the beak points away from the river.
-        double dx=WIDTH[index]*scale*(a.tree==null?-a.side:a.side),dy=HEIGHT[index]*scale;
+        boolean running=a.species==SQUIRREL&&a.startled>=0;
+        double dx=width(index,k)*(a.tree==null&&!running?-a.side:a.side),dy=height(index,k);
+        double wet=0;
         if(a.tree!=null)y-=.35*dy;
+        else if(a.diving()){
+            mark(a,x,y,alpha);
+            dive(a,k,alpha);
+            wet=BankProfile.smooth(.11,.98,a.age);
+            if(wet>=1)return;
+            dy*=1-wet;
+        }
         else{
             double up=a.hop(v.now);
-            p.oval(x,y,abs(dx)*(.41-up*.56),scale*.05,0x261b17,alpha*(.58-up));
+            if(running){
+                double spring=up/.115;
+                dx*=1+.43*spring;
+                dy*=1-.32*spring;
+            }
+            p.oval(x,y,abs(dx)*(.41-up*.56),dy*.063,0x261b17,alpha*(.58-up));
             y+=up*k;
         }
         x-=dx*FOOT[index];
-        if(alpha>.02&&x+dx*.5>0&&x+dx*.5<p.w&&y+dy*.5>0&&y+dy*.5<p.h){
+        mark(a,x+dx*.5,y+dy*.5,alpha);
+        if(a.startled<0&&alpha>.02&&x+dx*.5>0&&x+dx*.5<p.w&&y+dy*.5>0&&y+dy*.5<p.h){
             int n=seen++&3;
             cx[n]=x+dx*.5;cy[n]=y+dy*.48;radius[n]=.81*max(abs(dx),dy);
             double edge=min(min(cx[n],p.w-cx[n]),min(cy[n],p.h-cy[n]));
             weight[n]=.91*alpha*BankProfile.smooth(.32,.62,k/v.zoom)*BankProfile.smooth(0,radius[n],edge);
         }
         // A soft contact edge keeps a dark bird readable against dappled bark.
-        double rim=max(1,.035*dy);
-        draw(tile,x+rim,y-rim,dx,dy,Paint.pack(0x261a16,alpha*.67));
-        draw(tile,x,y,dx,dy,Paint.pack(v.weather==Weather.SUN?0xffffff:0xe1ecf3,alpha));
+        double rim=.035*dy;
+        if(wet==0)draw(tile,x+rim,y-rim,dx,dy,Paint.pack(0x261a16,alpha*.67),0);
+        draw(tile,x,y,dx,dy,Paint.pack(v.weather==Weather.SUN?0xffffff:0xe1ecf3,alpha),wet);
     }
-    private void draw(int tile,double x,double y,double dx,double dy,float tint){
+    private void mark(Animal a,double x,double y,double alpha){
+        if(alpha>.10&&x>0&&x<p.w&&y>0&&y<p.h){a.painted=v.now;a.screenX=x;}
+    }
+    private void dive(Animal a,double k,double alpha){
+        double t=v.now-a.splash;
+        if(t<-.32)return;
+        double e=a.slapE(),n=a.slapN(),x=v.x(e,n,0),y=v.y(e,n,0);
+        if(!v.waterOnScreen.covers(x,y))return;
+        if(t<0){
+            double raise=sin(-PI*t/.32);
+            double u=v.x(e,n,.26*raise),w=v.y(e,n,.26*raise);
+            p.line(x,y,u,w,.11*k,0x412c20,alpha);
+            p.oval(u,w,.081*k,.059*k,0x563c32,alpha);
+            return;
+        }
+        for(int ring=0;ring<2;ring++){
+            double age=t-.13*ring;
+            if(age<0)continue;
+            double r=.09+.58*age;
+            double px=x+r*k,py=y;
+            for(int j=1;j<=16;j++){
+                double angle=j*PI/8,u=x+k*r*cos(angle),w=y+.61*k*r*sin(angle);
+                if(j%5!=0)p.line(px,py,u,w,.026*k,0xfff2d9,.85*alpha*(1-age));
+                px=u;py=w;
+            }
+        }
+        if(t<.31)for(int j=0;j<6;j++){
+            double angle=2.4*j,h=(1.61-.12*(j%3))*t-4.9*t*t;
+            if(h<=0)continue;
+            p.oval(x+cos(angle)*t*k,y+(.6*t*sin(angle)+h)*k,.016*k,.03*k,0xfff6df,alpha);
+        }
+    }
+    private void draw(int tile,double x,double y,double dx,double dy,float tint,double wet){
         float du=60/1024f,dv=60/512f;
-        vertex(0,x,y,tint,u(tile)-du,w(tile)+dv);
-        vertex(5,x+dx,y,tint,u(tile)+du,w(tile)+dv);
+        float bottom=(float)(w(tile)+dv-2*wet*dv);
+        vertex(0,x,y,tint,u(tile)-du,bottom);
+        vertex(5,x+dx,y,tint,u(tile)+du,bottom);
         vertex(10,x+dx,y+dy,tint,u(tile)+du,w(tile)-dv);
         vertex(15,x,y+dy,tint,u(tile)-du,w(tile)-dv);
         p.batch.draw(atlas,quad,0,20,p.indices,0,6);

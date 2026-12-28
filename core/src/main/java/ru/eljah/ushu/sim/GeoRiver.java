@@ -241,13 +241,23 @@ public final class GeoRiver implements Flow {
     public double drift(double d,double s){return current(d,s,2);}
     private void sample(double x,double y){
         if(x==lastEast&&y==lastNorth)return;
+        sampleSection(x,y,station(x,y,ref));
+    }
+    // A pontoon needs both bank clearance and local flow. Reuse its station
+    // only when it came from the same reach hint as depth(), vx() and vy().
+    double pontoonOffset(double x,double y,double s,double hint){
+        return hint==ref?sampleSection(x,y,s):offset(x,y,s);
+    }
+    private double sampleSection(double x,double y,double s){
         lastEast=x;lastNorth=y;
-        double s=station(x,y,ref),d=offset(x,y,s),t=direction(s);
+        double t=direction(s),east=sin(t),north=cos(t);
+        double d=(x-interp(e,s))*north-(y-interp(n,s))*east;
         double c=column(d,s),y0=row(s);
         double along=channel(c,y0,1),cross=channel(c,y0,2);
         h=max(0,channel(c,y0,0));
-        u=h>1e-9?sin(t)*along+cos(t)*cross:0;
-        v=h>1e-9?cos(t)*along-sin(t)*cross:0;
+        u=h>1e-9?east*along+north*cross:0;
+        v=h>1e-9?north*along-east*cross:0;
+        return d;
     }
     public double vx(double x,double y){sample(x,y);return u;}
     public double vy(double x,double y){sample(x,y);return v;}

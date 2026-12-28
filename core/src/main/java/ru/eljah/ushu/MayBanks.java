@@ -146,14 +146,20 @@ final class MayBanks {
             }
         }
         if(soil!=null)p.batch.setShader(null);
+        ShoreLife life=v.wildlife.life;
+        life.advance(v.r,v.b,v.now);
+        // A flying raven can stay in the frustum after its launch site has gone.
+        int s0=(int)v.b.station;
+        for(int s=max(0,s0-43);s<=min(life.at.length-1,s0+43);s++){
+            ShoreLife.Animal a=life.at[s];
+            if(a!=null&&a.tree==null&&a.opacity>0)putAnimal(a);
+        }
         for(int i=first;i<last;i++)for(int side=0;side<2;side++){
             if(!v.window.bank(side,i+FROM))continue;
             BankPlanting patch=planting[side][i];
             int station=i+FROM;
-            ShoreLife.Animal[] living=v.wildlife.life.at;
-            ShoreLife.Animal a=station>=0&&station<living.length?living[station]:null;
-            if(a!=null&&(a.side!=bank[side][i].side||!a.inSight(v.r,v.b)))a=null;
-            if(a!=null&&a.tree==null)putAnimal(a);
+            ShoreLife.Animal a=station>=0&&station<life.at.length?life.at[station]:null;
+            if(a!=null&&(a.tree==null||a.side!=bank[side][i].side||!a.inSight(v.r,v.b)))a=null;
             for(int j=0;j<patch.sites.size();j++)put(bank[side][i],patch.sites.get(j),a);
         }
     }
@@ -210,19 +216,19 @@ final class MayBanks {
         return low;
     }
     private void putAnimal(ShoreLife.Animal a){
-        double depth=v.forward(a.e,a.n);
+        double depth=v.forward(a.x,a.y);
         if(depth< -10||depth>34)return;
-        double k=v.k(a.e,a.n,a.z),x=v.x(a.e,a.n,a.z),y=v.y(a.e,a.n,a.z);
-        if(k<6||x< -k||x>p.w+k||y< -k||y>p.h+k)return;
-        if(v.waterOnScreen.covers(x,y)){
-            double dry=dryFoot(a.e,a.n,a.z);
-            x=v.x(a.e,a.n,dry);y=v.y(a.e,a.n,dry);k=v.k(a.e,a.n,dry);
+        double k=v.k(a.x,a.y,a.height),x=v.x(a.x,a.y,a.height),y=v.y(a.x,a.y,a.height);
+        if(k<6||x< -k||x>p.w+k||y< -k||y>p.h+k||!a.inSight(v.r,v.b))return;
+        if(!a.flying()&&!a.diving()&&v.waterOnScreen.covers(x,y)){
+            double dry=dryFoot(a.x,a.y,a.height);
+            x=v.x(a.x,a.y,dry);y=v.y(a.x,a.y,dry);k=v.k(a.x,a.y,dry);
             if(v.waterOnScreen.covers(x,y))return;
         }
         if(plants[count]==null)plants[count]=new Plant();
         Plant t=plants[count];
         t.animal=a;t.x=x;t.y=y;t.h=k;t.shade=0;
-        t.alpha=smooth(-10,-8,depth)*(1-smooth(24,34,depth));
+        t.alpha=a.opacity*smooth(-10,-8,depth)*(1-smooth(24,34,depth));
         int slot=max(0,min(list.length-1,(int)(depth*4)+64));
         t.link=list[slot];list[slot]=count++;
     }
@@ -233,8 +239,10 @@ final class MayBanks {
         double depth=v.forward(e,n);
         boolean tree=kind<=ALDER;
         if(depth< -11||!tree&&depth>68)return;
-        double k=v.k(e,n,z),x=v.x(e,n,z),y=v.y(e,n,z),h=k*metres;
-        double w=h*(tree?.38+.23*noise(seed+62):.79+.52*noise(seed+62));
+        double k=v.zoom/max(.33,1+depth*v.lens-z*.053),h=k*metres;
+        double y=v.base+(depth*.65+z*.76)*k,w=h*site.aspect;
+        if(y+h<0||h<2||kind!=ROOTS&&y>p.h)return;
+        double x=p.w*.5+(v.lateral(e,n)-v.camera)*k;
         if(kind==ROOTS){
             y-=.73*h;w*=1.04;
             x-=a.side*w*.24;
@@ -265,25 +273,18 @@ final class MayBanks {
                 if(tree&&sunny)p.line(x,y,x-w*.52,y-h*.095,w*.096,0x282122,.24*alpha);
             }
         }
-        int tint=sunny?mix(0x91b9b2,0xfffce0,.19+.53*a.light+.14*a.side+.12*noise(seed+87)):0xaebfc8;
-        if(kind==BIRCH||kind==ALDER)tint=mix(tint,0x96bac8,.38);
-        if(kind==STEMS||kind==SEDGE||kind==WILLOW)tint=mix(tint,0xffd987,.13+.37*noise(seed+73));
-        if(dist>5)tint=mix(tint,0x746e6b,smooth(5,14,dist)*.53);
         if(plants[count]==null)plants[count]=new Plant();
         Plant obj=plants[count];obj.kind=kind;
         if(tree)obj.treeCode=site.treeCode();
         obj.animal=animal!=null&&animal.tree==site?animal:null;
-        int direction=kind==ROOTS?a.side:kind==STEMS?-a.side:noise(seed+6)<.5?1:-1;
+        int direction=site.direction;
         // Anchor at the opaque foot in the 246 x 498 crop. The trunks
         // in the birch and alder tiles are left of the tile midpoint.
         double pivot=kind==BIRCH||kind==ALDER?.45:kind==STEMS?.225:kind==WILLOW?.41:.5;
         double foot=tree?2./498:kind==ROOTS?0:.035;
         obj.x=x-direction*w*pivot;obj.y=y-h*foot;
-        obj.w=w*direction;obj.h=h;obj.alpha=alpha;obj.tint=tint;
-        boolean supple=kind==ALDER||kind==WILLOW||kind==STEMS;
-        double lean=(noise(seed+93)-.5)*(supple?.37:.125);
-        if(supple)lean-=a.side*.19*(1-smooth(.2,2.4,dist));
-        obj.lean=kind==ROOTS?0:h*(lean+sin(v.now*1.1+seed)*.007);
+        obj.w=w*direction;obj.h=h;obj.alpha=alpha;obj.tint=sunny?site.sunTint:site.cloudTint;
+        obj.lean=kind==ROOTS?0:h*(site.lean+sin(v.now*1.1+seed)*.007);
         obj.x-=obj.lean*foot;
         obj.shade=dist<.37&&kind!=ROOTS?-a.side:0;
         int slot=max(0,min(list.length-1,(int)(depth*4)+64));
@@ -407,7 +408,7 @@ final class MayBanks {
             billboard(t,t.y,t.h,t.lean,pack(t.tint,alpha));
             if(t.animal!=null){
                 // The bird's claws follow the parent trunk, including its sway.
-                double height=t.animal.perch(v.now),k=t.h/t.animal.tree.metres;
+                double height=t.animal.perch(v.now),k=v.k(t.animal.x,t.animal.y,t.animal.height);
                 double pivot=t.kind==BIRCH||t.kind==ALDER?.45:.5;
                 double depth=v.forward(t.animal.e,t.animal.n);
                 if(k>6&&depth<34)v.wildlife.shore(t.animal,t.x+t.w*pivot+t.lean*height,
@@ -439,7 +440,7 @@ final class MayBanks {
         p.batch.draw(sheet,strip,0,20,p.indices,0,6);
     }
     private void billboard(Plant t,double y,double h,double lean,float c){
-        if(t.kind<=ALDER){
+        if(t.kind<=ALDER&&h>MayTree.DISTANT){
             treeMesh.build(t.kind,t.treeCode,t.x,y,t.w,h,lean,c);
             int first=treeMesh.firstIndex();
             p.batch.draw(sheet,treeMesh.vertices,0,treeMesh.vertexFloats(),

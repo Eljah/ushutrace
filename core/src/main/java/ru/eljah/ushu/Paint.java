@@ -21,6 +21,7 @@ final class Paint implements Disposable {
         {106,865,252,349},{464,886,315,297},{887,869,262,339}
     };
     final float[] vertices=new float[20];
+    final OvalMesh ellipse=new OvalMesh();
     final short[] indices={0,1,2,2,3,0};
     static final int IVORY=0xfff1d2, GOLD=0xffc059, INK=0x123335, MINT=0xa9e2c9;
     float w,h;
@@ -79,12 +80,13 @@ final class Paint implements Disposable {
         quad(x+dy,y-dx,u+dy,v-dx,u-dy,v+dx,x-dy,y+dx,color,a);
     }
     void oval(double x,double y,double rx,double ry,int color,double a){
-        int n=rx<7?10:20;
-        double dx=rx,dy=0;
-        for(int i=1;i<=n;i++){
-            double u=rx*Math.cos(i*2*Math.PI/n),v=ry*Math.sin(i*2*Math.PI/n);
-            quad(x,y,x+dx,y+dy,x+u,y+v,x,y,color,a); dx=u;dy=v;
-        }
+        ellipse.draw(this,x,y,rx,ry,pack(color,a),0);
+    }
+    // A new material must not overwrite the previous layer's uniforms.
+    // Keep its program bound when the next layer uses the same one.
+    void layer(com.badlogic.gdx.graphics.glutils.ShaderProgram program){
+        if(batch.getShader()==program)batch.flush();
+        else batch.setShader(program);
     }
     void box(double x,double y,double width,double height,double r,int c,double a) {
         r=Math.min(r,Math.min(width,height)*.5);

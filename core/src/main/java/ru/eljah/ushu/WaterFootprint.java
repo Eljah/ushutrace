@@ -10,7 +10,8 @@ final class WaterFootprint {
     static final int BANDS=17;
     private static final int STRIDE=BANDS+2, BLOCK=16;
     private final double[] xs,ys;
-    private final Bounds[] strips,blocks;
+    private final Bounds[] strips,blocks,parts;
+    private static final int SPAN=6, PARTS=(STRIDE-1)/SPAN;
     private int count;
 
     static double column(Flow river,int i,double s){
@@ -33,6 +34,8 @@ final class WaterFootprint {
     WaterFootprint(int size){
         xs=new double[(size+1)*STRIDE];ys=new double[xs.length];
         strips=new Bounds[size];
+        parts=new Bounds[size*PARTS];
+        for(int i=0;i<parts.length;i++)parts[i]=new Bounds();
         blocks=new Bounds[(size+BLOCK-1)/BLOCK];
         for(int i=0;i<strips.length;i++)strips[i]=new Bounds();
         for(int i=0;i<blocks.length;i++)blocks[i]=new Bounds();
@@ -65,7 +68,19 @@ final class WaterFootprint {
         for(int i=0;i<size;i++){
             Bounds box=strips[i],group=blocks[i/BLOCK];
             box.reset();
-            for(int k=i*STRIDE;k<(i+2)*STRIDE;k++)box.include(xs[k],ys[k]);
+            // On a bend the rectangle enclosing the entire diagonal strip
+            // can cover most of the forest. Reject groups of six cells first.
+            for(int p=0;p<PARTS;p++){
+                Bounds part=parts[i*PARTS+p];
+                part.reset();
+                int start=i*STRIDE+p*SPAN;
+                for(int k=start;k<=start+SPAN;k++){
+                    part.include(xs[k],ys[k]);
+                    part.include(xs[k+STRIDE],ys[k+STRIDE]);
+                }
+                box.include(part.left,part.bottom);
+                box.include(part.right,part.top);
+            }
             group.include(box.left,box.bottom);
             group.include(box.right,box.top);
         }
@@ -89,9 +104,17 @@ final class WaterFootprint {
                 if(!strips[i].contains(x,y))continue;
                 // Match RiverView.surface and Paint.indices even where the
                 // inner edge folds back and the two windings differ.
-                for(int j=0;j<STRIDE-1;j++){
-                    int a=i*STRIDE+j,b=a+STRIDE;
-                    if(inside(x,y,a,a+1,b+1)||inside(x,y,b+1,b,a))return true;
+                for(int p=0;p<PARTS;p++){
+                    if(!parts[i*PARTS+p].contains(x,y))continue;
+                    int start=i*STRIDE+p*SPAN;
+                    for(int a=start;a<start+SPAN;a++){
+                        int b=a+STRIDE;
+                        if((x<xs[a]&&x<xs[a+1]&&x<xs[b]&&x<xs[b+1])||
+                           (x>xs[a]&&x>xs[a+1]&&x>xs[b]&&x>xs[b+1])||
+                           (y<ys[a]&&y<ys[a+1]&&y<ys[b]&&y<ys[b+1])||
+                           (y>ys[a]&&y>ys[a+1]&&y>ys[b]&&y>ys[b+1]))continue;
+                        if(inside(x,y,a,a+1,b+1)||inside(x,y,b+1,b,a))return true;
+                    }
                 }
             }
         }

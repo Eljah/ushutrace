@@ -46,14 +46,16 @@ final class HullArt {
         double su=l.ppm/w*(bare?Turn.mirror(a):1),sv=-.65*l.ppm/h;
         boolean blended=shader.isCompiled();
         if(blended){
-            p.batch.setShader(shader);
+            p.layer(shader);
             shader.setUniformf("basis",(float)ca,(float)sa,(float)Turn.cos(b),(float)Turn.sin(b));
             shader.setUniformf("centres",(float)ux,(float)uy,(float)(bx*l.w/w),(float)(by*l.h/h));
             shader.setUniformf("scale",(float)su,(float)sv,(float)(l.ppm/w*(bare?Turn.mirror(b):1)),(float)sv);
             shader.setUniformf("limits",(float)((l.w*.5-1)/w),(float)((l.h*.5-1)/h));
             shader.setUniformf("transition",(float)(steps-a));
         }
-        int nx=bare?8:12,ny=12,n=0,k=0;
+        // The bags are flat, constant-depth planes. The cargo and its
+        // depth relief retain the dense grid used for leg occlusion.
+        int nx=bare?8:seat?4:12,ny=seat?4:12,n=0,k=0;
         double sn=Math.sin(angle),cs=Math.cos(angle);
         for(int row=0;row<=ny;row++){
             double f=(row*2./ny-1)*l.b;
@@ -78,7 +80,7 @@ final class HullArt {
             }
         }
         p.batch.draw(tex,verts,0,n,indices,0,k);
-        if(blended)p.batch.setShader(null);
+        if(blended&&bare)p.batch.setShader(null);
     }
     // The cargo artwork is projected onto a mid-height plane. Its lower
     // edges would cut holes in the near leg if assigned the lid's depth.

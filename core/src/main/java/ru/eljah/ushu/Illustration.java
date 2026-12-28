@@ -83,7 +83,7 @@ final class Illustration {
         tile(key,arms,box[0],box[1],box[2],box[3],mirror);
     }
     private void pair(int a,int b,double f,double mirror){
-        p.batch.setShader(cel);
+        p.layer(cel);
         part("part0",a,mirror);part("part1",b,mirror);
         cel.setUniformf("weights",(float)f,0);
     }
@@ -107,7 +107,6 @@ final class Illustration {
         }
         material(sheet);
         p.batch.draw(sheet,v,0,rows*10,strips,0,(rows-1)*6);
-        p.batch.setShader(null);
     }
     void head(double x,double y,double scale,double yaw,double roll,double depth){
         double f=folded(yaw,8);
@@ -115,7 +114,7 @@ final class Illustration {
         // produces two sets of glasses, eyes and mouths in the in-betweens.
         int i=(int)Math.floor(f+.5);
         double mirror=i==0||i==8||Math.sin(yaw)>=0?1:-1;
-        p.batch.setShader(cel);
+        p.layer(cel);
         face("part0",i,mirror);face("part1",i,mirror);
         cel.setUniformf("weights",0f,0f);
         quad(heads[id],x,y,.526*scale,.520*scale,Math.cos(roll),Math.sin(roll),depth,depth);
@@ -130,7 +129,7 @@ final class Illustration {
         double w=h*b[2]/b[3]*smooth((facing-.09)/.67);
         double dx=(.15*Math.sin(yaw)+.072*facing)*scale,dy=-.042*stretch*scale;
         double cs=Math.cos(roll),sn=Math.sin(roll);
-        p.batch.setShader(cel);
+        p.layer(cel);
         tile("part0",p.gear,b[0],b[1],b[2],b[3],1);
         tile("part1",p.gear,b[0],b[1],b[2],b[3],1);
         cel.setUniformf("weights",0f,0f);
@@ -168,7 +167,7 @@ final class Illustration {
         double t=Math.max(0,Math.min(2,position));
         int i=Math.min(1,(int)t);
         int[] a=SEAMS[first+i],b=SEAMS[first+i+1];
-        p.batch.setShader(cel);
+        p.layer(cel);
         tile("part0",seams,a[0],a[1],a[2],a[3],side);
         tile("part1",seams,b[0],b[1],b[2],b[3],side);
         cel.setUniformf("weights",(float)smooth(t-i),0);

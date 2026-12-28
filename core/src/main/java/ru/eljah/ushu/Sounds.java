@@ -6,24 +6,33 @@ import com.badlogic.gdx.audio.Sound;
 import com.badlogic.gdx.utils.Disposable;
 import ru.eljah.ushu.sim.Boat;
 
-/** Quiet, non-musical river ambience and short, spatially panned water cues. */
+/** Quiet river ambience, spring birds and spatially panned water and shore cues. */
 final class Sounds implements Disposable {
     private static final float OPEN_WATER=.08f;
     private final Sound paddle,splash;
+    private final ForestSounds forest;
     private Music river;
     private boolean running;
     private int wetMask, lastContacts, variation;
     private double lastDip, lastTime;
     private float level;
 
-    Sounds() { this(ambient(),load("paddle"),load("splash")); }
+    Sounds() {
+        this(ambient("river"),load("paddle"),load("splash"),
+            new ForestSounds(ambient("spring"),load("squirrel"),load("beaver"),load("raven"),load("woodpecker")));
+    }
 
-    private static Music ambient(){
-        try {return Gdx.audio.newMusic(Gdx.files.internal("assets/river.mp3"));}
+    private static Music ambient(String name){
+        try {return Gdx.audio.newMusic(Gdx.files.internal("assets/"+name+".mp3"));}
         catch(RuntimeException unavailable){return null;}
     }
 
     Sounds(Music loop, Sound stroke, Sound contact) {
+        this(loop,stroke,contact,null);
+    }
+
+    Sounds(Music loop,Sound stroke,Sound contact,ForestSounds forest) {
+        this.forest=forest;
         river=loop;paddle=stroke;splash=contact;
         try {
             if(river==null)return;
@@ -44,6 +53,10 @@ final class Sounds implements Disposable {
     }
 
     void update(Race race, boolean enabled) {
+        update(race,enabled,null);
+    }
+
+    void update(Race race,boolean enabled,RiverView view) {
         if (!enabled || race.done) {
             stop();
             return;
@@ -91,6 +104,7 @@ final class Sounds implements Disposable {
             play(paddle, .47f + .036f*count, pitch, .52f*balance/count);
             lastDip = race.time;
         }
+        if(forest!=null&&view!=null)forest.update(race,view.weather,view.wildlife.life,view.p.w);
     }
 
     private static void play(Sound sound, float level, float pitch, float pan) {
@@ -105,9 +119,10 @@ final class Sounds implements Disposable {
         if (river != null) try { river.pause(); river.setVolume(level=OPEN_WATER); } catch (RuntimeException ignored) { }
         if (paddle != null) try { paddle.stop(); } catch (RuntimeException ignored) { }
         if (splash != null) try { splash.stop(); } catch (RuntimeException ignored) { }
+        if (forest != null) forest.pause();
     }
 
-    private static void release(Disposable clip) {
+    static void release(Disposable clip) {
         if (clip != null) try { clip.dispose(); } catch (RuntimeException ignored) { }
     }
 
@@ -116,5 +131,6 @@ final class Sounds implements Disposable {
         release(river);
         release(paddle);
         release(splash);
+        release(forest);
     }
 }

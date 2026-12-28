@@ -58,7 +58,7 @@ public class MayTreeTest {
         short code=MayTree.code(-478288);
         m.build(PINE,code,0,0,244,488,0,DAY);
         float[] full=m.vertices.clone();
-        int[] heights={488,92,62,32,-32};
+        int[] heights={488,191,125,96,-96};
         int[] sizes={66,50,34,18,18};
         for(int i=0;i<heights.length;i++){
             double scale=heights[i]/488.;
@@ -72,5 +72,18 @@ public class MayTreeTest {
         }
         m.build(PINE,code,0,0,244,488,0,DAY);
         assertArrayEquals(full,m.vertices,0);
+    }
+
+    @Test public void farTreeMeetsTheFlatSpriteWithTheSameFootAndUvs(){
+        MayTree m=new MayTree();
+        for(int kind=PINE;kind<=ALDER;kind++){
+            m.build(kind,(short)0xffff,0,0,246,MayTree.DISTANT,9,DAY);
+            for(int j=0;j<18;j++){
+                int k=5*j;
+                double y=m.vertices[k+1]/MayTree.DISTANT;
+                assertEquals(kind*256+5+m.vertices[k]-9*y,1024*m.vertices[k+3],.001);
+                assertEquals(505-498*y,1024*m.vertices[k+4],.001);
+            }
+        }
     }
 }

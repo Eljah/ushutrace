@@ -119,6 +119,9 @@ public final class UshuGame extends ApplicationAdapter {
         inventory=Gdx.files.internal("assets/wood.json").readString("UTF-8");
         race=local=new Race(new GeoRiver(mapData,requested),inventory);
         recordKey="slalom-atlas-"+GeoRiver.EPOCH+"-"+(int)race.river.origin();
+        // Survey only the visible reach, even when entering via a deep link.
+        if(bendsOnLoad)race=bendCourse();
+        else if(floodOnLoad)race=floodCourse();
         view=new RiverView(p,race,crew);
         view.weather=Weather.read(sky,Weather.read(prefs.getString("weather","sun"),Weather.SUN));
         resize(Gdx.graphics.getWidth(),Gdx.graphics.getHeight());
@@ -268,6 +271,15 @@ public final class UshuGame extends ApplicationAdapter {
         lastContacts=0;
         view.reset();
     }
+    private Race bendCourse(){
+        if(bends==null)bends=new Race(new GeoRiver(mapData,BendCourse.ORIGIN),inventory);
+        return bends;
+    }
+    private Race floodCourse(){
+        if(floodRace==null)floodRace=Race.flood(mapData,inventory,
+                Gdx.files.internal("assets/flood.json").readString("UTF-8"));
+        return floodRace;
+    }
     private void use(Race next){
         race=next;
         view.use(next);
@@ -357,17 +369,14 @@ public final class UshuGame extends ApplicationAdapter {
             return;
         }
         if(id==FLOOD){
-            if(floodRace==null)floodRace=Race.flood(mapData,inventory,
-                    Gdx.files.internal("assets/flood.json").readString("UTF-8"));
             brief.flood.select(FloodPanel.CUT);
-            use(floodRace);
+            use(floodCourse());
             to(Page.SCOUT);
             return;
         }
         if(page==Page.SCOUT&&race==floodRace&&brief.flood.select(id))return;
         if(id==BENDS){
-            if(bends==null)bends=new Race(new GeoRiver(mapData,BendCourse.ORIGIN),inventory);
-            use(bends);
+            use(bendCourse());
             to(Page.SCOUT);
             return;
         }
@@ -598,7 +607,6 @@ public final class UshuGame extends ApplicationAdapter {
             lastContacts=race.boat.contacts;
             if(lastContacts==1) race.say("Берег!   +5 с");
         }
-        sounds.update(race,audible&&!voice.active());
         if(race.done){
             double result=race.time+race.penalty();
             String key=race==floodRace?Flood.RECORD:race==bends?BendCourse.RECORD:race.mill!=null?"campaign-mill-atlas-"+GeoRiver.EPOCH:
@@ -624,6 +632,7 @@ public final class UshuGame extends ApplicationAdapter {
         p.begin(w,h);
         if(page==Page.RUN||page==Page.PAUSE||page==Page.FINISH){
             view.draw(race.time,page==Page.RUN?dt:0);
+            if(page==Page.RUN&&!waiting)sounds.update(race,audible&&!voice.active(),view);
             if(page==Page.RUN) hud(); else endScreen();
         } else if(page==Page.STUDY) {
             study.render(this,p,view);

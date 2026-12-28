@@ -41,7 +41,7 @@ final class LegArt {
         double turn=Illustration.folded(angle,4);
         int col=min(3,(int)turn);
         double mirror=sin(angle)<0?-1:1;
-        art.p.batch.setShader(art.cel);
+        art.p.layer(art.cel);
         tile("part0",sheet,row,col,mirror);
         tile("part1",sheet,row,col+1,mirror);
         double band=sheet==feet?.20:.68;

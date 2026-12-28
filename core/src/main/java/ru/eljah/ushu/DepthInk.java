@@ -74,14 +74,7 @@ final class DepthInk {
         oval(x,y,z,r,r,rgb);oval(u,v,d,r,r,rgb);
     }
     void oval(double x,double y,double z,double rx,double ry,int rgb){
-        float color=Paint.pack(rgb,1);
-        int count=rx<7?10:20;
-        double a=rx,b=0;
-        vertex(0,x,y,z,color);vertex(15,x,y,z,color);
-        for(int i=1;i<=count;i++){
-            vertex(5,x+a,y+b,z,color);
-            a=rx*Math.cos(i*2*Math.PI/count);b=ry*Math.sin(i*2*Math.PI/count);
-            vertex(10,x+a,y+b,z,color);emit();
-        }
+        if(p.batch.getShader()!=ink)p.batch.setShader(ink);
+        p.ellipse.draw(p,x,y,rx,ry,Paint.pack(rgb,1),(float)clip(z));
     }
 }

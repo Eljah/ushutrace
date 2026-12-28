@@ -22,6 +22,7 @@ final class MayTree {
     // The first 30% is upright; a woodpecker may grip the trunk there.
     private static final double[] ROW={0,.30,.50,.68,.84,1};
     private static final int BASE=18;
+    static final int DISTANT=56;
     // Source socket x positions in the May sheet, for the low or high limb.
     // Each fork of the birch and alder has its own attachment.
     private static final int[][] SOCKET={
@@ -80,14 +81,18 @@ final class MayTree {
         int root=code&15,bough=(code>>>4)&15,fork=(code>>>8)&15,spray=(code>>>12)&15;
         int tile=kind*256+5;
         double pivot=kind>=BIRCH?.45:.5;
-        double girth=.82+.115*(root&3),bend=((root>>>2)-1.5)*(kind==SPRUCE?.033:.056);
+        double pixels=abs(h);
+        // Converge to the one-quad silhouette before changing topology.
+        double detail=smooth(DISTANT,96,pixels);
+        double girth=1+detail*(-.18+.115*(root&3));
+        double bend=detail*((root>>>2)-1.5)*(kind==SPRUCE?.033:.056);
         for(int i=0;i<ROW.length;i++){
             double v=ROW[i],u=pivot+bend*max(0,v-.3)/.7;
             int bits=i<=2?bough:i==3?fork:spray;
-            double left=i<2?girth:.79+.135*(bits&3);
-            double right=i<2?girth:.79+.135*(bits>>>2);
+            double left=i<2?girth:1+detail*(-.21+.135*(bits&3));
+            double right=i<2?girth:1+detail*(-.21+.135*(bits>>>2));
             // Move the whole insertion row, not the cut edges of its parts.
-            double level=v+(i<2||i==5?0:((bits&3)+(bits>>>2)-3)*.012);
+            double level=v+(i<2||i==5?0:detail*((bits&3)+(bits>>>2)-3)*.012);
             point(u-pivot*left,level,tile,505-v*498);
             point(u,level,tile+pivot*246,505-v*498);
             point(u+(1-pivot)*right,level,tile+246,505-v*498);
@@ -96,8 +101,7 @@ final class MayTree {
         double opacity=(abgr>>>24)/255.;
         // Do not re-darken a tree fading in front of the boat. Subpixel
         // tips fade out before the larger boughs; the parent silhouette stays.
-        double pixels=abs(h);
-        if(pixels<=38||opacity<=.18)return;
+        if(pixels<=96||opacity<=.18)return;
         double strength=opacity*smooth(.18,.92,opacity);
         for(int side=0;side<2;side++){
             // Interleave left and right fans by level. The mesh for any
@@ -115,21 +119,21 @@ final class MayTree {
             double dx=sign*REACH[kind]*(.71+.102*a);
             double dy=SLOPE[kind]+.028*(a-1.5);
             int art=kind*2;
-            tint=fade(abgr,strength*smooth(38,100,pixels));
+            tint=fade(abgr,strength*smooth(96,155,pixels));
             fan(art,u,v,dx,dy,WIDTH[kind]);
-            if(pixels<=72)continue;
+            if(pixels<=160)continue;
             // A lateral fork grows from the first bough, and the last
             // spray inherits both angles and its parent attachment.
             u+=dx*.61;v+=dy*.61;
             dx*=.38+.106*b;
             dy=kind==SPRUCE?dy*.49-.079+.03*b:dy*.45+(b<2?-.053:.06);
-            tint=fade(abgr,strength*smooth(72,154,pixels));
+            tint=fade(abgr,strength*smooth(160,205,pixels));
             size+=8;
             fan(art+1,u,v,dx,dy,WIDTH[kind]*.70);
-            if(pixels<=125)continue;
+            if(pixels<=206)continue;
             u+=dx*.69;v+=dy*.69;
             dx=sign*(.069+.024*c);dy=dy*.28+TIP[kind]+.02*(c-1.5);
-            tint=fade(abgr,strength*smooth(125,225,pixels));
+            tint=fade(abgr,strength*smooth(206,268,pixels));
             size+=8;
             fan(art+(c&1),u,v,dx,dy,WIDTH[kind]*.49);
         }
