@@ -64,7 +64,9 @@ public final class WebLauncher extends GwtApplication {
     }
 
     @Override public Widget getNoWebGLSupportWidget() {
-        Document.get().getElementById("launch").removeFromParent();
+        // Successful preloading may already have removed the splash before GL initialization.
+        Element launch = Document.get().getElementById("launch");
+        if (launch != null) launch.removeFromParent();
         return new Label(translate("Игра требует WebGL. Включите аппаратное ускорение в настройках браузера."));
     }
 

@@ -16,6 +16,9 @@
     #launch { position:fixed; inset:0; display:grid; place-items:center; z-index:5; text-align:center; background:#0c2b2e; color:#ffe6bc; font:600 22px system-ui; }
     #launch img { display:block; width:min(80vw,54vh,360px); height:auto; margin:0 auto }
     #status { font-size:clamp(14px,3.5vh,20px); max-width:90vw }
+    #launch a { display:inline-block; color:#ffbc60; margin:.65em 0; font-size:clamp(14px,3.5vh,20px) }
+    #launch.error { overflow:auto; touch-action:pan-y }
+    #launch.error img { width:min(66vw,42vh,300px); margin-bottom:.5em }
     #launch progress { display:block; width:184px; height:7px; margin:18px auto; accent-color:#ffac5d; }
   </style>
 </head>
@@ -32,11 +35,40 @@
 ÜšütRace · ӰшӱтРейс — сплав по Юшуту|ÜšütRace · ӰшӱтРейс — rafting the Yushut|ÜšütRace · ӰшӱтРейс — Юшут буйлап сплав|ÜšütRace · ӰшӱтРейс — Ӱшӱт эҥер дене
 Сплав по Юшуту на шестиместном катамаране. Веди экипаж через лесные излучины и завалы к порогу Мельница. Изучай глубины и течение в атласе русла.|Paddle the Yushut with a crew of six. Steer through wooded bends and logjams to the Mill rapid. Explore depths and currents in the river atlas.|Алты урынлы катамаранда Юшут буйлап сплав. Экипажны урманлы борылышлар һәм агач өемнәре аша Тәгәрмән шарлавыгына алып бар. Атластан тирәнлекне һәм агымны өйрән.|Куд еҥан катамаран дене Ӱшӱт эҥер дене кайыза. Чодырасе эҥер мугыр-влак да вочшо пушеҥге-влак гоч Вакш кӱ лондем деке шуыда. Атлас гыч келгытым да йогыным палыза.
 Загрузка|Loading|Йөкләү|Вераҥдымаш
+Кадры из игры|Game screenshots|Уеннан күренешләр|Модыш гыч сӱрет-влак
 Игра требует WebGL. Включите аппаратное ускорение в настройках браузера.|WebGL is required. Enable hardware acceleration in your browser.|Уенга WebGL кирәк. Браузер көйләүләрендә аппарат тизләтүен кабызыгыз.|Модышлан WebGL кӱлеш. Браузерыште аппарат дене писемдымым чӱктӧза.
 Не удалось загрузить игру. Обновите страницу.|Could not load the game. Reload this page.|Уен йөкләнмәде. Битне яңартыгыз.|Модышым вераҥден ыш лий. Лаштыкым уэмдыза.
 `);
     ushut.updateLauncher();
+    // A browser can expose WebGLRenderingContext while refusing to create a context.
+    // Check before downloading the game and release this tiny probe immediately.
+    function supportsWebGL() {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 1;
+      try {
+        const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+        if (!gl) return false;
+        const ext = gl.getExtension('WEBGL_lose_context');
+        if (ext) ext.loseContext();
+        return true;
+      } catch (_) { return false; }
+    }
+    function launchError(message) {
+      document.getElementById('launch').classList.add('error');
+      document.getElementById('status').textContent = ushut.t(message);
+      const link = document.createElement('a');
+      link.href = 'https://github.com/Eljah/ushutrace/blob/main/docs/wildlife.md';
+      link.textContent = ushut.t('Кадры из игры');
+      document.getElementById('stream').replaceWith(link);
+    }
+    if (supportsWebGL()) {
+      const client = document.createElement('script');
+      client.src = 'ushu/ushu.nocache.js?v=river11';
+      client.onerror = () => launchError('Не удалось загрузить игру. Обновите страницу.');
+      document.body.appendChild(client);
+    } else {
+      launchError('Игра требует WebGL. Включите аппаратное ускорение в настройках браузера.');
+    }
   </script>
-  <script src="ushu/ushu.nocache.js?v=river10"></script>
 </body>
 </html>
