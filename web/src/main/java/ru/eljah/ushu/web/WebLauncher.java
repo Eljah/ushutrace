@@ -10,8 +10,6 @@ import com.badlogic.gdx.backends.gwt.preloader.Blob;
 import com.badlogic.gdx.backends.gwt.preloader.Preloader.PreloaderCallback;
 import com.badlogic.gdx.backends.gwt.preloader.Preloader.PreloaderState;
 import com.badlogic.gdx.files.FileHandle;
-import com.google.gwt.dom.client.Document;
-import com.google.gwt.dom.client.Element;
 import com.google.gwt.user.client.Window;
 import com.google.gwt.user.client.ui.Label;
 import com.google.gwt.user.client.ui.Widget;
@@ -63,25 +61,28 @@ public final class WebLauncher extends GwtApplication {
         };
     }
 
+    // The web shell owns the album. It can stay open across the first game frame.
+    private static native void journey(double progress, boolean done) /*-{
+        if ($wnd.ushutTrip) $wnd.ushutTrip.update(progress, done);
+    }-*/;
+
+    private static native void reportError(String message) /*-{
+        if ($wnd.ushutTrip) $wnd.ushutTrip.error(message);
+    }-*/;
+
     @Override public Widget getNoWebGLSupportWidget() {
-        // Successful preloading may already have removed the splash before GL initialization.
-        Element launch = Document.get().getElementById("launch");
-        if (launch != null) launch.removeFromParent();
-        return new Label(translate("Игра требует WebGL. Включите аппаратное ускорение в настройках браузера."));
+        String message = "Игра требует WebGL. Включите аппаратное ускорение в настройках браузера.";
+        reportError(message);
+        return new Label(translate(message));
     }
 
     @Override public PreloaderCallback getPreloaderCallback() {
-        final Element launch = Document.get().getElementById("launch");
-        final Element progress = Document.get().getElementById("stream");
         return new PreloaderCallback() {
-            private boolean failed;
             @Override public void error(String file) {
-                failed = true;
-                Document.get().getElementById("status").setInnerText(translate("Не удалось загрузить игру. Обновите страницу."));
+                reportError("Не удалось загрузить игру. Обновите страницу.");
             }
             @Override public void update(PreloaderState state) {
-                progress.setPropertyDouble("value", state.getProgress());
-                if (state.hasEnded() && !failed) launch.removeFromParent();
+                journey(state.getProgress(), state.hasEnded());
             }
         };
     }
