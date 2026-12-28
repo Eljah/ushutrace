@@ -7,7 +7,7 @@ i:assets/egor-head.png:assets/egor-head-4b719c7eff45e47b88a0648bd0cabfc2.png:197
 a:assets/paddle.mp3:assets/paddle-2e148d3b4a64c75735872db170695409.mp3:12112:audio/mpeg:1
 i:assets/may.jpg:assets/may-9e837c2e90254470b145594db94ca1b2.jpg:1053803:image/jpeg:1
 i:assets/ushut-title.png:assets/ushut-title-76b8142264aa5dacd54e6f87b916a2ef.png:201462:image/png:1
-t:assets/labels.txt:assets/labels-6c4dcbae68ce329aa27781291281f16d.txt:40818:text/plain:1
+t:assets/labels.txt:assets/labels-c4e69f3db6e66cb4c760a2492d7279f3.txt:40936:text/plain:1
 b:assets/banks.vert:assets/banks-da6280013473ac97109cf6a91b629af0.vert:254:application/unknown:1
 i:assets/type.png:assets/type-e67f5bf7563260a218e3be6ddd767265.png:79861:image/png:1
 i:assets/zila-head.png:assets/zila-head-240b521f8da536a2714d2f1f7ec1b13c.png:2366859:image/png:1
