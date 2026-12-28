@@ -4,7 +4,7 @@
 
 [Логотип и значки игры](https://eljah.github.io/ushutrace/brand/) · [Исходники и варианты](docs/brand/README.md)
 
-[Поездка из Казани в Мочалище](https://eljah.github.io/ushutrace/?view=journey&lang=ru) · [В автобусе](web/src/main/site/journey/bus.webp) · [У моста](web/src/main/site/journey/bank.webp) · [На воду](web/src/main/site/journey/start.webp)
+[Поездка из Казани в Мочалище](https://eljah.github.io/ushutrace/?view=journey&lang=ru) · [В автобусе](https://eljah.github.io/ushutrace/?view=journey&lang=ru#bus) · [У моста](https://eljah.github.io/ushutrace/?view=journey&lang=ru#bank) · [На воду](https://eljah.github.io/ushutrace/?view=journey&lang=ru#start)
 
 Пока загружается игра, ПАЗ едет от Казани до Мочалища. Нажми на любую открытку, чтобы рассмотреть рисунок. Листай стрелками или смахивай в сторону. Нажми на деталь для увеличения и перетаскивай изображение. Открытая картинка останется на экране, когда игра загрузится. По ссылке на поездку вся заставка ждёт нажатия «К игре».
 

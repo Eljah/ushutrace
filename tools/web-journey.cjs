@@ -40,7 +40,8 @@ const server=http.createServer(async (req,res)=>{
  await page.waitForFunction(()=>!document.getElementById('full').hidden);
  assert.equal(await page.innerText('#caption'),'У моста');
  await page.keyboard.press('ArrowRight');
- await page.waitForFunction(()=>!document.getElementById('full').hidden && document.getElementById('full').src.endsWith('/start.webp'));
+ await page.waitForFunction(()=>!document.getElementById('full').hidden && new URL(document.getElementById('full').src).pathname.endsWith('/start.webp'));
+ assert(await page.evaluate(()=>new URL(document.querySelector('[data-full=start] img').src).search===new URL(document.getElementById('full').src).search));
  assert.equal(await page.innerText('#caption'),'На воду');
  assert.equal(await page.locator('#full').evaluate(x=>x.naturalWidth),1536);
  await page.click('#zoom');
@@ -65,11 +66,11 @@ const server=http.createServer(async (req,res)=>{
  await page.waitForSelector('#launch',{state:'detached'});
  await page.waitForSelector('canvas:visible',{state:'visible'});
  console.log('PASS gallery holds until Escape, reveal game');
- await page.goto(url+'?view=journey&lang=tt');
- await page.waitForSelector('#play',{state:'visible'});
+ await page.goto(url+'?view=journey&lang=tt#start');
+ await page.waitForSelector('#enter',{state:'visible'});
  assert.equal(await page.innerText('[data-full=bank]'),'Күпер янында');
- await page.click('[data-full=start]');
- await page.waitForFunction(()=>!document.getElementById('full').hidden);
+ assert.equal(await page.innerText('#caption'),'Суга төшү');
+ assert(await page.locator('#full').isVisible());
  await page.click('#close');
  await page.waitForSelector('#play',{state:'visible'});
  await page.click('#play');

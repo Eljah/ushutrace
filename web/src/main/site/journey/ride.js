@@ -7,7 +7,8 @@
   const album = new URL(location.href).searchParams.get('view') === 'journey';
   let ready = false, failed = false, arriving = false, index = 0, fraction = 0, down = null;
   const preview = card => card.querySelector('img');
-  const source = card => 'journey/' + card.dataset.full + '.webp';
+  // Use the same cache revision for the preview and its full-size print.
+  const source = card => preview(card).src.replace(/-small\.webp(?=\?|$)/, '.webp');
 
   function show(i) {
     zoom(false);
@@ -145,6 +146,10 @@
     } catch (_) { return false; }
   }
   window.ushutTrip = {update, error};
+  if (album) {
+    const selected = cards.findIndex(card => location.hash === '#' + card.dataset.full);
+    if (selected >= 0) show(selected);
+  }
   if (!supportsWebGL()) return error(noGL);
   // All three thumbnails are requested by the HTML preload scanner. Don't let
   // an unreachable optional image hold up the actual game on a poor connection.
