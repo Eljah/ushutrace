@@ -206,6 +206,51 @@ public class WaterGestureTest {
         }
     }
 
+    @Test public void sternTapsTolerateFingerJitterBehindEachSeatAndBeyondTheTube(){
+        for(double zoom:new double[]{23,34.6,51,67,102}){
+            Lens l=new Lens(0,zoom);
+            for(int i=4;i<6;i++){
+                double d=Boat.seatX(i);
+                for(double aft:new double[]{1.52,1.78,2.76,4.06}){
+                    double x=l.x(d,-aft,0),y=l.y(d,-aft,0);
+                    StrokeGesture g=l.begin(x,y);
+                    for(int j=0;j<10;j++)g.add(x+(j%2==0?7:-3),y+2);
+                    assertTrue(g.rudderTap());
+                    assertEquals(i,g.target);
+                    Race r=new Race();
+                    g.release(r,1.2);
+                    assertTrue(r.boat.rudder(i));
+                    assertFalse(r.boat.busy(i==4?5:4));
+                    l.begin(x,y).release(r,1.4);
+                    assertFalse(r.boat.rudder(i));
+                }
+            }
+            assertFalse(l.begin(l.x(0,-1.78,0),l.y(0,-1.78,0)).rudderTap());
+            assertFalse(l.begin(l.x(1.7,-1,0),l.y(1.7,-1,0)).rudderTap());
+        }
+    }
+
+    @Test public void directSternHitsAndDeliberateSwipesTakePriorityOverTheWaterPatch(){
+        for(double angle:new double[]{0,.5,PI/2,PI,-2.7}){
+            Lens l=new Lens(angle,35);
+            for(int seat=4;seat<6;seat++){
+                Race r=new Race();
+                StrokeGesture head=l.begin(l.hx[seat],l.hy[seat]);
+                head.add(l.hx[seat]+4,l.hy[seat]-2);
+                head.release(r,1.15);
+                assertTrue(r.boat.planted(seat));
+                assertFalse(r.boat.rudder(seat));
+                double d=signum(Boat.seatX(seat))*1.8;
+                StrokeGesture g=l.swipe(d,-4.06,-2.35,0);
+                g.add(g.x[0],g.y[0]);
+                assertFalse(g.rudderTap());
+                assertEquals("angle "+angle+" seat "+seat,seat,g.target);
+                g.release(r,1.6);
+                assertTrue("angle "+angle+" seat "+seat+" swipe",r.boat.stroking(seat));
+            }
+        }
+    }
+
     @Test public void aCentreStrokeReachesSixAndOutsideStrokesStayOnOneSide(){
         Lens l=new Lens(-PI/2,80);
         Race r=new Race(),reverse=new Race();

@@ -27,6 +27,13 @@ public final class WebLauncher extends GwtApplication {
     private static native void changeLanguage(String code) /*-{ $wnd.ushut.select(code); }-*/;
     private static native String translate(String text) /*-{ return $wnd.ushut.t(text); }-*/;
 
+    // The album can remain open after GWT has already created the game.
+    private static native void bindLauncher(UshuGame game) /*-{
+        if ($wnd.ushutTrip) $wnd.ushutTrip.setGameLanguage = $entry(function (code) {
+            game.@ru.eljah.ushu.UshuGame::launcherLanguage(Ljava/lang/String;)(code);
+        });
+    }-*/;
+
     @Override public ApplicationListener createApplicationListener() {
         String param=Window.Location.getParameter("s");
         double station=ru.eljah.ushu.sim.GeoRiver.START;
@@ -43,6 +50,7 @@ public final class WebLauncher extends GwtApplication {
                 Window.Location.getParameter("seconds"));
         }
         game.language(language(),WebLauncher::changeLanguage);
+        bindLauncher(game);
         game.riverOffset(Window.Location.getParameter("from"));
         game.atlasLaunch(Window.Location.getParameter("at"),Window.Location.getParameter("j"));
         return game.openView(Window.Location.getParameter("view"),Window.Location.getParameter("mode"),

@@ -47,7 +47,7 @@ public final class UshuGame extends ApplicationAdapter {
         CLIMATE=20,INSPECT=21,SPIN=22,MOVE=23,REVERSE=24,STEP=25,FIRST_SKY=26;
     private final Fitting fitting=new Fitting();
     private boolean kitOnLoad,nearLog,directLaunch,waiting;
-    private static final int CAST_OFF=-232;
+    private static final int CAST_OFF=-232,RUDDER_PORT=-233,RUDDER_STARBOARD=-234;
     private final Comparison study=new Comparison();
     private boolean compareOnLoad,planOnLoad,practiceOnLoad,localOnLoad,bendsOnLoad,floodOnLoad,sketchOnLoad,tripVoice;
     private static final int LOCAL=-66,TRAIN=-67,BENDS=-68,FLOOD=-69;
@@ -115,6 +115,17 @@ public final class UshuGame extends ApplicationAdapter {
         initialLanguage=code;
         listener=onChange;
         return this;
+    }
+
+    // The web album can change language before create() or over a live game.
+    // Don't echo a launcher selection back to the browser listener.
+    public void launcherLanguage(String code){
+        initialLanguage=code;
+        if(prefs==null)return;
+        Language.select(code);
+        prefs.putString("language",Language.code()).flush();
+        heard="";
+        buttons=0;
     }
 
     @Override public void create(){
@@ -369,15 +380,18 @@ public final class UshuGame extends ApplicationAdapter {
     private double menuRight,menuTop,menuScale=1;
     private void act(int id) {
         if(id==CAST_OFF){waiting=false;return;}
+        if(id==RUDDER_PORT||id==RUDDER_STARBOARD){
+            waiting=false;
+            takeOver();
+            race.rudder(id==RUDDER_PORT?4:5);
+            return;
+        }
         if(id==AUTOPILOT){waiting=false;switchHelm(true);return;}
         if(id==LANGUAGE_MENU){languageOpen=!languageOpen;return;}
         if(id>=LANGUAGE&&id<LANGUAGE+Language.NAMES.length){
             languageOpen=false;
-            Language.select(Language.code(id-LANGUAGE));
-            prefs.putString("language",Language.code()).flush();
+            launcherLanguage(Language.code(id-LANGUAGE));
             if(listener!=null)listener.selected(Language.code());
-            heard="";
-            buttons=0;
             return;
         }
         if(id==Fitting.OPEN){
@@ -734,8 +748,10 @@ public final class UshuGame extends ApplicationAdapter {
         }
     }
     private void languageBar(double x,double y){
-        for(int i=0;i<Language.NAMES.length;i++)
-            button(LANGUAGE+i,Language.NAMES[i],x+i*107,y,101,44,Language.index()==i);
+        for(int slot=0;slot<Language.NAMES.length;slot++){
+            int i=Language.menuLanguage(slot);
+            button(LANGUAGE+i,Language.NAMES[i],x+slot*107,y,101,44,Language.index()==i);
+        }
     }
     // The self-name of the current language and a globe stay recognisable
     // even when a shared URL opens the game in an unfamiliar language.
@@ -761,8 +777,10 @@ public final class UshuGame extends ApplicationAdapter {
         double z=menuScale,x=menuRight-204*z,height=(64*Language.NAMES.length+8)*z;
         p.box(x,menuTop-height,204*z,height,18*z,0x092326,.99);
         hit(LANGUAGE_MENU,x,menuTop-height,204*z,height);
-        for(int i=0;i<Language.NAMES.length;i++)
-            button(LANGUAGE+i,Language.NAMES[i],x+8*z,menuTop-(i+1)*64*z,188*z,56*z,Language.index()==i);
+        for(int slot=0;slot<Language.NAMES.length;slot++){
+            int i=Language.menuLanguage(slot);
+            button(LANGUAGE+i,Language.NAMES[i],x+8*z,menuTop-(slot+1)*64*z,188*z,56*z,Language.index()==i);
+        }
     }
     private void helmBar(double x,double y,double width){
         p.box(x,y,width,55,16,INK,.97);
@@ -953,6 +971,21 @@ public final class UshuGame extends ApplicationAdapter {
             p.midFit(t("Касание дна"),x+202,bottom-25,19,GOLD,154);
         }
     }
+    private void rudderPad(boolean port){
+        // Stay beside the corresponding side pad even when the projecting stern
+        // is obscured by the HUD, the forest or another crew member.
+        int seat=port?4:5;
+        double x=port?264:w-384;
+        boolean active=race.boat.rudder(seat);
+        hit(port?RUDDER_PORT:RUDDER_STARBOARD,x,18,120,64);
+        p.box(x,18,120,64,18,active?GOLD:INK,active?1:.90);
+        double cx=x+(port?23:97);
+        int ink=active?INK:GOLD;
+        p.line(cx,38,cx,67,3,ink,1);
+        p.line(cx-4,67,cx+4,67,3,ink,1);
+        p.box(cx-5,32,10,18,4,ink,1);
+        p.midFit(t("Руль"),x+(port?73:47),50,22,active?INK:IVORY,80);
+    }
     private void hud(){
         Boat b=race.boat;
         double mid=w*.5,top=h-75;
@@ -1035,6 +1068,8 @@ public final class UshuGame extends ApplicationAdapter {
                         b.rudder(seatIndex)?GOLD:b.planted(seatIndex)?0x5ddaff:b.busy(seatIndex)?GOLD:race.trip.pending(seatIndex)?0xff9f63:MINT,1);
             }
         }
+        rudderPad(true);
+        rudderPad(false);
         for(StrokeGesture g:touch) if(g.target!=-1){
             for(int j=1;j<g.n;j++)p.line(g.x[j-1],g.y[j-1],g.x[j],g.y[j],6,GOLD,.95);
             for(int i=0;i<6;i++)if(Race.includes(g.target,i))
@@ -1042,6 +1077,7 @@ public final class UshuGame extends ApplicationAdapter {
             double a=g.x[g.n-1],v=g.y[g.n-1];
             p.oval(a,v,7,7,GOLD,1);
             String who=g.target<6?t(crew.at(g.target).name):g.target==6?t("Левый борт"):g.target==7?t("Правый борт"):t("Все шестеро");
+            if(g.rudderTap())who=t("Руль")+" · "+who;
             double label=Math.max(82,Math.min(w-82,a)),ly=v+75>h?v-50:v+50;
             p.box(label-79,ly-19,158,38,13,INK,.94);p.midFit(who,label,ly,19,GOLD,150);
         }

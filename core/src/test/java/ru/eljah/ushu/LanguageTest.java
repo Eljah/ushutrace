@@ -9,6 +9,16 @@ import java.util.Set;
 import static org.junit.Assert.*;
 
 public class LanguageTest {
+    @Test public void menuUsesSelfNamesInDisplayOrderWithoutReorderingTranslations(){
+        String[] codes={"mhr","tt","ru","en"},names={"Марий","Татарча","Русский","English"};
+        assertEquals(codes.length,Language.NAMES.length);
+        for(int slot=0;slot<codes.length;slot++){
+            int id=Language.menuLanguage(slot);
+            assertEquals(codes[slot],Language.code(id));
+            assertEquals(names[slot],Language.NAMES[id]);
+        }
+    }
+
     private static String asset(String name) throws Exception{
         return new String(Files.readAllBytes(Paths.get("src/main/resources/assets/"+name)),"UTF-8");
     }

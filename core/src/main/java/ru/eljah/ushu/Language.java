@@ -6,7 +6,9 @@ import java.util.Map;
 /** UI only. Never translate IDs, voice template keys, saved records or simulation input. */
 public final class Language {
     private static final String[] CODES={"ru","en","tt","mhr"};
-    static final String[] NAMES={"Русский","English","Татар","Марий"};
+    // Column order in labels.txt is independent of the order in the UI.
+    static final String[] NAMES={"Русский","English","Татарча","Марий"};
+    private static final int[] MENU={3,2,0,1};
     private static final Map<String,String[]> labels=new HashMap<>();
     private static int current;
 
@@ -30,6 +32,7 @@ public final class Language {
         for(int i=0;i<CODES.length;i++)if(CODES[i].equals(code))current=i;
     }
     static int index(){return current;}
+    static int menuLanguage(int slot){return MENU[slot];}
     static String code(){return CODES[current];}
     static String code(int i){return CODES[i];}
     static String decimal(){return current==1?".":",";}

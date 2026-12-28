@@ -12,13 +12,14 @@ final class StrokeGesture {
     final double[] outward=new double[SIZE],forward=new double[SIZE];
     int target=-1,n;
     double began;
-    private boolean water;
+    private boolean water,dragged;
     private double mid,base,zoom,camera,lens,sn,cs,tap;
-    private int person;
+    private int person,stern;
 
     // The three explicit command pads have fixed targets, even when dragged.
     void begin(int target,double a,double b,double clock){
         water=false;
+        dragged=false;
         this.target=target;
         tap=14;
         n=0;
@@ -29,6 +30,7 @@ final class StrokeGesture {
     void beginWater(double a,double b,double clock,double mid,double base,double zoom,
                     double camera,double angle,double lens,double[] headX,double[] headY){
         water=true;
+        dragged=false;
         this.lens=lens;
         this.mid=mid;this.base=base;this.zoom=zoom;this.camera=camera;
         sn=sin(angle);cs=cos(angle);
@@ -55,6 +57,12 @@ final class StrokeGesture {
     }
 
     void add(double a,double b){
+        // Record the largest excursion, not cumulative finger jitter. Once a
+        // swipe starts it stays a swipe even if it loops back to the origin.
+        if(n>0&&!dragged){
+            double dx=a-x[0],dy=b-y[0];
+            dragged=dx*dx+dy*dy>=tap*tap;
+        }
         if(n>0 && abs(x[n-1]-a)+abs(y[n-1]-b)<2)return;
         if(n==SIZE){
             for(int i=1;i<SIZE/2;i++){
@@ -71,6 +79,10 @@ final class StrokeGesture {
             double forward=v*scale,right=camera+(a-mid)*scale/zoom;
             across[n]=right*cs-forward*sn;
             along[n]=forward*cs+right*sn;
+            if(n==0){
+                stern=person<0?sternSeat():-1;
+                if(stern>=0||person>=0)tap=max(10,min(14,.16*zoom));
+            }
         }else{
             across[n]=a/134.;
             along[n]=b/76.;
@@ -95,17 +107,20 @@ final class StrokeGesture {
 
     // Only a tap can turn that water patch into a rudder command. Keep
     // the centre aisle clear and use the boat axes frozen at touch-down.
-    private int sternTap(){
-        double x=abs(across[0]),aft=-along[0];
-        if(aft<2.02||aft>3.65||x>1.90||x<(aft<2.40?.58:.40))return -1;
+    private int sternSeat(){
+        double x=abs(across[0]),behind=Boat.seatY(4)-along[0];
+        if(behind<0||behind>3.4||x>2.35)return -1;
+        if(x<(behind<1.05?.58:.25))return -1;
         return across[0]<0?4:5;
     }
+
+    boolean rudderTap(){return water&&!dragged&&stern>=0;}
 
     // Selection follows the whole trace, including sparse touch events. A single
     // swipe down the outside of a tube can start right beside the bow paddler.
     private int pick(){
-        if(n==1&&person>=0)return person;
-        if(n==1&&sternTap()>=0)return sternTap();
+        if(!dragged&&person>=0)return person;
+        if(rudderTap())return stern;
         double low=along[0],high=low,loX=across[0],hiX=loX,length=0,sum=0;
         for(int i=1;i<n;i++){
             double dx=across[i]-across[i-1],dy=along[i]-along[i-1];
@@ -121,7 +136,8 @@ final class StrokeGesture {
         if(endReach(low,high)&&loX<=2.55&&hiX>=-2.55){
             // A sweep can begin exactly on the axis in front of the bow.
             // Select by the side it reaches, regardless of sampling density.
-            int side=abs(loX)>abs(hiX)?0:1;
+            // A straight fore-aft drag may have loX == hiX on the port side.
+            int side=loX+hiX<0?0:1;
             return (low>0?0:4)+side;
         }
         boolean local=high-low<=1.75;
@@ -138,19 +154,19 @@ final class StrokeGesture {
 
     void release(Race race,double clock){
         if(target<0)return;
-        double length=0,minY=along[0],maxY=along[0],span=0;
+        if(!dragged){
+            if(water&&person>=0)race.plant(person);
+            else if(rudderTap())race.rudder(stern);
+            else race.command(target,false);
+            target=-1;
+            return;
+        }
+        double minY=along[0],maxY=along[0],span=0;
         for(int i=1;i<n;i++){
-            double a=x[i]-x[i-1],b=y[i]-y[i-1];
-            length+=sqrt(a*a+b*b);
             minY=min(minY,along[i]);maxY=max(maxY,along[i]);
             span=max(span,abs(across[i]-across[0]));
         }
-        if(length<tap){
-            if(water&&person>=0)race.plant(person);
-            else if(water&&sternTap()>=0)race.rudder(sternTap());
-            else race.command(target,false);
-        }
-        else if(water&&target<6&&(endReach(minY,maxY)||reachFromPerson(minY,maxY))){
+        if(water&&target<6&&(endReach(minY,maxY)||reachFromPerson(minY,maxY))){
             // Unlike a command repeated by several seats, a sweep has an actual
             // catch point beyond the hull. Retain it in metres relative to the
             // selected seat. Compress only the part drawn beyond arm's reach.
