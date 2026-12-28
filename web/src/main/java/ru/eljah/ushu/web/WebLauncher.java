@@ -43,6 +43,7 @@ public final class WebLauncher extends GwtApplication {
                 Window.Location.getParameter("seconds"));
         }
         game.language(language(),WebLauncher::changeLanguage);
+        game.riverOffset(Window.Location.getParameter("from"));
         return game.openView(Window.Location.getParameter("view"),Window.Location.getParameter("mode"),
             Window.Location.getParameter("hero"),Window.Location.getParameter("bend"));
     }

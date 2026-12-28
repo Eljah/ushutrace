@@ -161,7 +161,7 @@ final class TreeGap {
         for(int i=0;i<count;i++)if(abs(list[i].s-s)<19)return false;
         return true;
     }
-    private static TreeGap make(Flow f,double s,int k,boolean wood,boolean fromLeft,boolean hanging){
+    static TreeGap make(Flow f,double s,int k,boolean wood,boolean fromLeft,boolean hanging){
         double w=f.width(s);
         if(w<5.7)return null;
         // On a bend leave more room for the stern to swing. The synthetic

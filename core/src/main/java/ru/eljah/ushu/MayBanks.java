@@ -12,11 +12,11 @@ import static ru.eljah.ushu.BankProfile.smooth;
 
 /** Spring scenery anchored in bank metres. The boat, water and collision solver never see it. */
 final class MayBanks {
-    private static final int FROM=-36,TO=660;
     private final RiverView v;
     private final Paint p;
-    private final BankProfile[][] bank=new BankProfile[2][TO-FROM+1];
-    private final BankPlanting[][] planting=new BankPlanting[2][TO-FROM];
+    private final ShoreSurvey survey=new ShoreSurvey();
+    private final BankProfile[][] bank=survey.bank;
+    private final BankPlanting[][] planting=survey.planting;
     WaterFootprint water;
     private final Texture sheet;
     private final TextureRegion[] sprite=new TextureRegion[8];
@@ -52,20 +52,19 @@ final class MayBanks {
     }
     void survey(){
         highWater=PointBar.peak(v.r);
-        for(int i=FROM;i<=TO;i++){
-            bank[0][i-FROM]=new BankProfile(v.r,i,-1);
-            bank[1][i-FROM]=new BankProfile(v.r,i,1);
-        }
-        water=new WaterFootprint(v.r,FROM,TO);
-        int sites=0;
-        for(int side=0;side<2;side++)for(int i=0;i<TO-FROM;i++){
-            planting[side][i]=new BankPlanting(water,bank[side][i],bank[side][i+1]);
-            sites+=planting[side][i].sites.size();
-        }
-        v.wildlife.life.survey(v.r,water,bank,planting,FROM,v.race.gaps);
-        for(ShoreLife.Animal animal:v.wildlife.life.at)if(animal!=null&&animal.tree==null)sites++;
-        if(sites>plants.length){
-            Plant[] pool=new Plant[sites];
+        survey.survey(v.r,v.race.journey(),v.race.station,v.wildlife.life,v.race.gaps);
+        water=survey.water;
+        reserve();
+    }
+    int start(){return survey.start();}
+    int follow(double s){
+        int shift=survey.follow(v.r,s,v.wildlife.life,v.race.gaps);
+        if(shift!=0)reserve();
+        return shift;
+    }
+    private void reserve(){
+        if(survey.sites>plants.length){
+            Plant[] pool=new Plant[survey.sites+512];
             System.arraycopy(plants,0,pool,0,plants.length);
             plants=pool;
         }
@@ -73,16 +72,16 @@ final class MayBanks {
     void dispose(){sheet.dispose();if(soil!=null)soil.dispose();}
 
     void frame(double sn,double cs){
-        v.window.scan(bank,FROM,v.b.x,v.b.y,sn,cs,v.camera,v.zoom,p.w,p.h,v.base,v.lens);
+        v.window.scan(bank,survey.from,start(),v.b.x,v.b.y,sn,cs,v.camera,v.zoom,p.w,p.h,v.base,v.lens);
     }
-    BankProfile profile(int side,int station){return bank[side][station-FROM];}
+    BankProfile profile(int side,int station){return bank[side][station-survey.from];}
 
     boolean buried(int side,int station){
-        return !planting[side][station-FROM].edge[0];
+        return !planting[side][station-survey.from].edge[0];
     }
 
     double toe(int side,int station){
-        return bank[side][station-FROM].toe;
+        return profile(side,station).toe;
     }
 
     /** Distant backdrop. All terrain and water are painted over it. */
@@ -94,6 +93,7 @@ final class MayBanks {
         int sky=sunny?0xa2c7d9:mix(fog,0x687f90,.43);
         float air=pack(fog,1),blue=pack(sky,1);
         p.gradient(0,horizon,p.w,horizon,p.w,p.h,0,p.h,air,air,blue,blue);
+        double left=openSky(0),right=openSky(1);
         for(int row=0;row<3;row++){
             int rings=132-row*16;
             double width=v.zoom*(.75+row*.16);
@@ -105,8 +105,10 @@ final class MayBanks {
                 int kind=noise(seed)<.57?PINE:SPRUCE;
                 double h=v.zoom*(2.6+1.90*noise(seed+2)+.33*row);
                 double x=p.w*.5+(cell-offset+noise(seed+4)*.42)*width;
+                double meadow=left+(right-left)*smooth(.37,.63,x/p.w);
+                h*=1-meadow*(.35+.27*row);
                 double y=horizon+v.zoom*(.51-row*.86+.37*noise(seed+3));
-                p.image(sprite[kind],x-h*.34,y,h*.68,h,0x989b88,.69+.15*row);
+                p.image(sprite[kind],x-h*.34,y,h*.68,h,0x989b88,(.69+.15*row)*(1-meadow*.65));
             }
             if(row<2){
                 float low=pack(fog,row==0?.61:.39),high=pack(fog,0);
@@ -115,10 +117,16 @@ final class MayBanks {
         }
     }
 
+    private double openSky(int side){
+        double open=0;
+        for(int s=8;s<=88;s+=8)open+=profile(side,min(start()+SceneWindow.END-SceneWindow.START,(int)v.race.station+s)).meadow;
+        return open/11;
+    }
+
     void ground(int foot,int top){
         sunny=v.weather==Weather.SUN;
-        first=foot-FROM;
-        last=top-FROM;
+        first=foot-survey.from;
+        last=top-survey.from;
         horizon();
         count=0;
         for(int i=0;i<list.length;i++)list[i]=-1;
@@ -130,8 +138,8 @@ final class MayBanks {
                 if(!v.window.bank(index,s)){connected=false;continue;}
                 int t=(s-foot)&1;
                 float[] a=row[t],b=row[1-t];
-                if(!connected)project(a,side[s-FROM],s);
-                project(b,side[s+1-FROM],s+1);
+                if(!connected)project(a,side[s-survey.from],s);
+                project(b,side[s+1-survey.from],s+1);
                 connected=true;
                 for(int i=0;i<50;i+=5){
                     if((a[i]<0&&a[i+5]<0&&b[i]<0&&b[i+5]<0)||
@@ -150,15 +158,15 @@ final class MayBanks {
         life.advance(v.r,v.b,v.now);
         // A flying raven can stay in the frustum after its launch site has gone.
         int s0=(int)v.b.station;
-        for(int s=max(0,s0-43);s<=min(life.at.length-1,s0+43);s++){
-            ShoreLife.Animal a=life.at[s];
+        for(int s=s0-43;s<=s0+43;s++){
+            ShoreLife.Animal a=life.at(s);
             if(a!=null&&a.tree==null&&a.opacity>0)putAnimal(a);
         }
         for(int i=first;i<last;i++)for(int side=0;side<2;side++){
-            if(!v.window.bank(side,i+FROM))continue;
+            if(!v.window.bank(side,i+survey.from))continue;
             BankPlanting patch=planting[side][i];
-            int station=i+FROM;
-            ShoreLife.Animal a=station>=0&&station<life.at.length?life.at[station]:null;
+            int station=i+survey.from;
+            ShoreLife.Animal a=life.at(station);
             if(a!=null&&(a.tree==null||a.side!=bank[side][i].side||!a.inSight(v.r,v.b)))a=null;
             for(int j=0;j<patch.sites.size();j++)put(bank[side][i],patch.sites.get(j),a);
         }
@@ -180,6 +188,11 @@ final class MayBanks {
         ramp[8]=mix(0x564434,leaf,.39);
         ramp[9]=mix(0x4b4134,0x384034,a.wood);
         ramp[10]=0x66513d;
+        if(a.meadow>0){
+            int dryGrass=mix(0x91805a,0xd2b674,light);
+            for(int i=5;i<=10;i++)
+                ramp[i]=mix(ramp[i],dryGrass,a.meadow*(i<7?.46:.88));
+        }
         // A low ochre fringe, damp apricot sand, then a pale backshore.
         // Keep the canopy's dappled lighting out of this open patch.
         double bar=smooth(.08,.78,a.bar);
@@ -249,7 +262,10 @@ final class MayBanks {
         }
         if(x+w<0||x-w>p.w||y+h<0||y>p.h||h<2)return;
         // Only the apparent foot height is shortened.
-        if(x>=0&&x<=p.w&&y>=0&&v.waterOnScreen.covers(x,y)){
+        // Only validated trees on the inundated flood fringe may stand
+        // in the water. All other plant roots must still project onto land.
+        boolean flooded=tree&&dist<0&&a.flood>0;
+        if(!flooded&&x>=0&&x<=p.w&&y>=0&&v.waterOnScreen.covers(x,y)){
             if(z<=0)return;
             double dry=dryFoot(e,n,z);
             x=v.x(e,n,dry);y=v.y(e,n,dry);
@@ -302,7 +318,7 @@ final class MayBanks {
             BankProfile a=side[s],b=side[s+1];
             // Keep the one-metre terrain mesh in the distance. Subpixel
             // mud scallops and individual grains only add shimmer there.
-            if(!v.window.bank(index,s+FROM)||v.forward(a.east,a.north)>56){connected=false;continue;}
+            if(!v.window.bank(index,s+survey.from)||v.forward(a.east,a.north)>56){connected=false;continue;}
             if(a.bar>.26){
                 wrack(a,b,patches[s],highWater,a.seed+1701);
                 wrack(a,b,patches[s],PointBar.stage(highWater,20),a.seed+3503);

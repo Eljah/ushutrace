@@ -1,19 +1,25 @@
 package ru.eljah.ushu;
 
 import ru.eljah.ushu.sim.Flow;
+import ru.eljah.ushu.sim.GeoRiver;
 import static java.lang.Math.*;
 import static ru.eljah.ushu.RiverView.noise;
 
 /** An illustrated bank section at one metre of OSM chainage. No physics or collision bodies. */
 final class BankProfile {
-    final int side,seed;
+    final int side,seed,station;
+    final double meadow,flood;
+    final GeoRiver geo;
     final double east,north,de,dn;
     final double steep,marsh,ledge,rise,slope,wood,light,bar,toe;
     final double[] dist,height;
 
     BankProfile(Flow river,int s,int side){
-        this.side=side;
+        this.side=side;station=s;
         double d=river.origin()+s;
+        geo=river instanceof GeoRiver?(GeoRiver)river:null;
+        meadow=geo==null?0:Meadows.cover(d,side);
+        flood=geo==null?0:geo.floodplain(side,s);
         seed=(int)d*7919+side*51427;
         double x=side<0?river.left(s):river.right(s),angle=river.direction(s);
         east=river.east(x,s); north=river.north(x,s);

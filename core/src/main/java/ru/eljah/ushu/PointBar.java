@@ -71,6 +71,8 @@ final class PointBar {
     /** Distance from the bank to the furthest dry centre connected to it.
      * Do not count the bank vertex itself (always zero), or an offshore shoal. */
     static double exposed(Flow f,int s,int side){
+        if(f instanceof GeoRiver&&((GeoRiver)f).isJourney())
+            return ((GeoRiver)f).exposedWidth(side,s);
         double edge=side<0?f.left(s):f.right(s),d=0;
         for(int j=0;j<BANDS/2;j++){
             double x=f.stripCenter(side<0?j:BANDS-1-j,s);

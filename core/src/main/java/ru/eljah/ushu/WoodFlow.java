@@ -10,30 +10,45 @@ import static java.lang.Math.*;
  * divides the incident flux between two vertical openings and its ends. */
 final class WoodFlow implements Boat.Surface {
     private final Patch[] logs;
-    private final Patch[][] rows=new Patch[(int)River.LENGTH+1][];
+    private final Patch[][] rows;
+    private final int base;
     private final Flow river;
     private final Boat.Water chart=new Boat.Water();
 
     WoodFlow(Flow river,TreeGap[] gaps,Flood flood){
+        this(river,gaps,flood,null);
+    }
+    WoodFlow(Flow river,TreeGap[] gaps,Flood flood,WoodFlow previous){
         this.river=river;
         logs=new Patch[2*gaps.length+(flood==null?0:flood.pieces.length)];
         int i=0;
         for(TreeGap g:gaps){
-            logs[i++]=new Patch(river,g.port,g.s);
-            logs[i++]=new Patch(river,g.starboard,g.s);
+            logs[i++]=reuse(previous,g.port,g.s);
+            logs[i++]=reuse(previous,g.starboard,g.s);
         }
         if(flood!=null)for(Flood.Piece p:flood.pieces)logs[i++]=new Patch(river,p.tree,p.s);
         // Include the bow and blade even when queried at the centre station.
+        int low=Integer.MAX_VALUE,high=-1;
+        for(Patch p:logs){low=min(low,p.first);high=max(high,p.last);}
+        base=logs.length==0?0:low;
+        rows=new Patch[high-base+1][];
         int[] count=new int[rows.length];
-        for(Patch p:logs)for(int s=p.first;s<=p.last;s++)count[s]++;
+        for(Patch p:logs)for(int s=p.first;s<=p.last;s++)count[s-base]++;
         for(int s=0;s<rows.length;s++)if(count[s]>0)rows[s]=new Patch[count[s]];
-        for(Patch p:logs)for(int s=p.first;s<=p.last;s++)rows[s][--count[s]]=p;
+        for(Patch p:logs)for(int s=p.first;s<=p.last;s++)rows[s-base][--count[s-base]]=p;
+    }
+
+    private Patch reuse(WoodFlow previous,FallenTree tree,double s){
+        Patch active=previous==null?null:previous.patch(tree);
+        return active==null?new Patch(river,tree,s):active;
     }
 
     // Both renderer and physics use the same perturbation. Coordinates and
     // velocities passed to adjust() are east/north in metres and m/s.
     @Override public void adjust(double x,double y,double station,Boat.Water water){
-        Patch[] group=rows[max(0,min(rows.length-1,(int)station))];
+        int row=(int)station-base;
+        if(row<0||row>=rows.length)return;
+        Patch[] group=rows[row];
         if(group==null||water.depth<=0)return;
         double h=water.depth;
         for(Patch p:group)p.apply(x,y,h,water);
@@ -132,7 +147,9 @@ final class WoodFlow implements Boat.Surface {
             this.t=t;
             end=f.station(t.tipX,t.tipY,station);
             first=max(0,(int)floor(min(t.rootStation,end))-8);
-            last=min((int)River.LENGTH,(int)ceil(max(t.rootStation,end))+8);
+            double endOfReach=f instanceof GeoRiver&&((GeoRiver)f).isJourney()
+                    ?((GeoRiver)f).remaining():River.LENGTH;
+            last=min((int)ceil(endOfReach),(int)ceil(max(t.rootStation,end))+8);
             n=max(4,(int)ceil(t.length/.20));
             step=t.length/n;
             spread=min(3.8,1.9+.17*t.length);

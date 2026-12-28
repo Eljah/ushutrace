@@ -52,6 +52,20 @@ final class BankPlanting {
     private void scatter(WaterFootprint water,BankProfile a,BankProfile b){
         int id=a.seed;
         double soil=a.ledge;
+        if(a.meadow>0)for(int j=0;j<4;j++){
+            int seed=id+6481+j*753;
+            if(noise(seed+8)<a.meadow)
+                put(water,a,b,seed,SEDGE,soil+.4+3.6*(j+noise(seed)),.19+.23*noise(seed+1));
+        }
+        // Keep standing alder and birch in the flooded strip, outside the ordinary channel.
+        double flood=min(a.flood,b.flood);
+        if(flood>1.4)for(int j=0;j*2.8<flood-1.4;j++){
+            int seed=id+84231+j*578;
+            if(noise(seed+8)>.38)continue;
+            double inset=.55+j*2.8+2.4*noise(seed);
+            if(inset<flood-.65)put(water,a,b,seed,noise(seed+11)<.7?ALDER:BIRCH,
+                    -inset,4.5+4.6*noise(seed+12));
+        }
         // Undercut face. Long roots hang below the lip, with a pine above some of them.
         if(a.steep>.48&&noise(id+8)<a.steep*.25&&noise(id-7919+8)>.31){
             put(water,a,b,id+112,ROOTS,soil*.76,a.rise*(.67+noise(id+2)*.39));
@@ -104,6 +118,9 @@ final class BankPlanting {
 
     private void put(WaterFootprint water,BankProfile a,BankProfile b,int seed,int kind,double dist,double metres){
         double f=noise(seed+23);
+        if(a.flood>0&&kind!=SEDGE&&abs(a.geo.origin()+a.station+f-ReachLandmarks.RAIL
+                -.26*a.side*(dist+a.geo.width(a.station)*.5))<1.85)return;
+        if(kind!=SEDGE&&noise(seed+551)<a.meadow+(b.meadow-a.meadow)*f)return;
         // Bare beach below the wrack line. Only last year's grass reaches
         // down the upper slope. Keep the willow fringe and trees above it.
         if(a.bar>0||b.bar>0){
@@ -114,7 +131,12 @@ final class BankPlanting {
         }
         double e=a.east+(b.east-a.east)*f+dist*(a.de+(b.de-a.de)*f);
         double n=a.north+(b.north-a.north)*f+dist*(a.dn+(b.dn-a.dn)*f);
-        if(water.covers(e,n))return;
+        if(dist<0){
+            double s=a.geo.station(e,n,a.station+f);
+            double edge=a.side<0?a.geo.left(s):a.geo.right(s);
+            double inset=(edge-a.geo.offset(e,n,s))*a.side;
+            if(inset<=0||inset>a.geo.floodplain(a.side,s)-.5||!water.covers(e,n))return;
+        }else if(water.covers(e,n))return;
         double z=max(0,a.elevation(dist)*(1-f)+b.elevation(dist)*f);
         sites.add(new Site(a,seed,kind,dist,metres,e,n,z));
     }

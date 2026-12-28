@@ -2,119 +2,208 @@ package ru.eljah.ushu.sim;
 
 import static java.lang.Math.*;
 
-/** Window on a georeferenced, precomputed solution. Angles clockwise from north.
- *  Hydraulics use chainage and signed distance to the centreline. Dynamics use EN metres. */
+/** One shared georeferenced axis. Dynamics use metres east/north of a fixed launch.
+ * Angles are clockwise from north. Only the active hydraulic rows are unpacked. */
 public final class GeoRiver implements Flow {
     public static final int START=98710;
     public static final int EPOCH=144;
     private static final int M=17, STEP=5, PAD=5, ROWS=PAD+131, HEADER=20, RECORD=28+6*M;
-    private final int origin;
-    private final double[] e=new double[ROWS], n=new double[ROWS], w=new double[ROWS],
-        l=new double[ROWS],r=new double[ROWS],sn=new double[ROWS],cs=new double[ROWS],
-        leftToe=new double[ROWS],rightToe=new double[ROWS];
-    private final double[] field=new double[3*M*ROWS];
-    private double ref, lastEast=Double.NaN,lastNorth, u,v,h;
+    // USH3 omits the final, fractional chainage. Valley clips its last sample
+    // to the end of the source polyline (hydro/data/osm.csv).
+    private static final double MOUTH=140252.818;
 
-    public GeoRiver(byte[] a,double wanted){
+    private static final class Axis {
+        private static final int SPAN=15;
+        final byte[] data;
+        final int size;
+        final double length;
+        final double[] e,n,w,l,r,sn,cs,leftToe,rightToe;
+        final int[] starts;
+        final int available;
+
+        Axis(byte[] a){
+            data=a;
+            size=i32(a,4);
+            length=size==(int)ceil(MOUTH/STEP)+1?MOUTH:(size-1)*STEP;
+            e=new double[size]; n=new double[size]; w=new double[size];
+            l=new double[size]; r=new double[size];
+            leftToe=new double[size]; rightToe=new double[size];
+            sn=new double[size];cs=new double[size];
+            starts=new int[size];
+            int run=0,count=0;
+            for(int i=0;i<size;i++){
+                int k=HEADER+i*RECORD;
+                boolean edge=i==0||i==size-1;
+                // Don't apply a uniform stencil across the short final interval.
+                boolean smooth=!edge&&i<size-2;
+                e[i]=smooth?smoothed(a,k):f32(a,k);
+                n[i]=smooth?smoothed(a,k+4):f32(a,k+4);
+                w[i]=f32(a,k+8);l[i]=f32(a,k+12);r[i]=f32(a,k+16);
+                leftToe[i]=f32(a,k+20);rightToe[i]=f32(a,k+24);
+                if(!edge&&w[i]+leftToe[i]+rightToe[i]>=4)run++;else run=0;
+                if(run>=ROWS)starts[count++]=i-ROWS+1+PAD;
+            }
+            available=count;
+            if(available==0)throw new IllegalArgumentException("No navigable reach");
+            for(int i=0;i<size;i++){
+                int a0=max(0,i-2),a1=min(size-1,i+2);
+                double dx=e[a1]-e[a0],dy=n[a1]-n[a0],norm=sqrt(dx*dx+dy*dy);
+                if(norm<.001)throw new IllegalArgumentException("Zero length tangent");
+                sn[i]=dx/norm;cs[i]=dy/norm;
+            }
+            // Repair only neighbourhoods of actual folds. A whole-axis solve
+            // would also move already valid bends subject to the extra safety
+            // margins. Merge overlapping neighbourhoods before any repair.
+            final int margin=5*SPAN;
+            int lo=-1,hi=-1;
+            for(int i=0;i<size-1;i++){
+                double dx=e[i+1]-e[i],dy=n[i+1]-n[i];
+                double advance=min(dx*sn[i]+dy*cs[i],dx*sn[i+1]+dy*cs[i+1]);
+                if(advance>insideSweep(i))continue;
+                int start=max(0,i-margin);
+                if(lo<0||start>hi){
+                    if(lo>=0)unfold(lo,hi);
+                    lo=start;
+                }
+                hi=min(size-1,i+1+margin);
+            }
+            if(lo>=0)unfold(lo,hi);
+        }
+
+        int choose(double s){
+            if(!(s>=0&&s<=1e6))s=START;
+            int lo=0,hi=available-1;
+            while(lo<hi){
+                int mid=(lo+hi)>>>1;
+                if(starts[mid]*STEP<s)lo=mid+1;
+                else hi=mid;
+            }
+            if(lo>0&&s-starts[lo-1]*STEP<=starts[lo]*STEP-s)lo--;
+            return starts[lo];
+        }
+
+        // For the interpolated tangent T, the Jacobian of (station, offset)
+        // changes sign if the inside edge sweeps back faster than the axis
+        // advances. In unnormalised coordinates the rotation term is bounded
+        // by halfWidth * |sin(turn)| / min|T| = halfWidth * |T1-T0|.
+        private double insideSweep(int i){
+            double ds=sn[i+1]-sn[i],dc=cs[i+1]-cs[i];
+            double[] toe=sn[i+1]*cs[i]-cs[i+1]*sn[i]>0?rightToe:leftToe;
+            double edge=max(.5*w[i]+toe[i],.5*w[i+1]+toe[i+1]);
+            return edge*sqrt(ds*ds+dc*dc);
+        }
+
+        /** Open folded bends in the game mesh once, before placing any timber,
+         * banks or boats. Atlas chainage, widths and all hydraulic cells stay fixed. */
+        private void unfold(int lo,int hi){
+            // Distribute excessive turns over neighbouring rows. Use the short
+            // arc through south, leaving the entry and exit bearings unchanged.
+            final double limit=toRadians(24);
+            for(int pass=0;pass<80;pass++){
+                boolean changed=false;
+                for(int i=lo;i<hi;i++){
+                    double turn=atan2(sn[i+1]*cs[i]-cs[i+1]*sn[i],sn[i]*sn[i+1]+cs[i]*cs[i+1]);
+                    double share=.5*(turn-max(-limit,min(limit,turn)));
+                    if(abs(share)<1e-7)continue;
+                    double a=atan2(sn[i],cs[i])+share,b=atan2(sn[i+1],cs[i+1])-share;
+                    sn[i]=sin(a);cs[i]=cos(a);sn[i+1]=sin(b);cs[i+1]=cos(b);
+                    changed=true;
+                }
+                if(!changed)break;
+            }
+            // Keep a margin on the inner bank and limit sideways shear. The
+            // two 45-degree projections require forward - |sideways| to exceed
+            // the sweep even at the endpoints of the interpolated tangent.
+            int count=2*(hi-lo);
+            double[] ux=new double[count],uy=new double[count],target=new double[hi-lo],dual=new double[count];
+            for(int i=lo;i<hi;i++){
+                double x=sn[i]+sn[i+1],y=cs[i]+cs[i+1],scale=1/sqrt(2*(x*x+y*y));
+                int j=i-lo;
+                ux[2*j]=(x+y)*scale;uy[2*j]=(y-x)*scale;
+                ux[2*j+1]=(x-y)*scale;uy[2*j+1]=(y+x)*scale;
+                target[j]=2*scale*(insideSweep(i)+.85);
+            }
+            // Dual coordinate projection. A quadratic falloff spreads each
+            // correction over the adjacent banks without moving distant rows.
+            for(int pass=0;pass<64;pass++){
+                boolean changed=false;
+                for(int k=0;k<count;k++){
+                    int i=lo+k/2;
+                    double gap=ux[k]*(e[i+1]-e[i])+uy[k]*(n[i+1]-n[i]);
+                    double add=max(-dual[k],(target[k/2]-gap)*.5);
+                    if(abs(add)<1e-7)continue;
+                    dual[k]+=add;
+                    changed=true;
+                    for(int j=0;j<SPAN;j++){
+                        double t=1-(double)j/SPAN,v=add*t*t;
+                        int a=i-j,b=i+1+j;
+                        if(a>=lo){e[a]-=v*ux[k];n[a]-=v*uy[k];}
+                        if(b<=hi){e[b]+=v*ux[k];n[b]+=v*uy[k];}
+                    }
+                }
+                if(!changed)break;
+            }
+        }
+    }
+
+    // The game supplies the same immutable map byte array for all starts.
+    // Keep just its latest axis. Each open race owns its sampling state.
+    private static Axis cached;
+    private static synchronized Axis axis(byte[] a){
         if(a.length<HEADER || i32(a,0)!=0x55534833 || i32(a,8)!=M || i32(a,12)!=STEP ||
             i32(a,16)!=EPOCH || i32(a,4)<ROWS+2 || a.length!=HEADER+(long)i32(a,4)*RECORD)
             throw new IllegalArgumentException("Bad Yushut survey");
-        int first=choose(a,wanted);
+        if(cached==null||cached.data!=a)cached=new Axis(a);
+        return cached;
+    }
+
+    private final Axis axis;
+    private final int first,origin,lo,hi;
+    private final double baseE,baseN,lastStation;
+    private final boolean journey;
+    private double ref,lastEast=Double.NaN,lastNorth,u,v,h;
+
+    public GeoRiver(byte[] a,double wanted){this(a,wanted,false);}
+
+    /** A continuous reach in one metric frame, including the river behind the launch. */
+    public static GeoRiver journey(byte[] a,double wanted){return new GeoRiver(a,wanted,true);}
+    private GeoRiver(byte[] a,double wanted,boolean journey){
+        axis=axis(a);
+        this.journey=journey;
+        first=axis.choose(wanted);
         origin=first*STEP;
-        double x=f32(a,HEADER+first*RECORD),y=f32(a,HEADER+first*RECORD+4);
-        for(int i=0;i<ROWS;i++){
-            int k=HEADER+(first-PAD+i)*RECORD;
-            e[i]=smoothed(a,k)-x; n[i]=smoothed(a,k+4)-y;
-            w[i]=f32(a,k+8);l[i]=f32(a,k+12);r[i]=f32(a,k+16);
-            leftToe[i]=f32(a,k+20);rightToe[i]=f32(a,k+24);
-            for(int j=0;j<3*M;j++)field[i*3*M+j]=i16(a,k+28+2*j)*.001;
-            for(int j=0;j<M;j++){
-                int cell=(i*M+j)*3;
-                if(field[cell]==0){
-                    // Preserve the sign of dry sand through interpolation.
-                    field[cell]=-ExposedBed.height((first-PAD+i)*M+j);
-                    field[cell+1]=field[cell+2]=0;
-                }
-            }
-        }
-        for(int i=0;i<ROWS;i++){
-            int a0=max(0,i-2),a1=min(ROWS-1,i+2);
-            double dx=e[a1]-e[a0],dy=n[a1]-n[a0],norm=sqrt(dx*dx+dy*dy);
-            if(norm<.001)throw new IllegalArgumentException("Zero length tangent");
-            sn[i]=dx/norm;cs[i]=dy/norm;
-        }
-        for(int i=0;i<ROWS-1;i++){
-            double dx=e[i+1]-e[i],dy=n[i+1]-n[i];
-            double advance=min(dx*sn[i]+dy*cs[i],dx*sn[i+1]+dy*cs[i+1]);
-            if(advance<=insideSweep(i)){
-                unfold();
-                break;
-            }
-        }
+        baseE=f32(a,HEADER+first*RECORD);
+        baseN=f32(a,HEADER+first*RECORD+4);
+        lo=journey?0:first-PAD;
+        hi=journey?axis.size-1:first-PAD+ROWS-1;
+        lastStation=journey?axis.length-origin:(hi-first)*STEP;
+    }
+    public boolean isJourney(){return journey;}
+    public double remaining(){return axis.length-origin;}
+
+    // A distance-driven scenario, not a second hydraulic solution. The survey
+    // mean here is area-weighted over the whole Mochalishche–mouth route.
+    // As in PointBar, the reference depth at low water is 70% of the peak.
+    private static final double MEAN=1.462, LOW=-.180, PEAK=(MEAN+LOW)/.70-MEAN;
+    public static final double RAIL=99969.2;
+    private static final double FALL=(START+MOUTH)*.5, RECESSION=6*1400;
+    public int journeyDay(double s){
+        return origin+s<FALL?1:origin+s<FALL+RECESSION?2:3;
+    }
+    public double stageRise(double s){
+        if(!journey)return 0;
+        double t=(origin+s-FALL)/RECESSION;
+        return t<=0?PEAK:t>=1?LOW:PEAK+(LOW-PEAK)*t;
+    }
+    // Smooth flood fringe on the straight at the former railway bridge.
+    // The lower left bank has more room for inundation. Positive means
+    // distance into the woods from the original bank, not from the axis.
+    public double floodplain(int side,double s){
+        if(!journey)return 0;
+        double t=1-abs(origin+s-RAIL)/130;
+        return t<=0?0:t*t*(3-2*t)*(side<0?4.8:2.6);
     }
 
-    // For the interpolated tangent T, the Jacobian of (station, offset)
-    // changes sign if the inside edge sweeps back faster than the axis
-    // advances. In unnormalised coordinates the rotation term is bounded
-    // by halfWidth * |sin(turn)| / min|T| = halfWidth * |T1-T0|.
-    private double insideSweep(int i){
-        double ds=sn[i+1]-sn[i],dc=cs[i+1]-cs[i];
-        double[] toe=sn[i+1]*cs[i]-cs[i+1]*sn[i]>0?rightToe:leftToe;
-        double edge=max(.5*w[i]+toe[i],.5*w[i+1]+toe[i+1]);
-        return edge*sqrt(ds*ds+dc*dc);
-    }
-
-    /** Open folded bends in the game mesh once, before placing any timber,
-     * banks or boats. Atlas chainage, widths and all hydraulic cells stay fixed. */
-    private void unfold(){
-        // Distribute excessive turns over neighbouring rows. Use the short
-        // arc through south, leaving the entry and exit bearings unchanged.
-        final double limit=toRadians(24);
-        for(int pass=0;pass<80;pass++){
-            boolean changed=false;
-            for(int i=0;i<ROWS-1;i++){
-                double turn=atan2(sn[i+1]*cs[i]-cs[i+1]*sn[i],sn[i]*sn[i+1]+cs[i]*cs[i+1]);
-                double share=.5*(turn-max(-limit,min(limit,turn)));
-                if(abs(share)<1e-7)continue;
-                double a=atan2(sn[i],cs[i])+share,b=atan2(sn[i+1],cs[i+1])-share;
-                sn[i]=sin(a);cs[i]=cos(a);sn[i+1]=sin(b);cs[i+1]=cos(b);
-                changed=true;
-            }
-            if(!changed)break;
-        }
-        // Keep a margin on the inner bank and limit sideways shear. The
-        // two 45-degree projections require forward - |sideways| to exceed
-        // the sweep even at the endpoints of the interpolated tangent.
-        int count=2*(ROWS-1);
-        double[] ux=new double[count],uy=new double[count],target=new double[ROWS-1],dual=new double[count];
-        for(int i=0;i<ROWS-1;i++){
-            double x=sn[i]+sn[i+1],y=cs[i]+cs[i+1],scale=1/sqrt(2*(x*x+y*y));
-            ux[2*i]=(x+y)*scale;uy[2*i]=(y-x)*scale;
-            ux[2*i+1]=(x-y)*scale;uy[2*i+1]=(y+x)*scale;
-            target[i]=2*scale*(insideSweep(i)+.85);
-        }
-        // Dual coordinate projection. A quadratic falloff spreads each
-        // correction over the adjacent banks without moving distant rows.
-        final int span=15;
-        for(int pass=0;pass<64;pass++){
-            boolean changed=false;
-            for(int k=0;k<count;k++){
-                int i=k/2;
-                double gap=ux[k]*(e[i+1]-e[i])+uy[k]*(n[i+1]-n[i]);
-                double add=max(-dual[k],(target[i]-gap)*.5);
-                if(abs(add)<1e-7)continue;
-                dual[k]+=add;
-                changed=true;
-                for(int j=0;j<span;j++){
-                    double t=1-(double)j/span,v=add*t*t;
-                    int a=i-j,b=i+1+j;
-                    if(a>=0){e[a]-=v*ux[k];n[a]-=v*uy[k];}
-                    if(b<ROWS){e[b]+=v*ux[k];n[b]+=v*uy[k];}
-                }
-            }
-            if(!changed)break;
-        }
-    }
     private static double smoothed(byte[] bytes,int pos){
         return (f32(bytes,pos-RECORD)+2*f32(bytes,pos)+f32(bytes,pos+RECORD))*.25;
     }
@@ -122,58 +211,70 @@ public final class GeoRiver implements Flow {
     private static int i32(byte[] a,int k){return (i16(a,k)&65535)|(i16(a,k+2)<<16);}
     private static double f32(byte[] a,int k){return Float.intBitsToFloat(i32(a,k));}
 
-    /** Nearest contiguous passable reach. O(n) also for requests near the headwaters. */
-    private static int choose(byte[] a,double s){
-        if(!(s>=0&&s<=1e6))s=START;
-        int nearest=-1,run=0,count=i32(a,4);
-        for(int i=1;i<count-1;i++){
-            int k=HEADER+i*RECORD;
-            if(f32(a,k+8)+f32(a,k+20)+f32(a,k+24)>=4)run++;else run=0;
-            if(run<ROWS)continue;
-            int first=i-ROWS+1+PAD;
-            if(nearest<0||abs(first*STEP-s)<abs(nearest*STEP-s))nearest=first;
-            if(first*STEP>=s)break;
+    private double row(double s){
+        if(journey&&s>(hi-first-1)*STEP){
+            double last=(hi-first-1)*STEP;
+            return hi-1+min(1,(s-last)/(lastStation-last));
         }
-        if(nearest<0)throw new IllegalArgumentException("No navigable reach");
-        return nearest;
+        return max(lo,min(hi,first+s/STEP));
     }
-    private static double row(double s){return max(0,min(ROWS-1,s/STEP+PAD));}
-    private static double interp(double[] a,double s){
-        double t=row(s); int i=min(ROWS-2,(int)t);
+    private double interp(double[] a,double s){
+        double t=row(s);int i=min(hi-1,(int)t);
         return a[i]+(t-i)*(a[i+1]-a[i]);
+    }
+    // End caps extend the last tangent for the bow, stern and camera only.
+    // Depth and current retain the values of the last surveyed profile.
+    private double eastAxis(double s){
+        if(journey&&s>lastStation)return axis.e[hi]-baseE+(s-lastStation)*axis.sn[hi];
+        if(journey&&s< -origin)return axis.e[0]-baseE+(s+origin)*axis.sn[0];
+        return interp(axis.e,s)-baseE;
+    }
+    private double northAxis(double s){
+        if(journey&&s>lastStation)return axis.n[hi]-baseN+(s-lastStation)*axis.cs[hi];
+        if(journey&&s< -origin)return axis.n[0]-baseN+(s+origin)*axis.cs[0];
+        return interp(axis.n,s)-baseN;
     }
     public double origin(){return origin;}
     public double distance(double s){return s;}
     // The axis of the game mesh stays at d=0. Only the two outer strips take up bank retreat.
-    public double center(double s){return .5*(interp(rightToe,s)-interp(leftToe,s));}
-    public double width(double s){return interp(w,s)+interp(leftToe,s)+interp(rightToe,s);}
-    public double left(double s){return -.5*interp(w,s)-interp(leftToe,s);}
-    public double right(double s){return .5*interp(w,s)+interp(rightToe,s);}
+    public double center(double s){return .5*(interp(axis.rightToe,s)-interp(axis.leftToe,s));}
+    public double width(double s){return right(s)-left(s);}
+    public double left(double s){return -.5*interp(axis.w,s)-interp(axis.leftToe,s)-floodplain(-1,s);}
+    public double right(double s){return .5*interp(axis.w,s)+interp(axis.rightToe,s)+floodplain(1,s);}
     public double stripCenter(int band,double s){
-        double x=(band-M/2)*interp(w,s)/M;
-        if(band==0)return x-.5*interp(leftToe,s);
-        if(band==M-1)return x+.5*interp(rightToe,s);
+        double x=(band-M/2)*interp(axis.w,s)/M;
+        if(band==0)return x-.5*interp(axis.leftToe,s);
+        if(band==M-1)return x+.5*interp(axis.rightToe,s);
         return x;
     }
     /** One-based strip index used by the atlas URL. */
     public int atlasStrip(double d,double s){
-        return 1+max(0,min(M-1,(int)((d/interp(w,s)+.5)*M)));
+        return 1+max(0,min(M-1,(int)((d/interp(axis.w,s)+.5)*M)));
     }
-    public double relief(int side,double s){return interp(side<0?l:r,s);}
-    public double direction(double s){return atan2(interp(sn,s),interp(cs,s));}
-    public double east(double d,double s){return interp(e,s)+d*cos(direction(s));}
-    public double north(double d,double s){return interp(n,s)-d*sin(direction(s));}
+    public double relief(int side,double s){return interp(side<0?axis.l:axis.r,s);}
+    public double direction(double s){return atan2(interp(axis.sn,s),interp(axis.cs,s));}
+    public double east(double d,double s){return eastAxis(s)+d*cos(direction(s));}
+    public double north(double d,double s){return northAxis(s)-d*sin(direction(s));}
     public double offset(double x,double y,double s){
         double t=direction(s);
-        return (x-interp(e,s))*cos(t)-(y-interp(n,s))*sin(t);
+        return (x-eastAxis(s))*cos(t)-(y-northAxis(s))*sin(t);
     }
     /** Limit projection to nearby segments so a neighbouring loop cannot advance the race. */
     public double station(double x,double y,double reference){
         int k=(int)row(reference);
+        double[] e=axis.e,n=axis.n,sn=axis.sn,cs=axis.cs;
+        if(journey&&k+2>=hi-1){
+            double beyond=(x-(e[hi]-baseE))*sn[hi]+(y-(n[hi]-baseN))*cs[hi];
+            if(beyond>=0)return lastStation+beyond;
+        }
+        if(journey&&k<=2){
+            double before=(x-(e[0]-baseE))*sn[0]+(y-(n[0]-baseN))*cs[0];
+            if(before<=0)return -origin+before;
+        }
         double minD=Double.MAX_VALUE,result=reference;
         boolean bracketed=false;
-        for(int i=max(0,k-2);i<=min(ROWS-2,k+2);i++){
-            double a=x-e[i],b=y-n[i],dx=e[i+1]-e[i],dy=n[i+1]-n[i];
+        for(int i=max(lo,k-2);i<=min(hi-1,k+2);i++){
+            double a=x-(e[i]-baseE),b=y-(n[i]-baseN),dx=e[i+1]-e[i],dy=n[i+1]-n[i];
             // Invert the interpolated cross sections used by east()/north(). A
             // perpendicular to the polyline alone samples the wrong row on bends.
             double start=a*sn[i]+b*cs[i],end=(a-dx)*sn[i+1]+(b-dy)*cs[i+1],f;
@@ -191,9 +292,10 @@ public final class GeoRiver implements Flow {
             }
             a-=f*dx;b-=f*dy;
             // Where neighbouring sections cross, favour continuity along this reach.
-            double delta=(i+f-PAD)*STEP-reference;
+            double s=(i-first)*STEP+f*(journey&&i==hi-1?lastStation-(i-first)*STEP:STEP);
+            double delta=s-reference;
             double d=bracketed?delta*delta:a*a+b*b;
-            if(d<minD){minD=d;result=(i+f-PAD)*STEP;}
+            if(d<minD){minD=d;result=s;}
         }
         return result;
     }
@@ -201,20 +303,44 @@ public final class GeoRiver implements Flow {
     // The atlas stores cell centres. Coordinates -0.5 and M-0.5 are the
     // shorelines. Retreat enlarges the outer cell, including its wet margin.
     private double column(double d,double s){
-        double width=interp(w,s),pitch=width/M;
+        double width=interp(axis.w,s),pitch=width/M;
         double c=M/2+d/pitch;
         if(c<1){
-            double toe=interp(leftToe,s);
+            double toe=interp(axis.leftToe,s);
             double edge=(d-(-.5*width-toe))/(pitch+toe)-.5;
             return edge<0?edge:1+(c-1)*pitch/(pitch+.5*toe);
         }
         if(c>M-2){
-            double toe=interp(rightToe,s);
+            double toe=interp(axis.rightToe,s);
             double edge=(.5*width+toe-d)/(pitch+toe)-.5;
             return edge<0?M-1-edge:M-2+(c-(M-2))*pitch/(pitch+.5*toe);
         }
         return c;
     }
+    // A direct-mapped ring for nearby hydraulic rows, 6.4 KiB per race.
+    private static final int CACHE=16, STRIDE=3*M;
+    private final int[] tags=new int[CACHE];
+    private final double[] field=new double[CACHE*STRIDE];
+    private int cells(int row){
+        int slot=row&(CACHE-1),offset=slot*STRIDE;
+        if(tags[slot]!=row+1){
+            int k=HEADER+row*RECORD+28;
+            for(int j=0;j<M;j++,k+=6){
+                int cell=offset+j*3,depth=i16(axis.data,k);
+                if(depth==0){
+                    field[cell]=-ExposedBed.height(row*M+j);
+                    field[cell+1]=field[cell+2]=0;
+                }else{
+                    field[cell]=depth*.001;
+                    field[cell+1]=i16(axis.data,k+2)*.001;
+                    field[cell+2]=i16(axis.data,k+4)*.001;
+                }
+            }
+            tags[slot]=row+1;
+        }
+        return offset;
+    }
+
     private double channel(double c,double t,int component){
         // Linear reconstruction to dry sand and stationary water at either
         // bank. Preserve every atlas cell centre and both velocity components.
@@ -222,20 +348,82 @@ public final class GeoRiver implements Flow {
         if(c<0){scale=1+2*c;c=0;}
         else if(c>M-1){scale=1-2*(c-(M-1));c=M-1;}
         if(scale< -1e-9)return 0;
-        int i=min(ROWS-2,(int)t),j=min(M-2,(int)c),k=(i*M+j)*3+component;
+        int i=min(hi-1,(int)t),j=min(M-2,(int)c),k=cells(i)+j*3+component;
         double y0=field[k]+(c-j)*(field[k+3]-field[k]);
-        k+=3*M;
+        k=cells(i+1)+j*3+component;
         double y1=field[k]+(c-j)*(field[k+3]-field[k]);
         double value=y0+(y1-y0)*(t-i);
         // A dry half-cell joins the shore at its own height. Wet cells
         // and both velocity components still approach zero at either bank.
         return component==0&&value<0?value:value*max(0,scale);
     }
-    public double bed(double d,double s){return -channel(column(d,s),row(s),0);}
+    /** Signed depth relative to the local stage. The extra water tapers to
+     * zero against the bank, or drains across the low terrace in the woods. */
+    private double depthAt(double d,double s,double c,double t){
+        double base=channel(c,t,0);
+        if(!journey)return base;
+        double rise=stageRise(s);
+        if(c>=0&&c<=M-1)return base+rise;
+        int side=c<0?-1:1;
+        double fringe=floodplain(side,s);
+        // Taper the depth at the old bank as the flood fringe narrows.
+        // Otherwise a millimetre of flooded ground opens a full-height step.
+        double flooded=min(1,fringe/.60);
+        if(fringe>0){
+            double toEdge=side<0?d-left(s):right(s)-d;
+            if(toEdge<fringe)return max(0,toEdge)*rise*flooded/fringe;
+        }
+        // A falling surface exposes a wedge of the existing bed. At high
+        // water, outside the flooded reach, the two outer half-cells keep
+        // their shorelines and steepen as the water level rises.
+        double f=c<0?1+2*c:1-2*(c-(M-1));
+        if(f< -1e-9)return 0;
+        if(rise<=0)return base+rise;
+        if(base<0)return min(0,base+rise)+max(0,base+rise)*max(0,f);
+        return base+rise*(flooded+(1-flooded)*max(0,f));
+    }
+    /** Contiguous exposed beach, including the fraction between the last
+     * dry and the first wet centre. Ignore thin margins on steep banks. */
+    public double exposedWidth(int side,double s){
+        if(!journey)return 0;
+        double edge=side<0?left(s):right(s),z=bed(edge,s);
+        if(z<=0)return 0;
+        double prev=edge;
+        for(int i=0;i<M/2;i++){
+            double d=stripCenter(side<0?i:M-1-i,s);
+            double next=bed(d,s);
+            if(next<0){
+                double span=abs(prev-edge)+abs(d-prev)*z/(z-next);
+                if(i==0&&(span<.25||side*sin(direction(s+15)-direction(s-15))<.10))return 0;
+                return span;
+            }
+            prev=d;z=next;
+        }
+        return abs(prev-edge);
+    }
+    public double bed(double d,double s){return -depthAt(d,s,column(d,s),row(s));}
     public double waterDepth(double d,double s){return max(0,-bed(d,s));}
+    // Retain the atlas core flow. Friction damps the thin layer over newly
+    // exposed bars. A very small fraction of the nearby current reaches
+    // the rough forest floor and falls to zero at the new shoreline.
+    private double velocity(double c,double t,int component,double s,double d,double depth){
+        if(depth<=0)return 0;
+        if(!journey)return channel(c,t,component);
+        if(c<0||c>M-1){
+            int side=c<0?-1:1;
+            double fringe=floodplain(side,s);
+            if(fringe>0){
+                double shore=side<0?d-left(s):right(s)-d;
+                double a=min(1,max(0,shore/fringe))*.075*min(1,fringe/.60);
+                double f=max(0,c<0?1+2*c:1-2*(c-(M-1)));
+                return channel(side<0?0:M-1,t,component)*(a+(1-a)*f);
+            }
+        }
+        return channel(c,t,component)*min(1,depth/.20);
+    }
     private double current(double d,double s,int component){
         double c=column(d,s),t=row(s);
-        return channel(c,t,0)>1e-9?channel(c,t,component):0;
+        return velocity(c,t,component,s,d,depthAt(d,s,c,t));
     }
     public double speed(double d,double s){return current(d,s,1);}
     public double drift(double d,double s){return current(d,s,2);}
@@ -251,10 +439,10 @@ public final class GeoRiver implements Flow {
     private double sampleSection(double x,double y,double s){
         lastEast=x;lastNorth=y;
         double t=direction(s),east=sin(t),north=cos(t);
-        double d=(x-interp(e,s))*north-(y-interp(n,s))*east;
+        double d=(x-eastAxis(s))*north-(y-northAxis(s))*east;
         double c=column(d,s),y0=row(s);
-        double along=channel(c,y0,1),cross=channel(c,y0,2);
-        h=max(0,channel(c,y0,0));
+        h=max(0,depthAt(d,s,c,y0));
+        double along=velocity(c,y0,1,s,d,h),cross=velocity(c,y0,2,s,d,h);
         u=h>1e-9?east*along+north*cross:0;
         v=h>1e-9?north*along-east*cross:0;
         return d;

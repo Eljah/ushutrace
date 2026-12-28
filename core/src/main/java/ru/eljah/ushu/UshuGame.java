@@ -8,6 +8,7 @@ import com.badlogic.gdx.utils.TimeUtils;
 import ru.eljah.ushu.sim.Boat;
 import ru.eljah.ushu.sim.Flow;
 import ru.eljah.ushu.sim.GeoRiver;
+import ru.eljah.ushu.sim.River;
 import ru.eljah.ushu.voice.Microphone;
 import ru.eljah.ushu.voice.Voice;
 import static ru.eljah.ushu.Paint.*;
@@ -61,6 +62,15 @@ public final class UshuGame extends ApplicationAdapter {
     private final String sky;
     private final boolean inspect;
     private String recordKey;
+    private boolean riverOnLoad;
+    private double from;
+    public UshuGame riverOffset(String metres){
+        if(metres!=null)try{
+            double value=Double.parseDouble(metres);
+            if(value>0&&value<150000)from=value;
+        }catch(NumberFormatException ignored){ /* normal launch */ }
+        return this;
+    }
     public UshuGame(Microphone microphone){this(microphone,GeoRiver.START);}
     public UshuGame(Microphone microphone,double station){this(microphone,station,null);}
     public UshuGame(Microphone microphone,double station,String weather){
@@ -82,6 +92,7 @@ public final class UshuGame extends ApplicationAdapter {
         return openView(pageName,mode,hero,null);
     }
     public UshuGame openView(String pageName,String mode,String hero,String bend){
+        riverOnLoad="river".equals(pageName);
         kitOnLoad="kit".equals(pageName);
         planOnLoad="trip".equals(pageName);
         practiceOnLoad="mill".equals(pageName);
@@ -117,8 +128,8 @@ public final class UshuGame extends ApplicationAdapter {
         audible=prefs.getBoolean("audio",true);
         mapData=Gdx.files.internal("assets/yushut.bin").readBytes();
         inventory=Gdx.files.internal("assets/wood.json").readString("UTF-8");
-        race=local=new Race(new GeoRiver(mapData,requested),inventory);
-        recordKey="slalom-atlas-"+GeoRiver.EPOCH+"-"+(int)race.river.origin();
+        race=local=Race.journey(mapData,requested,inventory);
+        recordKey="descent-atlas-"+GeoRiver.EPOCH+"-"+(int)race.river.origin();
         // Survey only the visible reach, even when entering via a deep link.
         if(bendsOnLoad)race=bendCourse();
         else if(floodOnLoad)race=floodCourse();
@@ -206,7 +217,10 @@ public final class UshuGame extends ApplicationAdapter {
             }
         });
         view.raft.drawn=!sketchOnLoad;
-        if(kitOnLoad)act(Fitting.OPEN);
+        if(riverOnLoad){
+            start(false);
+            waiting=true;
+        }else if(kitOnLoad)act(Fitting.OPEN);
         else if(planOnLoad)act(TripPanel.PLAN);
         else if(practiceOnLoad)act(TRAIN);
         else if(localOnLoad)act(LOCAL);
@@ -237,6 +251,7 @@ public final class UshuGame extends ApplicationAdapter {
         languageOpen=false;
         if(next==Page.TITLE){
             brief.bendIndex=0;nearLog=waiting=false;
+            from=0;riverOnLoad=false;
             tripVoice=false;
             finalCamp=null;
             back=Page.TITLE;
@@ -265,6 +280,7 @@ public final class UshuGame extends ApplicationAdapter {
         to(Page.RUN);
         waiting=false;
         if(race==bends)race.startAtBend(crew,brief.bendIndex,nearLog);
+        else if(race.journey())race.startAt(crew,riverOnLoad?from:0);
         else race.start(crew);
         demo=automatic;
         assisted=automatic||race.partial();
@@ -293,8 +309,7 @@ public final class UshuGame extends ApplicationAdapter {
         finalCamp=null;
         demoAtCamp=assistedAtCamp=demo=assisted=tripVoice=false;
         if(stage==0){
-            use(local);
-            race.trip.reset();
+            use(new Race(new GeoRiver(mapData,local.river.origin()),inventory));
         }else use(Race.course(mapData,inventory,stage,null));
         landing();
     }
@@ -610,7 +625,7 @@ public final class UshuGame extends ApplicationAdapter {
         if(race.done){
             double result=race.time+race.penalty();
             String key=race==floodRace?Flood.RECORD:race==bends?BendCourse.RECORD:race.mill!=null?"campaign-mill-atlas-"+GeoRiver.EPOCH:
-                race.trip.active?"trip-"+recordKey:recordKey;
+                race.trip.active?"trip-slalom-atlas-"+GeoRiver.EPOCH+"-"+(int)race.river.origin():recordKey;
             record=prefs.getFloat(key,0f);
             if(!assisted&&(race.mill==null||race.mill.passed)&&(record==0||result<record)){
                 record=result;
@@ -684,7 +699,7 @@ public final class UshuGame extends ApplicationAdapter {
         String km=m/1000+Language.decimal()+(m%1000<100?"0":"")+(m%1000<10?"0":"")+m%1000;
         p.text((m==GeoRiver.START?t("Мочалище"):t("Старт"))+"   ·   "+km+t(" км"),x+4,y+52,25,IVORY);
         button(TripPanel.PLAN,t("Три дня до Мельницы"),x,y-48,306,64,true);
-        button(PLAY,t("Быстрый сплав"),x+317,y-48,237,64,false);
+        button(PLAY,t("До устья"),x+317,y-48,237,64,false);
         button(TRAIN,t("Порог Мельница"),x+317,y-117,237,53,false);
         button(LOCAL,t("Три дня здесь"),x+317,y-180,237,53,false);
         button(EDIT,t("Экипаж"),x,y-117,148,53,false);
@@ -696,7 +711,7 @@ public final class UshuGame extends ApplicationAdapter {
         button(ATLAS,t("Атлас реки"),x,y-306,306,53,false);
         button(FLOOD,t("После половодья"),x+317,y-306,237,53,false);
         p.box(w-588,9,579,32,12,INK,.82);
-        p.text("(c) OpenStreetMap contributors   ·   Copernicus Sentinel 2026   ·   Mapzen / USGS",w-577,25,14,IVORY);
+        p.textFit("(c) OpenStreetMap contributors · Sentinel 2026 · ESA WorldCover 2021 · Mapzen / USGS",w-577,25,14,IVORY,557);
         skySelector();
         languageBar(w-448,h-176);
         float best=prefs.getFloat(recordKey,0);
@@ -872,7 +887,8 @@ public final class UshuGame extends ApplicationAdapter {
     }
     private static String time(double seconds){
         int t=(int)seconds,s=t%60;
-        return t/60+":"+(s<10?"0":"")+s;
+        int m=t/60%60;
+        return (t>=3600?t/3600+":"+(m<10?"0":""):"")+m+":"+(s<10?"0":"")+s;
     }
     private static String hundredths(double metres){
         int v=(int)Math.round(100*metres);
@@ -886,10 +902,18 @@ public final class UshuGame extends ApplicationAdapter {
         if(race.mill!=null)progress=race.mill.cleared?t("Выровняй курс"):race.station<race.mill.s?
             t("Гряда · ")+(int)Math.ceil(race.mill.s-race.station)+t(" м"):t("Проведи корму");
         p.box(x,top-72,285,72,14,INK,.80);
-        p.text((int)d+" / "+(int)total+t(" м"),x+13,top-18,19,IVORY);
+        if(race.journey()){
+            p.textFit(StageBrief.km(d)+t(" км"),x+13,top-18,19,IVORY,111);
+            progress=t("Вехи ")+race.milestones+" / "+race.totalMilestones();
+        }else p.text((int)d+" / "+(int)total+t(" м"),x+13,top-18,19,IVORY);
         p.midFit(progress,x+202,top-18,18,GOLD,150);
         p.rect(x+13,top-38,259,4,0x476057,1);
-        p.rect(x+13,top-38,259*Math.min(1,d/total),4,GOLD,1);
+        double fraction=d/total;
+        if(race.journey()){
+            double marker=race.milestones*River.LENGTH;
+            fraction=Math.max(0,d-marker)/Math.max(.01,Math.min(River.LENGTH,total-marker));
+        }
+        p.rect(x+13,top-38,259*Math.min(1,fraction),4,GOLD,1);
         p.rect(x+142,top-65,1,20,MINT,.56);
         for(int side=-1;side<=1;side+=2){
             Boat.Sounding s=b.sounding(side);
@@ -898,6 +922,14 @@ public final class UshuGame extends ApplicationAdapter {
             p.mid(hundredths(s.meanSpeed)+t(" м/с"),centre+34,top-55,16,MINT);
         }
         double bottom=top-72;
+        if(race.journey()){
+            GeoRiver river=(GeoRiver)race.river;
+            bottom-=34;
+            p.box(x,bottom,285,30,11,INK,.78);
+            p.textFit(t(river.journeyDay(race.station)==1?"День 1 · Половодье":
+                    river.journeyDay(race.station)==2?"День 2 · Спад воды":"День 3 · Косы"),x+12,bottom+15,15,MINT,156);
+            p.midFit("-"+StageBrief.km(Math.max(0,total-d))+t(" км"),x+226,bottom+15,15,IVORY,101);
+        }
         if(voice.active()||voice.count()>0&&!voice.status().equals("Микрофон выключен")){
             bottom-=45;
             p.box(x,bottom,285,38,12,INK,.84);
@@ -914,7 +946,7 @@ public final class UshuGame extends ApplicationAdapter {
         double mid=w*.5,top=h-75;
         p.box(22,top,260,55,16,INK,.93);
         int kph=(int)Math.round(Math.sqrt(b.vx*b.vx+b.vy*b.vy)*36);
-        p.text(time(race.time),43,top+28,24,IVORY);
+        p.textFit(time(race.time),43,top+28,24,IVORY,103);
         p.textFit(kph/10+Language.decimal()+kph%10+t(" км/ч"),153,top+28,21,MINT,118);
         instruments(b,w-306,top-8);
         helmBar(mid-225,top,288);
@@ -1061,7 +1093,7 @@ public final class UshuGame extends ApplicationAdapter {
             button(ATLAS,t("Атлас здесь   ·   ")+StageBrief.km(race.river.origin()+race.station)+t(" км"),x-211,y-289,422,45,false);
         } else {
             p.box(x-287,y-286,574,572,32,INK,.97);
-            p.midFit(race.trip.active?t("Три дня пройдены"):t("Финиш"),x,y+210,44,IVORY,544);
+            p.midFit(race.trip.active?t("Три дня пройдены"):race.journey()?t("Устье Юшута"):t("Финиш"),x,y+210,44,IVORY,544);
             p.mid(time(race.time+race.penalty()),x,y+121,69,GOLD);
             p.mid(t("Время ")+time(race.time)+t("    ·    Штраф ")+race.penalty()+t(" с"),x,y+51,24,IVORY);
             p.midFit(t("Завалы ")+race.treeContacts+t("   ·   Берег ")+race.boat.contacts+t("   ·   Чисто ")+race.hits,x,y+4,22,MINT,544);

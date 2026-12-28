@@ -174,7 +174,9 @@ public final class Boat {
 
     /** Re-launch along the local tangent. Keep the bank collision counter. */
     public void rescue() {
-        station = Math.min(River.LENGTH, Math.max(0, river.station(x,y,station)));
+        double limit = river instanceof GeoRiver && ((GeoRiver)river).isJourney()
+                ? ((GeoRiver)river).remaining() : River.LENGTH;
+        station = Math.min(limit, Math.max(0, river.station(x,y,station)));
         launch(0);
     }
 

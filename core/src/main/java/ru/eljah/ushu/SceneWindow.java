@@ -8,8 +8,9 @@ final class SceneWindow {
     static final int START=-25,END=650;
     private final boolean[][] ground=new boolean[2][END-START];
     int first,last,waterFirst,waterLast;
+    private int start=START;
 
-    boolean bank(int side,int s){return ground[side][s-START];}
+    boolean bank(int side,int s){return ground[side][s-start];}
 
     // Four screen edges, with padding for tree crowns and dangling roots.
     // At z>=0 the widest horizontal section of the frustum is at water level.
@@ -22,11 +23,18 @@ final class SceneWindow {
 
     void scan(BankProfile[][] banks,int from,double east,double north,double sn,double cs,
               double camera,double zoom,double width,double height,double base,double lens){
+        scan(banks,from,START,east,north,sn,cs,camera,zoom,width,height,base,lens);
+    }
+
+    void scan(BankProfile[][] banks,int from,int start,double east,double north,double sn,double cs,
+              double camera,double zoom,double width,double height,double base,double lens){
+        this.start=start;
+        int end=start+END-START;
         double half=width*.5/zoom,rise=height-base;
         double far=rise/(.65*zoom-rise*lens)+6;
-        first=waterFirst=END;last=waterLast=START;
+        first=waterFirst=end;last=waterLast=start;
         int prevLeft=0,prevRight=0,prevWater=0;
-        for(int s=START;s<=END;s++){
+        for(int s=start;s<=end;s++){
             BankProfile a=banks[0][s-from],b=banks[1][s-from];
             int outer=a.dist.length-1;
             double ax=a.east-east,ay=a.north-north,bx=b.east-east,by=b.north-north;
@@ -38,8 +46,8 @@ final class SceneWindow {
             int right=r&outside(bx+b.de*b.dist[outer],by+b.dn*b.dist[outer],sn,cs,camera,half,lens,near,far);
             // Adjacent sections can straddle a corner even when neither
             // has an endpoint on screen. Reject only on a common plane.
-            if(s>START){
-                int i=s-1-START;
+            if(s>start){
+                int i=s-1-start;
                 ground[0][i]=(left&prevLeft)==0;
                 ground[1][i]=(right&prevRight)==0;
                 boolean water=(l&r&prevWater)==0;
@@ -48,7 +56,7 @@ final class SceneWindow {
             }
             prevLeft=left;prevRight=right;prevWater=l&r;
         }
-        if(last<first)first=last=START;
-        if(waterLast<waterFirst)waterFirst=waterLast=START;
+        if(last<first)first=last=start;
+        if(waterLast<waterFirst)waterFirst=waterLast=start;
     }
 }

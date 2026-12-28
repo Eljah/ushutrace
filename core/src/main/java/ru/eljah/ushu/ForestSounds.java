@@ -51,8 +51,8 @@ final class ForestSounds implements Disposable {
         if(now<scanAt)return;
         scanAt=now+.04;
         int s=(int)race.station;
-        for(int i=max(0,s-16);i<=min(life.at.length-1,s+24);i++){
-            Animal a=life.at[i];
+        for(int i=s-16;i<=s+24;i++){
+            Animal a=life.at(i);
             if(a==null||a.painted<0||a.painted<now-.20||a.screenX<0||a.screenX>width)continue;
             int kind=a.species;
             Sound clip=clips[kind];

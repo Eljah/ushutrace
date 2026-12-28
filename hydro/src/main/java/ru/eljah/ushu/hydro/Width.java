@@ -7,7 +7,7 @@ import static java.lang.Math.*;
 
 /** Cross-sections through the river axis on four Sentinel-2 images. Standalone Java 17. */
 public final class Width {
-    private record Point(long id,double e,double n,double dist) {}
+    record Point(long id,double e,double n,double dist) {}
     private record Fit(double width,double offset,double peak,double spectral,boolean masked) {
         boolean likely(){return !masked&&width>=4&&width<=48&&peak>.32&&spectral>.025&&abs(offset)<=14;}
         boolean distinct(){return likely()&&peak>=.58&&width>=10&&spectral>.055;}
@@ -17,7 +17,7 @@ public final class Width {
     private static double sq(double x){ return x*x; }
 
     // WGS84 to EPSG:32639. Truncated transverse Mercator series around 51 degrees east.
-    private static Point project(long id,double lat,double lon,double dist){
+    static Point project(long id,double lat,double lon,double dist){
         if(lon<48||lon>49||lat<56||lat>57) throw new IllegalArgumentException("Outside the Yushut basin");
         double phi=toRadians(lat),r=6378137,k=.9996,e=0.0066943799901413165,ep=e/(1-e);
         double s=sin(phi),c=cos(phi),t=tan(phi),a=c*toRadians(lon-51);
@@ -30,7 +30,7 @@ public final class Width {
         return new Point(id,x,y,dist);
     }
 
-    private static Point axis(Point[] p,int i,double d){
+    static Point axis(Point[] p,int i,double d){
         while(i>0 && p[i].dist>d)i--;
         while(i+1<p.length && p[i+1].dist<d)i++;
         if(i==p.length-1||d<=p[i].dist)return p[i];
@@ -175,10 +175,9 @@ public final class Width {
         }
     }
 
-    public static void main(String[] args)throws Exception{
-        if(args.length!=3)throw new IllegalArgumentException("Width osm.csv width.csv cache-directory");
+    static Point[] readAxis(Path file) throws IOException {
         var points=new ArrayList<Point>();
-        try(var reader=Files.newBufferedReader(Path.of(args[0]))){
+        try(var reader=Files.newBufferedReader(file)){
             if(!reader.readLine().startsWith("id,lat,lon,way,dist_m"))throw new IOException("Expected osm.csv header");
             for(String line;(line=reader.readLine())!=null;){
                 var f=line.split(",");
@@ -191,8 +190,14 @@ public final class Width {
         }
         Point[] p=points.toArray(Point[]::new);
         if(p.length<2)throw new IOException("River requires at least two points");
+        return p;
+    }
+
+    public static void main(String[] args)throws Exception{
+        if(args.length!=3)throw new IllegalArgumentException("Width osm.csv width.csv cache-directory");
+        Point[] p=readAxis(Path.of(args[0]));
         Path cache=Path.of(args[2]);
-        var samples=new ArrayList<>(points);
+        var samples=new ArrayList<>(Arrays.asList(p));
         for(int d=98685;d<=99685;d+=10){
             Point v=axis(p,0,d);
             samples.add(new Point(-1,v.e,v.n,d));

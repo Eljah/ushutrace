@@ -7,18 +7,24 @@ import ru.eljah.ushu.sim.GeoRiver;
 
 /** One continuous reach. A portage starts a fresh local frame and carries the crew and clock. */
 final class Race implements Boat.Obstacles {
-    final TreeGap[] gaps;
-    final WoodFlow wood;
+    TreeGap[] gaps;
+    WoodFlow wood;
+    private final JourneyWood route;
+    private double launch;
+    int milestones;
+    boolean journey(){return route!=null;}
+    int totalMilestones(){return (int)(length()/River.LENGTH);}
     double woodNoise(){return wood.noise(boat);}
     final Flood flood;
-    // 0 = a local 600 m run, 1..3 = selected reaches, 4 = the mill.
+    // 0 = a continuous descent or a local training run, 1..3 = selected reaches, 4 = the mill.
     final int stage;
     final MillTrial mill;
+    final ReachLandmarks landmarks;
     final MillLog log;
     final double stageStart;
     private final int previousPenalty;
     final boolean practice;
-    double length(){return stage==0?River.LENGTH:mill==null?Expedition.LEG:MillTrial.LENGTH;}
+    double length(){return journey()?((GeoRiver)river).remaining():stage==0?River.LENGTH:mill==null?Expedition.LEG:MillTrial.LENGTH;}
     double practiceStation(){return stage==0?station:(stage-1)*Expedition.LEG+Math.max(0,Math.min(length(),station));}
     final Expedition trip=new Expedition();
     final Flow river;
@@ -28,6 +34,9 @@ final class Race implements Boat.Obstacles {
     Race(Flow flow){this(flow,null);}
     Race(Flow flow,String inventory){
         this(flow,inventory,0,null,null);
+    }
+    static Race journey(byte[] map,double origin,String inventory){
+        return new Race(GeoRiver.journey(map,origin),inventory);
     }
     static Race flood(byte[] map,String inventory,String data){
         GeoRiver f=new GeoRiver(map,PointBar.ORIGIN);
@@ -50,7 +59,9 @@ final class Race implements Boat.Obstacles {
         boat=new Boat(flow,true);
         mill=stage==4?new MillTrial(flow):null;
         log=mill!=null?new MillLog():null;
-        gaps=flood!=null?flood.layout():mill!=null?new TreeGap[0]:stage==0?TreeGap.layout(flow,inventory):
+        route=flow instanceof GeoRiver&&((GeoRiver)flow).isJourney()?new JourneyWood((GeoRiver)flow,inventory):null;
+        landmarks=journey()?new ReachLandmarks((GeoRiver)river):null;
+        gaps=journey()?route.window(0,null):flood!=null?flood.layout():mill!=null?new TreeGap[0]:stage==0?TreeGap.layout(flow,inventory):
                 CampaignCourse.gaps(flow,stage,inventory);
         fouled=new boolean[gaps.length];
         wood=new WoodFlow(flow,gaps,flood);
@@ -73,22 +84,45 @@ final class Race implements Boat.Obstacles {
     int next,hits,rescues,treeContacts;
     private int firstGap;
     int countedGaps(){return gaps.length-firstGap;}
-    boolean partial(){return firstGap>0;}
+    boolean partial(){return firstGap>0||launch>0;}
     private final boolean[] fouled;
     private double woodUntil;
-    private int snag;
+    private TreeGap snag;
     boolean onWood(){return woodUntil>time;}
     String message="";
     boolean done;
 
     void start(Crew crew) {
+        startAt(crew,0);
+    }
+    void startAt(Crew crew,double distance){
+        if(!journey()&&distance!=0)throw new IllegalArgumentException("Local reach");
         trip.reset();
         crew.configure(boat);
         station=time=flash=0;
         firstGap=next=hits=rescues=treeContacts=0;
         woodUntil=0;
         for(int i=0;i<fouled.length;i++)fouled[i]=false;
+        launch=distance>0?Math.min(distance,length()-.01):0;
+        milestones=(int)(launch/River.LENGTH);
+        snag=null;
+        if(journey()){
+            station=launch;
+            route.reset();
+            refreshWindow();
+            boat.reset(station,0);
+        }
         done=false;
+    }
+    // Keep the same hull, crew orders, clock and momentum when loading the next trees.
+    private void refreshWindow(){
+        TreeGap[] nearby=route.window(station,gaps);
+        if(gaps==nearby)return;
+        gaps=nearby;
+        wood=new WoodFlow(river,gaps,null,wood);
+        boat.surface(wood);
+        next=0;
+        while(next<gaps.length&&(route.passed(gaps[next])||gaps[next].s+3.6<=launch))next++;
     }
     // Keep the original 600 m map, including the logs behind the stern.
     void startAtBend(Crew crew,int index){
@@ -131,6 +165,7 @@ final class Race implements Boat.Obstacles {
     // Follow open water until the next gap can actually be seen from the boat.
     double aim(double look){
         if(mill!=null)return mill.aim(station,look);
+        if(journey()&&Math.abs(station-landmarks.mill.s)<36)return landmarks.mill.aim(station,look);
         double c=river.center(station+look);
         if(next>=gaps.length)return c;
         double s=gaps[next].s,d=s-station;
@@ -155,7 +190,7 @@ final class Race implements Boat.Obstacles {
         boolean wood=onWood();
         if(wood){
             // The penalty action restarts upstream of the obstruction.
-            double s=Math.max(0,Math.min(station,gaps[snag].first-5));
+            double s=Math.max(0,Math.min(station,snag.first-(journey()?22:5)));
             boat.station=s;
             boat.x=river.east(river.center(s),s);
             boat.y=river.north(river.center(s),s);
@@ -164,17 +199,23 @@ final class Race implements Boat.Obstacles {
         say(wood?"Снялись со ствола   +20 с":"Снялись с мели   +20 с");
     }
     @Override public void resolve(Boat b,double dt){
+        if(journey())landmarks.resolve(b,dt);
         // Even after passing a gap we can back into either trunk. Never disable
         // the collision after the single penalty for an encounter.
         for(int i=0;i<gaps.length;i++){
             TreeGap g=gaps[i];
             if(b.station<g.first-5||b.station>g.last+5)continue;
             if(!g.resolve(b,dt))continue;
-            snag=i;
+            snag=g;
             woodUntil=time+.26;
-            if(!fouled[i]){
-                fouled[i]=true;
-                if(i>=firstGap&&i<next)hits--;
+            if(journey()?!route.touched(g):!fouled[i]){
+                if(journey()){
+                    if(route.passed(g))hits--;
+                    route.touch(g);
+                }else{
+                    fouled[i]=true;
+                    if(i>=firstGap&&i<next)hits--;
+                }
                 treeContacts++;
                 say("Уперлись в ствол   +10 с");
             }
@@ -188,7 +229,7 @@ final class Race implements Boat.Obstacles {
     private void advance(double dt){
         if(trip.active)trip.beforeStep(this);
         int contacts=boat.contacts;
-        boat.step(dt,gaps.length==0?null:this);
+        boat.step(dt,gaps.length==0&&!journey()?null:this);
         station=boat.station;
         time+=dt;
         if(trip.active)trip.afterStep(this);
@@ -201,10 +242,19 @@ final class Race implements Boat.Obstacles {
             done=mill.passed||mill.failed;
             return;
         }
+        if(journey()){
+            refreshWindow();
+            int reached=(int)(station/River.LENGTH);
+            if(reached>milestones){
+                milestones=reached;
+                if(flash==0)say("Веха пройдена");
+            }
+        }
         if(next<gaps.length){
             TreeGap g=gaps[next];
             if(station>=g.s+3.6&&!g.touches(boat)){
-                if(!fouled[next]){
+                if(journey())route.pass(g);
+                if(journey()?!route.touched(g):!fouled[next]){
                     hits++;
                     say(g.overhead()?"Прошли под стволом!":"Прошли между деревьями!");
                 }
@@ -217,7 +267,7 @@ final class Race implements Boat.Obstacles {
             trip.clearOrders();
             boat.restPaddles();
         }
-        done=stage==0&&station>=River.LENGTH;
+        done=stage==0&&station>=length();
     }
     static boolean includes(int target,int seat){
         return target==seat||target==8||target==6+(seat&1);

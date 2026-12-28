@@ -11,6 +11,7 @@ final class WaterFootprint {
     private static final int STRIDE=BANDS+2, BLOCK=16;
     private final double[] xs,ys;
     private final Bounds[] strips,blocks,parts;
+    private final Bounds entered=new Bounds(),left=new Bounds();
     private static final int SPAN=6, PARTS=(STRIDE-1)/SPAN;
     private int count;
 
@@ -29,6 +30,13 @@ final class WaterFootprint {
             bottom=min(bottom,y);top=max(top,y);
         }
         boolean contains(double x,double y){return x>=left&&x<=right&&y>=bottom&&y<=top;}
+        boolean near(BankProfile a,BankProfile b){
+            // Every planted root lies within 16 m of the ledge, including
+            // the interpolation between two adjacent bank normals.
+            double pad=max(a.ledge,b.ledge)+16;
+            return max(a.east,b.east)+pad>=left&&min(a.east,b.east)-pad<=right
+                &&max(a.north,b.north)+pad>=bottom&&min(a.north,b.north)-pad<=top;
+        }
     }
 
     WaterFootprint(int size){
@@ -43,7 +51,21 @@ final class WaterFootprint {
 
     WaterFootprint(Flow river,int from,int to){
         this(to-from);
-        for(int i=0;i<=strips.length;i++){
+        survey(river,from,strips.length+1);
+    }
+
+    // Shift in either direction. Only newly exposed rows require chart lookups.
+    void survey(Flow river,int from,int shift){
+        int rows=strips.length+1,keep=rows-abs(shift);
+        left.reset();entered.reset();
+        if(keep>0){
+            include(left,shift>0?0:strips.length+shift,abs(shift));
+            int src=max(0,shift)*STRIDE,dst=max(0,-shift)*STRIDE;
+            System.arraycopy(xs,src,xs,dst,keep*STRIDE);
+            System.arraycopy(ys,src,ys,dst,keep*STRIDE);
+        }
+        int first=shift<0?0:max(0,keep),last=shift<0?min(rows,-shift):rows;
+        for(int i=first;i<last;i++){
             int s=from+i;
             for(int j=0;j<STRIDE;j++){
                 double d=column(river,j,s);
@@ -52,6 +74,17 @@ final class WaterFootprint {
             }
         }
         index(strips.length);
+        if(keep>0)include(entered,shift>0?strips.length-shift:0,abs(shift));
+    }
+    private void include(Bounds into,int first,int size){
+        for(int i=first;i<first+size;i++){
+            Bounds b=strips[i];
+            into.include(b.left,b.bottom);
+            into.include(b.right,b.top);
+        }
+    }
+    boolean changed(BankProfile a,BankProfile b){
+        return entered.near(a,b)||left.near(a,b);
     }
 
     // Reuse the exact vertex positions sent to the GPU. No allocation per frame.

@@ -21,9 +21,10 @@ final class MillTrial {
     String reason="";
     double contact=Double.NaN;
 
-    MillTrial(Flow f){
+    MillTrial(Flow f){this(f,false);}
+    MillTrial(Flow f,boolean continuous){
         this.f=f;
-        if(f.origin()!=ORIGIN)throw new IllegalArgumentException("Wrong mill reach");
+        if(!continuous&&f.origin()!=ORIGIN)throw new IllegalArgumentException("Wrong mill reach");
         s=CREST-f.origin();
         double bank=f.left(s),w=f.width(s);
         left=bank+w*SLOT-.5*WIDTH;

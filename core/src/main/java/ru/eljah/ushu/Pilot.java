@@ -6,6 +6,46 @@ import ru.eljah.ushu.sim.Flow;
 
 /** Demonstration helmsman. Uses the same side commands as the player. */
 final class Pilot {
+    private double route(Race race,double target){
+        Flow f=race.river;
+        double s=race.station;
+        if(Math.abs(f.origin()+s-MillTrial.CREST)<36)return target;
+        double centre=f.center(s+8);
+        if(race.next<race.gaps.length&&race.visible(race.next)){
+            TreeGap gap=race.gaps[race.next];
+            double dist=gap.s-s;
+            double offset=race.centre(race.next)-f.center(gap.s);
+            // Pass under the high end with room for both the crew and the floats.
+            if(gap.overhead()){
+                double slope=gap.clearance(1)-gap.height;
+                if(Math.abs(slope)>.01){
+                    double limit=.95+(1.64-gap.height)/Math.abs(slope);
+                    offset+=Math.signum(slope)*Math.max(0,.5*(race.half(race.next)-1.3+limit));
+                }
+            }
+            double fade=Math.min(1,(TreeGap.REACH-dist)/15)*Math.min(1,(dist+4)/6);
+            double d=f.offset(race.boat.x,race.boat.y,s);
+            double drift=f.drift(d,s);
+            double angle=f.direction(s);
+            double side=race.boat.vx*Math.cos(angle)-race.boat.vy*Math.sin(angle);
+            return centre+fade*(offset+.75*(offset-d)-4*drift-(gap.overhead()?2.5*side:0));
+        }
+        // Shoals can reach the centreline after the flood recedes. Seek
+        // sufficient depth without steering all the way to the far bank.
+        double position=f.offset(race.boat.x,race.boat.y,s);
+        for(double t=s+6;t<s+30;t+=3){
+            // Check the projected float tracks as well as mid-channel.
+            if(f.waterDepth(f.center(t),t)>.31&&f.waterDepth(position-.89,t)>.26&&
+                    f.waterDepth(position+.89,t)>.26)continue;
+            double value=0,side=0;
+            for(double d=f.left(t)+2;d<f.right(t)-2;d+=.75){
+                double quality=Math.min(.65,f.waterDepth(d,t))-.02*Math.abs(d);
+                if(quality>value){value=quality;side=d;}
+            }
+            return centre+side*Math.min(1,(s+30-t)/10);
+        }
+        return target;
+    }
     void steer(Race race) {
         if (race.done) return;
         Boat b = race.boat;
@@ -20,6 +60,7 @@ final class Pilot {
         }
         double t=race.station+8;
         double target=race.aim(8);
+        if(race.journey())target=route(race,target);
         double desired = Math.atan2(race.river.east(target,t) - b.x, race.river.north(target,t) - b.y);
         // Aim slightly upstream of the target. Approximate the sideways drift
         // over 1.6 s (roughly two strokes) at the 8 m sight distance.
@@ -32,6 +73,13 @@ final class Pilot {
             error+=.055*Math.sin(race.river.direction(t+5)-race.river.direction(race.station));
         }
         double delta = Math.atan2(Math.sin(error), Math.cos(error));
+        // In shallow bends a loaded stern keeps turning onto the bar even
+        // after the bow points downstream. Ease off before the heading aligns.
+        if(race.journey()&&race.river.waterDepth(0,race.station)<1.5){
+            Flow f=race.river;
+            delta-=.2*b.yawRate()+.02*f.offset(b.x,b.y,race.station)
+                    +.22*Math.sin(f.direction(race.station+8)-f.direction(race.station));
+        }
         row(race,delta,.13);
     }
 

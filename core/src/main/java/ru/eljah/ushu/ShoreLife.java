@@ -144,22 +144,37 @@ final class ShoreLife {
     }
 
     final Animal[] at=new Animal[601];
+    private final Animal[] previous=new Animal[at.length];
+    private int base;
+    Animal at(int s){
+        int i=s-base;
+        return i<0||i>=at.length?null:at[i];
+    }
     Animal focus;
     double body,head,wag;
     private double last=Double.NaN,clock=Double.NaN;
 
     void survey(Flow river,WaterFootprint water,BankProfile[][] bank,BankPlanting[][] planting,int from,TreeGap... gaps){
-        reset();
+        survey(river,water,bank,planting,from,0,true,gaps);
+    }
+
+    void survey(Flow river,WaterFootprint water,BankProfile[][] bank,BankPlanting[][] planting,
+                int from,int next,boolean fresh,TreeGap[] gaps){
+        if(fresh)reset();
+        else System.arraycopy(at,0,previous,0,at.length);
+        int old=base;
+        base=next;
+        int end=base+at.length-1;
         int origin=(int)river.origin();
         for(int i=0;i<at.length;i++)at[i]=null;
         // Try both banks within a twelve metre window. Some dry reaches have no
         // water-level shelf, some sloughs have no tree suitable for a woodpecker.
-        for(int slot=origin/18;slot*18-origin<at.length+6;slot++){
+        for(int slot=(origin+base)/18;slot*18-origin<=end+6;slot++){
             int centre=slot*18-origin;
             int species=slot&3;
             double best=-1;
             Animal choice=null;
-            for(int s=max(0,centre-6);s<=min(at.length-1,centre+6);s++){
+            for(int s=max(base,centre-6);s<=min(end,centre+6);s++){
                 for(int side=0;side<2;side++){
                     BankProfile b=bank[side][s-from];
                     BankPlanting patch=planting[side][s-from];
@@ -169,7 +184,7 @@ final class ShoreLife {
                     Site trunk=null;
                     if(species==WOODPECKER){
                         for(Site t:patch.sites){
-                            if(t.kind<=ALDER&&t.kind!=SPRUCE&&t.dist<3.8&&(trunk==null||t.dist<trunk.dist))trunk=t;
+                            if(t.kind<=ALDER&&t.kind!=SPRUCE&&t.dist>=0&&t.dist<3.8&&(trunk==null||t.dist<trunk.dist))trunk=t;
                         }
                         if(trunk==null)continue;
                         score+=(trunk.kind==BIRCH?.4:0)-.24*trunk.dist;
@@ -195,7 +210,7 @@ final class ShoreLife {
                     }
                 }
             }
-            if(choice!=null)at[choice.s]=choice;
+            if(choice!=null)at[choice.s-base]=choice;
         }
         // A low shelf beside snagged branches is a feeding site. Use the
         // actual obstacle positions, leaving the crossing and the cut open.
@@ -203,7 +218,7 @@ final class ShoreLife {
             int start=(int)round(gap.s);
             Animal visitor=null;
             double best=0;
-            for(int s=max(0,start-5);s<=min(start-2,at.length-1);s++){
+            for(int s=max(base,start-5);s<=min(start-2,end);s++){
                 for(int side=0;side<2;side++){
                     BankProfile b=bank[side][s-from];
                     if(!room(s,b.side)||!planting[side][s-from].edge[0]||b.toe>.09||b.elevation(.21)>.18)continue;
@@ -216,12 +231,23 @@ final class ShoreLife {
                     }
                 }
             }
-            if(visitor!=null)at[visitor.s]=visitor;
+            if(visitor!=null)at[visitor.s-base]=visitor;
         }
-        for(Animal a:at)if(a!=null)a.plan(river,bank[a.side<0?0:1][a.s-from],water);
+        for(int i=0;i<at.length;i++){
+            Animal a=at[i];
+            if(a==null)continue;
+            int j=a.s-old;
+            Animal keep=fresh||j<0||j>=at.length?null:previous[j];
+            // Keep the animal object, its flight, audio onset, and the dog's
+            // target when the same perch is still inside the new window.
+            if(keep!=null&&keep.species==a.species&&keep.side==a.side&&keep.tree==a.tree)
+                at[i]=keep;
+            else a.plan(river,bank[a.side<0?0:1][a.s-from],water);
+        }
     }
 
     private boolean room(int s,int side){
+        s-=base;
         for(int i=max(0,s-19);i<=min(at.length-1,s+19);i++){
             if(at[i]!=null&&(at[i].species==BEAVER||abs(i-s)<(at[i].side==side?14:8)))return false;
         }
@@ -246,7 +272,7 @@ final class ShoreLife {
         if(time==clock)return;
         if(time<clock)reset();
         clock=time;
-        int s=(int)b.station;
+        int s=(int)b.station-base;
         for(int i=max(0,s-43);i<=min(at.length-1,s+43);i++){
             if(at[i]!=null)at[i].advance(f,b,time);
         }
@@ -254,7 +280,7 @@ final class ShoreLife {
     private static double wrap(double a){return atan2(sin(a),cos(a));}
 
     private Animal nearest(Flow f,Boat b,double x,double y){
-        int s=(int)b.station;
+        int s=(int)b.station-base;
         double best=Double.MAX_VALUE;
         Animal next=null;
         for(int i=max(0,s-14);i<=min(at.length-1,s+23);i++){
@@ -266,7 +292,7 @@ final class ShoreLife {
             if(!a.inSight(f,b))continue;
             // Notice an approaching animal before one that is already well
             // upstream. Hysteresis keeps the muzzle steady between two banks.
-            double past=a.flying()?max(0,(b.x-a.x)*sin(b.yaw)+(b.y-a.y)*cos(b.yaw)-1):max(0,b.station-i-1);
+            double past=a.flying()?max(0,(b.x-a.x)*sin(b.yaw)+(b.y-a.y)*cos(b.yaw)-1):max(0,b.station-a.s-1);
             double score=(d+7*past*past)*(a==focus?.78:1);
             if(score<best){best=score;next=a;}
         }
