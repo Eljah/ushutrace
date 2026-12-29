@@ -22,7 +22,7 @@
 #river-log .yes {color:#8ae1bd;font-weight:650}
 #river-log footer {border-top:1px solid #325453;padding-top:12px}
 #river-log p {color:#cde7d9;font-size:14px}
-#river-log .notice:not(:empty) {color:#ffc669;margin-top:8px}
+#river-log .notice:not(:empty) {color:#ffc669;margin-top:8px;overflow-wrap:anywhere}
 #river-log .choices {justify-content:flex-start;margin-top:10px}
 #river-log .choices:has(>button:only-child[hidden]) {margin:0}
 #river-log button {font:inherit;font-weight:640;color:#fff7e1;background:#28504e;cursor:pointer;border:0;border-radius:13px;padding:11px 16px}
