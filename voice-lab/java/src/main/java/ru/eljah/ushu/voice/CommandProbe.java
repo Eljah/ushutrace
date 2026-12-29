@@ -30,8 +30,18 @@ public final class CommandProbe {
         }
     }
 
-    private Guess word(float[] audio, int center) {
-        return guess(network.scores(window(audio, center, LogMels.SAMPLES), true));
+    int indexOf(String label) {
+        int index = labels.indexOf(label);
+        if (index < 0) throw new IllegalArgumentException("Missing label: " + label);
+        return index;
+    }
+
+    float[] wordScores(float[] audio, int center) {
+        return network.scores(window(audio, center, LogMels.SAMPLES), true);
+    }
+
+    float[] wholeScores(float[] audio, int center) {
+        return network.wholeScores(window(audio, center, 2 * LogMels.SAMPLES));
     }
 
     private static float[] window(float[] audio, int center, int length) {
@@ -54,11 +64,13 @@ public final class CommandProbe {
         return new Guess(name, 1 / sum, valid);
     }
 
-    public Guess predict(float[] mono16k, String mode) {
-        if (!Set.of("whole", "word", "phrase").contains(mode))
-            throw new IllegalArgumentException("Expected whole, word or phrase");
-        if (mode.equals("whole") != labels.contains("уңнар табан"))
-            throw new IllegalArgumentException("Choose the corresponding word or whole model");
+    record Span(int start, int duration) {
+        int at(int percent) {
+            return start + (int) ((long) duration * percent / 100);
+        }
+    }
+
+    static Span active(float[] mono16k) {
         // Match synth_data.centers. Relative RMS threshold trims only outer silence.
         double[] energy = new double[(mono16k.length + STEP - 1) / STEP];
         double peak = 0;
@@ -67,16 +79,25 @@ public final class CommandProbe {
             energy[i / STEP] += x * x;
             peak = Math.max(peak, energy[i / STEP]);
         }
-        if (!(peak > 0) || !Double.isFinite(peak)) return new Guess("_silence", 0, false);
+        if (!(peak > 0) || !Double.isFinite(peak)) return null;
         int first = 0, last = energy.length - 1;
         while (energy[first] <= peak * .0025) first++;
         while (energy[last] <= peak * .0025) last--;
-        int start = first * STEP, duration = (last - first + 1) * STEP;
+        return new Span(first * STEP, (last - first + 1) * STEP);
+    }
+
+    public Guess predict(float[] mono16k, String mode) {
+        if (!Set.of("whole", "word", "phrase").contains(mode))
+            throw new IllegalArgumentException("Expected whole, word or phrase");
+        if (mode.equals("whole") != labels.contains("уңнар табан"))
+            throw new IllegalArgumentException("Choose the corresponding word or whole model");
+        Span span = active(mono16k);
+        if (span == null) return new Guess("_silence", 0, false);
         if (mode.equals("whole"))
-            return guess(network.wholeScores(window(mono16k, start + duration / 2, 2 * LogMels.SAMPLES)));
-        if (mode.equals("word")) return word(mono16k, start + duration / 2);
-        Guess who = word(mono16k, start + duration * 26 / 100);
-        Guess what = word(mono16k, start + duration * 76 / 100);
+            return guess(wholeScores(mono16k, span.at(50)));
+        if (mode.equals("word")) return guess(wordScores(mono16k, span.at(50)));
+        Guess who = guess(wordScores(mono16k, span.at(26)));
+        Guess what = guess(wordScores(mono16k, span.at(76)));
         return new Guess(who.raw + " " + what.raw, Math.min(who.confidence, what.confidence),
                 ADDRESSES.contains(who.raw) && ACTIONS.contains(what.raw));
     }
