@@ -93,6 +93,8 @@ record Progress(long revision, int checkpoint, Set<String> missions, Map<String,
     }
 
     interface Store {
+        // Local denial only. Never admit, reserve or look up a user before authentication.
+        default void checkPaused(boolean save) throws Exception {}
         Progress load(String uid) throws Exception;
         Reply save(String uid, Progress proposed) throws Exception;
     }

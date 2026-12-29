@@ -45,6 +45,8 @@ existing=$(retry_gc run services list --region="$region" --format=json |
 if [[ -n "$existing" ]]; then
   jq -e '.metadata.labels["ushu-module"] == "progress"' <<<"$existing" >/dev/null ||
     die "The existing Cloud Run service is not marked ushu-module=progress. No changes made to it."
+  jq -e '((.metadata.annotations["run.googleapis.com/scalingMode"] // "automatic") | ascii_downcase) != "manual"' <<<"$existing" >/dev/null ||
+    die "Service in manual mode. Check the budget before any release. No automatic resume."
 fi
 
 # Google API calls use the logged-in account. Keep the access token out of command lines and logs.
@@ -135,7 +137,7 @@ else
   jq -er '.source.files[].content' "$tmp/result" | sed -E 's|//.*$||' | tr -d '[:space:]' > "$tmp/active"
   tr -d '[:space:]' <firestore.rules >"$tmp/locked"
   if ! cmp -s "$tmp/active" "$tmp/locked" && [[ ${USHU_RULES_REVIEWED:-} != yes ]]; then
-    die "Existing Firestore rules left untouched. Check that all clients are denied access to ushuProgress/*, then run USHU_RULES_REVIEWED=yes bash server/deploy.sh."
+    die "Existing Firestore rules left untouched. Check that all clients are denied access to ushuProgress/* and ushuDailyBudget/*, then run USHU_RULES_REVIEWED=yes bash server/deploy.sh."
   fi
 fi
 
@@ -217,7 +219,7 @@ retry_gc run deploy "$service" --source=. --region="$region" \
   --service-account="ushu-progress@$project.iam.gserviceaccount.com" \
   --build-service-account="projects/$project/serviceAccounts/ushu-build@$project.iam.gserviceaccount.com" \
   --update-labels=ushu-module=progress --no-invoker-iam-check \
-  --min-instances=0 --max-instances=2 --cpu=1 --memory=512Mi --concurrency=8 --timeout=60 \
+  --min=0 --min-instances=0 --max=1 --max-instances=1 --cpu=1 --memory=512Mi --concurrency=8 --timeout=60 \
   --update-env-vars="GOOGLE_CLOUD_PROJECT=$project,FIREBASE_WEB_API_KEY=$key,FIREBASE_WEB_APP_ID=$app"
 
 EXPECTED_APP_ID="$app" bash check-live.sh "$url"

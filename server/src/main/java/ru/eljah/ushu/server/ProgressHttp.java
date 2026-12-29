@@ -62,6 +62,10 @@ final class ProgressHttp implements HttpHandler {
         try (exchange) {
             try {
                 serve(exchange);
+            } catch (DailyBudget.Exhausted limit) {
+                exchange.getResponseHeaders().set("Retry-After", Long.toString(limit.retrySeconds));
+                exchange.getResponseHeaders().set("Access-Control-Expose-Headers", "Retry-After");
+                reply(exchange, 429, null);
             } catch (Exception error) {
                 if (error instanceof InterruptedException) Thread.currentThread().interrupt();
                 // Never log Authorization, request data, UID, or SDK exception messages.
@@ -86,15 +90,17 @@ final class ProgressHttp implements HttpHandler {
             headers.set("Access-Control-Allow-Origin", origin);
         }
         String method = e.getRequestMethod();
-        if (e.getRequestURI().toString().equals("/healthz") && method.equals("GET")) {
+        // The Cloud Run frontend can intercept /healthz before it reaches this handler.
+        String path = e.getRequestURI().toString();
+        if ((path.equals("/v1/health") || path.equals("/healthz")) && method.equals("GET")) {
             reply(e, 204, null);
             return;
         }
-        if (e.getRequestURI().toString().equals("/v1/config") && method.equals("GET")) {
+        if (path.equals("/v1/config") && method.equals("GET")) {
             reply(e, 200, config.publicConfig());
             return;
         }
-        if (!e.getRequestURI().toString().equals("/v1/progress")) {
+        if (!path.equals("/v1/progress")) {
             reply(e, 404, null);
             return;
         }
@@ -113,8 +119,13 @@ final class ProgressHttp implements HttpHandler {
         String auth = req.getFirst("Authorization");
         String uid = null;
         if (auth != null && req.get("Authorization").size() == 1 && auth.length() <= 8192
-                && auth.regionMatches(true, 0, "Bearer ", 0, 7) && auth.length() > 7)
+                && auth.regionMatches(true, 0, "Bearer ", 0, 7) && auth.length() > 7
+                && auth.substring(7).chars().noneMatch(Character::isWhitespace)) {
+            // A cached pause needs no Firebase revocation lookup. Every admitted request
+            // still passes the normal identity check before it spends any budget.
+            store.checkPaused(method.equals("POST"));
             uid = identity.uid(auth.substring(7));
+        }
         if (uid == null || uid.isBlank()) {
             headers.set("WWW-Authenticate", "Bearer");
             reply(e, 401, null);

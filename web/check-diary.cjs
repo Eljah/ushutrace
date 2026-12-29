@@ -14,7 +14,7 @@ async function run(){
     tab.on('pageerror',e=>issues.push(e.message));
     tab.setDefaultTimeout(9000);
     const remote={revision:0,checkpoint:0,missions:[],records:{}};
-    let offline=false,conflict=true,hold,release;
+    let offline=false,conflict=true,hold,release,quota=0,unavailable=false;
     await tab.route('**/*',async r=>{
       const req=r.request(), u=new URL(req.url());
       const js=opts=>r.fulfill({contentType:'text/javascript; charset=utf-8',headers:{'Access-Control-Allow-Origin':'*'},...opts});
@@ -27,18 +27,23 @@ async function run(){
         return js({body:'export function initializeApp(){}'});
       if(u.hostname==='www.gstatic.com'&&u.pathname.endsWith('/firebase-auth.js'))
         return js({body:`
-          const auth={authStateReady:async()=>{},currentUser:null};
+          const identity=uid=>uid?{uid,email:uid+'@example.test',getIdToken:async()=>uid}:null;
+          const auth={authStateReady:async()=>{},currentUser:identity(sessionStorage.getItem('fakeUser'))};
           export function getAuth(){return auth;}
           export async function setPersistence(){}
-          export async function signOut(){auth.currentUser=null;}
+          export async function signOut(){auth.currentUser=null;sessionStorage.removeItem('fakeUser');}
           export async function signInWithEmailAndPassword(a,email){
             const uid=email.split('@')[0];
-            return {user:a.currentUser={email,uid,getIdToken:async()=>uid}};
+            sessionStorage.setItem('fakeUser',uid);
+            return {user:a.currentUser=identity(uid)};
           }`});
       const send=(json,status=200)=>r.fulfill({json,status,headers:{'Access-Control-Allow-Origin':'*'}});
       if(req.url()===cloud+'config')return send({firebase:{projectId:'ushutrace',appId:'1:349405259296:web:test',authDomain:'ushutrace.firebaseapp.com',apiKey:'local'}});
       if(req.url()!==cloud+'progress') {issues.push(req.url());return r.abort();}
       if(offline)return r.abort();
+      if(unavailable)return send({},503);
+      if(quota&&req.method()==='POST')return r.fulfill({status:429,headers:{
+        'Access-Control-Allow-Origin':'*','Access-Control-Expose-Headers':'Retry-After','Retry-After':String(quota)}});
       const id=req.headers().authorization;
       if(id==='Bearer second')return send({revision:0,checkpoint:0,missions:[],records:{}});
       if(id!=='Bearer first')return send({},401);
@@ -89,9 +94,60 @@ async function run(){
     await tab.evaluate(()=>dispatchEvent(new Event('online')));
     await status('Сохранено в облаке');
     assert.equal(remote.checkpoint,1800);
+    // A daily limit can last 25 hours when the clocks change. During the pause even a reload,
+    // new checkpoints and reconnect events must not send requests. Resume with the latest data.
+    await tab.clock.install();
+    quota=90000;
+    await tab.evaluate(()=>ushuProfile.save(2400,'day2','mid',38500));
+    await status('Дневной лимит');
+    assert(await tab.locator('#retry').isHidden());
+    const afterLimit=requests.length;
+    assert.equal(remote.checkpoint,1800);
+    const deadlines=await tab.evaluate(k=>JSON.parse(localStorage.getItem(k)).until-Date.now(),log+'backoff');
+    assert(deadlines>89990000&&deadlines<=90000000);
+    for(const [lang,label] of [['mhr','Кечылан'],['tt','Көнлек'],['en','Daily limit'],['ru','Дневной лимит']]){
+      await tab.goto('https://example.test/?lang='+lang);
+      await tab.evaluate(()=>{ushuProfile.show();dispatchEvent(new Event('online'));});
+      await status(label);
+      assert.equal(await checkpoint(),2400);
+    }
+    await tab.evaluate(()=>ushuProfile.save(3000,'day3','end',45000));
+    await tab.clock.fastForward(89000000);
+    assert.equal(requests.length,afterLimit);
+    quota=0;
+    await tab.clock.fastForward(1100000);
+    await status('Сохранено в облаке');
+    assert.equal(remote.checkpoint,3000);
+    assert.equal(remote.records.mid,38500);
+    assert.equal(remote.records.end,45000);
+    assert.equal(await tab.evaluate(k=>localStorage.getItem(k),log+'backoff'),null);
+    // No indefinite polling against a disabled service. The retry button remains available.
+    unavailable=true;
+    await tab.evaluate(()=>ushuProfile.save(3600,'mill','mill',12500));
+    await status('На устройстве');
+    const afterUnavailable=requests.length;
+    await tab.evaluate(()=>{ushuProfile.save(4200,'','',0);ushuProfile.show();});
+    await tab.reload();
+    await tab.evaluate(()=>ushuProfile.show());
+    await status('На устройстве');
+    assert.equal(requests.length,afterUnavailable);
+    for(const [step,delay] of [[2,31000],[3,121000]]){
+      await tab.clock.fastForward(delay);
+      await tab.waitForFunction(({k,step})=>JSON.parse(localStorage.getItem(k))?.failures===step,
+        {k:log+'backoff',step});
+    }
+    await status('Нажмите «Повторить»');
+    const exhausted=requests.length;
+    await tab.clock.fastForward(7200000);
+    assert.equal(requests.length,exhausted);
+    unavailable=false;
+    await tab.click('#retry');
+    await status('Сохранено в облаке');
+    assert.equal(remote.checkpoint,4200);
+    assert.equal(remote.records.mill,12500);
     hold=new Promise(go=>{release=go;});
     const waiting=tab.waitForRequest(cloud+'progress');
-    await tab.evaluate(()=>ushuProfile.save(2400,'','',0));
+    await tab.evaluate(()=>ushuProfile.save(4800,'','',0));
     await waiting;
     await tab.click('#logout');
     assert.equal(await checkpoint(),600);
@@ -101,8 +157,20 @@ async function run(){
     assert.equal(await checkpoint(),0);
     assert.equal(await tab.evaluate(()=>ushuProfile.best('bends')),0);
     assert.equal(await tab.evaluate(k=>JSON.parse(localStorage.getItem(k)).checkpoint,log+guest),600);
+    // A manual retry on a freshly reloaded tab must restore the signed-in user right away,
+    // rather than just loading the Firebase config and idling until the previous deadline.
+    unavailable=true;
+    await tab.evaluate(()=>ushuProfile.show());
+    await status('На устройстве');
+    await tab.reload();
+    await tab.evaluate(()=>ushuProfile.show());
+    await status('На устройстве');
+    unavailable=false;
+    await tab.click('#retry');
+    await status('Сохранено в облаке');
+    assert.equal(await checkpoint(),0);
     assert.deepEqual(issues,[]);
-    console.log('PASS: four locales, guest, two accounts, conflict, offline, late account response');
+    console.log('PASS: four locales, guest, two accounts, conflict, offline, 429 across reload, 503 backoff, retry, late account response');
   }finally{await browser.close();}
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});

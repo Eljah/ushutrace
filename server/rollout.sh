@@ -21,6 +21,7 @@ active() {
 before=$(describe)
 jq -e --arg tag "$tag" '
   .metadata.labels["ushu-module"]=="progress" and
+  ((.metadata.annotations["run.googleapis.com/scalingMode"] // "automatic") | ascii_downcase) != "manual" and
   .spec.template.spec.serviceAccountName=="ushu-progress@ushutrace.iam.gserviceaccount.com" and
   .status.latestCreatedRevisionName==.status.latestReadyRevisionName and
   all(.status.traffic[]; .tag!=$tag)' <<<"$before" >/dev/null ||
@@ -30,7 +31,7 @@ EXPECTED_APP_ID=$(jq -er '.spec.template.spec.containers[0].env[] |
   select(.name=="FIREBASE_WEB_APP_ID") | .value | select(startswith("1:349405259296:web:"))' <<<"$before")
 export EXPECTED_APP_ID
 echo "Current revision: $old"
-run update --image="$image" --no-traffic --tag="$tag"
+run update --max=1 --max-instances=1 --image="$image" --no-traffic --tag="$tag"
 # Called through the EXIT trap.
 # shellcheck disable=SC2329
 cleanup() {
@@ -62,7 +63,7 @@ echo "Release failed. Checking whether to restore $old" >&2
 if [[ $(describe | active) == "$candidate" ]]; then
   run update-traffic --to-revisions="$old=100"
   [[ $(describe | active) == "$old" ]]
-  bash check-live.sh
+  bash check-live.sh --previous
   echo "Restored $old" >&2
 fi
 exit 1

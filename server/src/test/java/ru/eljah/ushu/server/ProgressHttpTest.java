@@ -73,6 +73,8 @@ public class ProgressHttpTest {
         assertEquals(Set.of("firebase"), config.keySet());
         assertEquals(Set.of("apiKey", "appId", "projectId", "authDomain"), config.getAsJsonObject("firebase").keySet());
         send(req(progress.resolve("/healthz"), null, null), 204);
+        send(req(progress.resolve("/v1/health"), null, null), 204);
+        send(req(progress.resolve("/v1/health"), null, FIRST), 404);
         var cors = send(builder(progress, null).method("OPTIONS", HttpRequest.BodyPublishers.noBody()).build(), 204);
         assertEquals(ORIGIN, cors.headers().firstValue("Access-Control-Allow-Origin").orElseThrow());
         assertTrue(cors.headers().firstValue("Access-Control-Allow-Headers").orElseThrow().contains("Authorization"));

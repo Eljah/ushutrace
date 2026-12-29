@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # Probe only public endpoints. No secrets, users, or database writes.
 set -euo pipefail
+# The initial Cloud Run revision only exposes /healthz, which Google intercepts.
+# After a rollback we can check its real API instead. New releases must pass /v1/health.
+path=/v1/health
+status=204
+if [[ ${1:-} == --previous ]]; then path=/v1/config; status=200; shift; fi
 url=${1:-https://ushutrace-349405259296.europe-west1.run.app}
 origin=https://eljah.github.io
 case "$url" in
@@ -26,9 +31,9 @@ probe() {
 ready=false
 for delay in 0 2 4 8 12; do
   sleep "$delay"
-  if probe 204 GET /healthz; then ready=true; break; fi
+  if probe "$status" GET "$path"; then ready=true; break; fi
 done
-[[ $ready == true ]] || { echo "Not ready: $url/healthz" >&2; exit 1; }
+[[ $ready == true ]] || { echo "Not ready: $url$path" >&2; exit 1; }
 probe 200 GET /v1/config
 jq -e --arg app "${EXPECTED_APP_ID:-}" '
   .firebase | .projectId=="ushutrace" and .authDomain=="ushutrace.firebaseapp.com"
@@ -42,4 +47,4 @@ grep -Eiq '^access-control-allow-headers:.*authorization' "$tmp/headers"
 grep -Eiq '^access-control-allow-headers:.*content-type' "$tmp/headers"
 probe 401 GET /v1/progress
 probe 401 POST /v1/progress -H 'Content-Type: application/json' --data-binary '{}'
-echo "Ready: $url/v1/config (health, Firebase config, CORS, protected GET/POST)"
+echo "Ready: $url/v1/config ($path, Firebase config, CORS, protected GET/POST)"
