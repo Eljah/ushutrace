@@ -1,0 +1,16 @@
+[
+ {
+  "row": 43247,
+  "word": "егор",
+  "center": 15080,
+  "sha": "24d0f16935f3eb54f885cfdb9815e7718834eb3431f79520c2563919f2a31b65",
+  "speaker_partition": "dev"
+ },
+ {
+  "row": 59358,
+  "word": "аня",
+  "center": 38280,
+  "sha": "35de490d299f99f4e540b329e97de717901b0210cfb075d904bfaa56ec03db47",
+  "speaker_partition": "train"
+ }
+]

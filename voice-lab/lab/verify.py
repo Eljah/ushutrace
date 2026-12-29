@@ -17,7 +17,7 @@ def verify(prefix):
     labels = Path(prefix + ".labels").read_text().splitlines()
     weights = torch.load(prefix + ".pt", weights_only=True)
     source = Path(prefix).name.split("-")[0]
-    d = np.load("cache/" + source + ".npz")
+    d = np.load("cache/names.npz" if source == "retain" else "cache/" + source + ".npz")
     idx = np.where(d["split"] == "test")[0]
     m = Net(weights["out"]["weight"].shape[1], len(labels))
     m.gru.load_state_dict(weights["gru"])
@@ -43,7 +43,8 @@ def verify(prefix):
         [
             "java",
             "-XX:-UsePerfData",
-            "-Dushut.center=" + str(source in ("center", "guard")).lower(),
+            "-Dushut.center="
+            + str(source in ("center", "guard", "names", "retain")).lower(),
             "-cp",
             "java/target/classes",
             "ru.eljah.ushu.voice.GruClassifier",

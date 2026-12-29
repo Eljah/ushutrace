@@ -1,0 +1,80 @@
+[
+  {
+    "file": "common_voice_ru_22528013.mp3",
+    "word": "егор",
+    "sentence": "Четвертый абонемент... Егор с женою там и мать, вероятно.",
+    "speaker": "cv-c28f0195ee20",
+    "origin": "Mozilla Common Voice RU 22.0",
+    "credit": "Common Voice contributors, Mozilla",
+    "license": "CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/",
+    "url": "https://huggingface.co/datasets/fsicoli/common_voice_22_0/resolve/ae911de250fe9375d08e2daa2105b671d659d446/audio/ru/dev/ru_dev_0.tar",
+    "offset": 180222464,
+    "size": 66477,
+    "sha256": "dc82d34b98891d7095e937a3d9565dc7bbd64a93765a30b9f8986e763c634b7d"
+  },
+  {
+    "file": "common_voice_ru_25405912.mp3",
+    "word": "глеб",
+    "sentence": "Идут три брата: брат Клим брит, брат Глеб брит, брат Игнат бородат.",
+    "speaker": "cv-44b565485b50",
+    "origin": "Mozilla Common Voice RU 22.0",
+    "credit": "Common Voice contributors, Mozilla",
+    "license": "CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/",
+    "url": "https://huggingface.co/datasets/fsicoli/common_voice_22_0/resolve/ae911de250fe9375d08e2daa2105b671d659d446/audio/ru/train/ru_train_0.tar",
+    "offset": 578908672,
+    "size": 42165,
+    "sha256": "eef1d70cd9f6b870d64b754610616b564b2feac6eb927166303169340cded371"
+  },
+  {
+    "file": "common_voice_ru_30601806.mp3",
+    "word": "егор",
+    "sentence": "Егор",
+    "speaker": "cv-ebb3c277fb06",
+    "origin": "Mozilla Common Voice RU 22.0",
+    "credit": "Common Voice contributors, Mozilla",
+    "license": "CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/",
+    "url": "https://huggingface.co/datasets/fsicoli/common_voice_22_0/resolve/ae911de250fe9375d08e2daa2105b671d659d446/audio/ru/train/ru_train_0.tar",
+    "offset": 769643520,
+    "size": 11925,
+    "sha256": "1b913c0f46c948d23cdda285a49e1a4d84a8c617b9e00995f0f96b67b1c29ff0"
+  },
+  {
+    "file": "common_voice_ru_35762344.mp3",
+    "word": "егор",
+    "sentence": "Денной лакей, уже не Егор, принес ему.",
+    "speaker": "cv-aed67e043a10",
+    "origin": "Mozilla Common Voice RU 22.0",
+    "credit": "Common Voice contributors, Mozilla",
+    "license": "CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/",
+    "url": "https://huggingface.co/datasets/fsicoli/common_voice_22_0/resolve/ae911de250fe9375d08e2daa2105b671d659d446/audio/ru/dev/ru_dev_0.tar",
+    "offset": 361341440,
+    "size": 27909,
+    "sha256": "1dc02374eae8fd1ef9d71fd55ced9cfebe442d1b8ef9c56c3944bca3a56f56c3"
+  },
+  {
+    "file": "row1-125-22.mp3",
+    "word": "егор",
+    "sentence": "Егор",
+    "speaker": "cv-5fd5f7192101",
+    "origin": "Mozilla Common Voice RU 13.0, common_voice_ru_32308892.mp3 (original audio and human transcript)",
+    "credit": "Common Voice contributors, Mozilla",
+    "license": "CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/",
+    "url": "https://huggingface.co/datasets/vadimpetrov/common_voice_13_0_ru_pseudo_labelled/resolve/a4fc2baa5d2c4c01e5130e6263ce96c3a6de9b68/ru/train-00000-of-00002.parquet",
+    "offset": 444756954,
+    "size": 11061,
+    "sha256": "3592e53b8fc4bca32103d763ee3d4e32ba74064bedfb36a4de4d30f950a62620"
+  },
+  {
+    "file": "anya.ogg",
+    "word": "аня",
+    "sentence": "Аня",
+    "speaker": "shtooka-sakhno",
+    "origin": "Shtooka Project rus-balm-voc-sakhno",
+    "credit": "Сергей Сахно, Vion Nicolas (2007), https://commons.wikimedia.org/wiki/File:Ru-%D0%90%D0%BD%D1%8F.ogg",
+    "license": "CC BY 3.0 US https://creativecommons.org/licenses/by/3.0/us/",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/3/33/Ru-%D0%90%D0%BD%D1%8F.ogg",
+    "offset": 0,
+    "size": 15574,
+    "sha256": "435110125938cf3f9a1234f1d186fd75b5ee5496aa71910e8cc16bd8f68f900e"
+  }
+]

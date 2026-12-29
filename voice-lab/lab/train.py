@@ -26,7 +26,8 @@ class Net(nn.Module):
 def run(width, source, epochs=34):
     torch.manual_seed(1807)
     path = Path("out") / f"{source}-{width}"
-    d = np.load(f"cache/{source}.npz")
+    cache = "names" if source == "retain" else source
+    d = np.load(f"cache/{cache}.npz")
     labels, y = np.unique(d["labels"], return_inverse=True)
     x = torch.from_numpy(d["x"])
     y = torch.tensor(y, dtype=torch.long)
@@ -47,7 +48,22 @@ def run(width, source, epochs=34):
     )
     opt = torch.optim.AdamW(model.parameters(), lr=0.003, weight_decay=0.01)
     best = (-1, 0)
-    if source != "commands":
+    if source == "retain":
+        # Match the original Tatar logits while learning a shared 15-way head.
+        base = Path("out") / f"center-{width}"
+        old = torch.load(str(base) + ".pt", weights_only=True)
+        old_labels = json.loads(base.with_suffix(".json").read_text())["labels"]
+        keep = torch.tensor([list(labels).index(w) for w in old_labels])
+        model.gru.load_state_dict(old["gru"])
+        with torch.no_grad():
+            for k, v in model.out.named_parameters():
+                v[keep] = old["out"][k]
+            model.eval()
+            tt = torch.tensor(d["corpus"] == "tt")
+            target = torch.zeros(len(x), len(keep))
+            for b in train[tt[train]].split(96):
+                target[b] = model(x[b])[:, keep]
+    elif source != "commands":
         model.gru.load_state_dict(
             torch.load(f"out/commands-{width}.pt", weights_only=True)["gru"]
         )
@@ -68,6 +84,9 @@ def run(width, source, epochs=34):
     for ep in range(epochs):
         for g in opt.param_groups:
             g["lr"] = 0.0028 * (0.12 + 0.88 * math.cos(ep / epochs * math.pi / 2) ** 2)
+        if source == "retain":
+            for g in opt.param_groups:
+                g["lr"] *= 0.48
         model.train()
         if source == "commands":
             order = train[torch.randperm(len(train))]
@@ -84,6 +103,12 @@ def run(width, source, epochs=34):
             opt.zero_grad(set_to_none=True)
             pred = model(x[idx])
             v = loss(pred, y[idx])
+            if source == "retain":
+                selected = idx[tt[idx]]
+                if selected.numel():
+                    v = v + 0.12 * nn.functional.mse_loss(
+                        pred[tt[idx]][:, keep], target[selected]
+                    )
             v.backward()
             nn.utils.clip_grad_norm_(model.parameters(), 3.0)
             opt.step()

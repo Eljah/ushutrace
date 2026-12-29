@@ -18,4 +18,14 @@ python lab/train.py guard 128
 python lab/verify.py out/commands-{128,192,256} out/river-{128,192,256} out/center-128 out/guard-128
 python lab/external.py out/river-{128,192,256} out/center-128 out/guard-128
 python lab/novel.py
+if [[ ${1:-} == names ]]; then
+  bash lab/replay_names.sh
+  python lab/train.py names 128
+  python lab/train.py retain 128
+  python lab/verify.py out/names-128 out/retain-128
+  python lab/external.py out/names-128 out/retain-128
+  python lab/name_report.py
+  python lab/stream_names.py
+  python lab/tt_probe.py
+fi
 python lab/report.py

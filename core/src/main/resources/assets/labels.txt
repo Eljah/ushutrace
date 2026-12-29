@@ -395,7 +395,7 @@ W / S — все вперёд и назад. A / D — левый и правы�
 Микрофон отключён	Mic disconnected	Микрофон өзелде	Микрофон чарналтын
 Нужны HTTPS и AudioWorklet	HTTPS and AudioWorklet required	HTTPS һәм AudioWorklet кирәк	HTTPS да AudioWorklet кӱлыт
 Слева	left side	суллар	шола могыр
-Справа	right side	уңлар	пурла могыр
+Справа	right side	уңнар	пурла могыр
 Все гребцы	everyone	бергә	пырля
  вперёд	forward	алга	ончыко
  назад	backpaddle	табан	шеҥгек

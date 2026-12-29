@@ -13,15 +13,15 @@ import torch
 from features import mels
 
 
-def force(seq, probs, vocab):
+def force(seq, probs, vocab, blank=48, unknown=47):
     # Viterbi with blank, stay, next and (only for unequal labels) skip-blank.
     ref = "|".join(seq)
     n = 2 * len(ref) + 1
-    ids = np.full(n, 48, dtype=np.int32)
-    ids[1::2] = [vocab.get(c, 47) for c in ref]
+    ids = np.full(n, blank, dtype=np.int32)
+    ids[1::2] = [vocab.get(c, unknown) for c in ref]
     prev = np.full(n, -np.inf)
     prev[0] = 0
-    jump = (ids != 48) & (ids != np.roll(ids, 2))
+    jump = (ids != blank) & (ids != np.roll(ids, 2))
     jump[:2] = False
     back = np.empty((len(probs), n), dtype=np.int8)
     pos = np.arange(n)

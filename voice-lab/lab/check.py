@@ -1,6 +1,7 @@
 """Validate the committed models and evaluate them using just ONNX or the manual exports."""
 
 import json
+import sys
 import struct
 from pathlib import Path
 
@@ -25,12 +26,14 @@ def load_model(base):
     return net, meta
 
 
-def check():
+def check(include_names=False):
     for model in sorted(Path("out").glob("*.bin")):
         base = model.with_suffix("")
+        if not include_names and base.stem.split("-")[0] in {"names", "retain"}:
+            continue
         net, meta = load_model(base)
         source = base.name.split("-")[0]
-        d = np.load(f"cache/{source}.npz")
+        d = np.load("cache/names.npz" if source == "retain" else f"cache/{source}.npz")
         ids = d["split"] == "test"
         x = d["x"][ids]
         y = d["labels"][ids]
@@ -51,4 +54,4 @@ def check():
 
 
 if __name__ == "__main__":
-    check()
+    check("--names" in sys.argv)

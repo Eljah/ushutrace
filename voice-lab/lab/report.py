@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-for source in ["commands", "river", "center", "guard"]:
+for source in ["commands", "river", "center", "guard", "names", "retain"]:
     for width in (128, 192, 256):
         p = Path(f"out/{source}-{width}.json")
         if not p.is_file():

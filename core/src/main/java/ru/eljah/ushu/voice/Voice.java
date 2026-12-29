@@ -14,7 +14,7 @@ public final class Voice {
     private static final int COUNT = 18;
     private final Features features = new Features();
     private final Microphone mic;
-    private final String[] names = {"1", "2", "3", "4", "5", "6", "суллар", "уңлар", "барыгыз"};
+    private final String[] names = {"1", "2", "3", "4", "5", "6", "суллар", "уңнар", "барыгыз"};
     private final byte[][] templates = new byte[COUNT][];
     private final short[] block = new short[Endpoint.SAMPLES];
     private final Preferences prefs;
@@ -62,7 +62,11 @@ public final class Voice {
             templates[i] = null;
             if (prefs == null) continue;
             try {
-                templates[i] = Features.decode(prefs.getString(label(i), ""));
+                String key = label(i);
+                // Older versions used the previous spelling as the storage key.
+                // An explicit empty value means the player cleared the template.
+                if (i / 2 == 7 && !prefs.contains(key)) key = "уңлар" + action(i);
+                templates[i] = Features.decode(prefs.getString(key, ""));
             } catch (RuntimeException ignored) {
                 status = "Память образцов недоступна";
             }

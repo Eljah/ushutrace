@@ -41,7 +41,7 @@ def external():
             "ләйсән",
             "аида",
             "суллар",
-            "уңлар",
+            "уңнар",
             "аня",
             "глеб",
             "егор",
@@ -99,6 +99,9 @@ def audit(prefix):
             return torch.cat([m(b) for b in torch.from_numpy(x).split(128)]).softmax(1)
 
     candidates = {"бергә", "барыгыз", "булат", "илдар", "зилә", "ләйсән", "аида"}
+    extended = Path(prefix).stem.split("-")[0] in {"names", "retain"}
+    if extended:
+        candidates.update({"аня", "егор", "глеб"})
     verbs = {"алга", "табан"}
 
     def pairs(scores, threshold):
@@ -129,15 +132,13 @@ def audit(prefix):
         )
 
     feats = data["x"]
-    if "center-" in prefix or "guard-" in prefix:
+    centered = extended or "center-" in prefix or "guard-" in prefix
+    if centered:
         feats[:, :12] = 0
         feats[:, 37:] = 0
     pred = score(feats)
-    river = np.load(
-        "cache/center.npz"
-        if "center-" in prefix or "guard-" in prefix
-        else "cache/river.npz"
-    )
+    source = "names" if extended else ("center" if centered else "river")
+    river = np.load(f"cache/{source}.npz")
     test = river["split"] == "test"
     p, j = score(river["x"][test]).max(1)
     y = river["labels"][test]
