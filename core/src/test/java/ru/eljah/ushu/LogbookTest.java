@@ -54,10 +54,23 @@ public class LogbookTest {
         race.done=true;book.finish(race,true,false,false,"finish",12);
         assertEquals("journey",db.mission);assertEquals(0,db.ms);
         race.start(crew);book.depart(race,false,false);
+        int beforeReplay=db.writes;
         race.milestones=1;book.milestone(race);
+        book.milestone(race);
+        assertEquals(beforeReplay+1,db.writes);
         assertEquals(1800,book.available());
         race.done=true;book.finish(race,false,false,false,"finish",123.4);
         assertEquals(123400,db.ms);
+    }
+    @Test public void movingBackForSafeResumeDoesNotLogTheSameMarkerTwice()throws Exception{
+        Race race=descent();
+        db.metres=1200;
+        race.startAt(crew,1195);
+        book.depart(race,false,true);
+        race.milestones=2;book.milestone(race);
+        assertEquals(0,db.writes);
+        race.milestones=3;book.milestone(race);
+        assertEquals(1,db.writes);
     }
     @Test public void atlasDemosAndInvalidMarkersAreNotSaves()throws Exception{
         Race race=descent();race.startAt(crew,3300);

@@ -5,6 +5,7 @@ import java.util.Arrays;
 /** Segment a stream into short utterances using adaptive RMS hysteresis. */
 final class Endpoint {
     static final int SAMPLES = 160; // 10 ms
+    static final int SHORT_NOISE = -1, TOO_LONG = -2;
     private static final int TEMPLATE_LEAD = 7, NETWORK_LEAD = 40, TAIL = 20;
     private static final int TEMPLATE_CAPACITY = 300;
     final short[] speech;
@@ -16,7 +17,7 @@ final class Endpoint {
     // sent for recognition nor the detection thresholds depend on these values.
     private final double[] activeRms = new double[TEMPLATE_CAPACITY];
     private int elapsed, span;
-    double strokeSpeed = 1, phraseSeconds;
+    double strokeSpeed = 1, phraseSeconds, phraseDbfs;
     private int initial, history, limit;
     private int position, above, quiet, frames, voiced;
     private double floor = 40;
@@ -97,7 +98,7 @@ final class Endpoint {
         }
         if (quiet < TAIL) return 0;
         int length = neural ? frames : frames - TAIL + 2;
-        int result = overflow || voiced < 18 ? -1 : length*SAMPLES;
+        int result = overflow ? TOO_LONG : voiced < 18 ? SHORT_NOISE : length*SAMPLES;
         if (result > 0) measure();
         frames = 0;
         position = history = 0;
@@ -111,9 +112,9 @@ final class Endpoint {
         Arrays.sort(activeRms, 0, voiced);
         double median = .5 * (activeRms[(voiced-1)/2] + activeRms[voiced/2]);
         double power = Math.max(1, median*median - floor*floor);
-        double db = 10 * Math.log(power / (32768.0*32768.0)) / Math.log(10);
-        // -42 / -26 / -10 dBFS give 0.65 / 1.00 / 1.35 times normal speed.
-        strokeSpeed = 1 + .35 * Math.max(-1, Math.min(1, (db + 26) / 16));
+        phraseDbfs = 10 * Math.log(power / (32768.0*32768.0)) / Math.log(10);
+        // Preserve the raw measurement even when the pace control saturates.
+        strokeSpeed = 1 + .35 * Math.max(-1, Math.min(1, (phraseDbfs + 26) / 16));
         phraseSeconds = span * .01;
     }
 
@@ -122,6 +123,6 @@ final class Endpoint {
         Arrays.fill(recent, (short)0);
         Arrays.fill(activeRms, 0);
         strokeSpeed = 1;
-        phraseSeconds = 0;
+        phraseSeconds = phraseDbfs = 0;
     }
 }

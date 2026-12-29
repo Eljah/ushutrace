@@ -7,6 +7,7 @@ import com.badlogic.gdx.files.FileHandle;
 import java.lang.reflect.Proxy;
 import java.util.Arrays;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import org.junit.After;
@@ -20,6 +21,7 @@ public class LocalPhraseEngineTest {
     private final Thread game = Thread.currentThread();
     private final LocalPhraseEngine engine = new LocalPhraseEngine();
     private final BlockingQueue<Runnable> posted = new LinkedBlockingQueue<>();
+    private final java.util.concurrent.atomic.AtomicInteger reads = new java.util.concurrent.atomic.AtomicInteger();
     private boolean error;
     private double[] result;
 
@@ -33,6 +35,7 @@ public class LocalPhraseEngineTest {
             (proxy, method, args) -> {
                 if (!method.getName().equals("internal")) throw new AssertionError(method);
                 assertNotSame(game, Thread.currentThread());
+                reads.incrementAndGet();
                 return new FileHandle("src/main/resources/" + args[0]);
             });
         Gdx.app = (Application) Proxy.newProxyInstance(Application.class.getClassLoader(), new Class<?>[]{Application.class},
@@ -97,12 +100,35 @@ public class LocalPhraseEngineTest {
         for (double x : result) assertEquals(-1e9, x, 0);
     }
 
+    @Test public void cancellationKeepsLoadedWeightsAndDiscardsPostedResults() throws InterruptedException {
+        engine.start();
+        engine.start();
+        engine.submit(new short[16000],16000,callback);
+        Runnable stale=delivery();
+        engine.cancel();
+        assertTrue(engine.ready());
+        engine.start();
+        stale.run();
+        assertNull(result);
+        engine.submit(new short[16000],16000,callback);
+        delivery().run();
+        assertNotNull(result);
+        assertFalse(error);
+        assertEquals(6,reads.get());
+    }
+
     @Test public void missingAssetsFailAndRestartRecovers() throws InterruptedException {
         Files working = Gdx.files;
+        CountDownLatch queued = new CountDownLatch(1);
         Gdx.files = (Files) Proxy.newProxyInstance(Files.class.getClassLoader(), new Class<?>[]{Files.class},
-            (proxy, method, args) -> { throw new IllegalStateException("Unreadable model"); });
+            (proxy, method, args) -> {
+                // Exercise the queued job failure even if the loading thread starts first.
+                if (!queued.await(5,TimeUnit.SECONDS)) throw new AssertionError("No job submitted");
+                throw new IllegalStateException("Unreadable model");
+            });
         engine.start();
         engine.submit(new short[16000], 16000, callback);
+        queued.countDown();
         delivery().run();
         assertTrue(error);
         assertTrue(engine.failed());

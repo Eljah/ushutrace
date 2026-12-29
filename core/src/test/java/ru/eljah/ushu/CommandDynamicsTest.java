@@ -5,6 +5,7 @@ import java.lang.reflect.Proxy;
 import org.junit.Test;
 import ru.eljah.ushu.sim.Boat;
 import ru.eljah.ushu.sim.Flow;
+import ru.eljah.ushu.sim.StrokeLimits;
 
 import static java.lang.Math.*;
 import static org.junit.Assert.*;
@@ -56,17 +57,17 @@ public class CommandDynamicsTest {
 
     @Test public void drawingOutOneCallExtendsBothDriveAndAngularImpulse(){
         for(double factor:new double[]{.65,1,1.35}) {
-            Result jab=voice(7,false,factor,.6),pull=voice(7,false,factor,1.6);
-            assertEquals(Race.voiceDuration(factor,.6),jab.wet,.01);
-            assertEquals(Race.voiceDuration(factor,1.6),pull.wet,.01);
+            // Both paths exceed 6.5 m/s * .14 s, so neither is capped by minimum drive time.
+            Result jab=voice(7,false,factor,.7),pull=voice(7,false,factor,2.76);
+            assertEquals(Race.voiceDuration(factor,.7),jab.wet,.01);
+            assertEquals(Race.voiceDuration(factor,2.76),pull.wet,.01);
             assertTrue(pull.wet>1.6*jab.wet);
             assertTrue(pull.momentum>1.4*jab.momentum);
             assertTrue(pull.angular>1.4*jab.angular);
             assertEquals(jab.peakTorque,pull.peakTorque,.04*jab.peakTorque);
-            assertEquals(1.85,Race.voiceLength(factor,3),1e-9);
-            assertEquals(Race.voiceLength(factor,1.6),2.75*factor*Race.voiceDuration(factor,1.6),1e-9);
+            assertEquals(StrokeLimits.FULL_LENGTH,Race.voiceLength(factor,3),1e-9);
         }
-        Result jab=voice(7,false,1.35,.28),normal=voice(7,false,1,1.6);
+        Result jab=voice(7,false,1.35,.42),normal=voice(7,false,1,1.6);
         assertTrue(jab.peakTorque>1.4*normal.peakTorque);
         assertTrue(jab.angular<.7*normal.angular);
     }
@@ -129,6 +130,35 @@ public class CommandDynamicsTest {
         return new Result(r,240);
     }
 
+    @Test public void speechRangeSpansThePhysicalLimitsOfStraightSwipes(){
+        double[] factors={.65,1,1.35};
+        double[] speeds={1.88/1.4,2.75,6.5};
+        for(int i=0;i<factors.length;i++){
+            double factor=factors[i];
+            assertEquals(14./76,Race.voiceLength(factor,.18),1e-9);
+            assertEquals(1.34,Race.voiceLength(factor,1),1e-9);
+            assertEquals(1.88,Race.voiceLength(factor,2.76),1e-9);
+            double previous=0;
+            for(int frames=18;frames<=276;frames++){
+                double span=frames*.01;
+                double length=Race.voiceLength(factor,span);
+                assertTrue(length>previous);
+                previous=length;
+                double duration=Race.voiceDuration(factor,span);
+                assertEquals(max(.14,length/speeds[i]),duration,1e-9);
+                assertTrue(duration<=1.4);
+            }
+            for(double span:new double[]{.18,1,2.76}){
+                double length=Race.voiceLength(factor,span);
+                Result spoken=voice(7,false,factor,span);
+                Result swiped=drag(length,length/speeds[i]);
+                assertEquals(swiped.depth,spoken.depth,1e-9);
+                assertEquals(swiped.wet,spoken.wet,.01);
+                assertEquals(Race.voiceDuration(factor,span),spoken.wet,.01);
+            }
+        }
+    }
+
     @Test public void fingerPaceChangesForceAndDrawingFurtherAtTheSamePaceAddsImpulse(){
         Result shortDraw=drag(.825,.30),longDraw=drag(1.65,.60);
         assertEquals(shortDraw.depth,longDraw.depth,1e-9);
@@ -162,7 +192,7 @@ public class CommandDynamicsTest {
         assertTrue(r.boat.stroking(2));
         assertFalse(r.boat.stroking(3));
         assertTrue(r.boat.bladeFlow(2).wet>0);
-        r.step(.65);
+        r.step(.90);
         assertFalse(r.boat.stroking(2));
         assertTrue(r.trip.completedDelay(2)>r.trip.completedDelay(3)+.45);
     }

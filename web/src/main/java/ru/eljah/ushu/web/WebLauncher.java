@@ -49,7 +49,11 @@ public final class WebLauncher extends GwtApplication {
                 Window.Location.getParameter("zoom"),Window.Location.getParameter("side"),
                 Window.Location.getParameter("seconds"));
         }
-        game.phrases(new BrowserPhraseEngine());
+        // Start fetching weights alongside GWT assets, while the bus is on screen.
+        // Voice.preload() reuses this worker. No microphone permission is requested here.
+        BrowserPhraseEngine phrases=new BrowserPhraseEngine();
+        phrases.start();
+        game.phrases(phrases);
         game.profile(new BrowserLogbook());
         game.language(language(),WebLauncher::changeLanguage);
         bindLauncher(game);

@@ -136,7 +136,7 @@ final class Paddle {
         xs[N]=pathX[size-1];ys[N]=pathY[size-1];
         // A short jab can finish before a full sweep. Allow up to 6.5 m/s
         // for a sweep and cap the busy time even for a self-crossing scribble.
-        duration=min(1.4,max(max(.14,length/6.5),seconds));
+        duration=StrokeLimits.duration(length,seconds);
         // From a shallow skim to a fully buried face. Centre depth in the
         // hull frame is .02 / .15 / .18 m. The water column further clips it.
         double effort=max(-1,min(1,(intensity-1)/.35));

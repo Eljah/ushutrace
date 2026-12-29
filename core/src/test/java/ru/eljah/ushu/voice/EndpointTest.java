@@ -50,15 +50,15 @@ public class EndpointTest {
         for (boolean neural : new boolean[]{false, true}) {
             for (int history : new int[]{0, 4, 75}) {
                 Endpoint d = warm(neural);
-                assertEquals(-1, complete(d, 3000, 17));
+                assertEquals(Endpoint.SHORT_NOISE, complete(d, 3000, 17));
                 int padding = neural ? Math.min(37, history) + 20 : 4 + 2;
                 assertEquals(0, feed(d, 0, history));
                 assertEquals((276+padding)*Endpoint.SAMPLES, complete(d, 3000, 276));
                 assertEquals(0, feed(d, 0, history));
-                assertEquals(-1, complete(d, 3000, 277));
+                assertEquals(Endpoint.TOO_LONG, complete(d, 3000, 277));
                 assertEquals(0, feed(d, 0, history));
                 if (neural) {
-                    assertEquals(-1, complete(d, 3000, 640));
+                    assertEquals(Endpoint.TOO_LONG, complete(d, 3000, 640));
                 } else {
                     // Legacy templates can end a long rejection early as the noise floor adapts.
                     int rejections = 0;

@@ -87,13 +87,14 @@ public class VoiceTest {
         assertEquals(2, play(610, 1450, 11800, 5300));
         assertEquals(13, play(2400, 410, 11200, 8000));
         assertEquals(-1, voice.update());
-        assertEquals(-1, play(1000, 3800, 11200, 8000));
+        int nearest=play(1000, 3800, 11200, 8000);
+        assertTrue(nearest==2 || nearest==13);
         voice.clear(2);
         assertFalse(voice.active());
         assertEquals(1, voice.count());
     }
 
-    @Test public void ambiguityAndDelayedCallbacksDoNotMoveBoat() {
+    @Test public void tiesResolveToFirstTrainedCommandAndStaleCallbacksAreIgnored() {
         voice.train(12);
         Microphone.Listener late = input.receiver;
         play(400, 910, 9600, 5000);
@@ -102,7 +103,7 @@ public class VoiceTest {
         voice.listen();
         late.error("stale");
         late.samples(new short[1024], 1024);
-        assertEquals(-1, play(400, 910, 9600, 5000));
+        assertEquals(12, play(400, 910, 9600, 5000));
         assertTrue(voice.listening());
         input.receiver.error("Нет доступа");
         assertEquals(-1, voice.update());
@@ -130,10 +131,14 @@ public class VoiceTest {
         assertNull(Features.decode("????"));
         assertNull(Features.decode("aA=="));
         assertEquals(0, features.distance(data, data), 1e-6);
-        assertTrue(Double.isInfinite(features.distance(data, new byte[13*32])));
+        double cost=features.distance(data, new byte[13*32]);
+        assertTrue(Double.isFinite(cost));
+        // Even a very different speaking rate must use the best trained command.
+        assertTrue(Double.isFinite(features.distance(new byte[13*12], new byte[13*255])));
+        assertEquals(cost, features.distance(data, new byte[13*32]), 1e-9);
     }
 
-    @Test public void onlyMatchedTemplatesUpdateStrokeDynamics() {
+    @Test public void everySpokenPhraseUpdatesTemplateStrokeDynamics() {
         voice.train(12);
         play(610, 1450, 11200, 8000);
         assertEquals(0, voice.phraseSeconds(), 0);
@@ -143,9 +148,9 @@ public class VoiceTest {
         double quiet = voice.strokeSpeed();
         assertTrue(quiet < 1);
         assertEquals(.7, voice.phraseSeconds(), 1e-9);
-        assertEquals(-1, play(2400, 410, 9920, 12000));
-        assertEquals(quiet, voice.strokeSpeed(), 0);
-        assertEquals(.7, voice.phraseSeconds(), 1e-9);
+        assertEquals(12, play(2400, 410, 9920, 12000));
+        assertTrue(voice.strokeSpeed()>quiet);
+        assertEquals(.62, voice.phraseSeconds(), 1e-9);
         assertEquals(12, play(610, 1450, 11840, 12000));
         assertTrue(voice.strokeSpeed() > 1);
         assertEquals(.74, voice.phraseSeconds(), 1e-9);

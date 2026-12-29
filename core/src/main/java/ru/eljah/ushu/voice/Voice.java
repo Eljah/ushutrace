@@ -19,16 +19,27 @@ public final class Voice {
     private int mode;
     private boolean busy;
     private double[] result;
-    private double strokeSpeed = 1, phraseSeconds;
+    private double strokeSpeed = 1, phraseSeconds, phraseDbfs;
     private long deadline;
     private static final String LOAD_ERROR = "Не удалось загрузить модель";
     private static final String DECODING = "Распознаю…";
 
     public void useEngine(PhraseEngine engine, int savedMode) {
-        stop();
+        dispose();
         this.engine = engine;
         mode = engine == null || savedMode == 0 ? 0 : savedMode == 18 ? 18 : 6;
         choice.map(this);
+    }
+
+    /** Warm the local decoder without opening the mic or asking for permission. */
+    public void preload() {
+        if (engine == null) return;
+        try {
+            engine.start();
+        } catch (RuntimeException ignored) {
+            // Keep the rest of the game usable. A click on Voice retries loading.
+            engine.stop();
+        }
     }
 
     public void mode(int value) {
@@ -135,10 +146,12 @@ public final class Voice {
     }
     public String status() { return status; }
     public float level() { return active() ? stream.vad.level : 0; }
-    /** Paddle speed multiplier of the last accepted command, from 0.65 to 1.35. */
+    /** Normalized pace control of the last command, from 0.65 to 1.35. */
     public double strokeSpeed() { return strokeSpeed; }
     /** Detected speech span including the pause between words, zero before the first command. */
     public double phraseSeconds() { return phraseSeconds; }
+    /** Background-corrected RMS level in dBFS, before clipping to the control range. */
+    public double phraseDbfs() { return phraseDbfs; }
 
     private int deliver(int command) {
         if (command >= 0) {
@@ -147,6 +160,7 @@ public final class Voice {
             // to the command being delivered, even if the microphone queued more.
             strokeSpeed = stream.vad.strokeSpeed;
             phraseSeconds = stream.vad.phraseSeconds;
+            phraseDbfs = stream.vad.phraseDbfs;
         }
         return command;
     }
@@ -200,10 +214,10 @@ public final class Voice {
                 // A disconnected device can already be closed.
             }
         }
-        if (engine != null) engine.stop();
+        if (engine != null) engine.cancel();
         result = null;
         strokeSpeed = 1;
-        phraseSeconds = 0;
+        phraseSeconds = phraseDbfs = 0;
         deadline = 0;
         busy = false;
         choice.clear();
@@ -211,7 +225,10 @@ public final class Voice {
         status = "Микрофон выключен";
     }
 
-    public void dispose() { stop(); }
+    public void dispose() {
+        stop();
+        if (engine != null) engine.stop();
+    }
 
     public void clear(int i) {
         stop();
@@ -275,13 +292,14 @@ public final class Voice {
             failure = LOAD_ERROR;
         if (failure != null) {
             stop();
+            if (engine != null && LOAD_ERROR.equals(failure)) engine.stop();
             status = failure;
             return -1;
         }
         if (mode != 0) {
             if (!engine.ready()) {
-                // Never replay speech captured before the microphone is ready to use.
-                while (stream.poll(block)) status = "Загружаю модель…";
+                // Keep the first utterance if the player beat the background load.
+                status = "Загружаю модель…";
                 return -1;
             }
             if (busy) {
@@ -290,7 +308,13 @@ public final class Voice {
                 busy = false;
                 result = null;
                 deadline = 0;
-                status = command < 0 ? "Не понял. Повторите" : label(command);
+                if (command < 0) {
+                    // Malformed worker output cannot be used as a command.
+                    dispose();
+                    status = LOAD_ERROR;
+                    return -1;
+                }
+                status = label(command);
                 return deliver(command);
             }
             deadline = 0;
@@ -303,10 +327,10 @@ public final class Voice {
                 return -1;
             }
             int n = stream.vad.accept(block);
-            if (n == 0) continue;
-            if (n < 0) {
+            if (n == 0 || n == Endpoint.SHORT_NOISE) continue;
+            if (n == Endpoint.TOO_LONG) {
                 choice.clear();
-                status = "Повторите короткую команду";
+                status = "Фраза длиннее 2,76 с";
                 continue;
             }
             if (mode != 0) {
@@ -322,26 +346,24 @@ public final class Voice {
                 return -1;
             }
             int command = match(query);
-            status = command < 0 ? "Не понял. Повторите" : label(command);
+            status = label(command);
             return deliver(command);
         }
         return -1;
     }
 
     private int match(byte[] query) {
-        double best = Double.POSITIVE_INFINITY, other = best;
+        double best = Double.POSITIVE_INFINITY;
         int found = -1;
         for (int i = 0; i < COUNT; i++) {
             if (templates[i] == null) continue;
             double d = features.distance(query, templates[i]);
-            if (d < best) {
-                other = best;
+            if (found < 0 || d < best) {
                 best = d;
                 found = i;
-            } else if (d < other) other = d;
+            }
         }
-        // Require both a small absolute distance and separation from the runner-up.
-        return best < 3.8 && best < .84*other ? found : -1;
+        return found;
     }
 
     /** A fresh listener per session isolates delayed callbacks from permission prompts and old devices. */

@@ -20,6 +20,20 @@
 #river-log ul {display:grid;grid-template-columns:1fr 1fr;padding:0;list-style:none;margin:10px 0 17px;gap:5px 12px}
 #river-log li {font-size:15px;color:#c4d6cd;line-height:1.5}
 #river-log .yes {color:#8ae1bd;font-weight:650}
+#river-log .timeline,#river-log #devices {border-top:1px solid #325453;padding:12px 0}
+#river-log ol {list-style:none;margin:0;padding:0}
+#river-log ol li {padding:7px 0;line-height:1.35}
+#river-log ol li+li {border-top:1px solid #274d4f}
+#river-log time {display:block;color:#a2c8c5;font-size:13px;font-variant-numeric:tabular-nums}
+#river-log .timeline li {display:grid;grid-template-columns:1fr auto;gap:1px 8px;align-items:center}
+#river-log .timeline strong {grid-area:1 / 2 / 3 / 3;color:#ffcb73;font-variant-numeric:tabular-nums}
+#river-log .timeline li span {color:#fff5d7}
+#river-log .empty,#river-log #devices p {margin-top:6px}
+#river-log summary {color:#8ae1bd;cursor:pointer;padding:6px 0;font-size:15px;font-weight:600}
+#river-log #missions summary {color:#ffca6e;font-size:16px;padding:0 0 12px}
+#river-log #missions ul {margin-top:0}
+#river-log details ol {max-height:38dvh;overflow:auto}
+#river-log #devices strong {color:#fff5d7}
 #river-log footer {border-top:1px solid #325453;padding-top:12px}
 #river-log p {color:#cde7d9;font-size:14px}
 #river-log .notice:not(:empty) {color:#ffc669;margin-top:8px;overflow-wrap:anywhere}

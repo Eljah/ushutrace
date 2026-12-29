@@ -11,6 +11,7 @@ final class BrowserPhraseEngine implements PhraseEngine {
     private int sequence;
 
     public void start() {
+        if (worker != null && !broken) return;
         stop();
         worker = open();
         if (worker == null) broken = true;
@@ -25,17 +26,22 @@ final class BrowserPhraseEngine implements PhraseEngine {
         send(worker, pcm, n, ++sequence);
     }
 
+    public void cancel() {
+        ++sequence;
+        callback = null;
+    }
+
     public void stop() {
+        cancel();
         if (worker != null) terminate(worker);
         worker = null;
-        callback = null;
         broken = loaded = false;
     }
 
     private void receive(JavaScriptObject origin, int state, int id, JavaScriptObject data) {
         if (worker != origin) return;
         if (state == 1) { loaded = true; return; }
-        if (state == 0 && id != sequence) return;
+        if (id != 0 && id != sequence) return;
         Callback target = callback;
         callback = null;
         if (state < 0 || target == null) {
@@ -59,7 +65,7 @@ final class BrowserPhraseEngine implements PhraseEngine {
                 var m = event.data || {};
                 if (m.ready) deliver(1, 0, null);
                 else if (m.scores && m.scores.length === 26) deliver(0, m.id, m.scores);
-                else deliver(-1, 0, null);
+                else deliver(-1, m.id || 0, null);
             };
             w.onerror = w.onmessageerror = function() { deliver(-1, 0, null); };
             return w;

@@ -94,13 +94,16 @@ final class Features {
     /** Time-normalized DTW with a diagonal band and symmetric step weights. */
     double distance(byte[] a, byte[] b) {
         int n = a.length/COEFF, m = b.length/COEFF;
-        if (Math.max(n, m) > Math.min(n, m)*1.75) return Double.POSITIVE_INFINITY;
         double[] old = prev, row = next;
         Arrays.fill(old, Double.POSITIVE_INFINITY);
         old[0] = 0;
+        int previousHi = 0;
         for (int i = 1; i <= n; i++) {
             int center = (i*m+n/2)/n;
             int lo = Math.max(1, center-m/5-2), hi = Math.min(m, center+m/5+2);
+            // A very short call can advance over several template frames at once.
+            if (hi > previousHi) Arrays.fill(old, previousHi+1, hi+1, Double.POSITIVE_INFINITY);
+            previousHi = hi;
             row[lo-1] = Double.POSITIVE_INFINITY;
             for (int j = lo; j <= hi; j++) {
                 int error = 0;
@@ -111,8 +114,6 @@ final class Features {
                 double cost = error/(36.0*COEFF);
                 row[j] = Math.min(old[j-1]+cost, Math.min(old[j], row[j-1])+.4)+cost;
             }
-            // When m > n the upper edge can advance two cells in one iteration.
-            for (int j = hi+1; j <= Math.min(m, hi+2); j++) row[j] = Double.POSITIVE_INFINITY;
             double[] tmp = row;
             row = old;
             old = tmp;

@@ -18,7 +18,7 @@ import static com.badlogic.gdx.Input.Keys.*;
 
 /** All screens share the same controls on touch devices, mouse and keyboard. */
 public final class UshuGame extends ApplicationAdapter {
-    private enum Page { TITLE, CREW, HELP, VOICE, RUN, PAUSE, FINISH, ORBIT, STUDY, PLAN, LOG, SCOUT, REPORT, KIT }
+    private enum Page { TITLE, CREW, HELP, VOICE, RUN, PAUSE, FINISH, ORBIT, STUDY, PLAN, LOG, SCOUT, REPORT, KIT, DIARY }
     private Page page=Page.TITLE,back=Page.TITLE;
     private final Microphone mic;
     private final Pilot pilot=new Pilot();
@@ -80,6 +80,10 @@ public final class UshuGame extends ApplicationAdapter {
         void show();
     }
     private Profile profile;
+    private Logbook.History history;
+    private int historyStart;
+    private static final int OLDER=-246,NEWER=-247,HISTORY_ROWS=7;
+    public UshuGame history(Logbook.History value){history=value;return this;}
     private Logbook logbook;
     private boolean guided;
     private static final int PROFILE=-244,CONTINUE_ROUTE=-245;
@@ -157,11 +161,12 @@ public final class UshuGame extends ApplicationAdapter {
         Language.load(Gdx.files.internal("assets/labels.txt").readString("UTF-8"));
         Language.select(initialLanguage==null?prefs.getString("language","ru"):initialLanguage);
         if(profile!=null&&!profile.ready())profile=null;
-        logbook=new Logbook(profile!=null?profile:Logbook.local(prefs));
+        logbook=new Logbook(profile!=null?profile:Logbook.local(prefs,history));
         crew=new Crew(prefs);
         voice=new Voice(mic);
         voice.useEngine(phraseEngine,prefs.getInteger("voiceMode",6));
         voice.setNames(crew.names());
+        voice.preload();
         for(int i=0;i<touch.length;i++) touch[i]=new StrokeGesture();
         p=new Paint();
         sounds=new Sounds();
@@ -197,6 +202,7 @@ public final class UshuGame extends ApplicationAdapter {
                     else if(page!=Page.TITLE) act(RETURN);
                     return true;
                 }
+                if(page==Page.DIARY&&(key==LEFT||key==RIGHT)){act(key==LEFT?NEWER:OLDER);return true;}
                 if(page==Page.STUDY){study.key(key,view);return true;}
                 if(key==H&&(page==Page.RUN||page==Page.VOICE)){act(HEADSET);return true;}
                 if(page==Page.RUN&&waiting&&key!=Z&&key!=B&&key!=C&&key!=M)waiting=false;
@@ -415,7 +421,16 @@ public final class UshuGame extends ApplicationAdapter {
     private boolean languageOpen;
     private double menuRight,menuTop,menuScale=1;
     private void act(int id) {
-        if(id==PROFILE&&profile!=null&&page==Page.TITLE){profile.show();return;}
+        if(id==PROFILE&&page==Page.TITLE){
+            if(profile!=null)profile.show();
+            else if(history!=null){historyStart=0;back=Page.TITLE;to(Page.DIARY);}
+            return;
+        }
+        if(page==Page.DIARY&&(id==OLDER||id==NEWER)){
+            int offset=historyStart+(id==OLDER?HISTORY_ROWS:-HISTORY_ROWS);
+            if(offset>=0&&offset<history.size())historyStart=offset;
+            return;
+        }
         if(id==CONTINUE_ROUTE&&page==Page.TITLE){
             int m=logbook.available();
             if(m==0)return;
@@ -766,6 +781,7 @@ public final class UshuGame extends ApplicationAdapter {
                 if(page==Page.REPORT)report.render(this,p,race,crew,assisted);
                 if(page==Page.PLAN||page==Page.LOG)panel.render(this,p,crew,race,page==Page.LOG,demo);
                 if(page==Page.VOICE) microphone();
+                if(page==Page.DIARY) diary();
                 if(page==Page.HELP) instructions();
             }
         }
@@ -811,7 +827,7 @@ public final class UshuGame extends ApplicationAdapter {
         p.textFit("(c) OpenStreetMap contributors · Sentinel 2026 · ESA WorldCover 2021 · Mapzen / USGS",w-577,25,14,IVORY,557);
         skySelector();
         languageBar(w-448,h-176);
-        if(profile!=null)button(PROFILE,t(profile.signedIn()?"Мой дневник":"Дневник сплава"),w-310,h-241,284,51,false);
+        if(profile!=null||history!=null)button(PROFILE,t(profile!=null&&profile.signedIn()?"Мой дневник":"Дневник сплава"),w-310,h-241,284,51,false);
         int marker=logbook.available();
         if(marker>0)button(CONTINUE_ROUTE,t("От вехи")+"  "+StageBrief.km(marker)+t(" км"),w-310,h-305,284,52,true);
         float best=(float)logbook.best(recordKey);
@@ -910,6 +926,42 @@ public final class UshuGame extends ApplicationAdapter {
         p.text(name,w*.5-491,h*.5+300,44,IVORY);
         button(RETURN,t("Назад"),w*.5+354,h*.5+272,136,52,false);
     }
+    private static final String[] MISSION_KEYS={"day1","day2","day3","mill","journey","bends","flood","practice","local"};
+    private static final String[] MISSION_NAMES={"День 1 · Половодье","День 2 · Спад воды","День 3 · Косы",
+        "Порог Мельница","До моста А-295","Крутые излучины","После половодья","Мельница · Тренировка","Три дня здесь"};
+    private void diary(){
+        heading(t("Дневник сплава"));
+        double x=w*.5-490,y=h*.5;
+        int marker=logbook.available();
+        p.textFit(t("Вехи ")+marker/600+" / 84    ·    "+StageBrief.km(marker)+t(" км"),x,y+225,24,GOLD,965);
+        p.rect(x,y+194,978,6,0x355b58,1);
+        p.rect(x,y+194,978*marker/50400.,6,GOLD,1);
+        for(int i=0;i<MISSION_KEYS.length;i++){
+            double a=x+(i%3)*330,b=y+153-(i/3)*39;
+            boolean done=prefs.getBoolean("completed."+MISSION_KEYS[i],false);
+            p.box(a,b,318,33,8,done?0x176452:0x204547,.97);
+            p.oval(a+17,b+16,5,5,done?GOLD:0x5b8581,1);
+            p.textFit(t(MISSION_NAMES[i]),a+33,b+16,18,done?IVORY:MINT,272);
+        }
+        p.text(t("История сплава"),x,y+38,25,IVORY);
+        int size=history.size(),end=Math.min(size,historyStart+HISTORY_ROWS);
+        if(size==0)p.textFit(t("Здесь появятся пройденные вехи и результаты сплавов."),x,y-25,21,MINT,965);
+        else p.text((historyStart+1)+" - "+end+" / "+size,x+810,y+38,19,MINT);
+        for(int i=historyStart;i<end;i++){
+            String id=history.mission(i),label=t("Веха пройдена");
+            for(int j=0;j<MISSION_KEYS.length;j++)if(id.equals(MISSION_KEYS[j]))label=t(MISSION_NAMES[j]);
+            double b=y-6-(i-historyStart)*35;
+            if((i&1)==0)p.box(x,b-16,978,32,6,0x1c4445,.85);
+            p.textFit(history.date(i),x+12,b,18,MINT,235);
+            p.textFit(label,x+263,b,20,IVORY,499);
+            int ms=history.millis(i);
+            if(history.metres(i)>0)p.textFit(StageBrief.km(history.metres(i))+t(" км"),x+786,b,19,GOLD,182);
+            else if(ms>0)p.textFit(time(ms/1000.)+Language.decimal()+(ms%1000<100?"0":"")+(ms%1000<10?"0":"")+ms%1000,x+786,b,19,GOLD,182);
+        }
+        if(historyStart>0)button(NEWER,t("Новее"),x,y-310,215,55,false);
+        if(end<size)button(OLDER,t("Раньше"),x+226,y-310,215,55,false);
+        p.textFit(t("История хранится во временных файлах."),x+468,y-282,17,MINT,507);
+    }
     private void team(){
         double x=w*.5-490,y=h*.5;
         heading(t("Собери экипаж"));
@@ -975,8 +1027,8 @@ public final class UshuGame extends ApplicationAdapter {
             if(!nativeText)p.textFit(voice.meaning(id),u+41,v+11,14,id==phrase?INK:MINT,266);
             hit(100+id,u,v,319,46);
         }
-        boolean matched=fade>0&&!heard.isEmpty()&&voice.listening()&&voice.phraseSeconds()>0;
-        p.textFit(matched?heard+"   "+voiceMotion(false):voice.displayStatus(),x,y-192,22,IVORY,731);
+        boolean matched=!heard.isEmpty()&&voice.listening()&&voice.phraseSeconds()>0&&voice.displayStatus().equals(heard);
+        p.textFit(matched?heard+"   "+voiceMotion(true):voice.displayStatus(),x,y-192,21,IVORY,731);
         p.textFit(t("Записано   ")+voice.count()+" / 18",x+751,y-192,21,MINT,226);
         p.rect(x,y-220,978,5,0x355b58,1);
         p.rect(x,y-220,978*voice.level(),5,GOLD,1);
@@ -984,17 +1036,20 @@ public final class UshuGame extends ApplicationAdapter {
         button(TEST,voice.listening()?t("Остановить"):t("Проверить"),x+315,y-307,305,62,false);
         button(CLEAR,t("Стереть эту фразу"),x+635,y-307,343,62,false);
     }
+    private String speechReading(){
+        return t("Голос")+"   "+hundredths(voice.phraseDbfs())+" dBFS   ·   "+hundredths(voice.phraseSeconds())+t(" с");
+    }
     /** Nominal stroke requested by the player. Actual contact depends on the crew and water. */
     private String voiceMotion(boolean showPhrase){
         double factor=voice.strokeSpeed(),spoken=voice.phraseSeconds();
         double metres=Race.voiceLength(factor,spoken),seconds=Race.voiceDuration(factor,spoken);
         String speed=hundredths(metres/seconds)+t(" м/с");
-        return (showPhrase?t("Голос")+" "+hundredths(spoken)+t(" с")+"     "+t("Гребок")+" ":"")
+        return (showPhrase?speechReading()+"     "+t("Гребок")+" ":"")
             +speed+"  ·  "+hundredths(metres)+t(" м")+"  ·  "+hundredths(seconds)+t(" с");
     }
     private void neuralVoice(double x,double y){
         boolean sides=voice.mode()==6;
-        p.textFit(t("Нажми «Проверить» и произнеси команду по-татарски. Записывать образцы не нужно."),x,y+173,20,IVORY,976);
+        p.textFit(t("Скажи команду по-татарски. Разговор рядом тоже может вызвать гребок."),x,y+173,20,IVORY,976);
         int best=voice.candidate();
         for(int cell=0;cell<voice.mode();cell++){
             int id=(cell+12)%18;
@@ -1002,7 +1057,7 @@ public final class UshuGame extends ApplicationAdapter {
             int height=sides?94:44;
             boolean first=best==id;
             double score=best<0?0:Math.exp(voice.cost(best)-voice.cost(id));
-            int color=first?(voice.accepted()?0x15715f:0x885124):0x1b4244;
+            int color=first?0x15715f:0x1b4244;
             p.box(u,v,319,height,10,color,1);
             if(best>=0){
                 p.rect(u+12,v+3,295,3,0x36605e,1);
@@ -1014,17 +1069,20 @@ public final class UshuGame extends ApplicationAdapter {
         if(sides)p.midFit(t("Для команд одному гребцу выбери «Борта и имена»."),x+489,y-119,19,MINT,960);
         String result=voice.displayStatus();
         if(best>=0){
-            result=(voice.accepted()?t("Распознано   "):t("Пропуск   "))+voice.label(best);
-            p.textFit(t("Второй вариант   ")+voice.label(voice.runnerUp()),x+540,y-178,19,MINT,434);
+            result=t("Распознано   ")+voice.label(best);
+            if(voice.runnerUp()>=0)p.textFit(t("Второй вариант   ")+voice.label(voice.runnerUp()),x+540,y-178,19,MINT,434);
         }
         p.textFit(result,x,y-178,23,IVORY,best<0?970:523);
         p.rect(x,y-207,978,5,0x355b58,1);
         p.rect(x,y-207,978*voice.level(),5,GOLD,1);
         button(TEST,voice.listening()?t("Остановить"):t("Проверить"),x,y-307,305,64,true);
-        p.textFit(t("Звук обрабатывается на устройстве."),x+333,y-258,20,MINT,635);
-        boolean matched=best>=0&&voice.accepted();
-        p.textFit(matched?voiceMotion(true):t("Громче — сильнее гребок. Тяни слова — длиннее ход весла."),
-                x+333,y-290,18,matched?GOLD:MINT,635);
+        if(best>=0){
+            p.textFit(speechReading(),x+333,y-251,22,MINT,635);
+            p.textFit(t("Гребок")+"   "+voiceMotion(false),x+333,y-290,23,GOLD,635);
+        }else{
+            p.textFit(t("Звук обрабатывается на устройстве."),x+333,y-258,20,MINT,635);
+            p.textFit(t("Громче — сильнее гребок. Тяни слова — длиннее ход весла."),x+333,y-290,18,MINT,635);
+        }
     }
     private void instructions(){
         heading(t("Как грести"));
@@ -1054,8 +1112,8 @@ public final class UshuGame extends ApplicationAdapter {
         return (t>=3600?t/3600+":"+(m<10?"0":""):"")+m+":"+(s<10?"0":"")+s;
     }
     private static String hundredths(double metres){
-        int v=(int)Math.round(100*metres);
-        return v/100+Language.decimal()+(v%100<10?"0":"")+v%100;
+        int v=(int)Math.round(100*Math.abs(metres));
+        return (metres<0&&v!=0?"-":"")+v/100+Language.decimal()+(v%100<10?"0":"")+v%100;
     }
     // The central sightline stays open even at the minimum 1080-unit width.
     // Stack readouts and the active microphone control beneath the right-hand controls.

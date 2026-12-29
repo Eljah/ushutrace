@@ -45,7 +45,7 @@
               <target>
                 <mkdir dir="target/site"/>
                 <copy todir="target/site"><fileset dir="src/main/site"/></copy>
-                <!-- The worker loads its own weights on demand, outside the startup bundle. -->
+                <!-- A background worker preloads its own weights during game creation. -->
                 <copy todir="target/site/voice"><fileset dir="../core/src/main/resources/assets/voice"/></copy>
                 <delete><fileset dir="target/site/atlas/data" erroronmissingdir="false" includes="e*.bin,z*.bin,balances.csv"/></delete>
                 <copy todir="target/site/atlas"><fileset dir="../hydro/target/atlas" includes="data/river.bin,data/meta.json,data/relief.jpg,data/ilet-*.bin,data/ilet-meta.json"/></copy>

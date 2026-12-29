@@ -1,12 +1,14 @@
 package ru.eljah.ushu;
 
 import ru.eljah.ushu.sim.Boat;
+import ru.eljah.ushu.sim.StrokeLimits;
 import ru.eljah.ushu.sim.LoadPlan;
 import static java.lang.Math.*;
 
 /** One pointer, including its own snapshot of the water plane at touch-down. */
 final class StrokeGesture {
     static final int SIZE=96;
+    static final double PAD_TAP=14, PAD_PIXELS_PER_METRE=76;
     final double[] x=new double[SIZE],y=new double[SIZE];
     private final double[] across=new double[SIZE],along=new double[SIZE];
     final double[] outward=new double[SIZE],forward=new double[SIZE];
@@ -21,7 +23,7 @@ final class StrokeGesture {
         water=false;
         dragged=false;
         this.target=target;
-        tap=14;
+        tap=PAD_TAP;
         n=0;
         began=clock;
         add(a,b);
@@ -86,7 +88,7 @@ final class StrokeGesture {
             }
         }else{
             across[n]=a/134.;
-            along[n]=b/76.;
+            along[n]=b/PAD_PIXELS_PER_METRE;
         }
         n++;
         if(water)target=pick();
@@ -182,7 +184,7 @@ final class StrokeGesture {
             race.gesture(target,outward,forward,n,duration);
         }
         else{
-            double scale=1.88/max(1.88,maxY-minY);
+            double scale=StrokeLimits.FULL_LENGTH/max(StrokeLimits.FULL_LENGTH,maxY-minY);
             double lateral=water?min(scale,.31/max(.31,span)):1;
             for(int i=0;i<n;i++)forward[i]=(along[i]-.5*(minY+maxY))*scale;
             for(int seat=0;seat<6;seat++)if(Race.includes(target,seat)){

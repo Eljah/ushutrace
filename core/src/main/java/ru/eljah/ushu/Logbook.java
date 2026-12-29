@@ -7,6 +7,15 @@ import ru.eljah.ushu.sim.River;
 /** Milestones are distances from the put-in, never absolute atlas coordinates.
  * Starting from a link or watching a demo cannot advance a player's journey. */
 public final class Logbook {
+    /** Native event cache, newest first. Persistent achievements stay in Preferences. */
+    public interface History {
+        void append(int metres,String mission,int millis);
+        int size();
+        String date(int index);
+        int metres(int index);
+        String mission(int index);
+        int millis(int index);
+    }
     public interface Store {
         int checkpoint();
         void write(int metres,String mission,String key,int millis);
@@ -20,7 +29,7 @@ public final class Logbook {
 
     Logbook(Store store){this.store=store;}
 
-    static Store local(Preferences prefs){
+    static Store local(Preferences prefs,History history){
         return new Store(){
             public int checkpoint(){return prefs.getInteger(MARK,0);}
             public int best(String key){return Math.round(1000*prefs.getFloat(key,0));}
@@ -29,6 +38,7 @@ public final class Logbook {
                 if(!mission.isEmpty())prefs.putBoolean("completed."+mission,true);
                 if(millis>0&&(best(key)==0||millis<best(key)))prefs.putFloat(key,millis/1000f);
                 prefs.flush();
+                if(history!=null)history.append(metres,mission,millis);
             }
         };
     }
@@ -40,13 +50,14 @@ public final class Logbook {
     void depart(Race r,boolean demo,boolean restored){
         resumed=restored;
         eligible=r.journey()&&r.atPutIn()&&!demo&&(!r.partial()||restored);
-        last=r.milestones;
+        last=restored?Math.max(r.milestones,available()/STEP):r.milestones;
     }
     void milestone(Race r){
         if(!eligible||!r.journey()||r.milestones<=last)return;
         last=r.milestones;
         int metres=last*STEP;
-        if(metres>available()&&metres<GeoRiver.FINISH-GeoRiver.START)store.write(metres,"","",0);
+        // A repeat passage belongs in the diary. Stores keep the farthest resume point.
+        if(metres>0&&metres<GeoRiver.FINISH-GeoRiver.START)store.write(metres,"","",0);
     }
     void landing(Race r,boolean assisted){
         if(r.trip.camp&&!assisted&&r.stage>=1&&r.stage<=3)store.write(0,"day"+r.stage,"",0);

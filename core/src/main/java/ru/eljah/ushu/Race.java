@@ -4,6 +4,7 @@ import ru.eljah.ushu.sim.Boat;
 import ru.eljah.ushu.sim.River;
 import ru.eljah.ushu.sim.Flow;
 import ru.eljah.ushu.sim.GeoRiver;
+import ru.eljah.ushu.sim.StrokeLimits;
 
 /** One continuous reach. A portage starts a fresh local frame and carries the crew and clock. */
 final class Race implements Boat.Obstacles {
@@ -345,32 +346,39 @@ final class Race implements Boat.Obstacles {
         }
     }
 
-    // Blade speed in the boat frame, comparable to the standard 1.69 m / .61 s stroke.
-    private static final double NORMAL_SPEED=2.75;
-    private static double intensity(double factor){
-        return Math.max(.65,Math.min(1.35,factor));
+    // Map the quietest and loudest calls to the pace limits of a full straight
+    // swipe. Normal volume keeps the familiar 2.75 m/s. Paddle clips very short
+    // drives to the same minimum duration regardless of the input method.
+    private static double voicePace(double factor){
+        double u=Math.max(-1,Math.min(1,(factor-1)/.35));
+        double slow=StrokeLimits.FULL_LENGTH/StrokeLimits.MAX_SECONDS;
+        double normal=StrokeLimits.NORMAL_SPEED;
+        return normal+u*(u<0?normal-slow:StrokeLimits.MAX_SPEED-normal);
     }
-    /** Nominal arc length, metres. A drawn-out call buys more reach up to arm extension. */
+    /** Speech span alone controls reach. Keep the old 1 s reference at 1.34 m. */
     static double voiceLength(double speedFactor,double phraseSeconds){
-        return Math.min(1.85,.60+.74*Math.max(0,phraseSeconds)+.18*(intensity(speedFactor)-1));
+        double shortest=StrokeGesture.PAD_TAP/StrokeGesture.PAD_PIXELS_PER_METRE;
+        if(phraseSeconds<=1)return shortest+(1.34-shortest)*Math.max(0,phraseSeconds-.18)/.82;
+        return 1.34+(StrokeLimits.FULL_LENGTH-1.34)*Math.min(1,(phraseSeconds-1)/1.76);
     }
     /** Time under load, excluding the aerial approach and recovery. */
     static double voiceDuration(double speedFactor,double phraseSeconds){
-        return voiceLength(speedFactor,phraseSeconds)/(NORMAL_SPEED*intensity(speedFactor));
+        double length=voiceLength(speedFactor,phraseSeconds);
+        return StrokeLimits.duration(length,length/voicePace(speedFactor));
     }
     private final double[] voiceOut={.60,.60,.60},voiceAlong=new double[3];
     void voiceCommand(int target,boolean back,double speedFactor,double phraseSeconds){
         if(done||trip.camp||!(phraseSeconds>0)||Double.isInfinite(phraseSeconds)
                 ||!(speedFactor>0)||Double.isInfinite(speedFactor))return;
-        double factor=intensity(speedFactor),length=voiceLength(factor,phraseSeconds);
+        double length=voiceLength(speedFactor,phraseSeconds);
         // Two equal segments, slightly bowed outboard. Keep their sum exactly
         // equal to the requested length and the catch within 95 cm of the seat.
         voiceOut[1]=.60+.05*length;
         voiceAlong[0]=(back?-1:1)*Math.sqrt(.25-.05*.05)*length;
         voiceAlong[2]=-voiceAlong[0];
-        double seconds=voiceDuration(factor,phraseSeconds);
+        double seconds=length/voicePace(speedFactor);
         for(int seat=0;seat<6;seat++)if(includes(target,seat))
-            stroke(seat,voiceOut,voiceAlong,3,seconds,factor);
+            gesture(seat,voiceOut,voiceAlong,3,seconds);
     }
     void gesture(int seat,double[] outward,double[] along,int count,double seconds){
         if(done||trip.camp||count<2||count>StrokeGesture.SIZE||count>outward.length||count>along.length
@@ -383,7 +391,7 @@ final class Race implements Boat.Obstacles {
         if(!(length>.035)||Double.isInfinite(length))return;
         // Use the mapped trace in metres, including the arc of a draw or sweep.
         // Varying the pace must never stretch a short trace into a full stroke.
-        stroke(seat,outward,along,count,seconds,intensity(length/(seconds*NORMAL_SPEED)));
+        stroke(seat,outward,along,count,seconds,StrokeLimits.intensity(length/seconds));
     }
     private void stroke(int seat,double[] outward,double[] along,int count,double seconds,double factor){
         if(trip.active)trip.order(this,seat,false,outward,along,count,seconds,factor);

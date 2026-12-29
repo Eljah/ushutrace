@@ -24,10 +24,12 @@ public class PhraseVoiceTest {
     }
     private static final class Engine implements PhraseEngine {
         Callback callback;
-        boolean running, broken;
-        public void start() {running=true;}
-        public boolean ready() {return running && !broken;}
+        boolean running, broken, warming;
+        int loads;
+        public void start() {if(!running || broken)loads++; running=true; broken=false;}
+        public boolean ready() {return running && !broken && !warming;}
         public boolean failed() {return broken;}
+        public void cancel() {}
         public void stop() {running=false;}
         public void submit(short[] pcm,int length,Callback done) {
             assertTrue(running);
@@ -64,21 +66,50 @@ public class PhraseVoiceTest {
         assertTrue(voice.listening());
         for(int canonical=18;canonical<24;canonical++)
             assertEquals(canonical-6,replay(scores(canonical)));
-        assertEquals(-1,replay(scores(0)));
-        assertEquals(-1,replay(scores(24)));
+        // Excluded classes cannot win. A tie is stable in displayed command order.
+        assertEquals(12,replay(scores(0)));
+        assertEquals(12,replay(scores(24)));
         double[] unclear=scores(20);
         unclear[19]=-2.99;
-        assertEquals(-1,replay(unclear));
+        assertEquals(14,replay(unclear));
         assertEquals(14,voice.candidate());
         assertEquals(13,voice.runnerUp());
-        assertFalse(voice.accepted());
+        assertTrue(voice.accepted());
         unclear[19]=-4;
         unclear[20]=-3.01;
-        assertEquals(-1,replay(unclear));
+        assertEquals(14,replay(unclear));
         voice.stop();
-        assertFalse(engine.running);
+        assertTrue(engine.running);
         assertNull(mic.sink);
         assertEquals(-1,voice.candidate());
+        voice.dispose();
+        assertFalse(engine.running);
+    }
+
+    @Test public void preloadIsSilentAndSurvivesSwitchesAndTheFirstEarlyCall(){
+        voice.useEngine(engine,6);
+        voice.setNames(TEAM);
+        engine.warming=true;
+        voice.preload();
+        assertNull(mic.sink);
+        assertEquals(1,engine.loads);
+        voice.listen();
+        mic.say();
+        assertEquals(-1,voice.update());
+        assertNull(engine.callback);
+        engine.warming=false;
+        assertEquals(-1,voice.update());
+        engine.callback.scores(scores(18));
+        assertEquals(12,voice.update());
+        voice.stop();
+        assertNull(mic.sink);
+        voice.mode(18);
+        voice.listen();
+        assertEquals(0,replay(scores(16)));
+        assertEquals(1,engine.loads);
+        voice.dispose();
+        assertFalse(engine.running);
+        assertNull(mic.sink);
     }
 
     @Test public void useOnlySeatedCrew() {
@@ -92,12 +123,32 @@ public class PhraseVoiceTest {
             assertTrue(pos<24);
             assertEquals(i,replay(scores(pos)));
         }
-        assertEquals(-1,replay(scores(2))); // Bulat is not seated.
+        assertEquals(0,replay(scores(2))); // Bulat is not seated, so use the first tied seat.
         double[] z=scores(2);
         z[5]=-2;
         assertEquals(7,replay(z)); // Anya in slot four
         z[5]=Double.NaN;
         assertEquals(-1,replay(z));
+        assertFalse(voice.active());
+        assertEquals("Не удалось загрузить модель",voice.status());
+    }
+
+    @Test public void ignoreBriefNoiseAndExplainOverlongInputWithoutDispatch(){
+        voice.useEngine(engine,6);
+        voice.listen();
+        assertEquals(12,replay(scores(18)));
+        String previous=voice.status();
+        PhraseEngine.Callback first=engine.callback;
+        mic.say(3000,17);
+        assertEquals(-1,voice.update());
+        assertEquals(12,voice.candidate());
+        assertEquals(previous,voice.status());
+        mic.say(3000,277);
+        assertEquals(-1,voice.update());
+        assertEquals(-1,voice.candidate());
+        assertEquals("Фраза длиннее 2,76 с",voice.status());
+        assertSame(first,engine.callback);
+        assertEquals(14,replay(scores(20)));
     }
 
     @Test public void permissionFailureAndCancellation() {
@@ -133,7 +184,7 @@ public class PhraseVoiceTest {
         voice.stop();
     }
 
-    @Test public void dynamicsBelongToDeliveredCommandEvenWithQueuedAudioAndRejections() {
+    @Test public void dynamicsBelongToDeliveredCommandEvenWithQueuedAudioAndExcludedNames() {
         voice.useEngine(engine,18);
         voice.setNames(TEAM);
         voice.listen();
@@ -149,12 +200,14 @@ public class PhraseVoiceTest {
         assertEquals(14,voice.update());
         assertEquals(.5,voice.phraseSeconds(),1e-9);
         assertEquals(.65,voice.strokeSpeed(),1e-9);
+        assertEquals(20*Math.log10(150/32768.),voice.phraseDbfs(),1e-9);
         assertEquals(-1,voice.update());
         assertNotSame(first,engine.callback);
         engine.callback.scores(scores(24)); // not an active command
-        assertEquals(-1,voice.update());
-        assertEquals(.5,voice.phraseSeconds(),1e-9);
-        assertEquals(.65,voice.strokeSpeed(),1e-9);
+        assertEquals(0,voice.update());
+        assertEquals(.8,voice.phraseSeconds(),1e-9);
+        assertEquals(1.35,voice.strokeSpeed(),1e-9);
+        assertEquals(20*Math.log10(18000/32768.),voice.phraseDbfs(),1e-9);
         mic.say(18000,80);
         assertEquals(-1,voice.update());
         engine.callback.scores(scores(19));
@@ -167,6 +220,7 @@ public class PhraseVoiceTest {
         engine.callback.scores(scores(19));
         assertEquals(-1,voice.update());
         assertEquals(0,voice.phraseSeconds(),0);
+        assertEquals(0,voice.phraseDbfs(),0);
         assertEquals(1,voice.strokeSpeed(),0);
     }
 }

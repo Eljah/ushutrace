@@ -25,7 +25,7 @@ final class PhraseChoice {
 
     double cost(int id) { return cost[id]; }
 
-    /** Keep the original normalization. A poor match must not win by exclusion. */
+    /** Always return the best available action for a completed utterance, even on a tie. */
     int choose(double[] scores, int mode) {
         clear();
         if (scores == null || scores.length != 26) return -1;
@@ -39,7 +39,7 @@ final class PhraseChoice {
                 best=i;
             } else if (second < 0 || cost[i] < cost[second]) second=i;
         }
-        accepted = second >= 0 && cost[best] <= 3 && cost[second]-cost[best] >= (mode==GROUPS ? 2 : 1);
-        return accepted ? best : -1;
+        accepted = best >= 0;
+        return best;
     }
 }

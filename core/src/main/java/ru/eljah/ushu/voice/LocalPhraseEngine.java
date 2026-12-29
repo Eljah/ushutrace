@@ -7,13 +7,14 @@ import com.badlogic.gdx.Gdx;
 import java.util.Arrays;
 import java.util.concurrent.ArrayBlockingQueue;
 
-/** One offline worker per live microphone session on desktop, Android and iOS. */
+/** One reusable offline worker per game on desktop, Android and iOS. */
 public final class LocalPhraseEngine implements PhraseEngine {
-    // Public methods and delivery run on the game thread. A session identity also guards
-    // callbacks already posted when a permission dialog, pause or crew change stops us.
+    // Game-thread generation separates microphone sessions sharing the same worker.
     private Session current;
+    private int generation;
 
     @Override public void start() {
+        if (current != null && !current.failed) return;
         stop();
         current = new Session(Gdx.app, Gdx.files);
         current.worker.start();
@@ -31,11 +32,16 @@ public final class LocalPhraseEngine implements PhraseEngine {
         Session session = current;
         if (session == null) return;
         if (length < 0 || length > pcm.length) throw new IllegalArgumentException("PCM length");
-        Job job = new Job(Arrays.copyOf(pcm, length), callback);
+        Job job = new Job(Arrays.copyOf(pcm, length), callback, generation);
         if (!session.enqueue(job)) {
             job.erase();
-            session.post(callback, null);
+            session.post(job, null);
         }
+    }
+
+    @Override public void cancel() {
+        generation++;
+        if (current != null) current.clearPending();
     }
 
     @Override public void stop() {
@@ -47,10 +53,12 @@ public final class LocalPhraseEngine implements PhraseEngine {
     private static final class Job {
         final short[] pcm;
         final Callback callback;
+        final int generation;
 
-        Job(short[] pcm, Callback callback) {
+        Job(short[] pcm, Callback callback, int generation) {
             this.pcm = pcm;
             this.callback = callback;
+            this.generation = generation;
         }
 
         void erase() { Arrays.fill(pcm, (short) 0); }
@@ -77,14 +85,20 @@ public final class LocalPhraseEngine implements PhraseEngine {
         synchronized void close() {
             closed = true;
             worker.interrupt();
+            clearPending();
+        }
+
+        synchronized void clearPending() {
             Job pending = queue.poll();
             if (pending != null) pending.erase();
         }
 
-        void post(final Callback callback, final double[] scores) {
+        void post(Job job, final double[] scores) {
             if (closed) return;
+            int token = job.generation;
+            Callback callback = job.callback;
             app.postRunnable(() -> {
-                if (current != this) return;
+                if (current != this || generation != token) return;
                 if (scores != null) callback.scores(scores);
                 else callback.failed();
             });
@@ -99,7 +113,7 @@ public final class LocalPhraseEngine implements PhraseEngine {
                     task = queue.take();
                     double[] scores = scorer.scores(task.pcm);
                     task.erase();
-                    post(task.callback, scores);
+                    post(task, scores);
                     task = null;
                 }
             } catch (InterruptedException stopped) {
@@ -112,9 +126,9 @@ public final class LocalPhraseEngine implements PhraseEngine {
                 }
                 if (pending != null) {
                     pending.erase();
-                    post(pending.callback, null);
+                    post(pending, null);
                 }
-                if (task != null) post(task.callback, null);
+                if (task != null) post(task, null);
             } finally {
                 if (task != null) task.erase();
             }
