@@ -6,6 +6,7 @@ import com.badlogic.gdx.*;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.utils.TimeUtils;
 import ru.eljah.ushu.sim.Boat;
+import ru.eljah.ushu.sim.StrokeLimits;
 import ru.eljah.ushu.sim.Flow;
 import ru.eljah.ushu.sim.GeoRiver;
 import ru.eljah.ushu.sim.River;
@@ -27,6 +28,7 @@ public final class UshuGame extends ApplicationAdapter {
     private final int[] actions=new int[48];
     private int buttons,seat,phrase=14;
     private String heard="";
+    private int heardTarget;
     private float w,h;
     private double now,fade,record,accumulator;
     private int lastContacts;
@@ -677,10 +679,11 @@ public final class UshuGame extends ApplicationAdapter {
         headset.update(mic,voice.active(),now);
         if(cmd>=0){
             heard=voice.meaning(cmd);
+            heardTarget=cmd/2;
             fade=2;
             if(page==Page.RUN){
                 waiting=false;takeOver();
-                race.voiceCommand(cmd/2,(cmd&1)!=0,voice.strokeSpeed(),voice.phraseSeconds());
+                race.voiceCommand(heardTarget,(cmd&1)!=0,voice.strokeSpeed(),voice.phraseSeconds());
                 race.say(heard);
             }
         }
@@ -993,7 +996,9 @@ public final class UshuGame extends ApplicationAdapter {
         Crew.Friend c=crew.at(seat);
         p.text(t(c.role)+"   ·   "+c.trips+" "+(c.trips==1?t("сплав"):c.trips<5?t("сплава"):t("сплавов")),x,y-196,25,GOLD);
         p.textFit(t(c.detail),x,y-236,23,IVORY,960);
-        p.text(c.kg+t(" кг      Сила ")+c.power+t("%      Техника ")+c.skill+"%",x,y-278,21,MINT);
+        p.textFit(c.kg+t(" кг      Сила ")+c.power+t("%      Техника ")+c.skill+"%",x,y-272,20,MINT,685);
+        p.textFit(t("Максимум за гребок")+"   "+hundredths(StrokeLimits.maxLength(seat))+t(" м")
+                +"   ·   "+hundredths(StrokeLimits.MAX_SPEED)+t(" м/с"),x,y-305,20,GOLD,685);
         button(PLAY,t("Стапель"),x+712,y-293,266,68,true);
     }
     private void headsetButton(double x,double y,double width,double height){
@@ -1040,12 +1045,19 @@ public final class UshuGame extends ApplicationAdapter {
         return t("Голос")+"   "+hundredths(voice.phraseDbfs())+" dBFS   ·   "+hundredths(voice.phraseSeconds())+t(" с");
     }
     /** Nominal stroke requested by the player. Actual contact depends on the crew and water. */
-    private String voiceMotion(boolean showPhrase){
+    private String motionFor(int seat){
         double factor=voice.strokeSpeed(),spoken=voice.phraseSeconds();
-        double metres=Race.voiceLength(factor,spoken),seconds=Race.voiceDuration(factor,spoken);
-        String speed=hundredths(metres/seconds)+t(" м/с");
-        return (showPhrase?speechReading()+"     "+t("Гребок")+" ":"")
-            +speed+"  ·  "+hundredths(metres)+t(" м")+"  ·  "+hundredths(seconds)+t(" с");
+        double metres=Race.voiceLength(seat,spoken),seconds=Race.voiceDuration(seat,factor,spoken);
+        return hundredths(metres/seconds)+t(" м/с")+"  ·  "+hundredths(metres)+t(" м")+"  ·  "+hundredths(seconds)+t(" с");
+    }
+    private boolean splitMotion(){
+        return heardTarget>=6 && Race.voiceLength(0,voice.phraseSeconds())-Race.voiceLength(2,voice.phraseSeconds())>=.005;
+    }
+    private String endLabel(){return t("Нос")+"/"+t("Корма");}
+    private String voiceMotion(boolean showPhrase){
+        String result=motionFor(heardTarget<6?heardTarget:0);
+        if(splitMotion())result=endLabel()+"  "+result+"     "+t("Центр")+"  "+motionFor(2);
+        return (showPhrase?speechReading()+"     "+t("Гребок")+" ":"")+result;
     }
     private void neuralVoice(double x,double y){
         boolean sides=voice.mode()==6;
@@ -1077,11 +1089,17 @@ public final class UshuGame extends ApplicationAdapter {
         p.rect(x,y-207,978*voice.level(),5,GOLD,1);
         button(TEST,voice.listening()?t("Остановить"):t("Проверить"),x,y-307,305,64,true);
         if(best>=0){
-            p.textFit(speechReading(),x+333,y-251,22,MINT,635);
-            p.textFit(t("Гребок")+"   "+voiceMotion(false),x+333,y-290,23,GOLD,635);
+            if(splitMotion()){
+                p.textFit(speechReading(),x+333,y-235,20,MINT,635);
+                p.textFit(endLabel()+"   "+motionFor(0),x+333,y-267,20,GOLD,635);
+                p.textFit(t("Центр")+"   "+motionFor(2),x+333,y-297,20,GOLD,635);
+            }else{
+                p.textFit(speechReading(),x+333,y-251,22,MINT,635);
+                p.textFit(t("Гребок")+"   "+voiceMotion(false),x+333,y-290,23,GOLD,635);
+            }
         }else{
             p.textFit(t("Звук обрабатывается на устройстве."),x+333,y-258,20,MINT,635);
-            p.textFit(t("Громче — сильнее гребок. Тяни слова — длиннее ход весла."),x+333,y-290,18,MINT,635);
+            p.textFit("-40 … -10 dBFS    ·    "+t("Громче — сильнее гребок. Тяни слова — длиннее ход весла."),x+333,y-290,18,MINT,635);
         }
     }
     private void instructions(){
@@ -1156,14 +1174,18 @@ public final class UshuGame extends ApplicationAdapter {
                 &&(voice.mode()==0||voice.accepted())&&voice.displayStatus().equals(heard);
             // Reserve the stroke readout row so a newly recognized call
             // never moves the headset toggle under the player's finger.
-            int extra=showStroke?21:0;
+            boolean split=showStroke&&splitMotion();
+            int extra=split?42:showStroke?21:0;
             bottom-=45+extra;
             p.box(x,bottom,285,38+extra,12,INK,.84);
             p.textFit(voice.displayStatus(),x+12,bottom+19+extra,15,MINT,260);
-            if(showStroke)p.textFit(voiceMotion(false),x+12,bottom+18,15,GOLD,260);
+            if(split){
+                p.textFit(endLabel()+"  "+motionFor(0),x+12,bottom+39,15,GOLD,260);
+                p.textFit(t("Центр")+"  "+motionFor(2),x+12,bottom+18,15,GOLD,260);
+            }else if(showStroke)p.textFit(voiceMotion(false),x+12,bottom+18,15,GOLD,260);
             p.rect(x+12,bottom+3,260*voice.level(),3,GOLD,1);
             if(voice.active()){
-                bottom-=49+(21-extra);
+                bottom-=49+(42-extra);
                 headsetButton(x,bottom,285,42);
             }
         }

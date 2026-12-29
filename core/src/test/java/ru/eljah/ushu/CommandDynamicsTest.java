@@ -56,17 +56,20 @@ public class CommandDynamicsTest {
     }
 
     @Test public void drawingOutOneCallExtendsBothDriveAndAngularImpulse(){
-        for(double factor:new double[]{.65,1,1.35}) {
-            // Both paths exceed 6.5 m/s * .14 s, so neither is capped by minimum drive time.
-            Result jab=voice(7,false,factor,.7),pull=voice(7,false,factor,2.76);
-            assertEquals(Race.voiceDuration(factor,.7),jab.wet,.01);
-            assertEquals(Race.voiceDuration(factor,2.76),pull.wet,.01);
+        for(double factor:new double[]{1,1.35}) {
+            Result jab=voice(3,false,factor,.7),pull=voice(3,false,factor,2.76);
+            assertEquals(Race.voiceDuration(3,factor,.7),jab.wet,.01);
+            assertEquals(Race.voiceDuration(3,factor,2.76),pull.wet,.01);
             assertTrue(pull.wet>1.6*jab.wet);
             assertTrue(pull.momentum>1.4*jab.momentum);
             assertTrue(pull.angular>1.4*jab.angular);
             assertEquals(jab.peakTorque,pull.peakTorque,.04*jab.peakTorque);
-            assertEquals(StrokeLimits.FULL_LENGTH,Race.voiceLength(factor,3),1e-9);
         }
+        // The slowest possible drive always takes the full 1.40 s.
+        Result quietShort=voice(3,false,.65,.7),quietLong=voice(3,false,.65,2.76);
+        assertEquals(1.4,quietShort.wet,.01);
+        assertEquals(1.4,quietLong.wet,.01);
+        assertTrue(quietLong.angular>quietShort.angular);
         Result jab=voice(7,false,1.35,.42),normal=voice(7,false,1,1.6);
         assertTrue(jab.peakTorque>1.4*normal.peakTorque);
         assertTrue(jab.angular<.7*normal.angular);
@@ -131,30 +134,59 @@ public class CommandDynamicsTest {
     }
 
     @Test public void speechRangeSpansThePhysicalLimitsOfStraightSwipes(){
-        double[] factors={.65,1,1.35};
-        double[] speeds={1.88/1.4,2.75,6.5};
-        for(int i=0;i<factors.length;i++){
-            double factor=factors[i];
-            assertEquals(14./76,Race.voiceLength(factor,.18),1e-9);
-            assertEquals(1.34,Race.voiceLength(factor,1),1e-9);
-            assertEquals(1.88,Race.voiceLength(factor,2.76),1e-9);
+        for(int seat=0;seat<6;seat++){
+            double limit=seat==2||seat==3?1.88:2.70;
+            assertEquals(limit,StrokeLimits.maxLength(seat),1e-9);
+            assertEquals(14./76,Race.voiceLength(seat,.18),1e-9);
+            assertEquals(1.34,Race.voiceLength(seat,1),1e-9);
+            assertEquals(limit,Race.voiceLength(seat,2.76),1e-9);
+            assertEquals(limit,Race.voiceLength(seat,12),1e-9);
             double previous=0;
             for(int frames=18;frames<=276;frames++){
                 double span=frames*.01;
-                double length=Race.voiceLength(factor,span);
+                double length=Race.voiceLength(seat,span);
                 assertTrue(length>previous);
                 previous=length;
-                double duration=Race.voiceDuration(factor,span);
-                assertEquals(max(.14,length/speeds[i]),duration,1e-9);
-                assertTrue(duration<=1.4);
+                assertEquals(1.4,Race.voiceDuration(seat,.65,span),1e-9);
+                assertEquals(max(.14,length/2.75),Race.voiceDuration(seat,1,span),1e-9);
+                assertEquals(max(.14,length/6.5),Race.voiceDuration(seat,1.35,span),1e-9);
+                double last=Double.POSITIVE_INFINITY;
+                for(int step=0;step<=30;step++){
+                    double factor=.65+.70*step/30.;
+                    double seconds=length/StrokeLimits.voicePace(length,factor);
+                    assertEquals(factor,StrokeLimits.intensity(length,seconds),1e-9);
+                    double actual=Race.voiceDuration(seat,factor,span);
+                    assertTrue(actual<=last+1e-9);
+                    last=actual;
+                }
             }
-            for(double span:new double[]{.18,1,2.76}){
-                double length=Race.voiceLength(factor,span);
-                Result spoken=voice(7,false,factor,span);
-                Result swiped=drag(length,length/speeds[i]);
-                assertEquals(swiped.depth,spoken.depth,1e-9);
-                assertEquals(swiped.wet,spoken.wet,.01);
-                assertEquals(Race.voiceDuration(factor,span),spoken.wet,.01);
+        }
+    }
+
+    private static void sameDrive(Result swiped,Result spoken){
+        assertEquals(swiped.depth,spoken.depth,1e-9);
+        assertEquals(swiped.wet,spoken.wet,1e-9);
+        assertEquals(swiped.peakForce,spoken.peakForce,1e-6);
+        assertEquals(swiped.peakTorque,spoken.peakTorque,1e-6);
+        assertEquals(swiped.momentum,spoken.momentum,1e-6);
+        assertEquals(swiped.angular,spoken.angular,1e-6);
+        assertEquals(swiped.yaw,spoken.yaw,1e-9);
+    }
+
+    @Test public void extremeAndNormalCallsReproduceStraightDragsInBothDirections(){
+        for(int target=0;target<=8;target++)for(boolean back:new boolean[]{false,true}){
+            for(double factor:new double[]{.65,1,1.35})for(double span:new double[]{.18,1,2.76}){
+                // One long group swipe reaches each seat's own limit.
+                double metres=(back?-1:1)*(span==2.76?2.70:span==1?1.34:14./76);
+                double duration=factor<1?1.8:factor>1?.02:abs(metres)/2.75;
+                if(span==2.76&&factor==1&&target>=6)continue; // shared drag time vs shared voice pace
+                if(span==2.76&&factor==1&&(target==2||target==3))duration=1.88/2.75;
+                Race r=new Race(new Pool());
+                StrokeGesture g=new StrokeGesture();
+                g.begin(target,100,200,0);
+                g.add(100,200-76*metres);
+                g.release(r,duration);
+                sameDrive(new Result(r,240),voice(target,back,factor,span));
             }
         }
     }
@@ -166,7 +198,10 @@ public class CommandDynamicsTest {
         assertEquals(2*shortDraw.wet,longDraw.wet,.01);
         assertTrue(longDraw.angular>1.55*shortDraw.angular);
         Result slow=drag(1.2,.8),fast=drag(1.2,.3);
-        assertTrue(fast.depth>slow.depth+.10);
+        // Immersion now spans the full speed range attainable for a 1.2 m drive.
+        assertEquals(.15-.13*(2.75-1.5)/(2.75-1.2/1.4),slow.depth,1e-9);
+        assertEquals(.16,fast.depth,1e-9);
+        assertTrue(drag(1.2,.18).depth-drag(1.2,1.4).depth>.15);
         assertTrue(fast.peakTorque>3*slow.peakTorque);
         assertTrue(fast.angular>1.5*slow.angular);
         assertTrue(drag(-1.2,.3).angular < -100);
@@ -184,15 +219,17 @@ public class CommandDynamicsTest {
         assertFalse(r.boat.busy(2)||r.boat.busy(3));
         r.step(.32);
         assertTrue(r.boat.stroking(2)&&r.boat.stroking(3));
-        assertEquals(.02,-r.boat.bladeZ(2),1e-9);
         assertEquals(.18,-r.boat.bladeZ(3),1e-9);
         assertTrue(r.boat.bladeFlow(2).ny<-.95);
         assertTrue(r.boat.bladeFlow(3).ny>.95);
-        r.step(.56);
+        // The quiet drive now takes 1.40 s, so it reaches full depth a little later.
+        r.step(.04);
+        assertEquals(.02,-r.boat.bladeZ(2),1e-9);
+        r.step(.52);
         assertTrue(r.boat.stroking(2));
         assertFalse(r.boat.stroking(3));
         assertTrue(r.boat.bladeFlow(2).wet>0);
-        r.step(.90);
+        r.step(1.05);
         assertFalse(r.boat.stroking(2));
         assertTrue(r.trip.completedDelay(2)>r.trip.completedDelay(3)+.45);
     }

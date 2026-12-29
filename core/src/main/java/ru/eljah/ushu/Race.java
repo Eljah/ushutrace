@@ -346,52 +346,35 @@ final class Race implements Boat.Obstacles {
         }
     }
 
-    // Map the quietest and loudest calls to the pace limits of a full straight
-    // swipe. Normal volume keeps the familiar 2.75 m/s. Paddle clips very short
-    // drives to the same minimum duration regardless of the input method.
-    private static double voicePace(double factor){
-        double u=Math.max(-1,Math.min(1,(factor-1)/.35));
-        double slow=StrokeLimits.FULL_LENGTH/StrokeLimits.MAX_SECONDS;
-        double normal=StrokeLimits.NORMAL_SPEED;
-        return normal+u*(u<0?normal-slow:StrokeLimits.MAX_SPEED-normal);
-    }
-    /** Speech span alone controls reach. Keep the old 1 s reference at 1.34 m. */
-    static double voiceLength(double speedFactor,double phraseSeconds){
+    /** The time spent speaking controls reach independently of volume. */
+    static double voiceLength(int seat,double phraseSeconds){
         double shortest=StrokeGesture.PAD_TAP/StrokeGesture.PAD_PIXELS_PER_METRE;
         if(phraseSeconds<=1)return shortest+(1.34-shortest)*Math.max(0,phraseSeconds-.18)/.82;
-        return 1.34+(StrokeLimits.FULL_LENGTH-1.34)*Math.min(1,(phraseSeconds-1)/1.76);
+        return 1.34+(StrokeLimits.maxLength(seat)-1.34)*Math.min(1,(phraseSeconds-1)/1.76);
     }
     /** Time under load, excluding the aerial approach and recovery. */
-    static double voiceDuration(double speedFactor,double phraseSeconds){
-        double length=voiceLength(speedFactor,phraseSeconds);
-        return StrokeLimits.duration(length,length/voicePace(speedFactor));
+    static double voiceDuration(int seat,double speedFactor,double phraseSeconds){
+        double length=voiceLength(seat,phraseSeconds);
+        return StrokeLimits.duration(length,length/StrokeLimits.voicePace(length,speedFactor));
     }
-    private final double[] voiceOut={.60,.60,.60},voiceAlong=new double[3];
+    private final double[] voiceOut={StrokeLimits.OUTBOARD,StrokeLimits.OUTBOARD},voiceAlong=new double[2];
     void voiceCommand(int target,boolean back,double speedFactor,double phraseSeconds){
         if(done||trip.camp||!(phraseSeconds>0)||Double.isInfinite(phraseSeconds)
                 ||!(speedFactor>0)||Double.isInfinite(speedFactor))return;
-        double length=voiceLength(speedFactor,phraseSeconds);
-        // Two equal segments, slightly bowed outboard. Keep their sum exactly
-        // equal to the requested length and the catch within 95 cm of the seat.
-        voiceOut[1]=.60+.05*length;
-        voiceAlong[0]=(back?-1:1)*Math.sqrt(.25-.05*.05)*length;
-        voiceAlong[2]=-voiceAlong[0];
-        double seconds=length/voicePace(speedFactor);
-        for(int seat=0;seat<6;seat++)if(includes(target,seat))
-            gesture(seat,voiceOut,voiceAlong,3,seconds);
+        for(int seat=0;seat<6;seat++)if(includes(target,seat)){
+            double length=voiceLength(seat,phraseSeconds);
+            double half=(back?-.5:.5)*length, centre=StrokeLimits.centre(seat,length);
+            voiceAlong[0]=centre+half;
+            voiceAlong[1]=centre-half;
+            gesture(seat,voiceOut,voiceAlong,2,length/StrokeLimits.voicePace(length,speedFactor));
+        }
     }
     void gesture(int seat,double[] outward,double[] along,int count,double seconds){
         if(done||trip.camp||count<2||count>StrokeGesture.SIZE||count>outward.length||count>along.length
                 ||!(seconds>0)||Double.isInfinite(seconds))return;
-        double length=0;
-        for(int i=1;i<count;i++){
-            double dx=outward[i]-outward[i-1],dy=along[i]-along[i-1];
-            length+=Math.sqrt(dx*dx+dy*dy);
-        }
-        if(!(length>.035)||Double.isInfinite(length))return;
-        // Use the mapped trace in metres, including the arc of a draw or sweep.
-        // Varying the pace must never stretch a short trace into a full stroke.
-        stroke(seat,outward,along,count,seconds,StrokeLimits.intensity(length/seconds));
+        double length=boat.gestureLength(seat,outward,along,count);
+        if(!(length>StrokeLimits.DEAD_ZONE))return;
+        stroke(seat,outward,along,count,seconds,StrokeLimits.intensity(length,seconds));
     }
     private void stroke(int seat,double[] outward,double[] along,int count,double seconds,double factor){
         if(trip.active)trip.order(this,seat,false,outward,along,count,seconds,factor);

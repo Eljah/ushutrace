@@ -99,6 +99,36 @@ public class EndpointTest {
         }
     }
 
+    @Test public void microphoneBarUsesTheSameDecibelScale(){
+        Endpoint d=warm(true);
+        assertEquals(0,feed(d,327,5));
+        assertEquals(0,d.level,1e-6);
+        assertEquals(0,feed(d,1843,5));
+        assertEquals(.50,d.level,.001);
+        assertEquals(0,feed(d,10363,5));
+        assertEquals(1,d.level,.001);
+    }
+
+    @Test public void measuredLevelSaturatesOnlyOutsideTheCalibratedRange() {
+        assertEquals(.65,Endpoint.paceFactor(-60),1e-12);
+        assertEquals(.65,Endpoint.paceFactor(-40),1e-12);
+        assertEquals(.825,Endpoint.paceFactor(-33),1e-12);
+        assertEquals(1,Endpoint.paceFactor(-26),1e-12);
+        assertEquals(1.175,Endpoint.paceFactor(-18),1e-12);
+        assertEquals(1.35,Endpoint.paceFactor(-10),1e-12);
+        assertEquals(1.35,Endpoint.paceFactor(-1),1e-12);
+        for(boolean neural:new boolean[]{true,false}){
+            Endpoint d=warm(neural);
+            for(int db=-44;db<=-6;db++){
+                int rms=(int)Math.round(32768*Math.pow(10,db/20.));
+                assertTrue(complete(d,rms,100)>0);
+                assertEquals(db,d.phraseDbfs,.025);
+                assertEquals(Endpoint.paceFactor(db),d.strokeSpeed,.001);
+                assertEquals(1,d.phraseSeconds,1e-12);
+            }
+        }
+    }
+
     @Test public void activeRmsIsMonotoneBoundedAndDiscountsMeasuredBackground() {
         for (boolean neural : new boolean[]{false, true}) {
             Endpoint d = warm(neural);

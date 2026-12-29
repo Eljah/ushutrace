@@ -11,7 +11,8 @@ final class Paddle {
     private static final double[] BACK={-.85,-.39,.48,.82};
     private final double[] xs=new double[N+1],ys=new double[N+1];
     private double[] pathX=new double[16],pathY=new double[16];
-    private final double side,seatX,seatY,end;
+    private final double side,seatX,seatY,end,maxLength;
+    private int points;
     private double time,duration,approach,fromX,fromY,fromZ,fromTurn,peakWet,drop;
     double x,y,z,dx,dy,turn;
     boolean busy,planted,rudder;
@@ -22,6 +23,7 @@ final class Paddle {
         seatX=Boat.seatX(seat);
         seatY=Boat.seatY(seat);
         end=signum(seatY);
+        maxLength=StrokeLimits.maxLength(seat);
         rest();
     }
 
@@ -75,9 +77,9 @@ final class Paddle {
         for(int i=0;i<count;i++){
             double a=outward[i],b=forward[i];
             if(!(abs(a)<Double.POSITIVE_INFINITY && abs(b)<Double.POSITIVE_INFINITY))return 0;
-            boolean outsideEnd=end*b>.95;
+            boolean outsideEnd=end*b>StrokeLimits.SIDE_REACH;
             if(outsideEnd){
-                b=end*min(1.75,abs(b));
+                b=end*min(StrokeLimits.TIP_REACH,abs(b));
                 a=min(1.23,max(-.89,a));
                 if(a<.35){
                     if(abs(b)<1.08)a=.35;
@@ -88,7 +90,7 @@ final class Paddle {
                 a=max(-room,min(room,a));
             }else{
                 a=max(.35,min(1.05,a));
-                b=max(-.95,min(.95,b));
+                b=max(-StrokeLimits.SIDE_REACH,min(StrokeLimits.SIDE_REACH,b));
             }
             double px=seatX+side*a,py=seatY+b;
             if(n>0 && end!=0){
@@ -103,6 +105,26 @@ final class Paddle {
         return n;
     }
 
+    // The scratch polyline is separate from xs/ys, which may still be in use.
+    // Clip the last segment at the arc budget, including any turn around a tip.
+    double fit(double[] outward,double[] along,int count){
+        points=path(outward,along,count);
+        double length=0;
+        for(int i=1;i<points;i++){
+            double a=pathX[i]-pathX[i-1],b=pathY[i]-pathY[i-1];
+            double ds=sqrt(a*a+b*b);
+            if(ds>0&&length+ds>=maxLength){
+                double part=(maxLength-length)/ds;
+                pathX[i]=pathX[i-1]+a*part;
+                pathY[i]=pathY[i-1]+b*part;
+                points=i+1;
+                return maxLength;
+            }
+            length+=ds;
+        }
+        return length;
+    }
+
     boolean start(double[] outward,double[] along,int count,double seconds){
         if(!(seconds>0))return false;
         return start(outward,along,count,max(.27,seconds),1);
@@ -110,14 +132,10 @@ final class Paddle {
 
     boolean start(double[] outward,double[] along,int count,double seconds,double intensity){
         if((busy&&!bracing()) || count<2 || outward.length<count || along.length<count || !(seconds>0))return false;
-        int size=path(outward,along,count);
+        double length=fit(outward,along,count);
+        if(!(length>StrokeLimits.DEAD_ZONE))return false;
+        int size=points;
         // Equal arc-length samples preserve the path even for uneven touch event rates.
-        double length=0;
-        for(int i=1;i<size;i++){
-            double a=pathX[i]-pathX[i-1],b=pathY[i]-pathY[i-1];
-            length+=sqrt(a*a+b*b);
-        }
-        if(!(length>.035))return false;
         double travelled=0;
         int next=0;
         for(int i=1;i<size;i++){
@@ -134,12 +152,11 @@ final class Paddle {
             travelled+=segment;
         }
         xs[N]=pathX[size-1];ys[N]=pathY[size-1];
-        // A short jab can finish before a full sweep. Allow up to 6.5 m/s
-        // for a sweep and cap the busy time even for a self-crossing scribble.
+        // The arc limit guarantees even the longest drive fits the time and speed limits.
         duration=StrokeLimits.duration(length,seconds);
         // From a shallow skim to a fully buried face. Centre depth in the
         // hull frame is .02 / .15 / .18 m. The water column further clips it.
-        double effort=max(-1,min(1,(intensity-1)/.35));
+        double effort=max(-1,min(1,(intensity-1)/StrokeLimits.INTENSITY_SPAN));
         drop=.21+effort*(effort<0?.13:.03);
         busy=true;
         fromX=x;fromY=y;fromZ=z;
@@ -149,7 +166,7 @@ final class Paddle {
         double a=xs[0]-x,b=ys[0]-y;
         double reach=sqrt(a*a+b*b);
         approach=reach>.04?min(.11,.025+reach*.05):0;
-        if(abs(ys[0]-seatY)>.95 || abs(xs[0]-seatX)>1.05 || fromZ<.1)
+        if(abs(ys[0]-seatY)>StrokeLimits.SIDE_REACH || abs(xs[0]-seatX)>1.05 || fromZ<.1)
             approach=max(approach,min(.36,.13+.075*reach));
         if(fromTurn>0)approach=max(approach,.23+.15*reach);
         time=-approach;

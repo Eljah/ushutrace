@@ -143,7 +143,7 @@ final class StrokeGesture {
             int side=loX+hiX<0?0:1;
             return (low>0?0:4)+side;
         }
-        boolean local=high-low<=1.75;
+        boolean local=high-low<=StrokeLimits.CENTRE_LENGTH+1e-9;
         if(local&&person>=0&&abs(across[0])<1.35)return person;
         int side=lateral<0?0:1;
         // A short trace in the water beside a seat, including the blade path.
@@ -176,7 +176,7 @@ final class StrokeGesture {
             // catch point beyond the hull. Retain it in metres relative to the
             // selected seat. Compress only the part drawn beyond arm's reach.
             double side=(target&1)==0?-1:1,seat=Boat.seatY(target);
-            double scale=1.75/max(1.75,max(abs(maxY-seat),abs(minY-seat)));
+            double scale=StrokeLimits.TIP_REACH/max(StrokeLimits.TIP_REACH,max(abs(maxY-seat),abs(minY-seat)));
             for(int i=0;i<n;i++){
                 forward[i]=(along[i]-seat)*scale;
                 outward[i]=side*(across[i]-Boat.seatX(target));
@@ -184,12 +184,17 @@ final class StrokeGesture {
             race.gesture(target,outward,forward,n,duration);
         }
         else{
-            double scale=StrokeLimits.FULL_LENGTH/max(StrokeLimits.FULL_LENGTH,maxY-minY);
-            double lateral=water?min(scale,.31/max(.31,span)):1;
-            for(int i=0;i<n;i++)forward[i]=(along[i]-.5*(minY+maxY))*scale;
+            double extent=maxY-minY;
             for(int seat=0;seat<6;seat++)if(Race.includes(target,seat)){
+                double limit=StrokeLimits.maxLength(seat);
+                double scale=limit/max(limit,extent);
+                double centre=StrokeLimits.centre(seat,extent*scale);
+                double lateral=water?min(scale,.31/max(.31,span)):1;
                 double side=(seat&1)==0?-1:1;
-                for(int i=0;i<n;i++)outward[i]=.66+side*(across[i]-across[0])*lateral;
+                for(int i=0;i<n;i++){
+                    forward[i]=centre+(along[i]-.5*(minY+maxY))*scale;
+                    outward[i]=StrokeLimits.OUTBOARD+side*(across[i]-across[0])*lateral;
+                }
                 race.gesture(seat,outward,forward,n,duration);
             }
         }

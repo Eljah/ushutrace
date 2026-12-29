@@ -4,6 +4,19 @@ import java.util.Arrays;
 
 /** Segment a stream into short utterances using adaptive RMS hysteresis. */
 final class Endpoint {
+    static final double QUIET_DBFS = -40, NORMAL_DBFS = -26, LOUD_DBFS = -10;
+
+    private double aboveBackground(double rms) {
+        double power = Math.max(1, rms*rms - floor*floor);
+        return 10 * Math.log(power / (32768.0*32768.0)) / Math.log(10);
+    }
+
+    /** Normalize the signal only after measurement. Preserve the existing reference voice. */
+    static double paceFactor(double dbfs) {
+        double range = dbfs < NORMAL_DBFS ? NORMAL_DBFS - QUIET_DBFS : LOUD_DBFS - NORMAL_DBFS;
+        return 1 + .35 * Math.max(-1, Math.min(1, (dbfs - NORMAL_DBFS) / range));
+    }
+
     static final int SAMPLES = 160; // 10 ms
     static final int SHORT_NOISE = -1;
     private static final int TEMPLATE_LEAD = 7, NETWORK_LEAD = 40, TAIL = 20;
@@ -42,7 +55,9 @@ final class Endpoint {
             square += v*v;
         }
         double rms = Math.sqrt(Math.max(0, square/SAMPLES - sum*sum/(SAMPLES*SAMPLES)));
-        level = Math.max(.88f*level, (float)Math.min(1, rms/3500));
+        // The live meter spans the same decibels as the command, with a short peak hold.
+        double relative = (aboveBackground(rms) - QUIET_DBFS) / (LOUD_DBFS - QUIET_DBFS);
+        level = Math.max(.88f*level, (float)Math.min(1, relative));
         if (initial < warmup.length) {
             warmup[initial++] = rms;
             if (initial == warmup.length) {
@@ -121,10 +136,9 @@ final class Endpoint {
         int count = Math.min(voiced, activeRms.length);
         Arrays.sort(activeRms, 0, count);
         double median = .5 * (activeRms[(count-1)/2] + activeRms[count/2]);
-        double power = Math.max(1, median*median - floor*floor);
-        phraseDbfs = 10 * Math.log(power / (32768.0*32768.0)) / Math.log(10);
+        phraseDbfs = aboveBackground(median);
         // Preserve the raw measurement even when the pace control saturates.
-        strokeSpeed = 1 + .35 * Math.max(-1, Math.min(1, (phraseDbfs + 26) / 16));
+        strokeSpeed = paceFactor(phraseDbfs);
         phraseSeconds = span * .01;
     }
 

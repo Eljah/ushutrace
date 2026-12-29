@@ -266,6 +266,28 @@ public class WaterGestureTest {
         }
     }
 
+    @Test public void aFullLengthWaterGestureReachesOneSeatInEitherDirection(){
+        for(double angle:new double[]{0,.41,PI}){
+            Lens l=new Lens(angle,78);
+            for(int seat=0;seat<6;seat++)for(int direction:new int[]{-1,1}){
+                double end=signum(Boat.seatY(seat)),centre=Boat.seatY(seat)+.4*end;
+                double half=direction*(end==0?.94:1.35);
+                StrokeGesture g=l.swipe(signum(Boat.seatX(seat))*1.55,centre+half,centre-half,0);
+                assertEquals(seat,g.target);
+                Race finger=new Race(),spoken=new Race();
+                g.release(finger,1.03);
+                spoken.voiceCommand(seat,direction<0,1.35,2.76);
+                for(int tick=0;tick<120;tick++){
+                    finger.boat.rehearse(.01);
+                    spoken.boat.rehearse(.01);
+                    assertEquals(spoken.boat.bladeX(seat),finger.boat.bladeX(seat),1e-8);
+                    assertEquals(spoken.boat.bladeY(seat),finger.boat.bladeY(seat),1e-8);
+                    assertEquals(spoken.boat.bladeZ(seat),finger.boat.bladeZ(seat),1e-8);
+                }
+            }
+        }
+    }
+
     @Test public void aCentreStrokeReachesSixAndOutsideStrokesStayOnOneSide(){
         Lens l=new Lens(-PI/2,80);
         Race r=new Race(),reverse=new Race();

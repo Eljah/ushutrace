@@ -137,6 +137,12 @@ public final class Boat {
         return feet[i].start(this,paddles[i],0,reverse?-1:1,1)||paddles[i].start(reverse);
     }
 
+    /** Measure a proposed gesture without disturbing an in-progress stroke. */
+    public double gestureLength(int i,double[] outward,double[] forward,int count) {
+        if(count<2 || count>outward.length || count>forward.length)return 0;
+        return paddles[i].fit(outward,forward,count);
+    }
+
     /** Offset from the seat in metres, positive outboard and forward respectively. */
     public boolean stroke(int i, double[] outward, double[] forward, int count, double duration) {
         if(!(duration>0))return false;
