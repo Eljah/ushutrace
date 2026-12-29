@@ -49,7 +49,9 @@ jobs:
           trap 'kill "$pid"' EXIT
           EXPECTED_APP_ID=1:349405259296:web:test bash check-live.sh http://127.0.0.1:8787
       - name: Check deployment scripts
-        run: shellcheck -S warning server/*.sh
+        run: |
+          shellcheck -S warning server/*.sh
+          bash server/test-receipt.sh
 
   deploy:
     name: Test a revision before switching traffic
