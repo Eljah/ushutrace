@@ -139,6 +139,13 @@ public final class Boat {
 
     /** Offset from the seat in metres, positive outboard and forward respectively. */
     public boolean stroke(int i, double[] outward, double[] forward, int count, double duration) {
+        if(!(duration>0))return false;
+        return stroke(i,outward,forward,count,Math.max(.27,duration),1);
+    }
+
+    /** Intensity sets immersion. Thrust follows actual velocity relative to water at the blade. */
+    public boolean stroke(int i, double[] outward, double[] forward, int count, double duration, double intensity) {
+        if(!(intensity>0)||Double.isInfinite(intensity))return false;
         if(feet[i].active())return false;
         if(feet[i].touching()&&count>=2&&count<=outward.length&&count<=forward.length&&duration>0){
             double right=(outward[0]-outward[count-1])*Math.signum(seatX(i));
@@ -147,7 +154,7 @@ public final class Boat {
             if(distance>.035&&distance<Double.POSITIVE_INFINITY&&feet[i].start(this,paddles[i],right,bow,
                     .55+.18*distance/duration))return true;
         }
-        return paddles[i].start(outward, forward, count, duration);
+        return paddles[i].start(outward, forward, count, duration, intensity);
     }
 
     /** Preview the same blade paths on the outfitting screen, with the hull at rest. */

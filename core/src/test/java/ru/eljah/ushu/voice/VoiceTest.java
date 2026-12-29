@@ -132,4 +132,25 @@ public class VoiceTest {
         assertEquals(0, features.distance(data, data), 1e-6);
         assertTrue(Double.isInfinite(features.distance(data, new byte[13*32])));
     }
+
+    @Test public void onlyMatchedTemplatesUpdateStrokeDynamics() {
+        voice.train(12);
+        play(610, 1450, 11200, 8000);
+        assertEquals(0, voice.phraseSeconds(), 0);
+        assertEquals(1, voice.strokeSpeed(), 0);
+        voice.listen();
+        assertEquals(12, play(610, 1450, 11200, 2000));
+        double quiet = voice.strokeSpeed();
+        assertTrue(quiet < 1);
+        assertEquals(.7, voice.phraseSeconds(), 1e-9);
+        assertEquals(-1, play(2400, 410, 9920, 12000));
+        assertEquals(quiet, voice.strokeSpeed(), 0);
+        assertEquals(.7, voice.phraseSeconds(), 1e-9);
+        assertEquals(12, play(610, 1450, 11840, 12000));
+        assertTrue(voice.strokeSpeed() > 1);
+        assertEquals(.74, voice.phraseSeconds(), 1e-9);
+        voice.stop();
+        assertEquals(0, voice.phraseSeconds(), 0);
+        assertEquals(1, voice.strokeSpeed(), 0);
+    }
 }

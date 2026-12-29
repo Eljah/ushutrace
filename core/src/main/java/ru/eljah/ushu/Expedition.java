@@ -58,7 +58,7 @@ final class Expedition {
     private static final class Order {
         final double[] out=new double[StrokeGesture.SIZE],along=new double[StrokeGesture.SIZE];
         boolean waiting,independent,executing;
-        double sent,due,duration,executingSent;
+        double sent,due,duration,intensity,executingSent;
         int size,brace; // 0 ordinary stroke, otherwise Race.PLANT, RUDDER or LIFT
         void clear(){waiting=independent=executing=false;brace=0;}
     }
@@ -241,7 +241,7 @@ final class Expedition {
 
     // A single slot per seat retains a custom path even after the pointer is reused.
     // Held keys cannot keep postponing the first order or replay an entire backlog.
-    void order(Race race,int seat,boolean back,double[] xs,double[] ys,int count,double duration){
+    void order(Race race,int seat,boolean back,double[] xs,double[] ys,int count,double duration,double intensity){
         int id=roster[seat];
         Order o=queue[seat];
         if(camp||out(id)||o.waiting&&o.brace==0)return;
@@ -270,6 +270,7 @@ final class Expedition {
         }
         o.size=count;
         o.duration=duration;
+        o.intensity=intensity;
         o.sent=race.time;
         o.due=o.sent+delay(id);
         o.waiting=true;
@@ -326,7 +327,7 @@ final class Expedition {
             }
             if(b.stroking(i))continue;
             o.waiting=false;
-            if(!out(roster[i])&&b.stroke(i,o.out,o.along,o.size,o.duration)){
+            if(!out(roster[i])&&b.stroke(i,o.out,o.along,o.size,o.duration,o.intensity)){
                 o.independent=false;
                 o.executing=true;
                 o.executingSent=o.sent;

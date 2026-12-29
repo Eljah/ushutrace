@@ -12,7 +12,7 @@ final class Paddle {
     private final double[] xs=new double[N+1],ys=new double[N+1];
     private double[] pathX=new double[16],pathY=new double[16];
     private final double side,seatX,seatY,end;
-    private double time,duration,approach,fromX,fromY,fromZ,fromTurn,peakWet;
+    private double time,duration,approach,fromX,fromY,fromZ,fromTurn,peakWet,drop;
     double x,y,z,dx,dy,turn;
     boolean busy,planted,rudder;
     private boolean lifting,lowering;
@@ -104,6 +104,11 @@ final class Paddle {
     }
 
     boolean start(double[] outward,double[] along,int count,double seconds){
+        if(!(seconds>0))return false;
+        return start(outward,along,count,max(.27,seconds),1);
+    }
+
+    boolean start(double[] outward,double[] along,int count,double seconds,double intensity){
         if((busy&&!bracing()) || count<2 || outward.length<count || along.length<count || !(seconds>0))return false;
         int size=path(outward,along,count);
         // Equal arc-length samples preserve the path even for uneven touch event rates.
@@ -129,7 +134,13 @@ final class Paddle {
             travelled+=segment;
         }
         xs[N]=pathX[size-1];ys[N]=pathY[size-1];
-        duration=max(.27,min(1.4,seconds));
+        // A short jab can finish before a full sweep. Allow up to 6.5 m/s
+        // for a sweep and cap the busy time even for a self-crossing scribble.
+        duration=min(1.4,max(max(.14,length/6.5),seconds));
+        // From a shallow skim to a fully buried face. Centre depth in the
+        // hull frame is .02 / .15 / .18 m. The water column further clips it.
+        double effort=max(-1,min(1,(intensity-1)/.35));
+        drop=.21+effort*(effort<0?.13:.03);
         busy=true;
         fromX=x;fromY=y;fromZ=z;
         fromTurn=turn;
@@ -219,7 +230,7 @@ final class Paddle {
             double a=xs[i+1]-xs[i],b=ys[i+1]-ys[i];
             x=xs[i]+(t*N-i)*a;
             y=ys[i]+(t*N-i)*b;
-            z=.06-.21*min(1,8*min(t,1-t));
+            z=.06-drop*min(1,8*min(t,1-t));
             if(approach==0)z+=.11*max(0,1-32*t);
             dx=a*N/duration;
             dy=b*N/duration;

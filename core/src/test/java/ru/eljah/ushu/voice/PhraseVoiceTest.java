@@ -16,6 +16,11 @@ public class PhraseVoiceTest {
             for(int i=3200;i<18000;i++) data[i]=(short)(5000*Math.sin(i*.13));
             sink.samples(data,data.length);
         }
+        void say(int rms, int frames) {
+            short[] data=new short[160*(50+frames+24)];
+            for(int i=160*50;i<160*(50+frames);i++) data[i]=(short)((i&1)==0?rms:-rms);
+            sink.samples(data,data.length);
+        }
     }
     private static final class Engine implements PhraseEngine {
         Callback callback;
@@ -126,5 +131,42 @@ public class PhraseVoiceTest {
         assertFalse(engine.running);
         assertNotNull(mic.sink);
         voice.stop();
+    }
+
+    @Test public void dynamicsBelongToDeliveredCommandEvenWithQueuedAudioAndRejections() {
+        voice.useEngine(engine,18);
+        voice.setNames(TEAM);
+        voice.listen();
+        assertEquals(0,voice.phraseSeconds(),0);
+        assertEquals(1,voice.strokeSpeed(),0);
+        mic.say(150,50);
+        assertEquals(-1,voice.update());
+        PhraseEngine.Callback first=engine.callback;
+        mic.say(18000,80); // queued before the first recognition completes
+        assertEquals(-1,voice.update());
+        assertEquals(0,voice.phraseSeconds(),0);
+        first.scores(scores(20));
+        assertEquals(14,voice.update());
+        assertEquals(.5,voice.phraseSeconds(),1e-9);
+        assertEquals(.65,voice.strokeSpeed(),1e-9);
+        assertEquals(-1,voice.update());
+        assertNotSame(first,engine.callback);
+        engine.callback.scores(scores(24)); // not an active command
+        assertEquals(-1,voice.update());
+        assertEquals(.5,voice.phraseSeconds(),1e-9);
+        assertEquals(.65,voice.strokeSpeed(),1e-9);
+        mic.say(18000,80);
+        assertEquals(-1,voice.update());
+        engine.callback.scores(scores(19));
+        assertEquals(13,voice.update());
+        assertEquals(.8,voice.phraseSeconds(),1e-9);
+        assertEquals(1.35,voice.strokeSpeed(),1e-9);
+        mic.say(500,50);
+        assertEquals(-1,voice.update());
+        voice.stop();
+        engine.callback.scores(scores(19));
+        assertEquals(-1,voice.update());
+        assertEquals(0,voice.phraseSeconds(),0);
+        assertEquals(1,voice.strokeSpeed(),0);
     }
 }

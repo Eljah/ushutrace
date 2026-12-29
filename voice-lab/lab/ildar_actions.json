@@ -1,0 +1,770 @@
+[
+ {
+  "i": 5,
+  "sha": "0e61b82a249f8a4fc131430a028e71aedef35104948b47b8e187e5f08f2154da",
+  "a": 22950,
+  "b": 27540,
+  "text": "алга",
+  "split": "dev"
+ },
+ {
+  "i": 8,
+  "sha": "cb8f8a75c6d27d33a2343ce4d42aae12c99bd26bfcbce6b4319af54f6fdbb973",
+  "a": 13990,
+  "b": 19540,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 15,
+  "sha": "76dfce28b5e7010c5dc31acc9ad52925b5eb8ff442f512f2c38ee15a2286d1db",
+  "a": 22630,
+  "b": 29140,
+  "text": "табан",
+  "split": "train"
+ },
+ {
+  "i": 21,
+  "sha": "8d7b52b68eaca3ad4b4317f46c81f02a945d993ca780f3464be608cc6a2278b0",
+  "a": 6310,
+  "b": 12180,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 26,
+  "sha": "ac14fe30a0eb3e632f7acd4e725b846f3f581c6ce415550a7c758d1deb547399",
+  "a": 132710,
+  "b": 139540,
+  "text": "табан",
+  "split": "train"
+ },
+ {
+  "i": 27,
+  "sha": "44ecbc62287a80bd86263387d3a3be9dfbf1a2f3ddd9ea1e946e6424394e8c19",
+  "a": 27750,
+  "b": 32980,
+  "text": "табан",
+  "split": "train"
+ },
+ {
+  "i": 36,
+  "sha": "3abf191af5394b6117bd013c7236f10c1a021acc48617b23936eb456a9921073",
+  "a": 32550,
+  "b": 38420,
+  "text": "алга",
+  "split": "test"
+ },
+ {
+  "i": 37,
+  "sha": "b1e53e4272071149aec77021f8770bde56b908b7c63a2f3edc3493a99e67af5e",
+  "a": 14950,
+  "b": 20820,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 38,
+  "sha": "24025542b6dca81ce4d16875b7b601dc88e28975a5acab1e08d147fc485e1f55",
+  "a": 34150,
+  "b": 38740,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 39,
+  "sha": "2ab1f66df4b5fa2e0426a9ae06cdda4516df3aeb04be4f92c0bffeaee8be3cd4",
+  "a": 21030,
+  "b": 25620,
+  "text": "алга",
+  "split": "dev"
+ },
+ {
+  "i": 69,
+  "sha": "5eff9658638fdb461cfed86fbd7beca988ad77c850ead744409370e80a9d17f8",
+  "a": 7590,
+  "b": 13140,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 70,
+  "sha": "63648d5680bb17350b1db86bd2e2ef4f61bc0b5eb838ec27b54d507495492ebc",
+  "a": 3110,
+  "b": 8340,
+  "text": "алга",
+  "split": "test"
+ },
+ {
+  "i": 76,
+  "sha": "aadc6237968be677ee057e9773181ec0b40bbd3172c485a698953b2609844e16",
+  "a": 14630,
+  "b": 19540,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 86,
+  "sha": "cdb0705308cedb3a4bf3a89d1ca86b95ee122859c5c45cc86d6e62a6b3b59c10",
+  "a": 2790,
+  "b": 7380,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 93,
+  "sha": "261933fcb76ff8e262adab1b88c8f7aef802bb355184d7b927d7b68dc1739377",
+  "a": 5030,
+  "b": 9620,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 105,
+  "sha": "671a61acdf8254895fd87ea6116ae0a371df70882a80a443f8279c5c7ebf9a12",
+  "a": 20710,
+  "b": 24980,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 111,
+  "sha": "f0a56da6c3bb33a116b15f12f4f4c26afd2d859d8aa01cbdd0fc4973bc844f24",
+  "a": 11430,
+  "b": 15380,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 114,
+  "sha": "4e3cf216d56cacbd6f27ff77a034f0b6df774e9dd68ef517e9f52dd55f9568c1",
+  "a": 6630,
+  "b": 11220,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 156,
+  "sha": "4d7fa9e2bdd265d3a7bdcfabb450cedc9d20e90dbb11a68effb7387517ef8199",
+  "a": 4070,
+  "b": 8340,
+  "text": "алга",
+  "split": "test"
+ },
+ {
+  "i": 186,
+  "sha": "85a93c7896831ef5702c25b73fad99555dc90f9da7078809478001107d4a0bcd",
+  "a": 13030,
+  "b": 17300,
+  "text": "алга",
+  "split": "test"
+ },
+ {
+  "i": 190,
+  "sha": "5275c0e99a2acee9425dc76cb305f6ff987c98724a233d65cd349bc03c8e58b1",
+  "a": 7590,
+  "b": 12500,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 197,
+  "sha": "1047a2439f16db3f2efe1702920f9a4a1104565859c3726f1b3960f087cc6db8",
+  "a": 5990,
+  "b": 10900,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 234,
+  "sha": "5837452021e2ce0c954677cd677ed63b4720a46b9fa9c47a5114f0ca93045997",
+  "a": 6310,
+  "b": 11220,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 253,
+  "sha": "1f62c9cadedaeaadd2e9983075e72ea782da1830da71732e39df877469ecfd01",
+  "a": 6630,
+  "b": 11860,
+  "text": "алга",
+  "split": "dev"
+ },
+ {
+  "i": 292,
+  "sha": "c7b7754e9e99ab6d362f3dc087db62e1080d64e731dd853caba893e8cfaea50e",
+  "a": 1190,
+  "b": 6100,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 324,
+  "sha": "e7971c7ddda25970e8812cdd99cfa7d4bbf5788ecd7f24831aae1190b06420f3",
+  "a": 17510,
+  "b": 22100,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 342,
+  "sha": "141c2e5824d55b9899abe1f3a6530389efa3c7435d46fc4b296c24d8401948a6",
+  "a": 14630,
+  "b": 19220,
+  "text": "алга",
+  "split": "test"
+ },
+ {
+  "i": 352,
+  "sha": "0b40300c165ee8e55962187ad82e5ff2f8cb75b97628438c547230cfc6848af2",
+  "a": 18150,
+  "b": 24020,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 356,
+  "sha": "456730eda37e86547cd73d63c44ce4bd3fbccae63b908bd03241e24a94a7ae75",
+  "a": 4390,
+  "b": 8980,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 357,
+  "sha": "26cb2af71914b1bf97a79869a26be89823595a67e0e7a83a4e35d61736c52122",
+  "a": 20710,
+  "b": 25300,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 359,
+  "sha": "510782b969405d8319325d38993cb8828786bd1cbbafe88b053c1ca55a618658",
+  "a": 23910,
+  "b": 28820,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 364,
+  "sha": "f2c5c52d0164e427bc5509a7ed0656bb571812e26d21a080db664d92613fdabe",
+  "a": 22630,
+  "b": 27540,
+  "text": "алга",
+  "split": "test"
+ },
+ {
+  "i": 374,
+  "sha": "d925deed447a4954f747403b51fa167408181586e0d385074700798a9257b7ae",
+  "a": 4710,
+  "b": 8980,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 386,
+  "sha": "be8b0c2ad445a6a0e949e08f888880f874708168d470bc4968f4f17f5eb9d8a6",
+  "a": 3430,
+  "b": 8020,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 389,
+  "sha": "7b85af148f63576b754c75cc4396c0843666f058fb2c97ef3933894382d3a342",
+  "a": 21350,
+  "b": 25620,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 392,
+  "sha": "1047b043170c3e4c2e199fee1a1698641bc78065386065e2fba559b6488ff387",
+  "a": 14630,
+  "b": 20820,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 398,
+  "sha": "53b726445240e9d74250916e2d3fda3096c593b22ae0e957578507f1bc4a467c",
+  "a": 2150,
+  "b": 7380,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 414,
+  "sha": "b133a445054c122d50a116769c5c35c84d82075007e3f5777dc996e7660eba8f",
+  "a": 4070,
+  "b": 8660,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 443,
+  "sha": "72a0b7822074187872b42e476603e988f45056c9b1a5d9ece8555adfacdb1feb",
+  "a": 6310,
+  "b": 10900,
+  "text": "алга",
+  "split": "dev"
+ },
+ {
+  "i": 454,
+  "sha": "e9360188202e0bcef4639ed15a51c1b7c63fa88ea029b4217f8d64a444aa16b9",
+  "a": 6950,
+  "b": 12500,
+  "text": "алга",
+  "split": "dev"
+ },
+ {
+  "i": 459,
+  "sha": "17ee0078e604001b05a2b47f45ee8c4b9bc9d86bf7d0c3f995159817ea9aba32",
+  "a": 24230,
+  "b": 29780,
+  "text": "алга",
+  "split": "test"
+ },
+ {
+  "i": 469,
+  "sha": "0403e73131bb55c726d5124ae3dccdd81d9dc7e8f01a7c8f94c8626098094369",
+  "a": 18150,
+  "b": 23700,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 489,
+  "sha": "18ff78d2399d9faa399cc116cd31b81e9c10ca1261af0ee4d8e8fa8b64775cee",
+  "a": 4070,
+  "b": 8980,
+  "text": "алга",
+  "split": "dev"
+ },
+ {
+  "i": 496,
+  "sha": "cb78c350029d6d32ad2da79f8befcffadd713c278521df2c51712d1570edfdf8",
+  "a": 42470,
+  "b": 48660,
+  "text": "табан",
+  "split": "train"
+ },
+ {
+  "i": 500,
+  "sha": "f87f1a415e77cf07ad1846c013821c6449cfed4eeb5a71a0306b41208c55f13d",
+  "a": 28390,
+  "b": 33620,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 501,
+  "sha": "f0e49c840807142ff91e71fadaa687daf554126e2a22191b202d5e19154f5247",
+  "a": 47270,
+  "b": 52180,
+  "text": "алга",
+  "split": "test"
+ },
+ {
+  "i": 527,
+  "sha": "265fe8e6272d364439c3f85019fe34e90e50201bcc9bd45c9864cd4e910c34c0",
+  "a": 39910,
+  "b": 45780,
+  "text": "табан",
+  "split": "dev"
+ },
+ {
+  "i": 536,
+  "sha": "956f194587d7827730460460bf15502f7e7bee4b846385a580647ace3609ed1e",
+  "a": 19110,
+  "b": 23700,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 548,
+  "sha": "04a03190bd4cb7ce40a7430842d4aa5d9c945e33928605032fdc02f0e9bf48ef",
+  "a": 20710,
+  "b": 24980,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 550,
+  "sha": "eeaa219f3e719561323d571bf4a906a816a3658795520342963da4f713797a5c",
+  "a": 1510,
+  "b": 6100,
+  "text": "алга",
+  "split": "dev"
+ },
+ {
+  "i": 551,
+  "sha": "7159acbd32db0863a689e72b450daf16e2c179484b83c32057a429ef07c8ea56",
+  "a": 21990,
+  "b": 25940,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 559,
+  "sha": "aebd713eb08be1ef800b25f0c220375340f85a512f961cbe14015666b8d82771",
+  "a": 7910,
+  "b": 12180,
+  "text": "алга",
+  "split": "test"
+ },
+ {
+  "i": 567,
+  "sha": "68c4b6ae0cc00a45c4009d2f6b8e98d74f63fe70b57cecee1c02e3e3a24bca41",
+  "a": 12070,
+  "b": 17300,
+  "text": "алга",
+  "split": "test"
+ },
+ {
+  "i": 568,
+  "sha": "ca4bf32ba8fbabefb4fc479d6c8d6da54277501e0da97627fa33427c4cf6bd30",
+  "a": 14630,
+  "b": 19860,
+  "text": "алга",
+  "split": "test"
+ },
+ {
+  "i": 572,
+  "sha": "b28044e2240999c680e9752c53330497ec9eb23b3094aeebcf0efd8290b15d42",
+  "a": 15270,
+  "b": 19220,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 594,
+  "sha": "8c9b0ca35d150e219f93169a7e2478fef89628b1d2b191409a9228cf8b323920",
+  "a": 51110,
+  "b": 57300,
+  "text": "табан",
+  "split": "train"
+ },
+ {
+  "i": 595,
+  "sha": "257cd89749b2665e127288abdd3c17d587189a07ef136ea964829ad647cdc043",
+  "a": 31910,
+  "b": 37460,
+  "text": "табан",
+  "split": "train"
+ },
+ {
+  "i": 598,
+  "sha": "82047329c84f99cef5dfa0b9128dcbceb8474d1e10a292544b2819e27ed7d921",
+  "a": 12390,
+  "b": 16980,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 609,
+  "sha": "f82bef278598c638e9b67906797ed4a1cad7a7cee8aaef3c840d6957a7e465b8",
+  "a": 6950,
+  "b": 11860,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 616,
+  "sha": "650679c032f370c6c3917053689d1e32561364c2f52dd2a69b9ef9072efd809b",
+  "a": 30630,
+  "b": 35220,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 635,
+  "sha": "8baa6c5984ef0d54aa784695470e37ef311b5941952db191da42675f22767913",
+  "a": 6630,
+  "b": 11860,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 643,
+  "sha": "fb9ca8c85486f46e42a84a5a733aec88042bb5a609d9e24b2ffc8d39ad7d52c3",
+  "a": 20710,
+  "b": 25620,
+  "text": "алга",
+  "split": "dev"
+ },
+ {
+  "i": 650,
+  "sha": "928477c30f1f9dce178827f45a58a377fe220aab5bf72ab81a3831c73ab0f917",
+  "a": 5990,
+  "b": 10580,
+  "text": "алга",
+  "split": "dev"
+ },
+ {
+  "i": 667,
+  "sha": "cc48e209abb33b05b9ca1232f358979207a18a56f42e5dddb2fc1bb2ab771c8f",
+  "a": 33190,
+  "b": 39700,
+  "text": "табан",
+  "split": "train"
+ },
+ {
+  "i": 684,
+  "sha": "ecebd0d74a43ca392b49cfd254a3e53b58f534bdd1f1f7160fcdcebf6a0edd3c",
+  "a": 1190,
+  "b": 5780,
+  "text": "алга",
+  "split": "test"
+ },
+ {
+  "i": 686,
+  "sha": "0023314a86f49fdf94473eee22b1d41e0e5e1f6b23413a1ce4b38e08afea0d3e",
+  "a": 41190,
+  "b": 47060,
+  "text": "табан",
+  "split": "train"
+ },
+ {
+  "i": 695,
+  "sha": "052adca516fa6abc1b9db91fb90bb9cd1eaa7798a5fbaf19e083702e4390ca7a",
+  "a": 8870,
+  "b": 13140,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 707,
+  "sha": "c33b757fedcc7755faa1471d3fcc0b08a8e24b17053d4b52ab2916f0e9953d25",
+  "a": 11750,
+  "b": 16340,
+  "text": "алга",
+  "split": "test"
+ },
+ {
+  "i": 722,
+  "sha": "16b40fc0e2081e9a1443c17d705bcdb64c9e7cfa827ae9e3e85f72d3e80202b4",
+  "a": 27430,
+  "b": 31700,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 725,
+  "sha": "4c42940d3addd10e3cb3f1e7ed7d03dc4def9fa80bcb0956c5594343998cf14d",
+  "a": 30630,
+  "b": 36500,
+  "text": "табан",
+  "split": "train"
+ },
+ {
+  "i": 736,
+  "sha": "5142131be4539d3dccafcf4b05d92af4bd0f7957739c5ced0c7f0500344e1691",
+  "a": 20390,
+  "b": 24980,
+  "text": "алга",
+  "split": "test"
+ },
+ {
+  "i": 740,
+  "sha": "4d81ec64b30d706bbac494dd5150d319c405bba4bd678d3b18b4b31731e6f363",
+  "a": 23270,
+  "b": 29140,
+  "text": "табан",
+  "split": "dev"
+ },
+ {
+  "i": 741,
+  "sha": "ee4820eb34d24e73d85513f275b633d95ca8c146fef3e00fd4d9dfb285fe834a",
+  "a": 18790,
+  "b": 23380,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 743,
+  "sha": "b36637853e49abba2c0ed3a0bca3cb8327e8ed0e1336c75034153df8d92b7085",
+  "a": 9190,
+  "b": 13780,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 746,
+  "sha": "54f5428129f4619726388c94b03668e503a8da58899418358829970091ae2886",
+  "a": 10150,
+  "b": 14100,
+  "text": "алга",
+  "split": "test"
+ },
+ {
+  "i": 756,
+  "sha": "8e675daf35561b075a7e66dc75e2f0fd1e7696f9393e9945a9dc20ed56632320",
+  "a": 16550,
+  "b": 20820,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 767,
+  "sha": "44e7209f9df42e5b499997088985378e1f1a4ef9d123df5f7ed326992ddbc574",
+  "a": 21030,
+  "b": 26580,
+  "text": "табан",
+  "split": "train"
+ },
+ {
+  "i": 768,
+  "sha": "7b8054f2185e8e41be94795215b75a888adc0e7c4bc0e664986a57eaaa2639ac",
+  "a": 7270,
+  "b": 11860,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 780,
+  "sha": "ec1f631896897a7369c3d79137b11170986af4906c482a415642e45b24a62a66",
+  "a": 5670,
+  "b": 10580,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 797,
+  "sha": "545a8b7ffacbb9fb91fe6941c3c16046112f73d496e395d1db1adc9bf567c90e",
+  "a": 19110,
+  "b": 24020,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 806,
+  "sha": "365c87bef8213d5bc5c1a1c65771760baea46777e14707d603e84f7816597c14",
+  "a": 1830,
+  "b": 7060,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 810,
+  "sha": "8c5d2bd052608aeb8cfdc6becac5155d46081b53db1d169a10a4e5c42544b096",
+  "a": 49190,
+  "b": 54740,
+  "text": "табан",
+  "split": "test"
+ },
+ {
+  "i": 818,
+  "sha": "190dc265aaf04b172b0b34fab94c84da2336e7dae3406c6b961621f01768f04e",
+  "a": 28390,
+  "b": 33300,
+  "text": "алга",
+  "split": "dev"
+ },
+ {
+  "i": 821,
+  "sha": "2c0d3cac8adf6062414d28da98963cf305d8a25b9c9474587667a6fd9c5e6b3d",
+  "a": 69990,
+  "b": 77140,
+  "text": "табан",
+  "split": "test"
+ },
+ {
+  "i": 824,
+  "sha": "299e1ce7c13a4f5fdc2f70f2f81c5291f96e9382a8b2f4e8bd84742fc8cbb513",
+  "a": 31910,
+  "b": 36820,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 827,
+  "sha": "584806b1c625f38daaa091c4f8f34ebab69071d2f89af59e2830d7f8f4e9e0af",
+  "a": 29990,
+  "b": 33940,
+  "text": "алга",
+  "split": "dev"
+ },
+ {
+  "i": 833,
+  "sha": "3149dfdbe0524fd762cbf87d7bd6ec7c8b22f7f7ff13a3a7773149d1fe4cca91",
+  "a": 27110,
+  "b": 32020,
+  "text": "алга",
+  "split": "test"
+ },
+ {
+  "i": 837,
+  "sha": "6c0e4dc7270d095b165ff9c6e40fad462f03b89dde59b85d6b7827fe065821cc",
+  "a": 37030,
+  "b": 41620,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 859,
+  "sha": "9b199f06783dee3fc4e46c0af55302d9861df0d2251d21e14f1e02dbf74a235e",
+  "a": 14310,
+  "b": 18260,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 860,
+  "sha": "564c7a0bf5515c93c4deb4743e40680459e077176cf13d9f2682d903b868992f",
+  "a": 26470,
+  "b": 32660,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 866,
+  "sha": "851786cfa0f428d5318dc36a1043f75790cafa61358580ff831b51a7f6b1634e",
+  "a": 13350,
+  "b": 18260,
+  "text": "алга",
+  "split": "test"
+ },
+ {
+  "i": 872,
+  "sha": "a7812e2c2531931cb3239801aca117e970b90edda78830f2d03e74c54010992c",
+  "a": 21670,
+  "b": 26260,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 876,
+  "sha": "ae1552e034c66807f96583976d19d3a2c6ee52b78492c7e06539bffa3a3cdeb8",
+  "a": 19110,
+  "b": 23060,
+  "text": "алга",
+  "split": "test"
+ },
+ {
+  "i": 882,
+  "sha": "be9751d8ec4addf70f85c2b92c8bdbde300b3c0ea9db9af0c9d565fcbff7140f",
+  "a": 7590,
+  "b": 12500,
+  "text": "алга",
+  "split": "train"
+ },
+ {
+  "i": 912,
+  "sha": "b10b7713bcee500e66932bb99394aa128044c3c36dac3307efe8992421d71fee",
+  "a": 79590,
+  "b": 85140,
+  "text": "табан",
+  "split": "train"
+ },
+ {
+  "i": 916,
+  "sha": "18625daef95fada27c41b5cedd3dd8958745bebe09757367065e6559c0775c9f",
+  "a": 89510,
+  "b": 97620,
+  "text": "табан",
+  "split": "test"
+ }
+]

@@ -81,4 +81,47 @@ public class EndpointTest {
         assertEquals(0, d.speech[0]);
         assertEquals(1000, d.speech[4*Endpoint.SAMPLES]);
     }
+
+    @Test public void durationKeepsInternalSilenceButExcludesHistoryTailAndIsolatedClicks() {
+        for (boolean neural : new boolean[]{false, true}) {
+            Endpoint d = warm(neural);
+            assertEquals(0, feed(d, 0, 75));
+            assertEquals(0, feed(d, 32767, 1));
+            assertEquals(0, feed(d, 0, 5));
+            assertEquals(0, feed(d, 1642, 20));
+            assertEquals(0, feed(d, 0, 13));
+            assertEquals(0, feed(d, 1642, 23));
+            assertEquals(0, feed(d, 32767, 1));
+            assertEquals(0, feed(d, 1642, 18));
+            assertEquals(0, feed(d, 0, 9));
+            assertEquals(0, feed(d, 32767, 1));
+            assertTrue(feed(d, 0, 20)>0);
+            assertEquals(.75, d.phraseSeconds, 1e-9);
+            assertEquals(1, d.strokeSpeed, .001);
+        }
+    }
+
+    @Test public void activeRmsIsMonotoneBoundedAndDiscountsMeasuredBackground() {
+        for (boolean neural : new boolean[]{false, true}) {
+            Endpoint d = warm(neural);
+            double last = 0;
+            for (int amplitude : new int[]{150,400,820,1642,3284,6600,12000}) {
+                assertTrue(complete(d, amplitude, 45)>0);
+                assertTrue(d.strokeSpeed > last);
+                if (amplitude==150) assertEquals(.65, d.strokeSpeed, 1e-9);
+                if (amplitude==1642) assertEquals(1, d.strokeSpeed, .001);
+                if (amplitude==12000) assertEquals(1.35, d.strokeSpeed, 1e-9);
+                last = d.strokeSpeed;
+            }
+            // An observed RMS of 2500 with 700 RMS of
+            // background leaves the same net power as 2400 RMS in silence.
+            Endpoint noisy = new Endpoint(neural);
+            assertEquals(0, feed(noisy, 700, 36));
+            assertEquals(0, feed(noisy, 2500, 45));
+            assertTrue(feed(noisy, 700, 20)>0);
+            assertTrue(complete(d, 2400, 45)>0);
+            assertEquals(d.strokeSpeed, noisy.strokeSpeed, 1e-9);
+            assertEquals(.45, noisy.phraseSeconds, 1e-9);
+        }
+    }
 }

@@ -19,6 +19,7 @@ public final class Voice {
     private int mode;
     private boolean busy;
     private double[] result;
+    private double strokeSpeed = 1, phraseSeconds;
     private long deadline;
     private static final String LOAD_ERROR = "Не удалось загрузить модель";
     private static final String DECODING = "Распознаю…";
@@ -134,6 +135,21 @@ public final class Voice {
     }
     public String status() { return status; }
     public float level() { return active() ? stream.vad.level : 0; }
+    /** Paddle speed multiplier of the last accepted command, from 0.65 to 1.35. */
+    public double strokeSpeed() { return strokeSpeed; }
+    /** Detected speech span including the pause between words, zero before the first command. */
+    public double phraseSeconds() { return phraseSeconds; }
+
+    private int deliver(int command) {
+        if (command >= 0) {
+            // While waiting for an asynchronous answer update() does not feed
+            // subsequent audio to the detector. These measurements still belong
+            // to the command being delivered, even if the microphone queued more.
+            strokeSpeed = stream.vad.strokeSpeed;
+            phraseSeconds = stream.vad.phraseSeconds;
+        }
+        return command;
+    }
 
     public void train(int i) { if (mode == 0) start(i); }
     public void listen() {
@@ -186,6 +202,8 @@ public final class Voice {
         }
         if (engine != null) engine.stop();
         result = null;
+        strokeSpeed = 1;
+        phraseSeconds = 0;
         deadline = 0;
         busy = false;
         choice.clear();
@@ -273,7 +291,7 @@ public final class Voice {
                 result = null;
                 deadline = 0;
                 status = command < 0 ? "Не понял. Повторите" : label(command);
-                return command;
+                return deliver(command);
             }
             deadline = 0;
         }
@@ -305,7 +323,7 @@ public final class Voice {
             }
             int command = match(query);
             status = command < 0 ? "Не понял. Повторите" : label(command);
-            return command;
+            return deliver(command);
         }
         return -1;
     }

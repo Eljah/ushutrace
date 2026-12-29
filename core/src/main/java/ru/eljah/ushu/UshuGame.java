@@ -619,7 +619,9 @@ public final class UshuGame extends ApplicationAdapter {
             heard=voice.meaning(cmd);
             fade=2;
             if(page==Page.RUN){
-                waiting=false;takeOver();race.command(cmd/2,(cmd&1)!=0);race.say(heard);
+                waiting=false;takeOver();
+                race.voiceCommand(cmd/2,(cmd&1)!=0,voice.strokeSpeed(),voice.phraseSeconds());
+                race.say(heard);
             }
         }
         fade=Math.max(0,fade-dt);
@@ -916,13 +918,22 @@ public final class UshuGame extends ApplicationAdapter {
             if(!nativeText)p.textFit(voice.meaning(id),u+41,v+11,14,id==phrase?INK:MINT,266);
             hit(100+id,u,v,319,46);
         }
-        p.text(fade>0&&!heard.isEmpty()?t("Распознано   ")+heard:voice.displayStatus(),x,y-192,23,IVORY);
+        boolean matched=fade>0&&!heard.isEmpty()&&voice.listening()&&voice.phraseSeconds()>0;
+        p.textFit(matched?heard+"   "+voiceMotion(false):voice.displayStatus(),x,y-192,22,IVORY,731);
         p.textFit(t("Записано   ")+voice.count()+" / 18",x+751,y-192,21,MINT,226);
         p.rect(x,y-220,978,5,0x355b58,1);
         p.rect(x,y-220,978*voice.level(),5,GOLD,1);
         button(RECORD,voice.training()>=0?t("Отменить"):t("Записать"),x,y-307,300,62,true);
         button(TEST,voice.listening()?t("Остановить"):t("Проверить"),x+315,y-307,305,62,false);
         button(CLEAR,t("Стереть эту фразу"),x+635,y-307,343,62,false);
+    }
+    /** Nominal stroke requested by the player. Actual contact depends on the crew and water. */
+    private String voiceMotion(boolean showPhrase){
+        double factor=voice.strokeSpeed(),spoken=voice.phraseSeconds();
+        double metres=Race.voiceLength(factor,spoken),seconds=Race.voiceDuration(factor,spoken);
+        String speed=hundredths(metres/seconds)+t(" м/с");
+        return (showPhrase?t("Голос")+" "+hundredths(spoken)+t(" с")+"     "+t("Гребок")+" ":"")
+            +speed+"  ·  "+hundredths(metres)+t(" м")+"  ·  "+hundredths(seconds)+t(" с");
     }
     private void neuralVoice(double x,double y){
         boolean sides=voice.mode()==6;
@@ -954,7 +965,9 @@ public final class UshuGame extends ApplicationAdapter {
         p.rect(x,y-207,978*voice.level(),5,GOLD,1);
         button(TEST,voice.listening()?t("Остановить"):t("Проверить"),x,y-307,305,64,true);
         p.textFit(t("Звук обрабатывается на устройстве."),x+333,y-258,20,MINT,635);
-        p.textFit(t("Полосы показывают, как близки варианты к лидеру."),x+333,y-290,18,MINT,635);
+        boolean matched=best>=0&&voice.accepted();
+        p.textFit(matched?voiceMotion(true):t("Громче — сильнее гребок. Тяни слова — длиннее ход весла."),
+                x+333,y-290,18,matched?GOLD:MINT,635);
     }
     private void instructions(){
         heading(t("Как грести"));
@@ -967,7 +980,7 @@ public final class UshuGame extends ApplicationAdapter {
             t("Короткий жест — одному. Вдоль борта — троим. Между баллонами — всем."),
             t("За носом или кормой веди весло вбок. Чтобы погасить поворот, греби другим бортом."),
             t("Прижало к бревну — ближний гребец оттолкнётся ногами. Ствол +10 с, берег +5 с."),
-            t("Включи «Голос» и скажи «уңнар алга». Подготовка голоса не нужна."),
+            t("«Голос» — скажи «уңнар алга». Громче — сильнее, протяжнее — длиннее гребок."),
             t("W / S — все вперёд и назад. A / D — левый и правый борт. Q / E — табанить."),
             t("1–6 — по одному, с Shift — табанить. Стрелки — ход и разворот. Z — масштаб."),
             t("Пробел — вперёд. P — пауза. M — микрофон. R — вернуться на струю за 20 с.")};
@@ -1024,9 +1037,13 @@ public final class UshuGame extends ApplicationAdapter {
             p.midFit("-"+StageBrief.km(Math.max(0,total-d))+t(" км"),x+226,bottom+15,15,IVORY,101);
         }
         if(voice.active()||!voice.status().equals("Микрофон выключен")){
-            bottom-=45;
-            p.box(x,bottom,285,38,12,INK,.84);
-            p.textFit(voice.displayStatus(),x+12,bottom+19,15,MINT,260);
+            boolean showStroke=fade>0&&voice.listening()&&voice.phraseSeconds()>0
+                &&(voice.mode()==0||voice.accepted())&&voice.displayStatus().equals(heard);
+            int extra=showStroke?21:0;
+            bottom-=45+extra;
+            p.box(x,bottom,285,38+extra,12,INK,.84);
+            p.textFit(voice.displayStatus(),x+12,bottom+19+extra,15,MINT,260);
+            if(showStroke)p.textFit(voiceMotion(false),x+12,bottom+18,15,GOLD,260);
             p.rect(x+12,bottom+3,260*voice.level(),3,GOLD,1);
         }
         if(b.grounded()){

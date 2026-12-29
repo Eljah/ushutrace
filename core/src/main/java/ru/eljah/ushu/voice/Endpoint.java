@@ -12,6 +12,11 @@ final class Endpoint {
     private final boolean neural;
     private final int lead;
     private final double[] warmup = new double[8];
+    // Measure only the frames already selected by the detector. Neither the PCM
+    // sent for recognition nor the detection thresholds depend on these values.
+    private final double[] activeRms = new double[TEMPLATE_CAPACITY];
+    private int elapsed, span;
+    double strokeSpeed = 1, phraseSeconds;
     private int initial, history, limit;
     private int position, above, quiet, frames, voiced;
     private double floor = 40;
@@ -52,7 +57,9 @@ final class Endpoint {
             if (rms < Math.max(110, 3.3*floor)) {
                 above = 0;
                 floor += (rms-floor) * (rms > floor ? .04 : .1);
-            } else if (++above == 3) {
+            } else {
+                activeRms[above] = rms;
+                if (++above < 3) return 0;
                 above = 0;
                 // The networks normalize over the surrounding audio. Retain quiet context
                 // already heard, without inserting zeros at start or replaying the last call.
@@ -63,14 +70,19 @@ final class Endpoint {
                 // Preserve the original maximum duration measured from the trigger.
                 limit = TEMPLATE_CAPACITY + frames - TEMPLATE_LEAD;
                 voiced = 3;
+                elapsed = span = 3;
                 quiet = 0;
                 overflow = false;
             }
             return 0;
         }
+        elapsed++;
         if (rms < Math.max(75, floor*1.9)) {
             quiet++;
         } else {
+            // A single click during the trailing silence cannot extend the call.
+            if (quiet == 0) span = elapsed;
+            if (voiced < activeRms.length) activeRms[voiced] = rms;
             quiet = 0;
             voiced++;
         }
@@ -86,14 +98,30 @@ final class Endpoint {
         if (quiet < TAIL) return 0;
         int length = neural ? frames : frames - TAIL + 2;
         int result = overflow || voiced < 18 ? -1 : length*SAMPLES;
+        if (result > 0) measure();
         frames = 0;
         position = history = 0;
         Arrays.fill(recent, (short)0);
         return result;
     }
 
+    private void measure() {
+        // A valid phrase fits 3 trigger frames and at most 293 following frames.
+        // Median across active 10 ms windows ignores pauses and short peaks.
+        Arrays.sort(activeRms, 0, voiced);
+        double median = .5 * (activeRms[(voiced-1)/2] + activeRms[voiced/2]);
+        double power = Math.max(1, median*median - floor*floor);
+        double db = 10 * Math.log(power / (32768.0*32768.0)) / Math.log(10);
+        // -42 / -26 / -10 dBFS give 0.65 / 1.00 / 1.35 times normal speed.
+        strokeSpeed = 1 + .35 * Math.max(-1, Math.min(1, (db + 26) / 16));
+        phraseSeconds = span * .01;
+    }
+
     void erase() {
         Arrays.fill(speech, (short)0);
         Arrays.fill(recent, (short)0);
+        Arrays.fill(activeRms, 0);
+        strokeSpeed = 1;
+        phraseSeconds = 0;
     }
 }

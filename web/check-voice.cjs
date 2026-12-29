@@ -75,15 +75,16 @@ async function check() {
   assert((await send(new Int16Array(16000))).scores.every(s => s === -1e9));
 
   // Deterministic PCM16 with a leading gap and an interior pause.
-  // Reference values from voice-lab 7cd40a9, all 26 normalized fused scores.
+  // Reference values from voice-lab out/ildar, all 26 normalized fused scores.
   const probe = Int16Array.from({length: 20771}, (_, i) =>
     (i >= 1100 && i < 9513) || (i >= 11277 && i < 17543)
       ? (i*173%289-144)*(19+Math.floor(i/1003)) : 0);
   compare((await send(probe)).scores, [
-    -13.205230, -13.068118, -21.618586, -21.255975, -19.970301, -20.181766, -20.875597,
-    -21.069369, -19.837661, -18.910422, -17.408306, -18.357295, -20.265672, -21.255141,
-    -19.650049, -18.903581, -14.398151, -12.483157, -14.782030, -16.023393, -18.625403,
-    -18.190201, -17.694774, -15.749077, -20.341863, -20.059983
+    -13.197527, -13.060415, -21.610883, -21.248272, -19.962598, -20.174063,
+    -20.867894, -21.061666, -23.450630, -22.249908, -17.400603, -18.349592,
+    -20.257969, -21.247438, -19.642346, -18.895878, -14.390448, -12.475454,
+    -14.774326, -16.015690, -18.617700, -18.182498, -17.687070, -15.741374,
+    -20.334160, -20.052280
   ]);
   console.log('Worker ready, malformed input, silence and Java probe OK');
 

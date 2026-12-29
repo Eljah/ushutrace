@@ -340,14 +340,54 @@ final class Race implements Boat.Obstacles {
     void command(int target, boolean back){
         if(done)return;
         for(int i=0;i<6;i++)if(includes(target,i)){
-            if(trip.active)trip.order(this,i,back,null,null,0,0);
+            if(trip.active)trip.order(this,i,back,null,null,0,0,1);
             else if(boat.stroke(i,back)&&log!=null)log.stroke(i,back,time,time,station);
         }
     }
+
+    // Blade speed in the boat frame, comparable to the standard 1.69 m / .61 s stroke.
+    private static final double NORMAL_SPEED=2.75;
+    private static double intensity(double factor){
+        return Math.max(.65,Math.min(1.35,factor));
+    }
+    /** Nominal arc length, metres. A drawn-out call buys more reach up to arm extension. */
+    static double voiceLength(double speedFactor,double phraseSeconds){
+        return Math.min(1.85,.60+.74*Math.max(0,phraseSeconds)+.18*(intensity(speedFactor)-1));
+    }
+    /** Time under load, excluding the aerial approach and recovery. */
+    static double voiceDuration(double speedFactor,double phraseSeconds){
+        return voiceLength(speedFactor,phraseSeconds)/(NORMAL_SPEED*intensity(speedFactor));
+    }
+    private final double[] voiceOut={.60,.60,.60},voiceAlong=new double[3];
+    void voiceCommand(int target,boolean back,double speedFactor,double phraseSeconds){
+        if(done||trip.camp||!(phraseSeconds>0)||Double.isInfinite(phraseSeconds)
+                ||!(speedFactor>0)||Double.isInfinite(speedFactor))return;
+        double factor=intensity(speedFactor),length=voiceLength(factor,phraseSeconds);
+        // Two equal segments, slightly bowed outboard. Keep their sum exactly
+        // equal to the requested length and the catch within 95 cm of the seat.
+        voiceOut[1]=.60+.05*length;
+        voiceAlong[0]=(back?-1:1)*Math.sqrt(.25-.05*.05)*length;
+        voiceAlong[2]=-voiceAlong[0];
+        double seconds=voiceDuration(factor,phraseSeconds);
+        for(int seat=0;seat<6;seat++)if(includes(target,seat))
+            stroke(seat,voiceOut,voiceAlong,3,seconds,factor);
+    }
     void gesture(int seat,double[] outward,double[] along,int count,double seconds){
-        if(done)return;
-        if(trip.active)trip.order(this,seat,false,outward,along,count,seconds);
-        else if(boat.stroke(seat,outward,along,count,seconds)&&log!=null)
+        if(done||trip.camp||count<2||count>StrokeGesture.SIZE||count>outward.length||count>along.length
+                ||!(seconds>0)||Double.isInfinite(seconds))return;
+        double length=0;
+        for(int i=1;i<count;i++){
+            double dx=outward[i]-outward[i-1],dy=along[i]-along[i-1];
+            length+=Math.sqrt(dx*dx+dy*dy);
+        }
+        if(!(length>.035)||Double.isInfinite(length))return;
+        // Use the mapped trace in metres, including the arc of a draw or sweep.
+        // Varying the pace must never stretch a short trace into a full stroke.
+        stroke(seat,outward,along,count,seconds,intensity(length/(seconds*NORMAL_SPEED)));
+    }
+    private void stroke(int seat,double[] outward,double[] along,int count,double seconds,double factor){
+        if(trip.active)trip.order(this,seat,false,outward,along,count,seconds,factor);
+        else if(boat.stroke(seat,outward,along,count,seconds,factor)&&log!=null)
             log.stroke(seat,along[0]<along[count-1],time,time,station);
     }
 }

@@ -64,7 +64,8 @@ final class BrowserMic implements Microphone {
             ctx = new ($wnd.AudioContext || $wnd.webkitAudioContext)();
             if (!ctx.audioWorklet || ctx.sampleRate < 16000) { stop(); return null; }
             ctx.resume()['catch'](failure);
-            devices.getUserMedia({audio:{channelCount:1}, video:false}).then(function(input) {
+            // Request unlevelled speech. A device may still apply its own gain.
+            devices.getUserMedia({audio:{channelCount:1,autoGainControl:{ideal:false}}, video:false}).then(function(input) {
                 if (closed) {
                     input.getTracks().forEach(function(t) { t.stop(); });
                     return;

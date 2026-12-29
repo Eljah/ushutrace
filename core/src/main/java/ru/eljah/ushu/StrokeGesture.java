@@ -162,6 +162,8 @@ final class StrokeGesture {
             target=-1;
             return;
         }
+        // All selected seats share elapsed time, even if their paths are mirrored.
+        double duration=max(.01,clock-began);
         double minY=along[0],maxY=along[0],span=0;
         for(int i=1;i<n;i++){
             minY=min(minY,along[i]);maxY=max(maxY,along[i]);
@@ -177,10 +179,9 @@ final class StrokeGesture {
                 forward[i]=(along[i]-seat)*scale;
                 outward[i]=side*(across[i]-Boat.seatX(target));
             }
-            race.gesture(target,outward,forward,n,max(.01,clock-began));
+            race.gesture(target,outward,forward,n,duration);
         }
         else{
-            double duration=max(.01,clock-began);
             double scale=1.88/max(1.88,maxY-minY);
             double lateral=water?min(scale,.31/max(.31,span)):1;
             for(int i=0;i<n;i++)forward[i]=(along[i]-.5*(minY+maxY))*scale;

@@ -1,6 +1,8 @@
 ÜšütRace • Offline Tatar command models, mixed-128 / balanced-128 / whole-128
-Reference weights and reproducible training, changes and data credits
+Base network weights and reproducible training, modifications and data credits
 https://github.com/Eljah/ushutrace/tree/7cd40a92e22749963f8a40c3e0a3c9d0afeca401/voice-lab
+Ильдар (Russian), Илдар (Tatar) output-layer adaptation, Golos, TatSC and Silero CIS
+https://github.com/Eljah/ushutrace/blob/main/voice-lab/ILDAR.md
 These weights use the same attribution and share-alike terms as Golos.
 https://github.com/sberdevices/golos/blob/master/license/ru.pdf
 Golos, SberDevices, Nikolay Karpov, Alexander Denisenko and Fedor Minkin, 2021.
