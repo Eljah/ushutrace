@@ -60,20 +60,23 @@ bash server/deploy.sh
 
 ## Обновления через GitHub Actions
 
-[Cloud Run в Actions](https://github.com/Eljah/ushutrace/actions/workflows/cloud-run.yml) автоматически тестирует изменения в сервере в ветке `main` с локальными эмуляторами Firebase Auth и Firestore. Доступ к облаку для тестов не нужен.
+[Cloud Run в Actions](https://github.com/Eljah/ushutrace/actions/workflows/cloud-run.yml) проверяет сервер в ветке `main` с локальными эмуляторами Firebase Auth и Firestore. После успешных проверок изменения в `server/src/main`, `server/pom.xml`, `server/Dockerfile` или `server/.dockerignore` автоматически отправляются в Cloud Run. Отдельные изменения игры, документации, тестов, бюджетной защиты и самого workflow ревизию не создают. Скрипты настройки инфраструктуры и смена правил Firestore остаются у администратора.
 
-Для публикации через Actions администратор проекта после первого успешного развёртывания может однократно запустить в [Cloud Shell](https://shell.cloud.google.com/?project=ushutrace) следующий [скрипт настройки](enable-actions.sh). Это отдельное решение о предоставлении GitHub права обновлять сервис.
+### Однократная настройка
+
+После первого запуска сервера администратор проекта выполняет в [Cloud Shell](https://shell.cloud.google.com/?project=ushutrace) [настройку доверия GitHub](enable-actions.sh). Ту же команду можно использовать для перехода с ручных выпусков. Скрипт проверяет старое правило целиком и останавливается при посторонних изменениях.
 
 ```bash
 d=$(mktemp -d) && git clone -q --branch main --depth 1 --filter=blob:none --sparse https://github.com/Eljah/ushutrace.git "$d" && git -C "$d" sparse-checkout set server && bash "$d/server/enable-actions.sh"
 ```
 
-Скрипт создаёт отдельный репозиторий Docker `ushu-releases`, аккаунт `ushu-releaser` и пул Workload Identity Federation `ushu-github` с провайдером `main`. Аккаунт получает права обновлять сервис `ushutrace`, использовать его рабочий аккаунт `ushu-progress` и писать в этот репозиторий образов. Доверие ограничено идентификаторами владельца и репозитория, ручным запуском `.github/workflows/cloud-run.yml` и веткой `main`. Хранить ключи Google в GitHub не нужно. Право публиковать код даёт возможность выполнять его с правами сервера, включая доступ к сохранениям. Ограничьте права записи в репозиторий и защитите ветку `main`. Учитывайте стоимость хранения образов.
+Скрипт создаёт отдельный репозиторий Docker `ushu-releases`, аккаунт `ushu-releaser` и пул [Workload Identity Federation](https://cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines) `ushu-github` с провайдером `main`. Аккаунт получает права обновлять сервис `ushutrace`, использовать его рабочий аккаунт `ushu-progress` и писать в этот репозиторий образов. Google проверяет идентификаторы владельца и репозитория, путь к workflow `.github/workflows/cloud-run.yml`, ветку `main` и событие `push` или `workflow_dispatch`. Постоянные ключи Google в GitHub не нужны. Право публиковать код даёт возможность выполнять его с правами сервера, включая доступ к сохранениям. Ограничьте права записи и защитите ветку `main`. Хранение образов может повлечь расходы.
 
-1. Дождитесь применения настроек IAM. Откройте [Cloud Run](https://github.com/Eljah/ushutrace/actions/workflows/cloud-run.yml), нажмите **Run workflow** и выберите **main**.
-2. Отметьте **Deploy the tested diary server to ushutrace in europe-west1**. Без отметки пройдут только тесты.
-3. После тестов workflow собирает образ Java 17, публикует его и [выпускает ревизию по digest](rollout.sh). Сначала она доступна по временному адресу без перенаправления игроков. Проверяются состояние сервера, конфигурация Firebase, доступ с Pages и отказ в чтении и записи без авторизации. Тестовых аккаунтов в рабочей базе не создаётся.
-4. При успешной проверке весь трафик переводится на новую ревизию. Если проверка основного адреса не пройдёт и новая ревизия по-прежнему получает весь трафик, скрипт попытается вернуть предыдущую. В случае отмены задания или сбоя Google проверьте трафик в [Cloud Run](https://console.cloud.google.com/run/detail/europe-west1/ushutrace/revisions?project=ushutrace). Предыдущая ревизия указана в логе как `Current revision`.
+### Как проходит выпуск
+
+1. Дождитесь применения настроек IAM. Следующий push с изменениями серверного кода запустит выпуск. Для ручного повтора откройте [Cloud Run](https://github.com/Eljah/ushutrace/actions/workflows/cloud-run.yml), нажмите **Run workflow**, выберите **main** и отметьте **Deploy the tested diary server to ushutrace in europe-west1**. Без отметки при ручном запуске пройдут только тесты.
+2. После тестов workflow сверяет код и скрипты выпуска с актуальной веткой, собирает образ Java 17 и [выпускает ревизию по digest](rollout.sh). Сначала она доступна по временному адресу. Проверяются состояние сервера, версия API дневника, конфигурация Firebase, доступ с Pages и отказ в чтении и записи без авторизации. Тестовых аккаунтов в рабочей базе не создаётся.
+3. Перед переключением трафика workflow повторно проверяет ветку и состояние сервиса. Бюджетную остановку в режиме ручного масштабирования он не снимает. Если проверка основного адреса не пройдёт и новая ревизия по-прежнему получает весь трафик, скрипт попытается вернуть предыдущую. В случае отмены задания или сбоя Google проверьте трафик и временные теги в [Cloud Run](https://console.cloud.google.com/run/detail/europe-west1/ushutrace/revisions?project=ushutrace). Предыдущая ревизия указана в логе как `Current revision`. После переключения на конкретную ревизию используйте для дальнейших обновлений Actions. Отдельный `deploy.sh` может оставить трафик на ранее выбранной ревизии.
 
 Чтобы остановить выдачу новых полномочий GitHub, администратор может отключить выделенный пул.
 

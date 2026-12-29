@@ -16,7 +16,9 @@ issuer=https://token.actions.githubusercontent.com
 repo_id=1512174350
 principal="principalSet://iam.googleapis.com/$pool_name/attribute.repository_id/$repo_id"
 workflow=Eljah/ushutrace/.github/workflows/cloud-run.yml@refs/heads/main
-condition="assertion.repository_id=='$repo_id' && assertion.repository_owner_id=='2749858' && assertion.ref=='refs/heads/main' && assertion.workflow_ref=='$workflow' && assertion.event_name=='workflow_dispatch'"
+scope="assertion.repository_id=='$repo_id' && assertion.repository_owner_id=='2749858' && assertion.ref=='refs/heads/main' && assertion.workflow_ref=='$workflow'"
+manual="$scope && assertion.event_name=='workflow_dispatch'"
+condition="$scope && (assertion.event_name=='push' || assertion.event_name=='workflow_dispatch')"
 mapping='google.subject=assertion.sub,attribute.repository_id=assertion.repository_id,attribute.repository_owner_id=assertion.repository_owner_id,attribute.ref=assertion.ref,attribute.workflow_ref=assertion.workflow_ref,attribute.event_name=assertion.event_name'
 
 die() { echo "$*" >&2; exit 1; }
@@ -73,12 +75,12 @@ if [[ -n "$existing_pool" ]]; then
     (.mode == null or .mode == "MODE_UNSPECIFIED" or .mode == "FEDERATION_ONLY")' <<<"$existing_pool" >/dev/null ||
     die "Unexpected, disabled or deleted workload identity pool."
   providers=$(gc iam workload-identity-pools providers list --location=global --workload-identity-pool="$pool" --show-deleted --format=json)
-  jq -e --arg id "$provider" --arg issuer "$issuer" --arg cond "$condition" --arg map "$mapping" '
+  jq -e --arg id "$provider" --arg issuer "$issuer" --arg cond "$condition" --arg manual "$manual" --arg map "$mapping" '
     type == "array" and (length == 0 or (length == 1 and (.[0] |
       .name == $id and .state == "ACTIVE" and .disabled != true and .oidc.issuerUri == $issuer and
       (.oidc.allowedAudiences | length) == 0 and (.oidc.jwksJson | length) == 0 and (.actorProviders | length) == 0 and
       ((.oidc.discoveryUri // "") == "" or .oidc.discoveryUri == ($issuer + "/.well-known/openid-configuration")) and
-      .attributeCondition == $cond and .attributeMapping == ($map | split(",") | map(split("=") | {(.[0]): .[1]}) | add)
+      (.attributeCondition == $cond or .attributeCondition == $manual) and .attributeMapping == ($map | split(",") | map(split("=") | {(.[0]): .[1]}) | add)
     )))' <<<"$providers" >/dev/null || die "Unexpected provider or trust settings in $pool. No changes made."
 fi
 
@@ -95,6 +97,10 @@ fi
 if jq -e 'length == 0' <<<"$providers" >/dev/null; then
   gc iam workload-identity-pools providers create-oidc main --location=global --workload-identity-pool="$pool" \
     --issuer-uri="$issuer" --attribute-mapping="$mapping" --attribute-condition="$condition"
+elif jq -e --arg old "$manual" '.[0].attributeCondition == $old' <<<"$providers" >/dev/null; then
+  # Only migrate our exact former policy. All issuer, mapping and pool checks above still apply.
+  gc iam workload-identity-pools providers update-oidc main --location=global --workload-identity-pool="$pool" \
+    --attribute-condition="$condition"
 fi
 
 grant artifacts repositories add-iam-policy-binding "$repository" --location="$region" \
@@ -105,5 +111,5 @@ grant run services add-iam-policy-binding "$service" --region="$region" \
   --member="serviceAccount:$releaser" --role=roles/run.developer
 grant iam service-accounts add-iam-policy-binding "$releaser" \
   --member="$principal" --role=roles/iam.workloadIdentityUser
-echo "Enabled manual releases from $workflow via $provider and $releaser."
+echo "Enabled automatic and manual releases from $workflow via $provider and $releaser."
 echo "Allow several minutes for IAM propagation before starting the workflow."

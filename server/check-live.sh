@@ -35,6 +35,11 @@ for delay in 0 2 4 8 12; do
 done
 [[ $ready == true ]] || { echo "Not ready: $url$path" >&2; exit 1; }
 probe 200 GET /v1/config
+if [[ $path == /v1/health ]]; then
+  tr -d '\r' < "$tmp/headers" | grep -Fxiq 'x-ushu-journal: 1' &&
+    grep -Eiq '^access-control-expose-headers:.*[ ,]x-ushu-journal([ ,]|[[:space:]]*$)' "$tmp/headers" ||
+    { echo 'Missing journal API or CORS exposure' >&2; exit 1; }
+fi
 jq -e --arg app "${EXPECTED_APP_ID:-}" '
   .firebase | .projectId=="ushutrace" and .authDomain=="ushutrace.firebaseapp.com"
   and (.appId|startswith("1:349405259296:web:")) and ($app=="" or .appId==$app)

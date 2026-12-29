@@ -31,13 +31,19 @@ EXPECTED_APP_ID=$(jq -er '.spec.template.spec.containers[0].env[] |
   select(.name=="FIREBASE_WEB_APP_ID") | .value | select(startswith("1:349405259296:web:"))' <<<"$before")
 export EXPECTED_APP_ID
 echo "Current revision: $old"
-run update --max=1 --max-instances=1 --image="$image" --no-traffic --tag="$tag"
-# Called through the EXIT trap.
+# Even a failed CLI call may have created a tagged URL.
 # shellcheck disable=SC2329
 cleanup() {
-  run update-traffic --remove-tags="$tag" || echo "Check temporary tag $tag" >&2
+  local delay
+  for delay in 0 3 8; do
+    sleep "$delay"
+    run update-traffic --remove-tags="$tag" && return 0
+  done
+  echo "Check temporary tag $tag" >&2
+  exit 1
 }
 trap 'cleanup' EXIT
+run update --max=1 --max-instances=1 --image="$image" --no-traffic --tag="$tag"
 staged=$(describe)
 candidate=$(jq -er --arg tag "$tag" '.status.traffic[] | select(.tag==$tag) |
   .revisionName | select(startswith("ushutrace-"))' <<<"$staged")
@@ -45,8 +51,10 @@ url=$(jq -er --arg tag "$tag" '.status.traffic[] | select(.tag==$tag) | .url' <<
 [[ "$url" == "https://$tag---"*.run.app && $(active <<<"$staged") == "$old" ]] ||
   { echo 'Unexpected candidate or traffic changed' >&2; exit 1; }
 bash check-live.sh "$url"
+if [[ ${GITHUB_ACTIONS:-} == true ]]; then bash release-scope.sh current; fi
 latest=$(describe)
-[[ $(active <<<"$latest") == "$old" && $(jq -r '.status.latestReadyRevisionName' <<<"$latest") == "$candidate" &&
+[[ $(jq -r '(.metadata.annotations["run.googleapis.com/scalingMode"] // "automatic") | ascii_downcase' <<<"$latest") != manual &&
+   $(active <<<"$latest") == "$old" && $(jq -r '.status.latestReadyRevisionName' <<<"$latest") == "$candidate" &&
    $(jq -r '.status.latestCreatedRevisionName' <<<"$latest") == "$candidate" ]] ||
   { echo 'Concurrent deployment detected. Leaving traffic unchanged.' >&2; exit 1; }
 if [[ $candidate == "$old" ]]; then
