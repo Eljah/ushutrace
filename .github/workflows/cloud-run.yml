@@ -1,0 +1,82 @@
+name: Cloud Run
+on:
+  push:
+    branches: [main]
+    paths: ['server/**', '.github/workflows/cloud-run.yml']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Deploy the tested diary server to ushutrace in europe-west1'
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Verify saves with Auth and Firestore
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          sparse-checkout: server
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: server/pom.xml
+      - name: Run the Java tests with both emulators
+        working-directory: server
+        run: |
+          npx --yes firebase-tools@14.11.0 emulators:exec --project demo-ushutrace --only auth,firestore 'mvn -B -ntp verify'
+          for suite in AuthEmulatorTest FirestoreEmulatorTest; do
+            grep -Eq 'Tests run: [1-9][0-9]*, Failures: 0, Errors: 0, Skipped: 0' "target/surefire-reports/ru.eljah.ushu.server.$suite.txt"
+          done
+      - name: Exercise the deployment probes on loopback
+        working-directory: server
+        run: |
+          java -cp 'target/classes:target/test-classes:target/lib/*' ru.eljah.ushu.server.LocalFixture &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          EXPECTED_APP_ID=1:349405259296:web:test bash check-live.sh http://127.0.0.1:8787
+      - name: Check deployment scripts
+        run: shellcheck -S warning server/*.sh
+
+  deploy:
+    name: Test a revision before switching traffic
+    needs: test
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main' && github.repository == 'Eljah/ushutrace'
+    concurrency:
+      group: ushutrace-cloud-run-live
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      IMAGE: europe-west1-docker.pkg.dev/ushutrace/ushu-releases/progress
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          sparse-checkout: server
+          persist-credentials: false
+      - name: Build with Java 17
+        run: docker build -t "$IMAGE:$GITHUB_SHA" server
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        with:
+          project_id: ushutrace
+          workload_identity_provider: projects/349405259296/locations/global/workloadIdentityPools/ushu-github/providers/main
+          service_account: ushu-releaser@ushutrace.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
+      - name: Publish by digest and check the API
+        run: |
+          gcloud auth configure-docker europe-west1-docker.pkg.dev --quiet
+          docker push "$IMAGE:$GITHUB_SHA"
+          digest=$(docker inspect --format='{{index .RepoDigests 0}}' "$IMAGE:$GITHUB_SHA")
+          bash server/rollout.sh "$digest"

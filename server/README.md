@@ -17,10 +17,7 @@ bash server/deploy.sh
 Если в Cloud Shell ещё нет копии репозитория, скачайте только серверную часть. В обычном Cloud Shell можно авторизовать gcloud в своём проекте. Ссылка с параметром `cloudshell_git_repo` для стороннего репозитория [открывает временное окружение без доступа к учётным данным](https://docs.cloud.google.com/shell/docs/open-in-cloud-shell).
 
 ```bash
-git clone --branch main --depth 1 --filter=blob:none --sparse https://github.com/Eljah/ushutrace.git ushutrace-cloud &&
-  cd ushutrace-cloud &&
-  git sparse-checkout set server &&
-  bash server/deploy.sh
+d=$(mktemp -d) && git clone -q --branch main --depth 1 --filter=blob:none --sparse https://github.com/Eljah/ushutrace.git "$d" && git -C "$d" sparse-checkout set server && bash "$d/server/deploy.sh"
 ```
 
 Что делает [скрипт](deploy.sh)
@@ -30,9 +27,13 @@ git clone --branch main --depth 1 --filter=blob:none --sparse https://github.com
 3. Если правил для базы ещё нет, создаёт [запрет прямого доступа](firestore.rules) из браузера. Существующие правила сохраняются. Если их текст отличается от шаблона, скрипт останавливается. В таком случае проверьте [правила](https://console.firebase.google.com/project/ushutrace/firestore/rules), включая более широкие разрешения, применимые к `ushuProgress/{uid}`. Только убедившись, что прямой доступ клиентов к этой коллекции закрыт, повторите запуск с `USHU_RULES_REVIEWED=yes bash server/deploy.sh`.
 4. При необходимости инициализирует Authentication, включает email/password и добавляет в разрешённые домены `eljah.github.io`. Создаёт или повторно использует веб-приложение `UshuTrace Pages`. Для входа через Google дополнительно включите [провайдера Google](https://console.firebase.google.com/project/ushutrace/authentication/providers) и укажите адрес поддержки. Сохранения привязаны к UID. Разные UID с одинаковым адресом не объединяются.
 5. Выделяет сервисные аккаунты `ushu-progress` с ролями `datastore.user` и `firebaseauth.viewer` и `ushu-build` с ролью `run.builder`. Роли применяются на уровне проекта. Проект и эти аккаунты должны быть выделены для игры. [Firebase Admin SDK](https://firebase.google.com/docs/auth/admin/verify-id-tokens) получает полномочия от аккаунта Cloud Run. Постоянный закрытый ключ для этого не нужен.
-6. Собирает [контейнер](Dockerfile) из содержимого `server` и публикует его в [Cloud Run](https://console.cloud.google.com/run/detail/europe-west1/ushutrace/metrics?project=ushutrace). Сервис получает публичный HTTPS-адрес, проверка токенов выполняется внутри приложения. Скрипт проверяет [открытую конфигурацию](https://ushutrace-349405259296.europe-west1.run.app/v1/config) и ответ 401 при чтении без входа. После развёртывания можно проверить вход на [сайте игры](https://eljah.github.io/ushutrace/?lang=ru).
+6. Собирает [контейнер](Dockerfile) из содержимого `server` и публикует его в [Cloud Run](https://console.cloud.google.com/run/detail/europe-west1/ushutrace/metrics?project=ushutrace). Сервис получает публичный HTTPS-адрес, проверка токенов выполняется внутри приложения. Скрипт проверяет [открытую конфигурацию](https://ushutrace-349405259296.europe-west1.run.app/v1/config), доступ с GitHub Pages и ответ 401 при чтении и записи без входа. После развёртывания можно проверить вход на [сайте игры](https://eljah.github.io/ushutrace/?lang=ru).
 
 Если роли ещё не применились, повторите команду через несколько минут. Повторный запуск обновляет сервис и может создавать новые образы. У Cloud Run минимум экземпляров равен нулю, максимум на ревизию равен двум. Это не лимит стоимости. Оплачиваться могут вычисления, сборка, хранение образов, аутентификация и операции базы сверх бесплатных квот. Проверьте [бюджет и уведомления](https://console.cloud.google.com/billing).
+
+## Обновление сервера
+
+После первого запуска можно [один раз настроить выпуск через GitHub Actions](CLOUD_SHELL.md#обновления-через-github-actions). Сборка игры и публикация Pages остаются отдельными. Успешная сборка Pages ничего не говорит о состоянии Cloud Run.
 
 ## API
 
