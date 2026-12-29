@@ -85,7 +85,7 @@ public final class IldarReplay {
                 System.out.printf(Locale.ROOT,"%s\t%d\t%s\t%s\t%s\t%s\t%s\t%.6f\t%.6f\t%d%n",tag,mode,row[3],target,actual,leader,second,cost,gap,submits);
             }
             if(in.read()!=-1||list.readLine()!=null)throw new IllegalStateException("Data out of alignment");
-        }finally{ voice.stop(); }
+        }finally{ voice.dispose(); }
     }
     // Match previous non-command protocol: independent Endpoint per recording; same scores for both crew sizes.
     static void background(String file,String tag,LocalPhraseScorer scorer) throws Exception {

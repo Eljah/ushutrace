@@ -133,7 +133,7 @@ public class PhraseVoiceTest {
         assertEquals("Не удалось загрузить модель",voice.status());
     }
 
-    @Test public void ignoreBriefNoiseAndExplainOverlongInputWithoutDispatch(){
+    @Test public void ignoreBriefNoiseAndDispatchSustainedCallOnce(){
         voice.useEngine(engine,6);
         voice.listen();
         assertEquals(12,replay(scores(18)));
@@ -145,10 +145,12 @@ public class PhraseVoiceTest {
         assertEquals(previous,voice.status());
         mic.say(3000,277);
         assertEquals(-1,voice.update());
-        assertEquals(-1,voice.candidate());
-        assertEquals("Фраза длиннее 2,76 с",voice.status());
-        assertSame(first,engine.callback);
-        assertEquals(14,replay(scores(20)));
+        assertNotSame(first,engine.callback);
+        engine.callback.scores(scores(20));
+        assertEquals(14,voice.update());
+        assertEquals(2.77,voice.phraseSeconds(),1e-9);
+        assertEquals(-1,voice.update());
+        assertEquals(12,replay(scores(18)));
     }
 
     @Test public void permissionFailureAndCancellation() {

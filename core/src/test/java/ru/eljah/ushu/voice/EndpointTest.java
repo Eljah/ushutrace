@@ -46,31 +46,29 @@ public class EndpointTest {
         for (int i = 0; i < 37; i++) assertEquals(28+i, d.speech[i*Endpoint.SAMPLES]);
     }
 
-    @Test public void shortNoiseAndOverlongCallsAreRejectedWithoutTruncatingNextCall() {
+    @Test public void sustainedCallsKeepBothWordsAndEndOnceAfterSilence() {
         for (boolean neural : new boolean[]{false, true}) {
             for (int history : new int[]{0, 4, 75}) {
                 Endpoint d = warm(neural);
                 assertEquals(Endpoint.SHORT_NOISE, complete(d, 3000, 17));
-                int padding = neural ? Math.min(37, history) + 20 : 4 + 2;
-                assertEquals(0, feed(d, 0, history));
-                assertEquals((276+padding)*Endpoint.SAMPLES, complete(d, 3000, 276));
-                assertEquals(0, feed(d, 0, history));
-                assertEquals(Endpoint.TOO_LONG, complete(d, 3000, 277));
-                assertEquals(0, feed(d, 0, history));
-                if (neural) {
-                    assertEquals(Endpoint.TOO_LONG, complete(d, 3000, 640));
-                } else {
-                    // Legacy templates can end a long rejection early as the noise floor adapts.
-                    int rejections = 0;
-                    for (int i = 0; i < 660; i++) {
-                        int result = feed(d, i < 640 ? 3000 : 0, 1);
-                        assertTrue(result <= 0);
-                        if (result < 0) rejections++;
+                int prefix = neural ? Math.min(37, history) : 4;
+                int padding = prefix + (neural ? 20 : 2);
+                for (int frames : new int[]{276, 277, 434, 640, 1200}) {
+                    assertEquals(0, feed(d, 0, history));
+                    for (int i = 0; i < frames; i++)
+                        assertEquals(0, feed(d, 1000+i, 1));
+                    assertEquals((276+padding)*Endpoint.SAMPLES, feed(d, 0, 20));
+                    assertEquals(frames*.01, d.phraseSeconds, 1e-9);
+                    double median = 1000 + frames - (Math.min(1024, frames)+1)*.5;
+                    assertEquals(20*Math.log10(median/32768), d.phraseDbfs, 1e-8);
+                    for (int i = 0; i < 276; i++) {
+                        int expected = 1000 + i + (i < 138 ? 0 : frames-276);
+                        assertEquals(expected, d.speech[(prefix+i)*Endpoint.SAMPLES]);
                     }
-                    assertEquals(1, rejections);
+                    assertEquals(0, feed(d, 0, 80));
+                    assertTrue(complete(d, 4000, 60) > 0);
+                    assertEquals(.60, d.phraseSeconds, 1e-9);
                 }
-                assertEquals(0, feed(d, 0, 80));
-                assertTrue(complete(d, 4000, 60) > 0);
             }
         }
     }

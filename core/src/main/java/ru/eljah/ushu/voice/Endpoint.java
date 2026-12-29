@@ -5,7 +5,7 @@ import java.util.Arrays;
 /** Segment a stream into short utterances using adaptive RMS hysteresis. */
 final class Endpoint {
     static final int SAMPLES = 160; // 10 ms
-    static final int SHORT_NOISE = -1, TOO_LONG = -2;
+    static final int SHORT_NOISE = -1;
     private static final int TEMPLATE_LEAD = 7, NETWORK_LEAD = 40, TAIL = 20;
     private static final int TEMPLATE_CAPACITY = 300;
     final short[] speech;
@@ -15,13 +15,13 @@ final class Endpoint {
     private final double[] warmup = new double[8];
     // Measure only the frames already selected by the detector. Neither the PCM
     // sent for recognition nor the detection thresholds depend on these values.
-    private final double[] activeRms = new double[TEMPLATE_CAPACITY];
+    private final double[] activeRms = new double[1024];
     private int elapsed, span;
     double strokeSpeed = 1, phraseSeconds, phraseDbfs;
     private int initial, history, limit;
     private int position, above, quiet, frames, voiced;
     private double floor = 40;
-    private boolean overflow;
+    private int tailStart, tailWrite;
     float level;
 
     Endpoint() { this(false); }
@@ -68,12 +68,14 @@ final class Endpoint {
                 int oldest = (position + lead - frames) % lead;
                 for (int i = 0; i < frames; i++)
                     System.arraycopy(recent, (oldest+i)%lead*SAMPLES, speech, i*SAMPLES, SAMPLES);
-                // Preserve the original maximum duration measured from the trigger.
+                // Keep the original model window. For sustained calls retain the
+                // addressee at the start and the action at the end, in a ring.
                 limit = TEMPLATE_CAPACITY + frames - TEMPLATE_LEAD;
+                tailStart = (frames - 3 + limit - TAIL) / 2;
+                tailWrite = tailStart;
                 voiced = 3;
                 elapsed = span = 3;
                 quiet = 0;
-                overflow = false;
             }
             return 0;
         }
@@ -83,7 +85,7 @@ final class Endpoint {
         } else {
             // A single click during the trailing silence cannot extend the call.
             if (quiet == 0) span = elapsed;
-            if (voiced < activeRms.length) activeRms[voiced] = rms;
+            activeRms[voiced % activeRms.length] = rms;
             quiet = 0;
             voiced++;
         }
@@ -91,15 +93,23 @@ final class Endpoint {
             System.arraycopy(block, 0, speech, frames*SAMPLES, SAMPLES);
             frames++;
         } else {
-            overflow = true;
-            // A long sentence is not a series of short commands. In neural mode,
-            // wait for real silence before opening the detector to the next call.
-            if (!neural) floor += .09 * (rms-floor);
+            System.arraycopy(block, 0, speech, tailWrite*SAMPLES, SAMPLES);
+            if (++tailWrite == limit) tailWrite = tailStart;
         }
         if (quiet < TAIL) return 0;
         int length = neural ? frames : frames - TAIL + 2;
-        int result = overflow ? TOO_LONG : voiced < 18 ? SHORT_NOISE : length*SAMPLES;
-        if (result > 0) measure();
+        int result = voiced < 18 ? SHORT_NOISE : length*SAMPLES;
+        if (result > 0) {
+            if (tailWrite != tailStart) {
+                int newer = (tailWrite - tailStart)*SAMPLES;
+                int older = (limit - tailWrite)*SAMPLES;
+                short[] tmp = new short[newer];
+                System.arraycopy(speech, tailStart*SAMPLES, tmp, 0, newer);
+                System.arraycopy(speech, tailWrite*SAMPLES, speech, tailStart*SAMPLES, older);
+                System.arraycopy(tmp, 0, speech, tailStart*SAMPLES + older, newer);
+            }
+            measure();
+        }
         frames = 0;
         position = history = 0;
         Arrays.fill(recent, (short)0);
@@ -107,10 +117,10 @@ final class Endpoint {
     }
 
     private void measure() {
-        // A valid phrase fits 3 trigger frames and at most 293 following frames.
-        // Median across active 10 ms windows ignores pauses and short peaks.
-        Arrays.sort(activeRms, 0, voiced);
-        double median = .5 * (activeRms[(voiced-1)/2] + activeRms[voiced/2]);
+        // Bounded median over the most recent 10.24 s of active frames.
+        int count = Math.min(voiced, activeRms.length);
+        Arrays.sort(activeRms, 0, count);
+        double median = .5 * (activeRms[(count-1)/2] + activeRms[count/2]);
         double power = Math.max(1, median*median - floor*floor);
         phraseDbfs = 10 * Math.log(power / (32768.0*32768.0)) / Math.log(10);
         // Preserve the raw measurement even when the pace control saturates.

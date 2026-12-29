@@ -328,11 +328,6 @@ public final class Voice {
             }
             int n = stream.vad.accept(block);
             if (n == 0 || n == Endpoint.SHORT_NOISE) continue;
-            if (n == Endpoint.TOO_LONG) {
-                choice.clear();
-                status = "Фраза длиннее 2,76 с";
-                continue;
-            }
             if (mode != 0) {
                 classify(stream, n);
                 return -1;
