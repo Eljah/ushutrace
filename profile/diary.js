@@ -5,41 +5,128 @@
   const prefix='ushutrace.log.v1.', session=prefix+'session', guest='guest';
   const missions=['day1','day2','day3','mill','journey','bends','flood','practice','local'];
   const safeKey = k => /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,79}$/.test(k)&&!['constructor','prototype'].includes(k);
+  const validId=id=>typeof id==='string'&&/^[0-9a-f]{32}$/.test(id);
+  const validDate=at=>Number.isSafeInteger(at)&&at>0&&at<=4102444800000;
+  const validMarker=m=>Number.isInteger(m)&&m>=0&&m%600===0&&m<=50400;
+  const randomId=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+  const platforms={android:'Android',ios:'iOS',windows:'Windows',mac:'macOS',linux:'Linux',other:'Другая ОС'};
+  const browsers={chrome:'Chrome',firefox:'Firefox',safari:'Safari',edge:'Edge',opera:'Opera',other:'Другой браузер'};
+  // Same ordering and retention as Progress.merge on the server. One event ID survives retries,
+  // offline edits, explicit guest imports and transaction conflicts.
+  const newest=field=>(a,b)=>b[field]-a[field]||(a.id<b.id?-1:a.id>b.id?1:0);
   function merge(a={},b={}) {
     const r={revision:0,checkpoint:0,missions:[],records:Object.create(null)};
+    const events=new Map(), devices=new Map();
     for (const item of [a,b]) {
       if(!item)continue;
       if(Number.isSafeInteger(item.revision))r.revision=Math.max(item.revision,r.revision);
       const m=item.checkpoint;
-      if(Number.isInteger(m)&&m%600===0&&m<=50400)r.checkpoint=Math.max(r.checkpoint,m);
+      if(validMarker(m))r.checkpoint=Math.max(r.checkpoint,m);
       if(Array.isArray(item.missions))for(const id of item.missions)
         if(missions.includes(id)&&!r.missions.includes(id))r.missions.push(id);
       for(const [k,ms] of Object.entries(item.records||{}))
         if(safeKey(k)&&Number.isInteger(ms)&&ms>0&&ms<=2147483647)
           r.records[k]=Math.min(r.records[k]||ms,ms);
+      if(Array.isArray(item.history))for(const row of item.history){
+        const {id,at,checkpoint,mission,millis}=row||{};
+        if(validId(id)&&!events.has(id)&&validDate(at)&&validMarker(checkpoint)
+          &&Number.isInteger(millis)&&millis>=0&&millis<=2147483647
+          &&(missions.includes(mission)||(mission===''&&checkpoint>0&&millis===0)))
+          events.set(id,{id,at,checkpoint,mission,millis});
+      }
+      if(Array.isArray(item.devices))for(const row of item.devices){
+        const {id,platform,browser,first,last}=row||{};
+        if(!validId(id)||!validDate(first)||!validDate(last)||first>last||
+          typeof platform!=='string'||typeof browser!=='string'||
+          !Object.hasOwn(platforms,platform)||!Object.hasOwn(browsers,browser))continue;
+        const old=devices.get(id);
+        const info=old&&old.last>=last?old:{id,platform,browser,last};
+        devices.set(id,{...info,first:old?Math.min(old.first,first):first});
+      }
     }
     r.missions.sort();
+    r.history=[...events.values()].sort(newest('at')).slice(0,100);
+    r.devices=[...devices.values()].sort(newest('last')).slice(0,12);
     return r;
   }
-  function covers(remote,local) {
+  function covers(remote,local,withHistory=true) {
     return remote.checkpoint>=local.checkpoint && local.missions.every(m=>remote.missions.includes(m))
-      && Object.entries(local.records).every(([k,v])=>remote.records[k]&&remote.records[k]<=v);
+      && Object.entries(local.records).every(([k,v])=>remote.records[k]&&remote.records[k]<=v)
+      && (!withHistory||(local.history.every((e,i)=>remote.history[i]?.id===e.id)
+        &&local.devices.every(d=>remote.devices.some(r=>r.id===d.id&&r.first<=d.first&&r.last>=d.last))));
+  }
+  // Only a small guest snapshot travels with static requests. Never include credentials, account
+  // history or device identifiers. Arrays keep the cookie bounded even for long record keys.
+  const cookieName='ushuGuest1=';
+  const cookiePath=location.pathname.startsWith('/ushutrace/')?'/ushutrace/':'/';
+  function guestCookie(){
+    try{
+      const text=document.cookie.split('; ').find(s=>s.startsWith(cookieName));
+      if(!text||text.length>3000)return;
+      const [checkpoint,done,records,rows]=JSON.parse(atob(text.slice(cookieName.length)));
+      return {checkpoint,missions:done,records:Object.fromEntries(records.slice(0,8)),
+        history:rows.slice(0,8).map(([id,at,checkpoint,mission,millis])=>({id,at,checkpoint,mission,millis}))};
+    }catch(_){}
+  }
+  function writeGuest(value){
+    try{
+      const text=btoa(JSON.stringify([value.checkpoint,value.missions,Object.entries(value.records).slice(-8),
+        value.history.slice(0,8).map(e=>[e.id,e.at,e.checkpoint,e.mission,e.millis])]));
+      document.cookie=cookieName+text+'; Path='+cookiePath+'; Max-Age=31536000; SameSite=Lax; Secure';
+      return document.cookie.split('; ').includes(cookieName+text);
+    }catch(_){return false;}
   }
   const memory=new Map();
-  let volatile=false;
+  const storageIssues=new Map();
   function read(key) {
     let stored;
     try{stored=JSON.parse(localStorage.getItem(prefix+key));}catch(_){}
-    return merge(memory.get(key),stored);
+    const value=merge(memory.get(key),stored);
+    if(key===guest){
+      const copy=merge(value,guestCookie());
+      copy.devices=[];
+      return copy;
+    }
+    return value;
   }
   function put(key,value){
     memory.set(key,value);
-    try{localStorage.setItem(prefix+key,JSON.stringify(value));}catch(_){volatile=true;}
+    const cookie=key===guest&&writeGuest(value);
+    try{
+      localStorage.setItem(prefix+key,JSON.stringify(value));
+      storageIssues.delete(key);
+    }catch(_){
+      storageIssues.set(key,cookie?'В cookie сохраняются только последние 8 событий.':
+        'Без локального хранилища прогресс пропадёт при закрытии.');
+    }
   }
   function remembered() {try{return sessionStorage.getItem(session);}catch(_){return null;}}
   function remember(key){try{key?sessionStorage.setItem(session,key):sessionStorage.removeItem(session);}catch(_){}}
   let key=remembered()||guest, state=read(key);
+  if(key===guest&&(state.checkpoint||state.missions.length||state.history.length)&&!guestCookie())writeGuest(state);
   let current=null, auth, sdk, loading, serial=0, running=false, timer=0;
+  let deviceId, historyApi;
+  function registerDevice(explicit){
+    // A browser profile per account, not a hardware fingerprint. Collect only broad OS/browser
+    // categories. Reloading the page should not consume a write or change the last sign-in.
+    const storageKey=prefix+'device.'+key;
+    try{deviceId=localStorage.getItem(storageKey);}catch(_){}
+    if(!validId(deviceId))try{deviceId=sessionStorage.getItem(storageKey);}catch(_){}
+    if(!validId(deviceId)){
+      deviceId=randomId();
+      try{localStorage.setItem(storageKey,deviceId);}catch(_){}
+      try{sessionStorage.setItem(storageKey,deviceId);}catch(_){}
+    }
+    if(!explicit&&state.devices.some(d=>d.id===deviceId))return;
+    const ua=navigator.userAgent;
+    const platform=/Android/.test(ua)?'android':/iPhone|iPad|iPod/.test(ua)?'ios':
+      /Windows/.test(ua)?'windows':/Macintosh/.test(ua)?'mac':/Linux/.test(ua)?'linux':'other';
+    const browser=/Edg(A|iOS)?\//.test(ua)?'edge':/OPR\//.test(ua)?'opera':/Firefox|FxiOS/.test(ua)?'firefox':
+      /Chrome|CriOS/.test(ua)?'chrome':/Safari/.test(ua)?'safari':'other';
+    const now=Date.now();
+    state=merge(state,{devices:[{id:deviceId,platform,browser,first:now,last:now}]});
+    put(key,state);
+  }
   let status=key===guest?'local':'offline', prompted=false, note='', busy=false;
   const signed=()=>key!==guest;
   // The server quota is shared. Persist only the deadline and failure count, never credentials.
@@ -81,7 +168,8 @@
     else connect(userAction);
   }
   function save(metres,mission,name,ms) {
-    const delta={checkpoint:metres,missions:[mission],records:ms>0?{[name]:ms}:{}};
+    const delta={checkpoint:metres,missions:[mission],records:ms>0?{[name]:ms}:{},
+      history:[{id:randomId(),at:Date.now(),checkpoint:metres,mission,millis:ms}]};
     state=merge(merge(state,read(key)),delta);
     put(key,state);
     if(signed())resume();
@@ -113,16 +201,20 @@
         const token=await user.getIdToken();
         if(seq!==serial||defer(userAction))return;
         const headers={Authorization:'Bearer '+token};
+        // Legacy Cloud Run revisions reject additional fields. Keep events queued locally
+        // until the first response that advertises support, without breaking progress sync.
+        const {revision,checkpoint,missions,records}=state;
         const opts=attempt===0?{headers}:{method:'POST',headers:{...headers,'Content-Type':'application/json'},
-          body:JSON.stringify(state)};
+          body:JSON.stringify(historyApi?state:{revision,checkpoint,missions,records})};
         const {json,conflict}=await request('progress',opts);
         if(seq!==serial)return;
         if(!Number.isSafeInteger(json.revision)||!Array.isArray(json.missions)||!json.records)throw Error('progress');
+        historyApi=Array.isArray(json.history)&&Array.isArray(json.devices);
         const remote=merge(json);
-        state=merge(merge(state,read(key)),remote);
+        state=merge(remote,merge(state,read(key)));
         state.revision=remote.revision;
         put(key,state);
-        if(covers(remote,state)){
+        if(covers(remote,state,historyApi)){
           if(pause?.failures||pause?.until<=Date.now())setPause(null);
           status='synced';return;
         }
@@ -133,12 +225,14 @@
       if(seq===serial)failed(error);
     }finally{if(seq===serial){running=false;paint();}}
   }
-  function change(user,userAction=false){
+  function change(user,userAction=false,explicit=false){
     serial++;clearTimeout(timer);running=false;
     current=user;
     remember(user?'u:'+user.uid:null);
     key=user?'u:'+user.uid:guest;
     state=read(key);
+    deviceId=historyApi=undefined;
+    if(user)registerDevice(explicit);
     status=user?'busy':'local';note='';busy=false;
     if(user)resume(userAction);
     paint();
@@ -203,6 +297,21 @@
 Метки через каждые 600 м. Вернуться к вехе можно из главного меню.|Markers every 600 m. Resume from the main menu.|Һәр 600 м саен билге. Төп менюдан дәвам итеп була.|Кажне 600 м гыч пале. Тӱҥ меню гыч умбакыже каяш лиеш.
 Сохранено в этом браузере|Saved in this browser|Бу браузерда сакланды|Тиде браузерыште аралыме
 Без локального хранилища прогресс пропадёт при закрытии.|Storage unavailable. Local progress will be lost when you close the page.|Саклагыч юк. Ябылганда мәгълүмат югалачак.|Аралаш вер уке. Тӱкылалтме годым данный йомеш.
+В cookie сохраняются только последние 8 событий.|Only the last 8 events fit in the cookie.|Cookie файлында соңгы 8 вакыйга гына саклана.|Cookie файлеш пытартыш 8 лиймаш гына аралалтеш.
+История сплава|Trip history|Сплав тарихы|Поход историй
+Здесь появятся вехи, стоянки и финиши.|Markers, camps and finishes will appear here.|Монда билгеләр, тукталышлар һәм финишлар күренәчәк.|Тушто пале-влак, шогымо вер-влак да финиш-влак лийыт.
+Веха|Marker|Билге|Пале
+Стоянка|Camp|Тукталыш|Шогымо вер
+Финиш|Finish|Финиш|Финиш
+Все записи|All entries|Барлык язмалар|Чыла возымаш
+Устройства|Devices|Җайланмалар|Устройствыла
+Каждый профиль браузера считается отдельным устройством.|Each browser profile counts as a separate device.|Һәр браузер профиле аерым җайланма дип санала.|Браузерын кажне профильже посна устройство семын шотлалтеш.
+Первый вход|First sign-in|Беренче керү|Икымше пурымо
+Последний вход|Last sign-in|Соңгы керү|Пытартыш пурымо
+Это устройство|This device|Бу җайланма|Тиде устройство
+Другой браузер|Other browser|Башка браузер|Вес браузер
+Другая ОС|Other OS|Башка система|Вес системе
+До обновления сервера история сплава и устройств хранится только в этом браузере.|Trip and device history stays in this browser until the server is updated.|Сервер яңартылганчы сплав һәм җайланмалар тарихы шушы браузерда гына саклана.|Серверым уэмдымешке поход да устройство-влак историй тиде браузерыште гына аралалтеш.
 Сохранено в облаке|Synced to the cloud|Болытта сакланды|Пылыште аралыме
 Синхронизация…|Syncing…|Синхронлаштыру…|Синхронизаций…
 Сервер пока недоступен. Можно играть без входа.|Server unavailable. You can play as a guest.|Серверга тоташып булмый. Кунак булып уйнап була.|Сервер уке. Уна гай модаш лиеш.
@@ -234,7 +343,14 @@
   dlg.setAttribute('aria-labelledby','log-heading');
   dlg.innerHTML=`<header><div><small></small><h2 id="log-heading"></h2></div><button id="diary-close" autofocus></button></header>
     <section><div class="marker"><b></b><span></span></div><progress max="50400"></progress><p></p></section>
-    <h3></h3><ul></ul>
+    <details id="missions"><summary></summary><ul></ul></details>
+    <div class="timeline">
+      <h3 id="trip-heading"></h3>
+      <p class="empty"></p>
+      <ol aria-labelledby="trip-heading"></ol>
+      <details id="older"><summary></summary><ol></ol></details>
+    </div>
+    <details id="devices" hidden><summary></summary><p></p><ol></ol></details>
     <footer><p role="status"></p><div class="choices"><button id="connect"></button><button id="merge"></button>
     <button id="retry"></button><button id="logout"></button></div>
     <form hidden><label><span></span><input name="email" type="email" autocomplete="username" required maxlength="254"></label>
@@ -242,6 +358,53 @@
     <div class="choices"><button id="login"></button><button id="register"></button><button type="button" id="google"></button></div></form>
     <p class="notice" role="alert"></p></footer>`;
   const el=q=>dlg.querySelector(q), form=el('form');
+  el('#missions').open=window.matchMedia('(min-width:521px) and (min-height:680px)').matches;
+  function duration(ms){
+    const s=Math.floor(ms/1000);
+    return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+  }
+  function paintHistory(){
+    const format=new Intl.DateTimeFormat(i18n.lang,{dateStyle:'short',timeStyle:'short'});
+    const count=state.history.length;
+    el('#trip-heading').textContent=t('История сплава');
+    el('.empty').hidden=count!==0;
+    el('.empty').textContent=t('Здесь появятся вехи, стоянки и финиши.');
+    const rows=state.history.map(e=>{
+      const row=document.createElement('li'), title=document.createElement('span');
+      const when=document.createElement('time'), detail=document.createElement('strong');
+      when.dateTime=new Date(e.at).toISOString();
+      when.textContent=format.format(e.at);
+      if(e.mission){
+        title.textContent=t(e.mission.startsWith('day')?'Стоянка':'Финиш')+' · '+t(tasks[missions.indexOf(e.mission)]);
+        if(e.millis)detail.textContent=duration(e.millis);
+      }else{
+        title.textContent=t('Веха')+' '+e.checkpoint/600;
+        detail.textContent=(e.checkpoint/1000).toLocaleString(i18n.lang)+' '+t('км');
+      }
+      row.append(title,when,detail);
+      return row;
+    });
+    el('.timeline>ol').replaceChildren(...rows.slice(0,2));
+    el('#older').hidden=count<=2;
+    el('#older summary').textContent=t('Все записи')+' · '+count;
+    el('#older ol').replaceChildren(...rows.slice(2));
+    el('#devices').hidden=!signed()||state.devices.length<2;
+    el('#devices summary').textContent=t('Устройства')+' · '+state.devices.length;
+    el('#devices p').textContent=t('Каждый профиль браузера считается отдельным устройством.');
+    el('#devices ol').replaceChildren(...state.devices.map(d=>{
+      const row=document.createElement('li'), title=document.createElement('strong');
+      title.textContent=t(platforms[d.platform])+' · '+t(browsers[d.browser])+
+        (deviceId===d.id?' · '+t('Это устройство'):'');
+      row.append(title);
+      for(const [key,label] of [['first','Первый вход'],['last','Последний вход']]){
+        const when=document.createElement('time');
+        when.dateTime=new Date(d[key]).toISOString();
+        when.textContent=t(label)+' · '+format.format(d[key]);
+        row.append(when);
+      }
+      return row;
+    }));
+  }
   function paint(){
     if(!dlg.open)return;
     const guestData=read(guest);
@@ -251,7 +414,7 @@
     el('.marker span').textContent=(state.checkpoint/1000).toLocaleString(i18n.lang)+' '+t('км');
     el('progress').value=state.checkpoint;
     el('section p').textContent=t('Метки через каждые 600 м. Вернуться к вехе можно из главного меню.');
-    el('h3').textContent=t('Пройдено')+'   '+state.missions.length+' / '+missions.length;
+    el('#missions summary').textContent=t('Пройдено')+'   '+state.missions.length+' / '+missions.length;
     el('ul').replaceChildren(...missions.map((id,i)=>{
       const li=document.createElement('li');
       li.className=state.missions.includes(id)?'yes':'';
@@ -259,13 +422,11 @@
       const prefix={journey:'ilet-a295-',bends:'bends-',flood:'flood-',mill:'campaign-mill-atlas-'}[id];
       if(prefix&&li.className){
         const times=Object.entries(state.records).filter(([k])=>k.startsWith(prefix)).map(([,ms])=>ms);
-        if(times.length){
-          const s=Math.floor(Math.min(...times)/1000);
-          li.textContent+=' · '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
-        }
+        if(times.length)li.textContent+=' · '+duration(Math.min(...times));
       }
       return li;
     }));
+    paintHistory();
     const msg={local:'Сохранено в этом браузере',busy:'Синхронизация…',synced:'Сохранено в облаке',
       quota:'Дневной лимит исчерпан. Прогресс на устройстве. Синхронизация после',
       offline:signed()?'На устройстве. Повторим отправку при подключении.':'Сервер пока недоступен. Можно играть без входа.'};
@@ -274,14 +435,15 @@
     const stopped=status==='offline'&&signed()&&pause?.failures===delays.length;
     el('[role=status]').textContent=t(stopped?'На устройстве. Нажмите «Повторить» для синхронизации.':msg[status])+(until?' '+until:'');
     el('.notice').textContent=note?t(note.text)+(note.code?' ('+note.code+')':''):
-      t(volatile?'Без локального хранилища прогресс пропадёт при закрытии.':'');
+      t(storageIssues.get(key)||(historyApi===false?
+        'До обновления сервера история сплава и устройств хранится только в этом браузере.':''));
     for(const [id,label] of Object.entries({'diary-close':'Готово',connect:'Войти для синхронизации',login:'Войти',
       register:'Новый аккаунт',logout:'Выйти',merge:'Перенести гостевой прогресс',retry:'Повторить',google:'Через Google'}))
       el('#'+id).textContent=t(label);
     el('label span').textContent=t('Электронная почта');
     el('label+label span').textContent=t('Пароль');
     el('#connect').hidden=signed()||prompted;
-    el('#merge').hidden=!current||covers(state,guestData);
+    el('#merge').hidden=!current||covers(state,merge(state,guestData));
     el('#logout').hidden=!signed();
     el('#retry').hidden=status!=='offline';
     form.hidden=signed()||!prompted||!auth||status==='quota';
@@ -308,7 +470,7 @@
       if(method==='google')result=await sdk.signInWithPopup(auth,new sdk.GoogleAuthProvider());
       else result=await sdk[method==='register'?'createUserWithEmailAndPassword':'signInWithEmailAndPassword'](
         auth,form.elements.email.value.trim(),form.elements.password.value);
-      form.reset();change(result.user);
+      form.reset();change(result.user,false,true);
     }catch(error){
       note=method==='google'?googleNotice(error):{text:'Проверьте почту и пароль. Пароль при регистрации от 6 символов.'};
     }finally{busy=false;paint();}
@@ -318,7 +480,7 @@
   form.onsubmit=e=>{e.preventDefault();login(e.submitter?.id);};
   el('#google').onclick=()=>login('google');
   el('#connect').onclick=()=>{prompted=true;paint();resume();};
-  el('#merge').onclick=()=>{state=merge(state,read(guest));put(key,state);resume();};
+  el('#merge').onclick=()=>{state=merge(state,read(guest));put(key,state);paint();resume();};
   el('#retry').onclick=()=>resume(true);
   el('#logout').onclick=async()=>{
     busy=true;paint();
