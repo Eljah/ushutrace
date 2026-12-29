@@ -1,6 +1,10 @@
 package ru.eljah.ushu.voice;
 
 import org.junit.Test;
+import com.badlogic.gdx.Preferences;
+import java.lang.reflect.Proxy;
+import java.util.HashMap;
+import java.util.Map;
 import static org.junit.Assert.*;
 
 public class VoiceTest {
@@ -33,9 +37,36 @@ public class VoiceTest {
         return voice.update();
     }
 
+    @Test public void rightBankTemplatesSurviveSpellingChangeAndStayCleared() {
+        Map<String, String> values = new HashMap<>();
+        String template = Features.encode(new byte[13 * 16]);
+        values.put("уңлар алга", template);
+        values.put("уңлар табан", template);
+        Preferences prefs = (Preferences) Proxy.newProxyInstance(
+                Preferences.class.getClassLoader(), new Class<?>[]{Preferences.class},
+                (proxy, method, args) -> {
+                    switch (method.getName()) {
+                        case "contains": return values.containsKey(args[0]);
+                        case "getString": return values.getOrDefault(args[0], (String)args[1]);
+                        case "putString": values.put((String)args[0], (String)args[1]); return proxy;
+                        case "flush": return null;
+                        default: throw new AssertionError(method);
+                    }
+                });
+        Voice saved = new Voice(input, prefs);
+        assertEquals("уңнар алга", saved.displayPhrase(14));
+        assertEquals("уңнар табан", saved.label(15));
+        assertTrue(saved.trained(14));
+        assertTrue(saved.trained(15));
+        saved.clear(14);
+        Voice restored = new Voice(input, prefs);
+        assertFalse(restored.trained(14));
+        assertTrue(restored.trained(15));
+    }
+
     @Test public void trainsOnlyOnRequestAndFollowsNameAfterSwap() {
         voice.setNames(TEAM);
-        assertEquals("уңлар алга", voice.label(14));
+        assertEquals("уңнар алга", voice.label(14));
         assertEquals("суллар табан", voice.label(13));
         assertEquals("барыгыз табан", voice.label(17));
         assertEquals("Ләйсән алга", voice.label(0));
