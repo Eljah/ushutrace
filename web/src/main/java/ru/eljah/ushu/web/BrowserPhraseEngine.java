@@ -51,7 +51,7 @@ final class BrowserPhraseEngine implements PhraseEngine {
     private native JavaScriptObject open() /*-{
         var owner = this;
         try {
-            var w = new $wnd.Worker('voice/recognizer.js?v=b64bc1f90d');
+            var w = new $wnd.Worker('voice/recognizer.js?v=3d52ea4c56');
             var deliver = $entry(function(state, id, data) {
                 owner.@ru.eljah.ushu.web.BrowserPhraseEngine::receive(Lcom/google/gwt/core/client/JavaScriptObject;IILcom/google/gwt/core/client/JavaScriptObject;)(w,state,id,data);
             });

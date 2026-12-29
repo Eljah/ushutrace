@@ -9,6 +9,7 @@ import ru.eljah.ushu.sim.Boat;
 import ru.eljah.ushu.sim.Flow;
 import ru.eljah.ushu.sim.GeoRiver;
 import ru.eljah.ushu.sim.River;
+import ru.eljah.ushu.voice.Headset;
 import ru.eljah.ushu.voice.Microphone;
 import ru.eljah.ushu.voice.Voice;
 import ru.eljah.ushu.voice.PhraseEngine;
@@ -42,7 +43,8 @@ public final class UshuGame extends ApplicationAdapter {
     private Voice voice;
     private PhraseEngine phraseEngine;
     private boolean voiceOnLoad;
-    private static final int SIDE_VOICE = -238, TEAM_VOICE = -239, OWN_VOICE = -240;
+    private static final int SIDE_VOICE = -238, TEAM_VOICE = -239, OWN_VOICE = -240, HEADSET = -241;
+    private Headset headset;
 
     public UshuGame phrases(PhraseEngine engine){
         this.phraseEngine=engine;
@@ -72,6 +74,17 @@ public final class UshuGame extends ApplicationAdapter {
     private final String sky;
     private final boolean inspect;
     private String recordKey;
+    public interface Profile extends Logbook.Store {
+        boolean ready();
+        boolean signedIn();
+        void show();
+    }
+    private Profile profile;
+    private Logbook logbook;
+    private boolean guided;
+    private static final int PROFILE=-244,CONTINUE_ROUTE=-245;
+    public void profile(Profile value){profile=value;}
+
     private boolean riverOnLoad;
     private double from;
     private AtlasLaunch atlas;
@@ -143,6 +156,8 @@ public final class UshuGame extends ApplicationAdapter {
         prefs=Gdx.app.getPreferences("UshutRace1");
         Language.load(Gdx.files.internal("assets/labels.txt").readString("UTF-8"));
         Language.select(initialLanguage==null?prefs.getString("language","ru"):initialLanguage);
+        if(profile!=null&&!profile.ready())profile=null;
+        logbook=new Logbook(profile!=null?profile:Logbook.local(prefs));
         crew=new Crew(prefs);
         voice=new Voice(mic);
         voice.useEngine(phraseEngine,prefs.getInteger("voiceMode",6));
@@ -151,6 +166,7 @@ public final class UshuGame extends ApplicationAdapter {
         p=new Paint();
         sounds=new Sounds();
         audible=prefs.getBoolean("audio",true);
+        headset=new Headset(prefs.getInteger("headsetMode",Headset.AUTO));
         mapData=Gdx.files.internal("assets/yushut.bin").readBytes();
         inventory=Gdx.files.internal("assets/wood.json").readString("UTF-8");
         iletData=Gdx.files.internal("assets/ilet.bin").readBytes();
@@ -182,6 +198,7 @@ public final class UshuGame extends ApplicationAdapter {
                     return true;
                 }
                 if(page==Page.STUDY){study.key(key,view);return true;}
+                if(key==H&&(page==Page.RUN||page==Page.VOICE)){act(HEADSET);return true;}
                 if(page==Page.RUN&&waiting&&key!=Z&&key!=B&&key!=C&&key!=M)waiting=false;
                 if(key==B&&(page==Page.ORBIT||page==Page.RUN)){act(STYLE);return true;}
                 if(page==Page.SCOUT&&race==floodRace&&(key==LEFT||key==RIGHT)){
@@ -321,6 +338,8 @@ public final class UshuGame extends ApplicationAdapter {
         else race.start(crew);
         demo=automatic;
         assisted=automatic||race.partial();
+        guided=automatic;
+        logbook.depart(race,automatic,false);
         lastContacts=0;
         view.reset();
     }
@@ -344,7 +363,7 @@ public final class UshuGame extends ApplicationAdapter {
             System.arraycopy(crew.seats,0,savedSeats,0,crew.seats.length);
         }
         finalCamp=null;
-        demoAtCamp=assistedAtCamp=demo=assisted=tripVoice=false;
+        guided=demoAtCamp=assistedAtCamp=demo=assisted=tripVoice=false;
         if(stage==0){
             use(new Race(new GeoRiver(mapData,local.river.origin()),inventory));
         }else use(Race.course(mapData,inventory,stage,null));
@@ -367,6 +386,7 @@ public final class UshuGame extends ApplicationAdapter {
     private void sail(boolean guided){
         accumulator=0;
         if(!race.trip.camp) demo=false;
+        this.guided|=guided;
         demo|=guided;
         assisted|=demo||race.practice;
         if(race.stage!=0)race.depart(crew);
@@ -385,6 +405,7 @@ public final class UshuGame extends ApplicationAdapter {
     private void switchHelm(boolean automatic){
         if(demo==automatic||!(page==Page.RUN||page==Page.PAUSE))return;
         demo=automatic;
+        guided|=automatic;
         assisted|=automatic;
         for(StrokeGesture gesture:touch)gesture.target=-1;
         race.trip.cancelPending();
@@ -394,6 +415,29 @@ public final class UshuGame extends ApplicationAdapter {
     private boolean languageOpen;
     private double menuRight,menuTop,menuScale=1;
     private void act(int id) {
+        if(id==PROFILE&&profile!=null&&page==Page.TITLE){profile.show();return;}
+        if(id==CONTINUE_ROUTE&&page==Page.TITLE){
+            int m=logbook.available();
+            if(m==0)return;
+            if(!local.atPutIn()){
+                local=Race.journey(mapData,iletData,GeoRiver.START,inventory,driftData);
+                recordKey="ilet-a295-"+GeoRiver.EPOCH+"-"+GeoRiver.START;
+            }
+            use(local);
+            // Use the atlas placement search to avoid restarting inside wood or a sandbar.
+            atlas=AtlasLaunch.parse(String.valueOf(GeoRiver.START+m),"8");
+            start(false);
+            atlas=null;
+            riverOnLoad=false;
+            waiting=true;
+            logbook.depart(race,false,true);
+            return;
+        }
+        if(id==HEADSET){
+            headset.cycle();
+            prefs.putInteger("headsetMode",headset.mode()).flush();
+            return;
+        }
         if(page==Page.VOICE&&(id==SIDE_VOICE||id==TEAM_VOICE||id==OWN_VOICE)){
             voice.mode(id==SIDE_VOICE?6:id==TEAM_VOICE?18:0);
             prefs.putInteger("voiceMode",voice.mode()).flush();
@@ -615,6 +659,7 @@ public final class UshuGame extends ApplicationAdapter {
     }
     private void update(double dt){
         int cmd=voice.update();
+        headset.update(mic,voice.active(),now);
         if(cmd>=0){
             heard=voice.meaning(cmd);
             fade=2;
@@ -658,6 +703,8 @@ public final class UshuGame extends ApplicationAdapter {
         race.step(1./60);
     }
     private void afterTicks(){
+        if(!guided)logbook.milestone(race);
+        logbook.landing(race,assisted);
         if(race.trip.camp){
             tripVoice=voice.listening();
             if(race.stage!=0){
@@ -679,11 +726,8 @@ public final class UshuGame extends ApplicationAdapter {
             double result=race.time+race.penalty();
             String key=race==floodRace?Flood.RECORD:race==bends?BendCourse.RECORD:race.mill!=null?"campaign-mill-atlas-"+GeoRiver.EPOCH:
                 race.trip.active?"trip-slalom-atlas-"+GeoRiver.EPOCH+"-"+(int)race.river.origin():recordKey;
-            record=prefs.getFloat(key,0f);
-            if(!assisted&&(race.mill==null||race.mill.passed)&&(record==0||result<record)){
-                record=result;
-                prefs.putFloat(key,(float)result);prefs.flush();
-            }
+            logbook.finish(race,assisted,guided,race==bends,key,result);
+            record=logbook.best(key);
             if(race.mill!=null){
                 report.reset();
                 report.record=record;
@@ -700,7 +744,7 @@ public final class UshuGame extends ApplicationAdapter {
         p.begin(w,h);
         if(page==Page.RUN||page==Page.PAUSE||page==Page.FINISH){
             view.draw(race.time,page==Page.RUN?dt:0);
-            if(page==Page.RUN&&!waiting)sounds.update(race,audible&&!voice.active(),view);
+            if(page==Page.RUN&&!waiting)sounds.update(race,headset.play(audible,voice.active()),view);
             if(page==Page.RUN) hud(); else endScreen();
         } else if(page==Page.STUDY) {
             study.render(this,p,view);
@@ -715,8 +759,8 @@ public final class UshuGame extends ApplicationAdapter {
                 p.rect(0,0,w,h,0x082627,.82);
                 if(page==Page.CREW) team();
                 if(page==Page.SCOUT){
-                    if(race==floodRace)brief.bends(this,p,race,prefs.getFloat(Flood.RECORD,0));
-                    else if(race==bends)brief.bends(this,p,race,prefs.getFloat(BendCourse.RECORD,0));
+                    if(race==floodRace)brief.bends(this,p,race,(float)logbook.best(Flood.RECORD));
+                    else if(race==bends)brief.bends(this,p,race,(float)logbook.best(BendCourse.RECORD));
                     else brief.render(this,p,race);
                 }
                 if(page==Page.REPORT)report.render(this,p,race,crew,assisted);
@@ -767,7 +811,10 @@ public final class UshuGame extends ApplicationAdapter {
         p.textFit("(c) OpenStreetMap contributors · Sentinel 2026 · ESA WorldCover 2021 · Mapzen / USGS",w-577,25,14,IVORY,557);
         skySelector();
         languageBar(w-448,h-176);
-        float best=prefs.getFloat(recordKey,0);
+        if(profile!=null)button(PROFILE,t(profile.signedIn()?"Мой дневник":"Дневник сплава"),w-310,h-241,284,51,false);
+        int marker=logbook.available();
+        if(marker>0)button(CONTINUE_ROUTE,t("От вехи")+"  "+StageBrief.km(marker)+t(" км"),w-310,h-305,284,52,true);
+        float best=(float)logbook.best(recordKey);
         if(best>0)p.text(t("Лучшее время   ")+time(best),x+3,y-332,19,MINT);
         for(int i=0;i<38;i++){
             double a=(i*497+now*8)%w,b=(i*173+now*11+Math.sin(now+i)*8)%h;
@@ -897,9 +944,19 @@ public final class UshuGame extends ApplicationAdapter {
         p.text(c.kg+t(" кг      Сила ")+c.power+t("%      Техника ")+c.skill+"%",x,y-278,21,MINT);
         button(PLAY,t("Стапель"),x+712,y-293,266,68,true);
     }
+    private void headsetButton(double x,double y,double width,double height){
+        String label;
+        if(headset.mode()==Headset.ON)label=t("Гарнитура вкл.");
+        else if(headset.mode()==Headset.OFF)label=t("Гарнитура выкл.");
+        else if(!voice.active())label=t("Гарнитура · Авто");
+        else label=headset.simultaneous()?t("Гарнитура · Авто вкл."):t("Гарнитура · Авто выкл.");
+        button(HEADSET,label,x,y,width,height,headset.simultaneous());
+    }
     private void microphone(){
         double x=w*.5-490,y=h*.5;
-        heading(t("Голосовые команды"));
+        p.textFit(t("Голосовые команды"),x,y+300,44,IVORY,487);
+        headsetButton(x+504,y+272,325,52);
+        button(RETURN,t("Назад"),x+844,y+272,136,52,false);
         if(voice.hasEngine()){
             button(SIDE_VOICE,t("Борта и все"),x,y+203,300,48,voice.mode()==6);
             button(TEAM_VOICE,t("Борта и имена"),x+315,y+203,305,48,voice.mode()==18);
@@ -1001,7 +1058,7 @@ public final class UshuGame extends ApplicationAdapter {
         return v/100+Language.decimal()+(v%100<10?"0":"")+v%100;
     }
     // The central sightline stays open even at the minimum 1080-unit width.
-    // Stack readouts below the right-hand controls without adding hit targets.
+    // Stack readouts and the active microphone control beneath the right-hand controls.
     private void instruments(Boat b,double x,double top){
         double d=Math.max(0,race.river.distance(race.station)),total=race.river.distance(race.length());
         String progress=race.countedGaps()==0?t("Без завалов"):t("Чисто ")+race.hits+" / "+race.countedGaps();
@@ -1039,12 +1096,18 @@ public final class UshuGame extends ApplicationAdapter {
         if(voice.active()||!voice.status().equals("Микрофон выключен")){
             boolean showStroke=fade>0&&voice.listening()&&voice.phraseSeconds()>0
                 &&(voice.mode()==0||voice.accepted())&&voice.displayStatus().equals(heard);
+            // Reserve the stroke readout row so a newly recognized call
+            // never moves the headset toggle under the player's finger.
             int extra=showStroke?21:0;
             bottom-=45+extra;
             p.box(x,bottom,285,38+extra,12,INK,.84);
             p.textFit(voice.displayStatus(),x+12,bottom+19+extra,15,MINT,260);
             if(showStroke)p.textFit(voiceMotion(false),x+12,bottom+18,15,GOLD,260);
             p.rect(x+12,bottom+3,260*voice.level(),3,GOLD,1);
+            if(voice.active()){
+                bottom-=49+(21-extra);
+                headsetButton(x,bottom,285,42);
+            }
         }
         if(b.grounded()){
             p.box(x+119,bottom-43,166,36,12,INK,.9);

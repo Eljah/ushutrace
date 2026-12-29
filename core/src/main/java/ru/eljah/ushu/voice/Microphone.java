@@ -10,4 +10,7 @@ public interface Microphone {
     }
     void start(Listener listener);
     void stop();
+
+    /** Is game playback routed to headphones? Unknown output must return false. */
+    default boolean headphones(){return false;}
 }

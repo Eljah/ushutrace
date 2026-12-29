@@ -1,10 +1,28 @@
 package ru.eljah.ushu.desktop;
 
 import ru.eljah.ushu.voice.Microphone;
+import ru.eljah.ushu.voice.Headset;
 import javax.sound.sampled.*;
+import static org.lwjgl.openal.ALC11.*;
 
 /** Independent of the playback device. Opening a line can block on OS consent. */
 public final class DesktopMic implements Microphone {
+    @Override public boolean headphones() {
+        // Query the actual LibGDX OpenAL playback context on the rendering thread.
+        // Java Sound enumerates the capture devices independently.
+        try {
+            long context=alcGetCurrentContext();
+            if(context==0)return false;
+            long device=alcGetContextsDevice(context);
+            if(device==0)return false;
+            int type=alcIsExtensionPresent(device,"ALC_ENUMERATE_ALL_EXT")
+                    ?ALC_ALL_DEVICES_SPECIFIER:ALC_DEVICE_SPECIFIER;
+            return Headset.named(alcGetString(device,type));
+        } catch(LinkageError unavailable){
+            return false;
+        }
+    }
+
     private volatile Listener current;
     private TargetDataLine recording;
 

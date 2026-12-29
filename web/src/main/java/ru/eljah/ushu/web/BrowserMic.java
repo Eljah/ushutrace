@@ -5,9 +5,18 @@ import com.google.gwt.core.client.GWT;
 import com.google.gwt.resources.client.ClientBundle;
 import com.google.gwt.resources.client.TextResource;
 import ru.eljah.ushu.voice.Microphone;
+import ru.eljah.ushu.voice.Headset;
 
 /** The worklet and all recognition run locally. Never use browser speech APIs. */
 final class BrowserMic implements Microphone {
+    @Override public boolean headphones(){
+        return active!=null&&Headset.named(outputLabel(active));
+    }
+
+    private static native String outputLabel(JavaScriptObject session) /*-{
+        return session.label();
+    }-*/;
+
     interface AudioCode extends ClientBundle {
         @Source("mic.js") TextResource worklet();
     }
@@ -47,9 +56,33 @@ final class BrowserMic implements Microphone {
         var owner = this, ctx, stream, node, source, moduleUrl, closed = false;
         var devices = $wnd.navigator.mediaDevices;
         if (!devices || !devices.getUserMedia || !$wnd.AudioWorkletNode) return null;
+        // LibGDX plays to the default system sink. Other connected outputs and the
+        // input label do not establish where the listener hears the game.
+        var label = '', generation = 0, timer = 0;
+        function inspect() {
+            if (closed || !devices.enumerateDevices) return;
+            var check = ++generation;
+            try {
+                devices.enumerateDevices().then(function(list) {
+                    if (closed || check !== generation) return;
+                    var first = null;
+                    for (var i=0; i<list.length; ++i) {
+                        var d = list[i];
+                        if (d.kind !== 'audiooutput' || d.deviceId === 'communications') continue;
+                        if (!first) first = d;
+                        if (d.deviceId === 'default') { first = d; break; }
+                    }
+                    label = first && first.label || '';
+                })['catch'](function() { if (check === generation) label = ''; });
+            } catch (ignored) { label = ''; }
+        }
+        function changed() { label = ''; inspect(); }
         function stop() {
             if (closed) return;
             closed = true;
+            label = '';
+            if (timer) $wnd.clearInterval(timer);
+            if (devices.removeEventListener) devices.removeEventListener('devicechange', changed);
             if (node) { node.port.onmessage = null; node.disconnect(); }
             if (source) source.disconnect();
             if (stream) stream.getTracks().forEach(function(t) { t.stop(); });
@@ -71,6 +104,10 @@ final class BrowserMic implements Microphone {
                     return;
                 }
                 stream = input;
+                // Permission is already granted. Some browsers omit labels or devicechange.
+                if (devices.addEventListener) devices.addEventListener('devicechange', changed);
+                if (devices.enumerateDevices) timer = $wnd.setInterval(inspect, 3000);
+                inspect();
                 stream.getAudioTracks()[0].onended = failure;
                 moduleUrl = $wnd.URL.createObjectURL(new $wnd.Blob([code], {type:"text/javascript"}));
                 return ctx.audioWorklet.addModule(moduleUrl).then(function() {
@@ -91,6 +128,6 @@ final class BrowserMic implements Microphone {
             stop();
             return null;
         }
-        return {stop:stop};
+        return {stop:stop, label:function() { return label; }};
     }-*/;
 }

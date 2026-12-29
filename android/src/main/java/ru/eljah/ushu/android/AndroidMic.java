@@ -4,12 +4,49 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.pm.PackageManager;
 import android.media.AudioFormat;
+import android.media.AudioAttributes;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
 import android.os.Build;
 import ru.eljah.ushu.voice.Microphone;
+import ru.eljah.ushu.voice.Headset;
 
 public final class AndroidMic implements Microphone {
+    @Override public boolean headphones() {
+        if(Build.VERSION.SDK_INT<33)return false;
+        AudioManager audio=(AudioManager)activity.getSystemService(Activity.AUDIO_SERVICE);
+        // LibGDX uses USAGE_GAME for both streamed music and SoundPool effects.
+        return audio!=null&&privateRoute(audio,AudioAttributes.CONTENT_TYPE_MUSIC)
+                &&privateRoute(audio,AudioAttributes.CONTENT_TYPE_SONIFICATION);
+    }
+
+    @android.annotation.TargetApi(33)
+    private static boolean privateRoute(AudioManager audio,int content) {
+        AudioAttributes usage=new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
+                .setContentType(content).build();
+        java.util.List<AudioDeviceInfo> outputs=audio.getAudioDevicesForAttributes(usage);
+        if(outputs.isEmpty())return false;
+        for(AudioDeviceInfo d:outputs){
+            switch(d.getType()){
+                case AudioDeviceInfo.TYPE_WIRED_HEADSET:
+                case AudioDeviceInfo.TYPE_WIRED_HEADPHONES:
+                case AudioDeviceInfo.TYPE_USB_HEADSET:
+                case AudioDeviceInfo.TYPE_BLE_HEADSET:
+                case AudioDeviceInfo.TYPE_HEARING_AID:
+                    break;
+                case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP:
+                case AudioDeviceInfo.TYPE_BLUETOOTH_SCO:
+                    // These profiles also include speakers and cars.
+                    if(!Headset.named(String.valueOf(d.getProductName())))return false;
+                    break;
+                default:return false;
+            }
+        }
+        return true;
+    }
+
     private static final int REQUEST = 2431;
     private final Activity activity;
     private volatile Listener current;

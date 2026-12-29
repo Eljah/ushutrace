@@ -1,7 +1,9 @@
 ÜšütRace • Offline Tatar command models, mixed-128 / balanced-128 / whole-128
-Base network weights and reproducible training, modifications and data credits
-https://github.com/Eljah/ushutrace/tree/7cd40a92e22749963f8a40c3e0a3c9d0afeca401/voice-lab
+Java GRU training, modifications and data credits
+https://github.com/Eljah/ushutrace/tree/main/voice-lab/dl4j
 Ильдар (Russian), Илдар (Tatar) output-layer adaptation, Golos, TatSC and Silero CIS
+Java training from scratch with recurrent layers on ND4J and output-layer adaptation on DL4J
+https://github.com/Eljah/ushutrace/blob/main/voice-lab/DL4J.md
 https://github.com/Eljah/ushutrace/blob/main/voice-lab/ILDAR.md
 These weights use the same attribution and share-alike terms as Golos.
 https://github.com/sberdevices/golos/blob/master/license/ru.pdf
@@ -13,7 +15,7 @@ ISSAI TatSC https://huggingface.co/datasets/issai/TatSC
 https://huggingface.co/datasets/yasalma/TatSC_ASR • https://creativecommons.org/licenses/by/4.0/
 Synthetic training examples from Silero v5 CIS Base and Base Nostress, eSpeak NG 1.52.0,
 and Piper ISSAI TatarTTS (Orel, Kuzdeuov, Gilmullin, Khakimov and Varol, 2024).
-No recordings or generators are included. MMS and Silero Ext were used only for evaluation.
+No training recordings or generators are included in the game. MMS and Silero Ext were used only for evaluation.
 https://github.com/snakers4/silero-models
 MIT License
 

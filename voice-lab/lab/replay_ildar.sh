@@ -12,5 +12,5 @@ run_model() {
     java -cp "$cp" ru.eljah.ushu.voice.IldarReplay "$1" > "cache/ildar/$2.tsv"
 }
 run_model out/synthetic before
-run_model ../core/src/main/resources/assets/voice after
+run_model "${1:-../core/src/main/resources/assets/voice}" after
 python lab/ildar_stream.py --compare
