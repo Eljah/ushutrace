@@ -217,6 +217,11 @@
 Пароль|Password|Серсүз|Пароль
 Проверьте почту и пароль. Пароль при регистрации от 6 символов.|Check your email and password. Use 6+ characters to register.|Почта һәм серсүзне тикшерегез. Теркәлү өчен кимендә 6 тамга.|Почтам да парольым тергыза. Парольышто 6 пале гыч.
 Вход через Google недоступен. Можно войти по почте.|Google sign-in unavailable. Use email instead.|Google аша кереп булмый. Почта аша керегез.|Google гоч пурымо ок лий. Почто гоч пурыза.
+Вход через Google в игре пока не настроен. Можно войти по почте.|Google sign-in is not set up for this game yet. You can use email.|Уенда Google аша керү әлегә көйләнмәгән. Почта аша кереп була.|Модышышто Google гоч пурымо эше келыштарыме огыл. Почто гоч пураш лиеш.
+Для этого сайта вход через Google не разрешён. Можно войти по почте.|Google sign-in is not allowed on this site. You can use email.|Бу сайтта Google аша керергә рөхсәт юк. Почта аша кереп була.|Тиде сайтыште Google гоч пураш ок лий. Почто гоч пураш лиеш.
+Разрешите всплывающие окна для этого сайта и повторите вход.|Allow pop-ups for this site and try again.|Бу сайтка яңа тәрәзәләр ачарга рөхсәт бирегез һәм кабат кереп карагыз.|Тиде сайтлан у окна-влакым почаш йӧным пуыза да угыч пурен ончыза.
+Проверьте подключение к интернету и повторите вход.|Check your internet connection and try again.|Интернетка тоташуны тикшерегез һәм кабат кереп карагыз.|Интернет дене ушым тергыза да угыч пурен ончыза.
+Для этой почты уже есть аккаунт. Войдите с паролем.|An account already exists for this email. Sign in with your password.|Бу почта өчен аккаунт бар инде. Серсүз белән керегез.|Тиде почтылан аккаунт уло. Пароль дене пурыза.
 Выйти|Sign out|Чыгу|Лекташ
 Повторить|Retry|Кабатлау|Угыч
 Перенести гостевой прогресс|Import guest progress|Кунак нәтиҗәләрен күчерү|Унан результатшым кусараш
@@ -268,7 +273,8 @@
       {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
     const stopped=status==='offline'&&signed()&&pause?.failures===delays.length;
     el('[role=status]').textContent=t(stopped?'На устройстве. Нажмите «Повторить» для синхронизации.':msg[status])+(until?' '+until:'');
-    el('.notice').textContent=t(note||(volatile?'Без локального хранилища прогресс пропадёт при закрытии.':''));
+    el('.notice').textContent=note?t(note.text)+(note.code?' ('+note.code+')':''):
+      t(volatile?'Без локального хранилища прогресс пропадёт при закрытии.':'');
     for(const [id,label] of Object.entries({'diary-close':'Готово',connect:'Войти для синхронизации',login:'Войти',
       register:'Новый аккаунт',logout:'Выйти',merge:'Перенести гостевой прогресс',retry:'Повторить',google:'Через Google'}))
       el('#'+id).textContent=t(label);
@@ -281,6 +287,19 @@
     form.hidden=signed()||!prompted||!auth||status==='quota';
     for(const b of dlg.querySelectorAll('footer button'))b.disabled=busy;
   }
+  function googleNotice(error){
+    // Firebase messages and customData may contain account details.
+    const code=typeof error?.code==='string'&&/^auth\/[a-z0-9-]{1,60}$/.test(error.code)?error.code:'';
+    if(['auth/popup-closed-by-user','auth/cancelled-popup-request','auth/user-cancelled'].includes(code))return '';
+    const messages={
+      'auth/operation-not-allowed':'Вход через Google в игре пока не настроен. Можно войти по почте.',
+      'auth/unauthorized-domain':'Для этого сайта вход через Google не разрешён. Можно войти по почте.',
+      'auth/popup-blocked':'Разрешите всплывающие окна для этого сайта и повторите вход.',
+      'auth/network-request-failed':'Проверьте подключение к интернету и повторите вход.',
+      'auth/account-exists-with-different-credential':'Для этой почты уже есть аккаунт. Войдите с паролем.'
+    };
+    return {text:messages[code]||'Вход через Google недоступен. Можно войти по почте.',code};
+  }
   async function login(method){
     if(busy||!auth)return;
     busy=true;note='';paint();
@@ -290,8 +309,8 @@
       else result=await sdk[method==='register'?'createUserWithEmailAndPassword':'signInWithEmailAndPassword'](
         auth,form.elements.email.value.trim(),form.elements.password.value);
       form.reset();change(result.user);
-    }catch(_){
-      note=method==='google'?'Вход через Google недоступен. Можно войти по почте.':'Проверьте почту и пароль. Пароль при регистрации от 6 символов.';
+    }catch(error){
+      note=method==='google'?googleNotice(error):{text:'Проверьте почту и пароль. Пароль при регистрации от 6 символов.'};
     }finally{busy=false;paint();}
   }
   for(const event of ['keydown','keyup','keypress','touchstart','touchend','touchmove','mousedown','mouseup','pointerdown','pointerup'])

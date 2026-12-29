@@ -32,6 +32,14 @@ async function run(){
           export function getAuth(){return auth;}
           export async function setPersistence(){}
           export async function signOut(){auth.currentUser=null;sessionStorage.removeItem('fakeUser');}
+          export class GoogleAuthProvider {}
+          export async function signInWithPopup(a,provider){
+            if(!(provider instanceof GoogleAuthProvider))throw Error('unexpected provider');
+            const code=window.popupError;
+            if(code)throw Object.assign(Error('private-data@example.test'),{code,customData:{email:'private-user@example.test'}});
+            sessionStorage.setItem('fakeUser','second');
+            return {user:a.currentUser=identity('second')};
+          }
           export async function signInWithEmailAndPassword(a,email){
             const uid=email.split('@')[0];
             sessionStorage.setItem('fakeUser',uid);
@@ -80,6 +88,55 @@ async function run(){
     assert.equal(await checkpoint(),600);
     assert.deepEqual(requests,[]);
     await tab.evaluate(()=>ushuProfile.show());
+    // Failed Google attempts must preserve guest data and keep account details out of the UI.
+    await tab.click('#connect');
+    const notice=tab.locator('.notice');
+    const tryGoogle=async code=>{
+      await tab.evaluate(v=>window.popupError=v,code);
+      await tab.click('#google');
+      const message=await notice.textContent();
+      assert.doesNotMatch(message,/@example\.test/);
+      assert.equal(await checkpoint(),600);
+      assert.equal(await tab.evaluate(()=>ushuProfile.signedIn()),false);
+      return message;
+    };
+    for(const [reason,expected] of [
+      ['operation-not-allowed',/не настроен/],
+      ['unauthorized-domain',/сайта.*не разрешён/],
+      ['popup-blocked',/всплывающие окна/],
+      ['network-request-failed',/подключение/],
+      ['account-exists-with-different-credential',/паролем/],
+      ['unknown-error',/недоступен/]
+    ]){
+      const code='auth/'+reason;
+      const message=await tryGoogle(code);
+      assert(message.includes(code),message);
+      assert.match(message,expected);
+      if(reason==='operation-not-allowed'){
+        const translations=new Set();
+        for(const lang of ['mhr','tt','en','ru']){
+          await tab.evaluate(l=>{ushut.select(l);ushuProfile.show();},lang);
+          const translated=await notice.textContent();
+          assert(translated.includes(code));
+          translations.add(translated);
+        }
+        assert.equal(translations.size,4);
+        assert.equal(await notice.textContent(),message);
+      }
+    }
+    const invalid=await tryGoogle('auth/private-code@example.test');
+    assert.match(invalid,/недоступен/);
+    assert.doesNotMatch(invalid,/auth\//);
+    for(const reason of ['popup-closed-by-user','cancelled-popup-request','user-cancelled'])
+      assert.equal(await tryGoogle('auth/'+reason),'');
+    assert(!requests.includes(cloud+'progress'));
+    await tab.evaluate(()=>delete window.popupError);
+    await tab.click('#google');
+    await status('Сохранено в облаке');
+    assert.equal(await notice.textContent(),'');
+    assert.equal(await checkpoint(),0);
+    await tab.click('#logout');
+    assert.equal(await checkpoint(),600);
     await login('first');
     assert.equal(await checkpoint(),0);
     await tab.click('#merge');await status('Сохранено в облаке');
@@ -170,7 +227,7 @@ async function run(){
     await status('Сохранено в облаке');
     assert.equal(await checkpoint(),0);
     assert.deepEqual(issues,[]);
-    console.log('PASS: four locales, guest, two accounts, conflict, offline, 429 across reload, 503 backoff, retry, late account response');
+    console.log('PASS: four locales, guest, Google errors and retry, two accounts, conflict, offline, 429 across reload, 503 backoff, retry, late account response');
   }finally{await browser.close();}
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});
