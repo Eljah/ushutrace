@@ -39,14 +39,52 @@
   function remembered() {try{return sessionStorage.getItem(session);}catch(_){return null;}}
   function remember(key){try{key?sessionStorage.setItem(session,key):sessionStorage.removeItem(session);}catch(_){}}
   let key=remembered()||guest, state=read(key);
-  let current=null, auth, sdk, loading, serial=0, running=false, timer=0, next=0;
+  let current=null, auth, sdk, loading, serial=0, running=false, timer=0;
   let status=key===guest?'local':'offline', prompted=false, note='', busy=false;
   const signed=()=>key!==guest;
+  // The server quota is shared. Persist only the deadline and failure count, never credentials.
+  const retryKey=prefix+'backoff', delays=[30000,120000,1800000], maxQuota=25*3600000;
+  function readPause(){
+    try{
+      const p=JSON.parse(localStorage.getItem(retryKey));
+      if(p&&Number.isSafeInteger(p.until)&&p.until>Date.now()&&p.until<=Date.now()+maxQuota&&
+          Number.isInteger(p.failures)&&p.failures>=0&&p.failures<=delays.length)return p;
+    }catch(_){}
+    return null;
+  }
+  let pause=readPause();
+  function setPause(p){
+    pause=p;
+    try{p?localStorage.setItem(retryKey,JSON.stringify(p)):localStorage.removeItem(retryKey);}catch(_){}
+  }
+  function defer(userAction=false){
+    if(!pause||pause.until<=Date.now()||(userAction&&pause.failures))return false;
+    clearTimeout(timer);
+    status=pause.failures?'offline':'quota';
+    // After two failed automatic retries, wait for a new game event or explicit retry.
+    if(pause.failures<delays.length)timer=setTimeout(resume,pause.until-Date.now()+50);
+    paint();
+    return true;
+  }
+  function failed(error){
+    const failures=Math.min((pause?.failures||0)+1,delays.length);
+    if(error?.quotaMs)setPause({until:Date.now()+error.quotaMs,failures:0});
+    else if(pause?.failures!==0||pause.until<=Date.now())
+      setPause({until:Date.now()+delays[failures-1],failures});
+    defer();
+  }
+  function resume(userAction=false){
+    if((!signed()&&!prompted)||running||defer(userAction))return;
+    clearTimeout(timer);
+    if(current)sync(userAction);
+    else if(auth&&!signed()){status='local';paint();}
+    else connect(userAction);
+  }
   function save(metres,mission,name,ms) {
     const delta={checkpoint:metres,missions:[mission],records:ms>0?{[name]:ms}:{}};
     state=merge(merge(state,read(key)),delta);
     put(key,state);
-    if(signed())sync();
+    if(signed())resume();
     paint();
   }
   async function request(path,options={}) {
@@ -54,12 +92,18 @@
     try {
       const res=await fetch(base+path,{...options,cache:'no-store',credentials:'omit',redirect:'error',
         referrerPolicy:'no-referrer',signal:controller.signal});
+      if(res.status===429){
+        // Retry-After is in seconds to the server's next quota day, including DST changes.
+        const seconds=Number(res.headers.get('Retry-After'));
+        const wait=Number.isSafeInteger(seconds)&&seconds>0?seconds*1000:3600000;
+        throw Object.assign(Error('quota'),{quotaMs:Math.min(wait,maxQuota)});
+      }
       if(!res.ok&&!(path==='progress'&&res.status===409))throw Error('unavailable');
       return {json:await res.json(),conflict:res.status===409};
     } finally {clearTimeout(cancel);}
   }
   // A response to a previous account or a previous session never reaches the active log.
-  async function sync(){
+  async function sync(userAction=false){
     if(!current||running||!signed())return;
     const seq=serial, user=current;
     clearTimeout(timer);
@@ -67,7 +111,7 @@
     try{
       for(let attempt=0;attempt<5;attempt++){
         const token=await user.getIdToken();
-        if(seq!==serial)return;
+        if(seq!==serial||defer(userAction))return;
         const headers={Authorization:'Bearer '+token};
         const opts=attempt===0?{headers}:{method:'POST',headers:{...headers,'Content-Type':'application/json'},
           body:JSON.stringify(state)};
@@ -78,29 +122,28 @@
         state=merge(merge(state,read(key)),remote);
         state.revision=remote.revision;
         put(key,state);
-        if(covers(remote,state)){status='synced';next=0;return;}
+        if(covers(remote,state)){
+          if(pause?.failures||pause?.until<=Date.now())setPause(null);
+          status='synced';return;
+        }
         if(conflict)continue;
       }
       throw Error('retry');
-    }catch(_){
-      if(seq===serial){
-        status='offline';
-        next=next?Math.min(next*2,300000):15000;
-        timer=setTimeout(sync,next);
-      }
+    }catch(error){
+      if(seq===serial)failed(error);
     }finally{if(seq===serial){running=false;paint();}}
   }
-  function change(user){
-    serial++;clearTimeout(timer);running=false;next=0;
+  function change(user,userAction=false){
+    serial++;clearTimeout(timer);running=false;
     current=user;
     remember(user?'u:'+user.uid:null);
     key=user?'u:'+user.uid:guest;
     state=read(key);
     status=user?'busy':'local';note='';busy=false;
-    if(user)sync();
+    if(user)resume(userAction);
     paint();
   }
-  function connect(){
+  function connect(userAction=false){
     if(loading)return loading;
     const previous=key, started=serial;
     loading=(async()=>{
@@ -121,17 +164,23 @@
       if(instance.currentUser&&(started!==serial||previous!=='u:'+instance.currentUser.uid))
         await sdk.signOut(instance);
       auth=instance;
-      if(started===serial)change(auth.currentUser);
-      else paint();
-    })().catch(()=>{
+      if(started===serial){
+        if(!auth.currentUser&&pause?.failures)setPause(null);
+        change(auth.currentUser,userAction);
+      }else paint();
+    })().catch(error=>{
       loading=null;
-      if(started===serial||prompted)status='offline';
+      if(started===serial||prompted)failed(error);
       paint();
     });
     return loading;
   }
-  window.addEventListener('online',()=>{if(current)sync();else if(signed()||prompted)connect();});
+  window.addEventListener('online',()=>resume(true));
   window.addEventListener('storage',e=>{
+    if(e.key===retryKey){
+      pause=readPause();
+      if(pause&&!running&&(signed()||prompted))defer();
+    }
     if(e.key===prefix+key){state=merge(state,read(key));paint();}
   });
 
@@ -158,6 +207,8 @@
 Синхронизация…|Syncing…|Синхронлаштыру…|Синхронизаций…
 Сервер пока недоступен. Можно играть без входа.|Server unavailable. You can play as a guest.|Серверга тоташып булмый. Кунак булып уйнап була.|Сервер уке. Уна гай модаш лиеш.
 На устройстве. Повторим отправку при подключении.|Saved locally. Will retry when connected.|Җайланмада сакланды. Тоташкач кабат җибәрербез.|Устройствыште аралыме. Ушнымек угыч колтена.
+На устройстве. Нажмите «Повторить» для синхронизации.|Saved locally. Choose Retry to sync.|Җайланмада сакланды. Синхронлаштыру өчен «Кабатлау» төймәсенә басыгыз.|Устройствыште аралыме. Синхронизацийлан «Угыч» полдышым темдалза.
+Дневной лимит исчерпан. Прогресс на устройстве. Синхронизация после|Daily limit reached. Progress stays on this device. Sync resumes after|Көнлек чиккә җиттек. Нәтиҗәләр җайланмада саклана. Синхронлаштыру вакыты|Кечылан лимит пытыш. Результат устройствыште аралалтеш. Синхронизаций жап
 Войти для синхронизации|Sign in to sync|Синхронлаштыру өчен керү|Синхронизацийлан пураш
 Войти|Sign in|Керү|Пураш
 Новый аккаунт|Create account|Теркәү|У аккаунт
@@ -211,8 +262,12 @@
       return li;
     }));
     const msg={local:'Сохранено в этом браузере',busy:'Синхронизация…',synced:'Сохранено в облаке',
+      quota:'Дневной лимит исчерпан. Прогресс на устройстве. Синхронизация после',
       offline:signed()?'На устройстве. Повторим отправку при подключении.':'Сервер пока недоступен. Можно играть без входа.'};
-    el('[role=status]').textContent=t(msg[status]);
+    const until=status==='quota'&&pause?new Date(pause.until).toLocaleString(i18n.lang,
+      {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+    const stopped=status==='offline'&&signed()&&pause?.failures===delays.length;
+    el('[role=status]').textContent=t(stopped?'На устройстве. Нажмите «Повторить» для синхронизации.':msg[status])+(until?' '+until:'');
     el('.notice').textContent=t(note||(volatile?'Без локального хранилища прогресс пропадёт при закрытии.':''));
     for(const [id,label] of Object.entries({'diary-close':'Готово',connect:'Войти для синхронизации',login:'Войти',
       register:'Новый аккаунт',logout:'Выйти',merge:'Перенести гостевой прогресс',retry:'Повторить',google:'Через Google'}))
@@ -223,7 +278,7 @@
     el('#merge').hidden=!current||covers(state,guestData);
     el('#logout').hidden=!signed();
     el('#retry').hidden=status!=='offline';
-    form.hidden=signed()||!prompted||!auth;
+    form.hidden=signed()||!prompted||!auth||status==='quota';
     for(const b of dlg.querySelectorAll('footer button'))b.disabled=busy;
   }
   async function login(method){
@@ -243,9 +298,9 @@
     dlg.addEventListener(event,e=>e.stopPropagation());
   form.onsubmit=e=>{e.preventDefault();login(e.submitter?.id);};
   el('#google').onclick=()=>login('google');
-  el('#connect').onclick=()=>{prompted=true;paint();connect();};
-  el('#merge').onclick=()=>{state=merge(state,read(guest));put(key,state);sync();};
-  el('#retry').onclick=()=>current?sync():connect();
+  el('#connect').onclick=()=>{prompted=true;paint();resume();};
+  el('#merge').onclick=()=>{state=merge(state,read(guest));put(key,state);resume();};
+  el('#retry').onclick=()=>resume(true);
   el('#logout').onclick=async()=>{
     busy=true;paint();
     try{if(auth)await sdk.signOut(auth);prompted=false;change(null);}
@@ -257,7 +312,7 @@
   document.body.append(dlg);
   const legacy=new Map();
   window.ushuProfile={
-    show(){if(!dlg.open)dlg.showModal();paint();if(current)sync();},
+    show(){if(!dlg.open)dlg.showModal();paint();if(signed())resume();},
     signedIn:signed,checkpoint:()=>state.checkpoint,save,
     best(name){
       if(state.records[name])return state.records[name];
@@ -270,5 +325,5 @@
       return legacy.get(name);
     }
   };
-  if(signed())connect();
+  if(signed())resume();
 })();
