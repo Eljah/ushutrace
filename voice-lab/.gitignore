@@ -1,0 +1,10 @@
+/cache/
+/teacher/
+/external/
+/data/
+/tooling/
+/cmds.zip
+/java/target/
+**/__pycache__/
+*.pt
+.venv/

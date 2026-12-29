@@ -1,0 +1,44 @@
+{
+  "clips": 499,
+  "seconds": 1888.3886250000012,
+  "windows": 5805,
+  "with_word": 2,
+  "target_words": 110,
+  "thresholds": {
+    "0.0": {
+      "command_hits": 184,
+      "clips_with_hit": 143,
+      "accepted_windows": 2682,
+      "correct_target": 77,
+      "wrong_target": 8
+    },
+    "0.5": {
+      "command_hits": 90,
+      "clips_with_hit": 81,
+      "accepted_windows": 1381,
+      "correct_target": 70,
+      "wrong_target": 7
+    },
+    "0.75": {
+      "command_hits": 26,
+      "clips_with_hit": 25,
+      "accepted_windows": 515,
+      "correct_target": 59,
+      "wrong_target": 3
+    },
+    "0.9": {
+      "command_hits": 4,
+      "clips_with_hit": 4,
+      "accepted_windows": 171,
+      "correct_target": 41,
+      "wrong_target": 2
+    },
+    "0.95": {
+      "command_hits": 2,
+      "clips_with_hit": 2,
+      "accepted_windows": 78,
+      "correct_target": 29,
+      "wrong_target": 1
+    }
+  }
+}
