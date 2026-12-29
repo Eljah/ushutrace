@@ -3,6 +3,7 @@ package ru.eljah.ushu.desktop;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 import ru.eljah.ushu.UshuGame;
+import ru.eljah.ushu.voice.LocalPhraseEngine;
 
 public final class DesktopLauncher {
     public static void main(String[] args) {
@@ -13,6 +14,6 @@ public final class DesktopLauncher {
         cfg.setBackBufferConfig(8, 8, 8, 8, 16, 0, 4);
         cfg.setForegroundFPS(60);
         cfg.useVsync(true);
-        new Lwjgl3Application(new UshuGame(new DesktopMic()), cfg);
+        new Lwjgl3Application(new UshuGame(new DesktopMic()).phrases(new LocalPhraseEngine()), cfg);
     }
 }

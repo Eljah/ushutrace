@@ -1,0 +1,42 @@
+{
+  "center-128": {
+    "seen": {
+      "correct": 57,
+      "n": 71
+    },
+    "unseen": {
+      "correct": 27,
+      "n": 39
+    }
+  },
+  "river-128": {
+    "seen": {
+      "correct": 56,
+      "n": 71
+    },
+    "unseen": {
+      "correct": 18,
+      "n": 39
+    }
+  },
+  "river-192": {
+    "seen": {
+      "correct": 54,
+      "n": 71
+    },
+    "unseen": {
+      "correct": 16,
+      "n": 39
+    }
+  },
+  "river-256": {
+    "seen": {
+      "correct": 60,
+      "n": 71
+    },
+    "unseen": {
+      "correct": 17,
+      "n": 39
+    }
+  }
+}

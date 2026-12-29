@@ -1,0 +1,11 @@
+{
+  "tested": 204,
+  "onnx": {
+    "max_abs": 5.245208740234375e-06,
+    "argmax_matches": 204
+  },
+  "java": {
+    "max_abs": 1.2900787353942178e-05,
+    "argmax_matches": 204
+  }
+}

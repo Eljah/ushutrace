@@ -1,0 +1,756 @@
+[
+ {
+  "file": "test-00000-of-00002-e3baf0fee2116c5f.parquet",
+  "row": 1021,
+  "sha": "d7b6366a65fab979138e1ccfedc6e25511b9a988170d8040d6c7a176c6ef1b5d",
+  "source": "sova",
+  "windows": [
+   [
+    "аня",
+    18440
+   ],
+   [
+    "_other",
+    51080
+   ]
+  ]
+ },
+ {
+  "file": "test-00000-of-00002-e3baf0fee2116c5f.parquet",
+  "row": 1115,
+  "sha": "af5167ec8e6e78d092b4b35c42f90e165c10b1d7aa9d443bf58d1521a728840f",
+  "source": "sova",
+  "windows": [
+   [
+    "аня",
+    12520
+   ],
+   [
+    "_other",
+    69160
+   ]
+  ]
+ },
+ {
+  "file": "test-00000-of-00002-e3baf0fee2116c5f.parquet",
+  "row": 902,
+  "sha": "67d987d7f28c8585ef000162e08819785ac4b9add6a710683d5283a9a1328a5e",
+  "source": "sova",
+  "windows": [
+   [
+    "аня",
+    9640
+   ],
+   [
+    "_other",
+    36520
+   ]
+  ]
+ },
+ {
+  "file": "test-00001-of-00002-70b0ab0d98d48e85.parquet",
+  "row": 329,
+  "sha": "197ff2e7dce7515e756630eb952f039925a2060bec167300ed75227be27ab6de",
+  "source": "sova",
+  "windows": [
+   [
+    "аня",
+    33800
+   ],
+   [
+    "_other",
+    58600
+   ]
+  ]
+ },
+ {
+  "file": "test-00001-of-00002-70b0ab0d98d48e85.parquet",
+  "row": 582,
+  "sha": "b1254b7fe2260175d634f6b4ccda9efcb5d824680cffa0fb6e9d3b7e264bf498",
+  "source": "sova",
+  "windows": [
+   [
+    "егор",
+    78600
+   ],
+   [
+    "_other",
+    32360
+   ]
+  ]
+ },
+ {
+  "file": "train-00000-of-00019-919da34ee7bcc95c.parquet",
+  "row": 3453,
+  "sha": "411912716f643b50a0ce3ab2779e5e2c500afdc4a79e7053be42e6b417866c3c",
+  "source": "sova",
+  "windows": [
+   [
+    "егор",
+    33000
+   ],
+   [
+    "_other",
+    16680
+   ]
+  ]
+ },
+ {
+  "file": "train-00001-of-00019-8063f762a4326add.parquet",
+  "row": 2085,
+  "sha": "3552432fbd6caf68b0ba126462c25040a38b19a0b78b0b00b85cffaae9ebf0b5",
+  "source": "sova",
+  "windows": [
+   [
+    "глеб",
+    3080
+   ],
+   [
+    "_other",
+    60200
+   ]
+  ]
+ },
+ {
+  "file": "train-00002-of-00019-8701cc2d0c948033.parquet",
+  "row": 2585,
+  "sha": "60e5c5d0ffe1674e3533d7bc4a136d9274f6a6dc0f7c7fde0690f9a9e04503a9",
+  "source": "sova",
+  "windows": [
+   [
+    "аня",
+    104200
+   ],
+   [
+    "_other",
+    47400
+   ]
+  ]
+ },
+ {
+  "file": "train-00003-of-00019-2449a3690c1b8481.parquet",
+  "row": 3190,
+  "sha": "3e86122e76b5f43f3aa2264f8c27ec61abb2234a56387a22568e2e386f595cb1",
+  "source": "sova",
+  "windows": [
+   [
+    "аня",
+    27240
+   ],
+   [
+    "_other",
+    12040
+   ]
+  ]
+ },
+ {
+  "file": "train-00003-of-00019-2449a3690c1b8481.parquet",
+  "row": 3767,
+  "sha": "830a7089f9be27df3c8ec990ce6606a16acc075964cde99bcfdc430e809c1cac",
+  "source": "sova",
+  "windows": [
+   [
+    "егор",
+    14600
+   ]
+  ]
+ },
+ {
+  "file": "train-00003-of-00019-2449a3690c1b8481.parquet",
+  "row": 4168,
+  "sha": "92583b03cfa912f7a9b38101c40f7252e5d784c7b694a439879af2b1811ba35f",
+  "source": "sova",
+  "windows": [
+   [
+    "аня",
+    13800
+   ],
+   [
+    "_other",
+    72200
+   ]
+  ]
+ },
+ {
+  "file": "train-00004-of-00019-077fb339c5166be0.parquet",
+  "row": 2553,
+  "sha": "fd9579b6583a0c87f20f1e0de6515b14206104e7c1f63ad40ed931bfbcff4378",
+  "source": "sova",
+  "windows": [
+   [
+    "аня",
+    30440
+   ],
+   [
+    "_other",
+    47720
+   ]
+  ]
+ },
+ {
+  "file": "train-00006-of-00019-62a14ffdd103496f.parquet",
+  "row": 2775,
+  "sha": "17ccbdd6fa3ed0f2e4158beda6739dff90eb5e383fd6052594df6ea725894451",
+  "source": "sova",
+  "windows": [
+   [
+    "аня",
+    42600
+   ],
+   [
+    "_other",
+    15560
+   ]
+  ]
+ },
+ {
+  "file": "train-00007-of-00019-9703a87d2b6e7687.parquet",
+  "row": 1288,
+  "sha": "045ceca252ae8766c3967c25685fbe0bf94e19a3be2b9aeb315f00ded13de632",
+  "source": "sova",
+  "windows": [
+   [
+    "глеб",
+    10600
+   ]
+  ]
+ },
+ {
+  "file": "train-00007-of-00019-9703a87d2b6e7687.parquet",
+  "row": 1311,
+  "sha": "426d9f653483e563873b4c947aa23c8380e423e4362b2fc6766fd2425b3cec48",
+  "source": "sova",
+  "windows": [
+   [
+    "егор",
+    78760
+   ],
+   [
+    "_other",
+    61480
+   ]
+  ]
+ },
+ {
+  "file": "train-00007-of-00019-9703a87d2b6e7687.parquet",
+  "row": 2065,
+  "sha": "7061c6a17cb8b41c7285ebf845f4cf8b06e2dbc0f231ffaa12aa19897e1d5fda",
+  "source": "sova",
+  "windows": [
+   [
+    "аня",
+    33320
+   ],
+   [
+    "_other",
+    11720
+   ]
+  ]
+ },
+ {
+  "file": "train-00007-of-00019-9703a87d2b6e7687.parquet",
+  "row": 777,
+  "sha": "405f6c9c988efda189e2fa36b8843e69407054dc10d70a3f0ff61b4219a91158",
+  "source": "sova",
+  "windows": [
+   [
+    "аня",
+    7080
+   ],
+   [
+    "_other",
+    42920
+   ]
+  ]
+ },
+ {
+  "file": "train-00007-of-00019-9703a87d2b6e7687.parquet",
+  "row": 942,
+  "sha": "3db3a598ac63d628ad73e4d903523daa3d88efbbf00ae5a7ee17536da7b3dd07",
+  "source": "sova",
+  "windows": [
+   [
+    "аня",
+    2120
+   ],
+   [
+    "_other",
+    37960
+   ]
+  ]
+ },
+ {
+  "file": "train-00008-of-00019-90e5363ff1803599.parquet",
+  "row": 1593,
+  "sha": "ff753f1dabf0f88277c02f3c82d42cab12d5c5c7e889483dd0a02f040964efc4",
+  "source": "sova",
+  "windows": [
+   [
+    "аня",
+    12520
+   ],
+   [
+    "_other",
+    82120
+   ]
+  ]
+ },
+ {
+  "file": "train-00009-of-00019-3c767cb7ed15ba2e.parquet",
+  "row": 1911,
+  "sha": "bbf5fa52774d9233552637c178880a62451e37eae0e600f2579edc799df225a3",
+  "source": "sova",
+  "windows": [
+   [
+    "аня",
+    49160
+   ],
+   [
+    "_other",
+    16680
+   ]
+  ]
+ },
+ {
+  "file": "train-00010-of-00019-afad43f0d83dae63.parquet",
+  "row": 1754,
+  "sha": "718d388be4fef07935d99037b794ea5caba8463c51674a8f1e58222bb0bf0c79",
+  "source": "sova",
+  "windows": [
+   [
+    "аня",
+    33320
+   ],
+   [
+    "_other",
+    14920
+   ]
+  ]
+ },
+ {
+  "file": "train-00010-of-00019-afad43f0d83dae63.parquet",
+  "row": 3170,
+  "sha": "b3b50599b123dc9cb32c3dfd13bc80639da7b2939a1d618c0d87c012bf91184d",
+  "source": "sova",
+  "windows": [
+   [
+    "аня",
+    68040
+   ],
+   [
+    "_other",
+    11880
+   ]
+  ]
+ },
+ {
+  "file": "train-00010-of-00019-afad43f0d83dae63.parquet",
+  "row": 3259,
+  "sha": "66d1460bf0fbaaa258b7a044c56f1dcc4c92a058233735783b9bb5bc00ce55b0",
+  "source": "sova",
+  "windows": [
+   [
+    "аня",
+    17800
+   ],
+   [
+    "_other",
+    54920
+   ]
+  ]
+ },
+ {
+  "file": "train-00010-of-00019-afad43f0d83dae63.parquet",
+  "row": 3787,
+  "sha": "617c2dd6293cd7df21973b6741b9afdcaa6490e857780354c618fe308a4829a3",
+  "source": "sova",
+  "windows": [
+   [
+    "егор",
+    18120
+   ]
+  ]
+ },
+ {
+  "file": "train-00010-of-00019-afad43f0d83dae63.parquet",
+  "row": 3906,
+  "sha": "fceb1a2490a05eba5ea2f3af2207c74da527ae91f48c1ec3176665ed13b541d7",
+  "source": "sova",
+  "windows": [
+   [
+    "егор",
+    19400
+   ]
+  ]
+ },
+ {
+  "file": "train-00010-of-00019-afad43f0d83dae63.parquet",
+  "row": 702,
+  "sha": "027450a7bf331de0ed24a74a0a9819542a862cde8ae394fe7c252a9106300228",
+  "source": "sova",
+  "windows": [
+   [
+    "аня",
+    6120
+   ],
+   [
+    "_other",
+    53800
+   ]
+  ]
+ },
+ {
+  "file": "train-00011-of-00019-1e5fe38e9036f7b1.parquet",
+  "row": 1626,
+  "sha": "59e7d33c3883189bb9bd51bbfae8eabd73da4f0f87ad2a485eefd557676bfdae",
+  "source": "sova",
+  "windows": [
+   [
+    "аня",
+    1160
+   ],
+   [
+    "_other",
+    23240
+   ]
+  ]
+ },
+ {
+  "file": "train-00011-of-00019-1e5fe38e9036f7b1.parquet",
+  "row": 2640,
+  "sha": "139a746f7693e62f2d1a1e01544a745a6f41348e806f2d4a1b0cc3c6004ecee2",
+  "source": "sova",
+  "windows": [
+   [
+    "аня",
+    16840
+   ],
+   [
+    "_other",
+    78600
+   ]
+  ]
+ },
+ {
+  "file": "train-00012-of-00019-56b41cc31cf9552d.parquet",
+  "row": 1918,
+  "sha": "9929ca116d29b7b006bfb16916f440b533637f5e7ac7c9019350a520c14f6e27",
+  "source": "sova",
+  "windows": [
+   [
+    "аня",
+    2760
+   ]
+  ]
+ },
+ {
+  "file": "train-00012-of-00019-56b41cc31cf9552d.parquet",
+  "row": 3782,
+  "sha": "ae37ae811cc2ce6b058e4ddb89bef9b987c353eb163f94cf1e29e5d88e7a50aa",
+  "source": "sova",
+  "windows": [
+   [
+    "егор",
+    8840
+   ],
+   [
+    "_other",
+    37480
+   ]
+  ]
+ },
+ {
+  "file": "train-00012-of-00019-56b41cc31cf9552d.parquet",
+  "row": 635,
+  "sha": "38408388eeefc6963ef888d3e5ec48787d4881b6c2ef8bc748a67cc78b37fb89",
+  "source": "sova",
+  "windows": [
+   [
+    "егор",
+    18440
+   ],
+   [
+    "_other",
+    64520
+   ]
+  ]
+ },
+ {
+  "file": "train-00013-of-00019-c095c4887ee88d1a.parquet",
+  "row": 3877,
+  "sha": "f8c6cb2a909ac3c61f714ad7a62c7517833b47c27680f4a6ef770f9697c7a015",
+  "source": "sova",
+  "windows": [
+   [
+    "аня",
+    78120
+   ],
+   [
+    "_other",
+    36840
+   ]
+  ]
+ },
+ {
+  "file": "train-00013-of-00019-c095c4887ee88d1a.parquet",
+  "row": 4227,
+  "sha": "0a504f9ad8d2d871b4d98c111307f2d7bf0a3b03bd3bbbfdb2c3f8a49d072658",
+  "source": "sova",
+  "windows": [
+   [
+    "глеб",
+    46760
+   ],
+   [
+    "_other",
+    11880
+   ]
+  ]
+ },
+ {
+  "file": "train-00013-of-00019-c095c4887ee88d1a.parquet",
+  "row": 976,
+  "sha": "41099eadbfdec8a181dc9c74412e6f5125e6df4dfe6d22af39ebcac54d154335",
+  "source": "sova",
+  "windows": [
+   [
+    "аня",
+    119560
+   ],
+   [
+    "_other",
+    35880
+   ]
+  ]
+ },
+ {
+  "file": "train-00014-of-00019-3656e3ceb6a78145.parquet",
+  "row": 1047,
+  "sha": "d6bcb415df6eb6c4357cf7c2a836f8fff09d479aef1062b6f2935c936861bad7",
+  "source": "sova",
+  "windows": [
+   [
+    "аня",
+    4520
+   ],
+   [
+    "_other",
+    49160
+   ]
+  ]
+ },
+ {
+  "file": "train-00014-of-00019-3656e3ceb6a78145.parquet",
+  "row": 1389,
+  "sha": "db2fb422d8055f7b24537c3dd6b7f9fb470ce0799516610e936fd8d0724ce650",
+  "source": "sova",
+  "windows": [
+   [
+    "аня",
+    89480
+   ],
+   [
+    "_other",
+    48520
+   ]
+  ]
+ },
+ {
+  "file": "train-00015-of-00019-b3bda652193dfd76.parquet",
+  "row": 289,
+  "sha": "55becea7badd7194fd76e503f842bd64a8383f27d4d84e6936f81d7bbafd2e1e",
+  "source": "sova",
+  "windows": [
+   [
+    "аня",
+    94280
+   ],
+   [
+    "_other",
+    41640
+   ]
+  ]
+ },
+ {
+  "file": "train-00016-of-00019-0236c20babab547b.parquet",
+  "row": 1929,
+  "sha": "05ef7031d44048132c1b62dff94a4f2da0874c3737ebc01490e2ca721270f974",
+  "source": "sova",
+  "windows": [
+   [
+    "егор",
+    19560
+   ]
+  ]
+ },
+ {
+  "file": "train-00018-of-00019-ad15174c9b1cc81e.parquet",
+  "row": 1776,
+  "sha": "9ca74a2bcc0257c90f817e237e6740fd4fc653058ea30ab24a40093316f7af63",
+  "source": "sova",
+  "windows": [
+   [
+    "аня",
+    11720
+   ],
+   [
+    "_other",
+    66280
+   ]
+  ]
+ },
+ {
+  "file": "train-00018-of-00019-ad15174c9b1cc81e.parquet",
+  "row": 3022,
+  "sha": "045ceca252ae8766c3967c25685fbe0bf94e19a3be2b9aeb315f00ded13de632",
+  "source": "sova",
+  "windows": [
+   [
+    "глеб",
+    10600
+   ]
+  ]
+ },
+ {
+  "file": "validation-00000-of-00002-9eda014291c37b1d.parquet",
+  "row": 1829,
+  "sha": "ea505b290ff8d0d23089681f2dce648e98baa5b2eebbf73dc210af5a1348e8a9",
+  "source": "sova",
+  "windows": [
+   [
+    "аня",
+    29000
+   ],
+   [
+    "_other",
+    16040
+   ]
+  ]
+ },
+ {
+  "file": "validation-00000-of-00002-9eda014291c37b1d.parquet",
+  "row": 708,
+  "sha": "f807e6b2265b2230cae4c3dec353dcb4844e60cb4e9445e975fdb06693ed59cc",
+  "source": "sova",
+  "windows": [
+   [
+    "аня",
+    24200
+   ],
+   [
+    "_other",
+    38760
+   ]
+  ]
+ },
+ {
+  "file": "validation-00000-of-00002-9eda014291c37b1d.parquet",
+  "row": 968,
+  "sha": "787a9fd2883259241625ab29d0209ba160645a6187f86d32e54dd87833e633d2",
+  "source": "sova",
+  "windows": [
+   [
+    "аня",
+    15880
+   ],
+   [
+    "_other",
+    48040
+   ]
+  ]
+ },
+ {
+  "file": "validation-00001-of-00002-422d296f93d4505d.parquet",
+  "row": 1494,
+  "sha": "f326da14fe427e6df0f62f9b3b2070b3034d95bb1eda7763ea7ee513e46b8ebc",
+  "source": "sova",
+  "windows": [
+   [
+    "егор",
+    63080
+   ],
+   [
+    "_other",
+    76360
+   ]
+  ]
+ },
+ {
+  "source": "extra",
+  "file": "common_voice_ru_22528013.mp3",
+  "sha": "dc82d34b98891d7095e937a3d9565dc7bbd64a93765a30b9f8986e763c634b7d",
+  "windows": [
+   [
+    "егор",
+    77000
+   ],
+   [
+    "_other",
+    91240
+   ]
+  ]
+ },
+ {
+  "source": "extra",
+  "file": "common_voice_ru_25405912.mp3",
+  "sha": "eef1d70cd9f6b870d64b754610616b564b2feac6eb927166303169340cded371",
+  "windows": [
+   [
+    "глеб",
+    67880
+   ],
+   [
+    "_other",
+    44520
+   ]
+  ]
+ },
+ {
+  "source": "extra",
+  "file": "common_voice_ru_30601806.mp3",
+  "sha": "1b913c0f46c948d23cdda285a49e1a4d84a8c617b9e00995f0f96b67b1c29ff0",
+  "windows": [
+   [
+    "егор",
+    14760
+   ]
+  ]
+ },
+ {
+  "source": "extra",
+  "file": "common_voice_ru_35762344.mp3",
+  "sha": "1dc02374eae8fd1ef9d71fd55ced9cfebe442d1b8ef9c56c3944bca3a56f56c3",
+  "windows": [
+   [
+    "егор",
+    40360
+   ],
+   [
+    "_other",
+    20520
+   ]
+  ]
+ },
+ {
+  "source": "extra",
+  "file": "row1-125-22.mp3",
+  "sha": "3592e53b8fc4bca32103d763ee3d4e32ba74064bedfb36a4de4d30f950a62620",
+  "windows": [
+   [
+    "егор",
+    15560
+   ]
+  ]
+ },
+ {
+  "source": "extra",
+  "file": "anya.ogg",
+  "sha": "435110125938cf3f9a1234f1d186fd75b5ee5496aa71910e8cc16bd8f68f900e",
+  "windows": [
+   [
+    "аня",
+    7720
+   ]
+  ]
+ }
+]

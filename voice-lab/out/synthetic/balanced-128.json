@@ -1,0 +1,195 @@
+{
+ "labels": [
+  "_other",
+  "аида",
+  "алга",
+  "аня",
+  "барыгыз",
+  "бергә",
+  "булат",
+  "глеб",
+  "егор",
+  "зилә",
+  "илдар",
+  "ләйсән",
+  "сул",
+  "табан",
+  "уң",
+  "гөлназ",
+  "суллар",
+  "уңнар"
+ ],
+ "best_epoch": 8,
+ "history": [
+  {
+   "epoch": 1,
+   "real_dev_macro": 0.7411317825317383,
+   "synthetic_single": 0.6000000238418579,
+   "synthetic_phrase": 0.45192307233810425,
+   "score": 0.6257955580949783
+  },
+  {
+   "epoch": 2,
+   "real_dev_macro": 0.733988881111145,
+   "synthetic_single": 0.7333333492279053,
+   "synthetic_phrase": 0.5865384340286255,
+   "score": 0.6823156714439392
+  },
+  {
+   "epoch": 3,
+   "real_dev_macro": 0.7501793503761292,
+   "synthetic_single": 0.75,
+   "synthetic_phrase": 0.6057692170143127,
+   "score": 0.6996178686618806
+  },
+  {
+   "epoch": 4,
+   "real_dev_macro": 0.7240198850631714,
+   "synthetic_single": 0.6833333373069763,
+   "synthetic_phrase": 0.6442307829856873,
+   "score": 0.6920250445604325
+  },
+  {
+   "epoch": 5,
+   "real_dev_macro": 0.7614006996154785,
+   "synthetic_single": 0.7166666388511658,
+   "synthetic_phrase": 0.5480769276618958,
+   "score": 0.6822639733552932
+  },
+  {
+   "epoch": 6,
+   "real_dev_macro": 0.759192943572998,
+   "synthetic_single": 0.800000011920929,
+   "synthetic_phrase": 0.6346153616905212,
+   "score": 0.7196714967489243
+  },
+  {
+   "epoch": 7,
+   "real_dev_macro": 0.7531014084815979,
+   "synthetic_single": 0.7333333492279053,
+   "synthetic_phrase": 0.567307710647583,
+   "score": 0.6860968083143234
+  },
+  {
+   "epoch": 8,
+   "real_dev_macro": 0.7294310927391052,
+   "synthetic_single": 0.7666666507720947,
+   "synthetic_phrase": 0.7211538553237915,
+   "score": 0.7302576154470444
+  },
+  {
+   "epoch": 9,
+   "real_dev_macro": 0.7389548420906067,
+   "synthetic_single": 0.699999988079071,
+   "synthetic_phrase": 0.5192307829856873,
+   "score": 0.6581559360027314
+  },
+  {
+   "epoch": 10,
+   "real_dev_macro": 0.7335435748100281,
+   "synthetic_single": 0.75,
+   "synthetic_phrase": 0.6442307829856873,
+   "score": 0.703929740190506
+  },
+  {
+   "epoch": 11,
+   "real_dev_macro": 0.7580025792121887,
+   "synthetic_single": 0.6833333373069763,
+   "synthetic_phrase": 0.6057692170143127,
+   "score": 0.6972539782524109
+  },
+  {
+   "epoch": 12,
+   "real_dev_macro": 0.7330025434494019,
+   "synthetic_single": 0.75,
+   "synthetic_phrase": 0.6730769276618958,
+   "score": 0.7137283235788345
+  },
+  {
+   "epoch": 13,
+   "real_dev_macro": 0.7406864762306213,
+   "synthetic_single": 0.7166666388511658,
+   "synthetic_phrase": 0.682692289352417,
+   "score": 0.7179865270853042
+  },
+  {
+   "epoch": 14,
+   "real_dev_macro": 0.7240198254585266,
+   "synthetic_single": 0.7166666388511658,
+   "synthetic_phrase": 0.6538461446762085,
+   "score": 0.6987237185239792
+  },
+  {
+   "epoch": 15,
+   "real_dev_macro": 0.7609246373176575,
+   "synthetic_single": 0.7166666388511658,
+   "synthetic_phrase": 0.6538461446762085,
+   "score": 0.7190213650465012
+  },
+  {
+   "epoch": 16,
+   "real_dev_macro": 0.7299721837043762,
+   "synthetic_single": 0.6833333373069763,
+   "synthetic_phrase": 0.6346153616905212,
+   "score": 0.691933411359787
+  },
+  {
+   "epoch": 17,
+   "real_dev_macro": 0.744257926940918,
+   "synthetic_single": 0.699999988079071,
+   "synthetic_phrase": 0.6346153616905212,
+   "score": 0.7014572352170945
+  },
+  {
+   "epoch": 18,
+   "real_dev_macro": 0.7573531866073608,
+   "synthetic_single": 0.7166666388511658,
+   "synthetic_phrase": 0.6346153616905212,
+   "score": 0.7103262931108475
+  },
+  {
+   "epoch": 19,
+   "real_dev_macro": 0.7525911927223206,
+   "synthetic_single": 0.7166666388511658,
+   "synthetic_phrase": 0.6346153616905212,
+   "score": 0.7077071964740753
+  },
+  {
+   "epoch": 20,
+   "real_dev_macro": 0.7549721598625183,
+   "synthetic_single": 0.7166666388511658,
+   "synthetic_phrase": 0.6346153616905212,
+   "score": 0.7090167284011841
+  },
+  {
+   "epoch": 21,
+   "real_dev_macro": 0.734734058380127,
+   "synthetic_single": 0.7166666388511658,
+   "synthetic_phrase": 0.6153846383094788,
+   "score": 0.6911550194025039
+  },
+  {
+   "epoch": 22,
+   "real_dev_macro": 0.7454484105110168,
+   "synthetic_single": 0.7166666388511658,
+   "synthetic_phrase": 0.6442307829856873,
+   "score": 0.7071440637111663
+  },
+  {
+   "epoch": 23,
+   "real_dev_macro": 0.7502103447914124,
+   "synthetic_single": 0.7166666388511658,
+   "synthetic_phrase": 0.6538461446762085,
+   "score": 0.7131285041570664
+  },
+  {
+   "epoch": 24,
+   "real_dev_macro": 0.7454484105110168,
+   "synthetic_single": 0.699999988079071,
+   "synthetic_phrase": 0.6442307829856873,
+   "score": 0.7054773986339569
+  }
+ ],
+ "parameters": 166674,
+ "base_sha256": "3bb790a1741b7f812c67fe8c85f93b007245965d3bf2d779d4e0362206b42bfb"
+}

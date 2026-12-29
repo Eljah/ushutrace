@@ -11,6 +11,7 @@ import ru.eljah.ushu.sim.GeoRiver;
 import ru.eljah.ushu.sim.River;
 import ru.eljah.ushu.voice.Microphone;
 import ru.eljah.ushu.voice.Voice;
+import ru.eljah.ushu.voice.PhraseEngine;
 import static ru.eljah.ushu.Paint.*;
 import static com.badlogic.gdx.Input.Keys.*;
 
@@ -39,6 +40,15 @@ public final class UshuGame extends ApplicationAdapter {
     private final MillReport report=new MillReport();
     private RiverView view;
     private Voice voice;
+    private PhraseEngine phraseEngine;
+    private boolean voiceOnLoad;
+    private static final int SIDE_VOICE = -238, TEAM_VOICE = -239, OWN_VOICE = -240;
+
+    public UshuGame phrases(PhraseEngine engine){
+        this.phraseEngine=engine;
+        return this;
+    }
+
     private Sounds sounds;
     private boolean audible;
     private Preferences prefs;
@@ -95,6 +105,7 @@ public final class UshuGame extends ApplicationAdapter {
     }
     public UshuGame openView(String pageName,String mode,String hero,String bend){
         riverOnLoad="river".equals(pageName);
+        voiceOnLoad="voice".equals(pageName);
         kitOnLoad="kit".equals(pageName);
         planOnLoad="trip".equals(pageName);
         practiceOnLoad="mill".equals(pageName);
@@ -134,6 +145,7 @@ public final class UshuGame extends ApplicationAdapter {
         Language.select(initialLanguage==null?prefs.getString("language","ru"):initialLanguage);
         crew=new Crew(prefs);
         voice=new Voice(mic);
+        voice.useEngine(phraseEngine,prefs.getInteger("voiceMode",6));
         voice.setNames(crew.names());
         for(int i=0;i<touch.length;i++) touch[i]=new StrokeGesture();
         p=new Paint();
@@ -170,7 +182,7 @@ public final class UshuGame extends ApplicationAdapter {
                     return true;
                 }
                 if(page==Page.STUDY){study.key(key,view);return true;}
-                if(page==Page.RUN&&waiting&&key!=Z&&key!=B&&key!=C)waiting=false;
+                if(page==Page.RUN&&waiting&&key!=Z&&key!=B&&key!=C&&key!=M)waiting=false;
                 if(key==B&&(page==Page.ORBIT||page==Page.RUN)){act(STYLE);return true;}
                 if(page==Page.SCOUT&&race==floodRace&&(key==LEFT||key==RIGHT)){
                     brief.flood.select(key==LEFT?FloodPanel.PREV:FloodPanel.NEXT);
@@ -236,7 +248,8 @@ public final class UshuGame extends ApplicationAdapter {
         if(riverOnLoad){
             start(false);
             waiting=true;
-        }else if(kitOnLoad)act(Fitting.OPEN);
+        }else if(voiceOnLoad)act(MIC);
+        else if(kitOnLoad)act(Fitting.OPEN);
         else if(planOnLoad)act(TripPanel.PLAN);
         else if(practiceOnLoad)act(TRAIN);
         else if(localOnLoad)act(LOCAL);
@@ -365,7 +378,7 @@ public final class UshuGame extends ApplicationAdapter {
         view.reset();
         voice.setNames(crew.names());
         to(Page.RUN);
-        if(tripVoice&&voice.count()>0)voice.listen();
+        if(tripVoice&&voice.available())voice.listen();
         tripVoice=false;
     }
     private void takeOver(){switchHelm(false);}
@@ -381,6 +394,12 @@ public final class UshuGame extends ApplicationAdapter {
     private boolean languageOpen;
     private double menuRight,menuTop,menuScale=1;
     private void act(int id) {
+        if(page==Page.VOICE&&(id==SIDE_VOICE||id==TEAM_VOICE||id==OWN_VOICE)){
+            voice.mode(id==SIDE_VOICE?6:id==TEAM_VOICE?18:0);
+            prefs.putInteger("voiceMode",voice.mode()).flush();
+            heard=""; fade=0; buttons=0;
+            return;
+        }
         if(id==CAST_OFF){waiting=false;return;}
         if(id==RUDDER_PORT||id==RUDDER_STARBOARD){
             waiting=false;
@@ -464,7 +483,7 @@ public final class UshuGame extends ApplicationAdapter {
             boolean resume=page==Page.LOG;
             if(!resume&&race.stage>0){to(Page.SCOUT);return;}
             to(resume?Page.RUN:Page.TITLE);
-            if(resume&&tripVoice&&voice.count()>0)voice.listen();
+            if(resume&&tripVoice&&voice.available())voice.listen();
             tripVoice=false;
             return;
         }
@@ -541,7 +560,7 @@ public final class UshuGame extends ApplicationAdapter {
                 // Fall through when returning to the river from the pause menu.
             case RESUME:
                 waiting=false;to(Page.RUN);
-                if(tripVoice&&voice.count()>0)voice.listen();
+                if(tripVoice&&voice.available())voice.listen();
                 tripVoice=false;
                 break;
             case ZOOM: view.changeZoom();break;
@@ -562,7 +581,7 @@ public final class UshuGame extends ApplicationAdapter {
             case TEST: heard=""; if(voice.listening())voice.stop(); else voice.listen();break;
             case LISTEN:
                 if(voice.active()) voice.stop();
-                else if(voice.count()>0) voice.listen();
+                else if(voice.available()) voice.listen();
                 else act(MIC);
                 break;
         }
@@ -879,8 +898,14 @@ public final class UshuGame extends ApplicationAdapter {
     private void microphone(){
         double x=w*.5-490,y=h*.5;
         heading(t("Голосовые команды"));
-        p.textFit(t("Выбери фразу, нажми «Записать» и произнеси её. Можно обучить только нужные команды."),x,y+234,21,IVORY,976);
-        p.textFit(t("Распознавание работает на устройстве. Образцы сохраняются здесь же."),x,y+198,19,MINT,976);
+        if(voice.hasEngine()){
+            button(SIDE_VOICE,t("Борта и все"),x,y+203,300,48,voice.mode()==6);
+            button(TEAM_VOICE,t("Борта и имена"),x+315,y+203,305,48,voice.mode()==18);
+            button(OWN_VOICE,t("Мои записи"),x+635,y+203,343,48,voice.mode()==0);
+        }
+        if(voice.mode()!=0){neuralVoice(x,y);return;}
+        p.textFit(t("Выбери фразу, нажми «Записать» и произнеси её. Можно обучить только нужные команды."),x,y+181,19,IVORY,976);
+
         for(int cell=0;cell<18;cell++){
             int id=(cell+12)%18;
             double u=x+(cell/6)*330,v=y+120-(cell%6)*53;
@@ -899,6 +924,38 @@ public final class UshuGame extends ApplicationAdapter {
         button(TEST,voice.listening()?t("Остановить"):t("Проверить"),x+315,y-307,305,62,false);
         button(CLEAR,t("Стереть эту фразу"),x+635,y-307,343,62,false);
     }
+    private void neuralVoice(double x,double y){
+        boolean sides=voice.mode()==6;
+        p.textFit(t("Нажми «Проверить» и произнеси команду по-татарски. Записывать образцы не нужно."),x,y+173,20,IVORY,976);
+        int best=voice.candidate();
+        for(int cell=0;cell<voice.mode();cell++){
+            int id=(cell+12)%18;
+            double u=x+(sides?cell/2:cell/6)*330,v=y+(sides?36-(cell%2)*106:99-(cell%6)*49);
+            int height=sides?94:44;
+            boolean first=best==id;
+            double score=best<0?0:Math.exp(voice.cost(best)-voice.cost(id));
+            int color=first?(voice.accepted()?0x15715f:0x885124):0x1b4244;
+            p.box(u,v,319,height,10,color,1);
+            if(best>=0){
+                p.rect(u+12,v+3,295,3,0x36605e,1);
+                p.rect(u+12,v+3,295*score,3,first?GOLD:MINT,.97);
+            }
+            p.textFit(voice.label(id),u+14,v+(sides?63:30),sides?29:19,first?GOLD:IVORY,292);
+            p.textFit(voice.meaning(id),u+14,v+(sides?28:14),sides?18:14,MINT,292);
+        }
+        if(sides)p.midFit(t("Для команд одному гребцу выбери «Борта и имена»."),x+489,y-119,19,MINT,960);
+        String result=voice.displayStatus();
+        if(best>=0){
+            result=(voice.accepted()?t("Распознано   "):t("Пропуск   "))+voice.label(best);
+            p.textFit(t("Второй вариант   ")+voice.label(voice.runnerUp()),x+540,y-178,19,MINT,434);
+        }
+        p.textFit(result,x,y-178,23,IVORY,best<0?970:523);
+        p.rect(x,y-207,978,5,0x355b58,1);
+        p.rect(x,y-207,978*voice.level(),5,GOLD,1);
+        button(TEST,voice.listening()?t("Остановить"):t("Проверить"),x,y-307,305,64,true);
+        p.textFit(t("Звук обрабатывается на устройстве."),x+333,y-258,20,MINT,635);
+        p.textFit(t("Полосы показывают, как близки варианты к лидеру."),x+333,y-290,18,MINT,635);
+    }
     private void instructions(){
         heading(t("Как грести"));
         double x=w*.5-490,y=h*.5;
@@ -910,7 +967,7 @@ public final class UshuGame extends ApplicationAdapter {
             t("Короткий жест — одному. Вдоль борта — троим. Между баллонами — всем."),
             t("За носом или кормой веди весло вбок. Чтобы погасить поворот, греби другим бортом."),
             t("Прижало к бревну — ближний гребец оттолкнётся ногами. Ствол +10 с, берег +5 с."),
-            t("В меню «Голос» запиши фразы. На воде включи микрофон кнопкой «Голос»."),
+            t("Включи «Голос» и скажи «уңнар алга». Подготовка голоса не нужна."),
             t("W / S — все вперёд и назад. A / D — левый и правый борт. Q / E — табанить."),
             t("1–6 — по одному, с Shift — табанить. Стрелки — ход и разворот. Z — масштаб."),
             t("Пробел — вперёд. P — пауза. M — микрофон. R — вернуться на струю за 20 с.")};
@@ -966,7 +1023,7 @@ public final class UshuGame extends ApplicationAdapter {
                     river.journeyDay(race.station)==2?"День 2 · Спад воды":"День 3 · Косы"),x+12,bottom+15,15,MINT,156);
             p.midFit("-"+StageBrief.km(Math.max(0,total-d))+t(" км"),x+226,bottom+15,15,IVORY,101);
         }
-        if(voice.active()||voice.count()>0&&!voice.status().equals("Микрофон выключен")){
+        if(voice.active()||!voice.status().equals("Микрофон выключен")){
             bottom-=45;
             p.box(x,bottom,285,38,12,INK,.84);
             p.textFit(voice.displayStatus(),x+12,bottom+19,15,MINT,260);

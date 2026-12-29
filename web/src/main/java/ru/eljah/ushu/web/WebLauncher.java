@@ -49,6 +49,7 @@ public final class WebLauncher extends GwtApplication {
                 Window.Location.getParameter("zoom"),Window.Location.getParameter("side"),
                 Window.Location.getParameter("seconds"));
         }
+        game.phrases(new BrowserPhraseEngine());
         game.language(language(),WebLauncher::changeLanguage);
         bindLauncher(game);
         game.riverOffset(Window.Location.getParameter("from"));

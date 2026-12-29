@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ÜšütRace · Разбор голосовых команд</title>
+<style>
+:root{--ink:#102f35;--ink2:#415f63;--sea:#006859;--foam:#c2e6db;--sand:#f7f6f0;--ochre:#f6bc61;--red:#a43422;--line:#d4dfda}
+*{box-sizing:border-box}body{margin:0;background:var(--sand);color:var(--ink);font:15px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{background:#103940;color:white;border-bottom:4px solid var(--ochre)}
+main,.wrap{width:min(1480px,96%);margin:auto;padding:18px 8px}
+header .wrap,.flex{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+h1,h2,p,h3{margin:0}h1{font-size:clamp(23px,2.5vw,34px);line-height:1.25;letter-spacing:-.6px}
+h2{font-size:20px}h3{font-size:16px}small,.note{font-size:13px;color:var(--ink2)}
+.brand{letter-spacing:2px;color:#ffce80;font-weight:bold;font-size:14px}.hero{color:#d0e5e1;margin:4px 0;font-size:14px}
+label{font-weight:600;color:var(--ink2);font-size:13px;display:grid;gap:4px;min-width:0}
+select,button{font:inherit;color:var(--ink);background:white;border:1px solid #b8cbc4;border-radius:7px;padding:8px;cursor:pointer;min-width:0}
+select{font-family:Arial,sans-serif;height:38px;padding:2px 6px;font-size:14px;max-width:100%;font-weight:500}button:hover{background:#e6f4ee}
+:focus-visible{outline:3px solid #c97d14;outline-offset:1px}button.active{background:var(--sea);color:#fff;border-color:var(--sea)}
+.controls{display:grid;grid-template-columns:1.25fr 1fr 1.22fr 2.2fr;gap:14px}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);margin:16px 0;gap:12px}
+.card,.panel,details{background:#fff;border:1px solid var(--line);border-radius:12px;padding:15px;min-width:0}
+.card{padding:12px 16px}.card b{display:block;font-size:25px;line-height:1.25}.ok{color:var(--sea)}.err{color:var(--red)}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 365px;gap:14px;align-items:start}
+.scroll{overflow:auto;margin-top:10px;max-height:75vh;border-radius:8px;border:1px solid var(--line)}
+table{border-spacing:2px;font-size:12px;line-height:1.2;width:100%;text-align:center}
+th{font-weight:600;background:white;white-space:nowrap}thead th{position:sticky;top:0;z-index:1;vertical-align:bottom;padding:6px 0}
+th:first-child{position:sticky;left:0;text-align:left;z-index:2;padding-left:6px;padding-right:6px}
+thead th:first-child{z-index:3;min-width:104px;color:var(--ink2);line-height:1.7}
+th span{display:block;writing-mode:vertical-rl;transform:rotate(180deg);margin:auto;font-size:12px}
+th:nth-child(2n+2){background:#f4f7f3}tbody tr:nth-child(2n+1) th{background:#f4f7f3}
+td{padding:0}td button{display:block;min-width:31px;width:100%;border:0;height:27px;border-radius:3px;padding:0;background:var(--bg,#f1f4f1);color:var(--fg,#68807c);font-weight:600;font-size:12px}
+td button:hover,td button.chosen{outline:2px solid #e9971b;outline-offset:-2px;background:var(--bg,#e9efeb)}
+tr:hover th,.sel{color:#90470d;background:#ffe3af!important}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.tabs button{font-size:13px;font-weight:600}
+#detail{margin:12px 0}.badges{display:flex;gap:8px;flex-wrap:wrap;margin:9px 0}
+.badges b{background:#edf3ed;padding:4px 8px;border-radius:5px;font-size:13px}
+#takes{overflow:auto;max-height:380px;display:grid;gap:5px;margin:9px 0}
+.take{text-align:left;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:6px 9px}
+.take.selected{background:#fff0cd;border-color:#c97d14}.take strong{font-weight:600;font-size:13px}.take small{display:block;font-size:12px}
+audio{width:100%;height:38px}#playtitle{font-size:13px;font-weight:600;margin-bottom:4px}#story{border-left:3px solid var(--ochre);padding:0 10px;font-size:14px}
+.gates{margin-top:14px;display:grid;gap:10px}
+.gates .flex{justify-content:flex-start;gap:18px}.gates label{display:flex;align-items:center;flex-wrap:wrap}
+#noise{display:flex;gap:8px;flex-wrap:wrap}#noise span{background:#f0f3f0;padding:6px 10px;border-radius:5px;font-size:14px}
+details{margin-top:14px}summary{cursor:pointer;font-weight:700}details p{margin:10px 0;max-width:94ch}a{color:var(--sea)}#save{font-size:13px}
+#pairchart{margin:9px 0 2px;width:100%;display:block}
+footer{margin-top:15px;font-size:12px;color:var(--ink2)}
+@media(max-width:1080px){.split{grid-template-columns:minmax(0,1fr)}.controls{grid-template-columns:1fr 1fr}#takes{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}.card{padding:10px}.card b{font-size:21px}}
+@media(max-width:640px){.metrics{grid-template-columns:1fr 1fr;gap:7px}.controls{gap:8px}.controls label:nth-child(4),.controls label:first-child{grid-column:span 2}main,.wrap{width:100%;padding:12px}.panel{padding:10px}.scroll{max-height:63vh}.brand{font-size:12px}.card small{font-size:12px}.card b{font-size:20px}select{font-size:13px;padding:2px 3px}.tabs button{font-size:12px;padding:7px}.hero{font-size:13px}.gates .flex{gap:7px}.take{min-width:0}th:first-child{font-size:11px}thead th:first-child{min-width:90px}}
+</style></head>
+<body><header><div class="wrap"><div><div class="brand">ÜŠÜTRACE &nbsp; / &nbsp; ОПЫТ 04</div><h1>Как сеть слышит команды</h1>
+<p class="hero">Два синтезатора · 728 команд · 84 состава экипажа</p></div>
+<svg width="174" height="46" viewBox="0 0 174 46" aria-hidden="true"><g stroke="#86cfc1" fill="none" stroke-width="2.5" stroke-linecap="round"><path d="M4 23h14l3-5 4 13 4-20 4 25 4-19 4 11 3-5h21l3-8 4 17 4-29 4 39 4-33 4 22 4-15 4 11 4-4h15l4-8 4 19 4-24 4 27 4-18 4 7 4-3h27"/></g><circle cx="170" cy="23" r="4" fill="#f6bc61"/></svg>
+</div></header>
+<main>
+<section class="controls">
+<label>Контрольный синтезатор<select id="engine"><option value="mms">Meta MMS · 1 голос × 9</option><option value="extra">Silero Ext · 19 голосов</option></select></label>
+<label>Распознаватель<select id="mode"><option value="fused">Fused · три сети</option><option value="mixed">Mixed · слова</option><option value="balanced">Balanced · слова</option><option value="whole">Whole · целиком</option></select></label>
+<label>Словарь<select id="size"><option value="18">18 · в лодке</option><option value="6">6 · борта и все</option><option value="24">24 · все имена</option><option value="26">26 · с «бергә»</option></select></label>
+<label>Состав экипажа<select id="crew"></select></label>
+</section>
+<section id="metrics" class="metrics" aria-live="polite"></section>
+<div class="split">
+<section class="panel"><div class="flex"><h2 id="caption">Матрица ответов</h2><button id="save">Скачать CSV ↓</button></div>
+<div class="tabs"><button data-mode="counts" class="active">Ответы</button><button data-mode="binary">Выбор из двух</button><button data-mode="auc">Различимость · AUC</button></div>
+<p class="note" id="legend"></p>
+<div class="scroll"><table id="matrix"></table></div><p class="note" style="margin-top:8px">В режиме «Ответы» каждая точка означает ноль. В остальных режимах значения округлены до целого процента. CSV содержит исходные доли.</p>
+</section>
+<aside class="panel" id="detailPanel">
+<div class="flex"><h2>Разбор пары</h2><button id="error">Ещё ошибка →</button></div>
+<div id="detail"></div>
+<p id="story"></p><div id="plot"></div>
+<p class="note">Выберите реплику, чтобы услышать синтезированную фразу и увидеть два первых ответа.</p>
+<div id="takes"></div>
+<div id="playtitle"></div><audio controls id="player" preload="none"></audio>
+</aside>
+</div>
+<section class="panel gates"><h2>Когда лучше пропустить команду</h2>
+<div class="flex"><label>Предел штрафа за неуверенность<select id="cost"><option value="Infinity">Без ограничения</option><option>4</option><option>3</option><option>2</option><option>1</option></select></label>
+<label>Минимальный отрыв от второго места<select id="gap"><option>0</option><option>1</option><option>2</option><option>3</option></select></label>
+<button id="reset">Сбросить пороги</button></div>
+<p class="note">Пороги меняют итог исполнения вверху и в матрице ответов. При сравнении двух фраз пороги отключены. Штраф равен оценке лучшей фразы с обратным знаком. Масштаб зависит от выбранной сети.</p>
+<h3>Ложные исполнения</h3><div id="noise"></div><p class="note">Одна попытка на запись. Без отказа сеть всегда выбирает команду, даже на посторонней речи. В этом тесте нет потока с микрофона.</p></section>
+<details><summary>Как читать результаты</summary>
+<p><b>Словарь.</b> Команду образуют обращение и «алга» или «табан». В игре это шесть имён и три группы «суллар», «уңнар», «барыгыз». Можно оставить только шесть групповых команд. В расширенную таблицу включено обращение «бергә». При смене состава меняются и допустимые ответы, и набор проверяемых записей.</p>
+<p><b>Сети.</b> Mixed и Balanced получают два фрагмента с центрами на 26% и 76% активной речи. Whole видит одно окно в две секунды. Fused складывает оценку Whole и среднее двух суммарных оценок по словам. Использован логарифм softmax по всем исходным классам до сужения списка.</p>
+<p><b>Различимость.</b> Для пары A и B вычисляем разность оценок A минус B. AUC показывает, в какой доле сравнений разность на примере A больше, чем на примере B. Равенство даёт половину балла. Значение 1 означает полное разделение на этом наборе. Для реального выбора из двух сравниваем разность с нулём. Если обе группы находятся по одну сторону нуля, AUC может быть высокой даже при частых ошибках.</p>
+<p><b>Данные.</b> Silero Ext родственен обучающему синтезатору. В MMS один голос в трёх темпах с тремя повторами каждого. Успешность на живых командах неизвестна. В отрицательном контроле xSID 499 посторонних фраз, ещё 293 окна из 253 живых реплик содержат отдельные слова или фрагменты речи. У контрольных реплик xSID длительнее двух секунд Whole видит только середину активной части. Записи людей в файл не включены.</p>
+</details>
+<footer>Для исследовательского прослушивания · <a href="https://huggingface.co/facebook/mms-tts-tat">Meta MMS Tatar</a> и <a href="https://github.com/snakers4/silero-models">Silero Team v5 CIS Ext</a> · <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>. Звук для прослушивания перекодирован в Opus. Расчёт выполнен по WAV, 16 кГц. Все данные для работы таблицы находятся в этом файле.</footer>
+</main>
+<script>
+'use strict';
+const D=/*DATA*/,clips=/*CLIPS*/;
+const $=id=>document.getElementById(id),names=D.names;
+let view='counts',rows,cols,which,model,probes,a=2,b=18,errs,saveRows,number;
+const each=(n,fn)=>Array.from({length:n},(_,i)=>fn(i));
+const pct=(q,d=1)=>(100*q).toFixed(d).replace('.',',')+'%';
+const count=(arr,fn)=>arr.filter(fn).length, rnd=x=>x.toFixed(2).replace('.',',');
+const player=$('player');
+D.crews.forEach((ids,k)=>$('crew').add(new Option((k?'№ '+(k+1):'Старт')+' · '+ids.slice(0,12).filter(i=>!(i%2)).map(i=>names[i].split(' ')[0]).join(', '),k)));
+for(let obj of [D.mms,D.extra,D.xsid,D.real]){
+ obj.z.fused=obj.z.whole.map((r,k)=>r.map((v,i)=>v+(obj.z.mixed[k][i]+obj.z.balanced[k][i])/2));
+}
+function decode(pool){
+ const z=pool.z[model],max=+$('cost').value,min=+$('gap').value;
+ return pool.y.map((t,k)=>{
+  let s=z[k],win=-1,alt=-1;
+  for(let i of cols){if(win<0||s[i]>s[win]){alt=win;win=i}else if(alt<0||s[i]>s[alt])alt=i}
+  let gap=s[win]-s[alt],ok=-s[win]<=max&&gap>=min&&gap>0;
+  return {t,k,s,win,alt,ans:ok?win:-1,gap};
+ });
+}
+function pair(i,j){
+ let x=rows.filter(r=>r.t===i).map(r=>r.s[i]-r.s[j]),y=rows.filter(r=>r.t===j).map(r=>r.s[i]-r.s[j]);
+ let correct=0;
+ for(let l of x)for(let r of y)correct+=l>r?1:l===r ? .5 : 0;
+ const n=x.length,hit=(v,d)=>v.reduce((sum,t)=>sum+(t===0 ? .5 : t*d>0?1:0),0);
+ return {x,y,auc:correct/n/n,binary:(hit(x,1)+hit(y,-1))/(2*n),h1:hit(x,1),h2:hit(y,-1)};
+}
+function refresh(){
+ which=$('engine').value;model=$('mode').value;
+ let size=+$('size').value;
+ $('crew').disabled=size!==18;
+ cols=size===18?D.crews[+$('crew').value]:each(size,i=>size===6?i+18:i);
+ let all=decode(D[which]);
+ rows=all.filter(r=>cols.includes(r.t));
+ number=rows.length/size;
+ errs=rows.filter(r=>r.ans>=0&&r.ans!==r.t);
+ let hits=count(rows,r=>r.ans===r.t),miss=rows.length-hits-errs.length,op=count(errs,r=>(r.ans%2)!==(r.t%2)),both=count(rows,r=>r.t===r.win||r.t===r.alt);
+ let cards=[['Точно исполнено',pct(hits/rows.length),hits+' из '+rows.length,'ok'],['Другая команда',errs.length,'Смена действия · '+op,'err'],['Пропущено',miss,pct(miss/rows.length)+' всех команд',''],['В первой двойке',pct(both/rows.length),both+' из '+rows.length+' до отказа','']];
+ $('metrics').innerHTML=cards.map(([t,v,sub,c])=>'<div class="card"><span>'+t+'</span><b class="'+c+'">'+v+'</b><small>'+sub+'</small></div>').join('');
+ const neg=[['xSID',decode(D.xsid)],['Живые фрагменты',decode(D.real)],['Одиночные слова',all.filter(r=>r.t<0)],['Имена вне словаря',all.filter(r=>r.t>=0&&r.t<18&&!cols.includes(r.t))]];
+ $('noise').innerHTML=neg.filter(([,r])=>r.length).map(([n,r])=>'<span>'+n+' &nbsp; <b>'+count(r,t=>t.ans>=0)+' / '+r.length+'</b></span>').join('');
+ $('error').disabled=!errs.length;
+ if(!cols.includes(a)||!cols.includes(b)){a=errs[0]?.t??cols[0];b=errs[0]?.ans??cols[1]}
+ matrix(); detail();
+}
+function matrix(){
+ const counts=view==='counts',binary=view==='binary';
+ document.querySelectorAll('[data-mode]').forEach(el=>el.classList.toggle('active',el.dataset.mode===view));
+ $('caption').textContent=counts?'Матрица ответов':binary?'Выбор только из двух фраз':'Попарная различимость';
+ let head=counts?[...cols,-1]:cols;
+ const lab=i=>i<0?'Пропуск':names[i];
+ let top=['Произнесено',...head.map(lab)],tr='<thead><tr><th>Ответ →<br>Реплика ↓</th>'+head.map(i=>'<th data-h="'+i+'"><span>'+lab(i)+'</span></th>').join('')+'</tr></thead><tbody>';
+ saveRows=[top];
+ let perfect=0;
+ for(let i of cols){
+  let line=rows.filter(r=>r.t===i),csv=[names[i]];
+  tr+='<tr><th data-v="'+i+'">'+names[i]+'</th>';
+  for(let j of head){
+   let txt='',color='',title=names[i]+' → '+lab(j),key='',v;
+   if(counts){
+    v=count(line,r=>r.ans===j);
+    txt=v||'·';
+    if(v)color=i===j?'--bg:#06725f;--fg:white':j<0?'--bg:#f5dea8;--fg:#5a4124':'--bg:#ffb79c;--fg:#762719';
+    title+=' · '+v+' / '+number;
+   }else if(i!==j){
+    v=pair(i,j)[view];if(v===1&&j>i)perfect++;
+    title+=' · '+pct(v,2);
+    color=v===1?'--bg:#e1f0ec;--fg:#397166':v>=.9?'--bg:#ffe4ae;--fg:#72490b':'--bg:#f89d7e;--fg:#702210';
+    txt=v===1?'100':Math.min(99,Math.round(v*100));v=+v.toFixed(6);
+   }else{v='';txt='—'}
+   csv.push(v);
+   key='data-i="'+i+'" data-j="'+j+'"';
+   tr+='<td><button '+key+' title="'+title+'" aria-label="'+title+'" style="'+color+'">'+txt+'</button></td>';
+  }
+  tr+='</tr>';saveRows.push(csv)
+ }
+ $('matrix').innerHTML=tr+'</tbody>';
+ let total=cols.length*(cols.length-1)/2;
+ $('legend').textContent=counts?'В строке '+number+' записей. Зелёный означает точный ответ, коралловый — ошибку, песочный — пропуск. Нажмите на клетку.':(binary?'Доля верных выборов, %':'AUC × 100')+'. Максимум у '+perfect+' из '+total+' пар. Точное значение и звук откроются при нажатии.';
+}
+function chart(p){
+ const lo=Math.min(0,...p.x,...p.y)-.7,hi=Math.max(0,...p.x,...p.y)+.7;
+ const px=x=>12+(x-lo)*294/(hi-lo);
+ const dots=(series,y,fill)=>series.map((v,k)=>'<circle cx="'+px(v)+'" cy="'+(y+(k%3-1)*4)+'" r="3.3" fill="'+fill+'" opacity=".78"><title>'+rnd(v)+'</title></circle>').join('');
+ const rule=y=>'<path stroke="#d3dfdc" d="M12 '+y+'h294"/>';
+ return '<svg viewBox="0 0 318 112" id="pairchart" role="img" aria-label="Разности оценок для двух фраз"><rect width="318" height="112" rx="8" fill="#f4f7f3"/>'+rule(35)+rule(79)+
+ '<path d="M'+px(0)+' 23v69" stroke="#455d5f" stroke-dasharray="3 3"/><g font-size="12"><text x="12" y="17" fill="#006859">'+names[a]+'</text><text x="12" y="61" fill="#98401d">'+names[b]+'</text><text x="'+px(0)+'" y="106" text-anchor="middle">0</text></g>'+dots(p.x,35,'#007564')+dots(p.y,79,'#cb571e')+'</svg><small>Одна точка — одна запись. Справа от нуля побеждает верхняя фраза, слева — нижняя.</small>';
+}
+function detail(){
+ player.pause();player.removeAttribute('src');player.load();
+ $('playtitle').textContent='';
+ document.querySelectorAll('.chosen,.sel').forEach(el=>el.classList.remove('chosen','sel'));
+ $('matrix').querySelector('[data-i="'+a+'"][data-j="'+b+'"]')?.classList.add('chosen');
+ $('matrix').querySelector('[data-v="'+a+'"]')?.classList.add('sel');
+ $('matrix').querySelector('[data-h="'+b+'"]')?.classList.add('sel');
+ let list=rows.filter(r=>r.t===a),txt='',plot='',aName=names[a],bName=names[b]||'Пропуск',main='<h3>'+aName+'</h3>';
+ if(a!==b&&b>=0){
+  const p=pair(a,b);
+  main='<h3>'+aName+' &nbsp; / &nbsp; '+bName+'</h3><div class="badges"><b>Из двух '+pct(p.binary)+'</b><b>AUC '+p.auc.toFixed(3).replace('.',',')+'</b></div>';
+  txt='В прямом сравнении '+p.h1+' из '+number+' верных для «'+aName+'» и '+p.h2+' из '+number+' для «'+bName+'». В полной таблице замен первой фразы на вторую — '+count(list,r=>r.ans===b)+'.';
+  plot=chart(p);
+  list=list.concat(rows.filter(r=>r.t===b));
+ }else{
+  txt='Верно '+count(list,r=>r.t===r.ans)+' из '+number+'. Пропусков — '+count(list,r=>r.ans<0)+'.';
+ }
+ $('detail').innerHTML=main;$('story').textContent=txt;$('plot').innerHTML=plot;
+ const priority=r=>r.t===a&&r.ans===b?0:r.ans!==r.t?1:2;
+ list.sort((x,y)=>priority(x)-priority(y)||x.t-y.t||x.k-y.k);
+ $('takes').innerHTML=list.map(r=>{
+  let label=D[which].variant[r.k].replace('tat_','').replace('rate','Темп ').replace(/_take([0-9]+)/,(_,d)=>'% · дубль '+(+d+1));
+  const guess=r.ans<0?'Пропуск':names[r.ans];
+  return '<button class="take" data-id="'+r.k+'"><span><strong>▶ '+names[r.t]+'</strong><small>'+label+'</small></span><span><strong class="'+(r.t===r.ans?'ok':'err')+'">'+guess+'</strong><small>Отрыв '+rnd(r.gap)+'</small></span></button>';
+ }).join('');
+ $('takes').scrollTop=0;
+}
+
+$('takes').onclick=e=>{
+ const el=e.target.closest('.take');if(!el)return;
+ const k=+el.dataset.id,r=rows.find(t=>t.k===k);
+ $('takes').querySelector('.selected')?.classList.remove('selected');el.classList.add('selected');
+ $('playtitle').textContent='1. '+names[r.win]+'   ·   2. '+names[r.alt]+'   ·   Штраф '+rnd(-r.s[r.win]);
+ player.src='data:audio/ogg;base64,'+clips[which][k];
+ player.play().catch(e=>{if(e.name!=='AbortError')$('playtitle').textContent='Браузер не воспроизвёл Opus. Откройте файл в Chrome или Firefox.'});
+};
+$('matrix').onclick=e=>{
+ const el=e.target.closest('button');if(!el)return;
+ a=+el.dataset.i;b=+el.dataset.j;detail();
+ if(innerWidth<=1080)$('detailPanel').scrollIntoView({block:'start'});
+};
+$('error').onclick=()=>{
+ if(!errs.length)return;
+ let groups=[...new Set(errs.map(r=>[r.t,r.ans].join(',')))];
+ [a,b]=groups[(groups.indexOf([a,b].join(','))+1)%groups.length].split(',').map(Number);
+ detail();
+};
+document.querySelectorAll('[data-mode]').forEach(el=>el.onclick=()=>{
+ view=el.dataset.mode;if(b<0)b=cols.find(i=>i!==a);matrix();detail();
+});
+$('save').onclick=()=>{
+ let s=saveRows.map(r=>r.join(';')).join('\r\n');
+ const a=document.createElement('a');a.download=[which,model,cols.length,view].join('-')+'.csv';
+ a.href=URL.createObjectURL(new Blob(['\ufeff'+s],{type:'text/csv;charset=utf-8'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
+document.querySelectorAll('select').forEach(el=>el.onchange=()=>{if(el.id==='engine'||el.id==='mode')a=b=-2;refresh()});
+$('reset').onclick=()=>{$('cost').value='Infinity';$('gap').value='0';refresh()};
+refresh();
+</script></body></html>

@@ -1,0 +1,36 @@
+ÜšütRace • Offline Tatar command models, mixed-128 / balanced-128 / whole-128
+Reference weights and reproducible training, changes and data credits
+https://github.com/Eljah/ushutrace/tree/7cd40a92e22749963f8a40c3e0a3c9d0afeca401/voice-lab
+These weights use the same attribution and share-alike terms as Golos.
+https://github.com/sberdevices/golos/blob/master/license/ru.pdf
+Golos, SberDevices, Nikolay Karpov, Alexander Denisenko and Fedor Minkin, 2021.
+Alignment by Jeti Labs. We selected, aligned and featurized speech, fine-tuned
+GRU networks with new output classes, mixed in synthesized speech and exported FP32 weights.
+ISSAI Tatar Speech Commands https://huggingface.co/datasets/issai/tatar-speech-commands
+ISSAI TatSC https://huggingface.co/datasets/issai/TatSC
+https://huggingface.co/datasets/yasalma/TatSC_ASR • https://creativecommons.org/licenses/by/4.0/
+Synthetic training examples from Silero v5 CIS Base and Base Nostress, eSpeak NG 1.52.0,
+and Piper ISSAI TatarTTS (Orel, Kuzdeuov, Gilmullin, Khakimov and Varol, 2024).
+No recordings or generators are included. MMS and Silero Ext were used only for evaluation.
+https://github.com/snakers4/silero-models
+MIT License
+
+Copyright (c) 2025-present Silero Team
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

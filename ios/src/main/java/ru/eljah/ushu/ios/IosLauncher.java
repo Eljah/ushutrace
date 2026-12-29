@@ -5,6 +5,7 @@ import com.badlogic.gdx.backends.iosrobovm.IOSApplicationConfiguration;
 import org.robovm.apple.foundation.NSAutoreleasePool;
 import org.robovm.apple.uikit.UIApplication;
 import ru.eljah.ushu.UshuGame;
+import ru.eljah.ushu.voice.LocalPhraseEngine;
 
 public final class IosLauncher extends IOSApplication.Delegate {
     @Override protected IOSApplication createApplication() {
@@ -12,7 +13,7 @@ public final class IosLauncher extends IOSApplication.Delegate {
         config.orientationPortrait = false;
         config.useAccelerometer = config.useCompass = false;
         config.hideHomeIndicator = true;
-        return new IOSApplication(new UshuGame(new IosMic()), config);
+        return new IOSApplication(new UshuGame(new IosMic()).phrases(new LocalPhraseEngine()), config);
     }
 
     public static void main(String[] args) {

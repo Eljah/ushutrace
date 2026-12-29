@@ -1,0 +1,370 @@
+file,kind,expected,predicted,correct,confidence,decision
+mms/rate100_take0/000.wav,word,ләйсән,ләйсән,True,0.901154,ләйсән
+mms/rate100_take0/001.wav,word,булат,глеб алга,False,0.624671,_reject
+mms/rate100_take0/002.wav,word,аня,зилә алга,False,0.12153,_reject
+mms/rate100_take0/003.wav,word,егор,зилә табан,False,0.232843,_reject
+mms/rate100_take0/004.wav,word,илдар,зилә,False,0.615882,_reject
+mms/rate100_take0/005.wav,word,зилә,зилә,True,0.400765,_reject
+mms/rate100_take0/006.wav,word,глеб,глеб,True,0.392957,_reject
+mms/rate100_take0/007.wav,word,аида,аня,False,0.455878,_reject
+mms/rate100_take0/008.wav,word,гөлназ,бергә алга,False,0.318786,_reject
+mms/rate100_take0/009.wav,word,суллар,суллар,True,0.747059,_reject
+mms/rate100_take0/010.wav,word,уңнар,суллар табан,False,0.40975,_reject
+mms/rate100_take0/011.wav,word,барыгыз,гөлназ,False,0.832326,гөлназ
+mms/rate100_take0/012.wav,word,бергә,зилә алга,False,0.340067,_reject
+mms/rate100_take0/013.wav,word,алга,глеб алга,False,0.621246,_reject
+mms/rate100_take0/014.wav,word,табан,егор,False,0.163392,_reject
+mms/rate100_take0/015.wav,phrase,ләйсән алга,ләйсән алга,True,0.747491,_reject
+mms/rate100_take0/016.wav,phrase,ләйсән табан,ләйсән табан,True,0.793668,ләйсән табан
+mms/rate100_take0/017.wav,phrase,булат алга,суллар алга,False,0.216295,_reject
+mms/rate100_take0/018.wav,phrase,булат табан,барыгыз табан,False,0.24566,_reject
+mms/rate100_take0/019.wav,phrase,аня алга,аида алга,False,0.427874,_reject
+mms/rate100_take0/020.wav,phrase,аня табан,аида табан,False,0.496753,_reject
+mms/rate100_take0/021.wav,phrase,егор алга,суллар алга,False,0.70509,_reject
+mms/rate100_take0/022.wav,phrase,егор табан,егор табан,True,0.55013,_reject
+mms/rate100_take0/023.wav,phrase,илдар алга,илдар табан,False,0.785996,илдар табан
+mms/rate100_take0/024.wav,phrase,илдар табан,илдар табан,True,0.564594,_reject
+mms/rate100_take0/025.wav,phrase,зилә алга,зилә табан,False,0.446579,_reject
+mms/rate100_take0/026.wav,phrase,зилә табан,зилә табан,True,0.775459,зилә табан
+mms/rate100_take0/027.wav,phrase,глеб алга,зилә алга,False,0.231775,_reject
+mms/rate100_take0/028.wav,phrase,глеб табан,суллар табан,False,0.259612,_reject
+mms/rate100_take0/029.wav,phrase,аида алга,аня алга,False,0.444621,_reject
+mms/rate100_take0/030.wav,phrase,аида табан,аида табан,True,0.193955,_reject
+mms/rate100_take0/031.wav,phrase,гөлназ алга,суллар табан,False,0.45587,_reject
+mms/rate100_take0/032.wav,phrase,гөлназ табан,суллар табан,False,0.390872,_reject
+mms/rate100_take0/033.wav,phrase,суллар алга,суллар алга,True,0.500977,_reject
+mms/rate100_take0/034.wav,phrase,суллар табан,суллар табан,True,0.749927,_reject
+mms/rate100_take0/035.wav,phrase,уңнар алга,уңнар алга,True,0.644229,_reject
+mms/rate100_take0/036.wav,phrase,уңнар табан,уңнар алга,False,0.445254,_reject
+mms/rate100_take0/037.wav,phrase,барыгыз алга,гөлназ алга,False,0.387325,_reject
+mms/rate100_take0/038.wav,phrase,барыгыз табан,гөлназ табан,False,0.579048,_reject
+mms/rate100_take0/039.wav,phrase,бергә алга,суллар алга,False,0.68842,_reject
+mms/rate100_take0/040.wav,phrase,бергә табан,бергә табан,True,0.768877,бергә табан
+mms/rate100_take1/000.wav,word,ләйсән,ләйсән,True,0.899148,ләйсән
+mms/rate100_take1/001.wav,word,булат,глеб алга,False,0.584478,_reject
+mms/rate100_take1/002.wav,word,аня,зилә алга,False,0.260314,_reject
+mms/rate100_take1/003.wav,word,егор,зилә,False,0.273401,_reject
+mms/rate100_take1/004.wav,word,илдар,бергә,False,0.457665,_reject
+mms/rate100_take1/005.wav,word,зилә,зилә,True,0.418252,_reject
+mms/rate100_take1/006.wav,word,глеб,бергә,False,0.639997,_reject
+mms/rate100_take1/007.wav,word,аида,аня,False,0.240877,_reject
+mms/rate100_take1/008.wav,word,гөлназ,гөлназ,True,0.296582,_reject
+mms/rate100_take1/009.wav,word,суллар,суллар,True,0.865121,суллар
+mms/rate100_take1/010.wav,word,уңнар,суллар алга,False,0.270769,_reject
+mms/rate100_take1/011.wav,word,барыгыз,гөлназ,False,0.728325,_reject
+mms/rate100_take1/012.wav,word,бергә,зилә,False,0.870134,зилә
+mms/rate100_take1/013.wav,word,алга,глеб алга,False,0.307916,_reject
+mms/rate100_take1/014.wav,word,табан,суллар,False,0.318409,_reject
+mms/rate100_take1/015.wav,phrase,ләйсән алга,ләйсән алга,True,0.459954,_reject
+mms/rate100_take1/016.wav,phrase,ләйсән табан,ләйсән табан,True,0.738967,_reject
+mms/rate100_take1/017.wav,phrase,булат алга,суллар алга,False,0.178466,_reject
+mms/rate100_take1/018.wav,phrase,булат табан,суллар табан,False,0.426337,_reject
+mms/rate100_take1/019.wav,phrase,аня алга,аня алга,True,0.685524,_reject
+mms/rate100_take1/020.wav,phrase,аня табан,аида табан,False,0.390228,_reject
+mms/rate100_take1/021.wav,phrase,егор алга,егор алга,True,0.584753,_reject
+mms/rate100_take1/022.wav,phrase,егор табан,егор,False,0.398863,_reject
+mms/rate100_take1/023.wav,phrase,илдар алга,илдар табан,False,0.701298,_reject
+mms/rate100_take1/024.wav,phrase,илдар табан,илдар табан,True,0.63486,_reject
+mms/rate100_take1/025.wav,phrase,зилә алга,зилә табан,False,0.584745,_reject
+mms/rate100_take1/026.wav,phrase,зилә табан,зилә табан,True,0.407866,_reject
+mms/rate100_take1/027.wav,phrase,глеб алга,глеб алга,True,0.178667,_reject
+mms/rate100_take1/028.wav,phrase,глеб табан,илдар табан,False,0.276578,_reject
+mms/rate100_take1/029.wav,phrase,аида алга,суллар алга,False,0.390899,_reject
+mms/rate100_take1/030.wav,phrase,аида табан,бергә алга,False,0.577937,_reject
+mms/rate100_take1/031.wav,phrase,гөлназ алга,суллар табан,False,0.644645,_reject
+mms/rate100_take1/032.wav,phrase,гөлназ табан,гөлназ табан,True,0.654669,_reject
+mms/rate100_take1/033.wav,phrase,суллар алга,суллар алга,True,0.492595,_reject
+mms/rate100_take1/034.wav,phrase,суллар табан,суллар табан,True,0.656164,_reject
+mms/rate100_take1/035.wav,phrase,уңнар алга,уңнар алга,True,0.626208,_reject
+mms/rate100_take1/036.wav,phrase,уңнар табан,уңнар табан,True,0.468352,_reject
+mms/rate100_take1/037.wav,phrase,барыгыз алга,барыгыз табан,False,0.616972,_reject
+mms/rate100_take1/038.wav,phrase,барыгыз табан,гөлназ табан,False,0.618583,_reject
+mms/rate100_take1/039.wav,phrase,бергә алга,суллар алга,False,0.257129,_reject
+mms/rate100_take1/040.wav,phrase,бергә табан,бергә табан,True,0.745915,_reject
+mms/rate100_take2/000.wav,word,ләйсән,ләйсән,True,0.780302,ләйсән
+mms/rate100_take2/001.wav,word,булат,глеб алга,False,0.494061,_reject
+mms/rate100_take2/002.wav,word,аня,зилә алга,False,0.159368,_reject
+mms/rate100_take2/003.wav,word,егор,зилә,False,0.486786,_reject
+mms/rate100_take2/004.wav,word,илдар,егор алга,False,0.126203,_reject
+mms/rate100_take2/005.wav,word,зилә,зилә алга,False,0.373909,_reject
+mms/rate100_take2/006.wav,word,глеб,бергә,False,0.325313,_reject
+mms/rate100_take2/007.wav,word,аида,аня,False,0.268357,_reject
+mms/rate100_take2/008.wav,word,гөлназ,гөлназ,True,0.413961,_reject
+mms/rate100_take2/009.wav,word,суллар,суллар,True,0.745119,_reject
+mms/rate100_take2/010.wav,word,уңнар,булат табан,False,0.314373,_reject
+mms/rate100_take2/011.wav,word,барыгыз,гөлназ,False,0.49444,_reject
+mms/rate100_take2/012.wav,word,бергә,глеб,False,0.870638,глеб
+mms/rate100_take2/013.wav,word,алга,глеб алга,False,0.526371,_reject
+mms/rate100_take2/014.wav,word,табан,табан,True,0.51814,_reject
+mms/rate100_take2/015.wav,phrase,ләйсән алга,ләйсән алга,True,0.583607,_reject
+mms/rate100_take2/016.wav,phrase,ләйсән табан,ләйсән табан,True,0.770191,ләйсән табан
+mms/rate100_take2/017.wav,phrase,булат алга,булат алга,True,0.56551,_reject
+mms/rate100_take2/018.wav,phrase,булат табан,суллар табан,False,0.469813,_reject
+mms/rate100_take2/019.wav,phrase,аня алга,суллар алга,False,0.207204,_reject
+mms/rate100_take2/020.wav,phrase,аня табан,аида табан,False,0.561694,_reject
+mms/rate100_take2/021.wav,phrase,егор алга,егор алга,True,0.726589,_reject
+mms/rate100_take2/022.wav,phrase,егор табан,булат,False,0.32342,_reject
+mms/rate100_take2/023.wav,phrase,илдар алга,илдар табан,False,0.714542,_reject
+mms/rate100_take2/024.wav,phrase,илдар табан,егор табан,False,0.499579,_reject
+mms/rate100_take2/025.wav,phrase,зилә алга,зилә алга,True,0.785161,зилә алга
+mms/rate100_take2/026.wav,phrase,зилә табан,зилә табан,True,0.67241,_reject
+mms/rate100_take2/027.wav,phrase,глеб алга,зилә алга,False,0.207716,_reject
+mms/rate100_take2/028.wav,phrase,глеб табан,суллар табан,False,0.219895,_reject
+mms/rate100_take2/029.wav,phrase,аида алга,аня алга,False,0.582693,_reject
+mms/rate100_take2/030.wav,phrase,аида табан,бергә табан,False,0.358921,_reject
+mms/rate100_take2/031.wav,phrase,гөлназ алга,гөлназ табан,False,0.273536,_reject
+mms/rate100_take2/032.wav,phrase,гөлназ табан,барыгыз табан,False,0.42278,_reject
+mms/rate100_take2/033.wav,phrase,суллар алга,суллар алга,True,0.473869,_reject
+mms/rate100_take2/034.wav,phrase,суллар табан,суллар табан,True,0.71965,_reject
+mms/rate100_take2/035.wav,phrase,уңнар алга,уңнар алга,True,0.611745,_reject
+mms/rate100_take2/036.wav,phrase,уңнар табан,булат алга,False,0.430229,_reject
+mms/rate100_take2/037.wav,phrase,барыгыз алга,барыгыз табан,False,0.453978,_reject
+mms/rate100_take2/038.wav,phrase,барыгыз табан,барыгыз табан,True,0.695406,_reject
+mms/rate100_take2/039.wav,phrase,бергә алга,зилә алга,False,0.142917,_reject
+mms/rate100_take2/040.wav,phrase,бергә табан,бергә табан,True,0.651563,_reject
+mms/rate115_take0/000.wav,word,ләйсән,ләйсән,True,0.860478,ләйсән
+mms/rate115_take0/001.wav,word,булат,глеб алга,False,0.521326,_reject
+mms/rate115_take0/002.wav,word,аня,зилә алга,False,0.185206,_reject
+mms/rate115_take0/003.wav,word,егор,зилә,False,0.371465,_reject
+mms/rate115_take0/004.wav,word,илдар,зилә,False,0.92687,зилә
+mms/rate115_take0/005.wav,word,зилә,бергә табан,False,0.363663,_reject
+mms/rate115_take0/006.wav,word,глеб,глеб,True,0.859959,глеб
+mms/rate115_take0/007.wav,word,аида,аня,False,0.434163,_reject
+mms/rate115_take0/008.wav,word,гөлназ,гөлназ,True,0.446379,_reject
+mms/rate115_take0/009.wav,word,суллар,суллар,True,0.793073,суллар
+mms/rate115_take0/010.wav,word,уңнар,уңнар,True,0.446012,_reject
+mms/rate115_take0/011.wav,word,барыгыз,гөлназ,False,0.842368,гөлназ
+mms/rate115_take0/012.wav,word,бергә,глеб,False,0.597403,_reject
+mms/rate115_take0/013.wav,word,алга,глеб алга,False,0.572444,_reject
+mms/rate115_take0/014.wav,word,табан,суллар,False,0.315622,_reject
+mms/rate115_take0/015.wav,phrase,ләйсән алга,ләйсән алга,True,0.723576,_reject
+mms/rate115_take0/016.wav,phrase,ләйсән табан,ләйсән табан,True,0.758822,ләйсән табан
+mms/rate115_take0/017.wav,phrase,булат алга,суллар алга,False,0.603317,_reject
+mms/rate115_take0/018.wav,phrase,булат табан,суллар табан,False,0.454275,_reject
+mms/rate115_take0/019.wav,phrase,аня алга,аня алга,True,0.759338,аня алга
+mms/rate115_take0/020.wav,phrase,аня табан,аида табан,False,0.395258,_reject
+mms/rate115_take0/021.wav,phrase,егор алга,зилә алга,False,0.374307,_reject
+mms/rate115_take0/022.wav,phrase,егор табан,егор,False,0.213576,_reject
+mms/rate115_take0/023.wav,phrase,илдар алга,илдар табан,False,0.698689,_reject
+mms/rate115_take0/024.wav,phrase,илдар табан,илдар табан,True,0.45294,_reject
+mms/rate115_take0/025.wav,phrase,зилә алга,зилә алга,True,0.701414,_reject
+mms/rate115_take0/026.wav,phrase,зилә табан,зилә алга,False,0.345054,_reject
+mms/rate115_take0/027.wav,phrase,глеб алга,глеб алга,True,0.326009,_reject
+mms/rate115_take0/028.wav,phrase,глеб табан,илдар табан,False,0.34501,_reject
+mms/rate115_take0/029.wav,phrase,аида алга,суллар табан,False,0.344054,_reject
+mms/rate115_take0/030.wav,phrase,аида табан,бергә алга,False,0.392633,_reject
+mms/rate115_take0/031.wav,phrase,гөлназ алга,суллар алга,False,0.254772,_reject
+mms/rate115_take0/032.wav,phrase,гөлназ табан,барыгыз табан,False,0.737875,_reject
+mms/rate115_take0/033.wav,phrase,суллар алга,суллар алга,True,0.58549,_reject
+mms/rate115_take0/034.wav,phrase,суллар табан,суллар табан,True,0.711633,_reject
+mms/rate115_take0/035.wav,phrase,уңнар алга,уңнар алга,True,0.596312,_reject
+mms/rate115_take0/036.wav,phrase,уңнар табан,уңнар табан,True,0.247854,_reject
+mms/rate115_take0/037.wav,phrase,барыгыз алга,барыгыз табан,False,0.797405,барыгыз табан
+mms/rate115_take0/038.wav,phrase,барыгыз табан,барыгыз табан,True,0.638396,_reject
+mms/rate115_take0/039.wav,phrase,бергә алга,глеб алга,False,0.450139,_reject
+mms/rate115_take0/040.wav,phrase,бергә табан,бергә табан,True,0.768783,бергә табан
+mms/rate115_take1/000.wav,word,ләйсән,ләйсән,True,0.767199,ләйсән
+mms/rate115_take1/001.wav,word,булат,глеб алга,False,0.572969,_reject
+mms/rate115_take1/002.wav,word,аня,зилә табан,False,0.300098,_reject
+mms/rate115_take1/003.wav,word,егор,зилә табан,False,0.226698,_reject
+mms/rate115_take1/004.wav,word,илдар,илдар,True,0.221922,_reject
+mms/rate115_take1/005.wav,word,зилә,зилә,True,0.253664,_reject
+mms/rate115_take1/006.wav,word,глеб,глеб,True,0.860128,глеб
+mms/rate115_take1/007.wav,word,аида,суллар,False,0.557864,_reject
+mms/rate115_take1/008.wav,word,гөлназ,гөлназ,True,0.503466,_reject
+mms/rate115_take1/009.wav,word,суллар,суллар,True,0.8598,суллар
+mms/rate115_take1/010.wav,word,уңнар,булат,False,0.449661,_reject
+mms/rate115_take1/011.wav,word,барыгыз,гөлназ,False,0.548996,_reject
+mms/rate115_take1/012.wav,word,бергә,зилә табан,False,0.352029,_reject
+mms/rate115_take1/013.wav,word,алга,глеб алга,False,0.579938,_reject
+mms/rate115_take1/014.wav,word,табан,суллар,False,0.305622,_reject
+mms/rate115_take1/015.wav,phrase,ләйсән алга,ләйсән алга,True,0.658075,_reject
+mms/rate115_take1/016.wav,phrase,ләйсән табан,ләйсән табан,True,0.761087,ләйсән табан
+mms/rate115_take1/017.wav,phrase,булат алга,егор алга,False,0.253525,_reject
+mms/rate115_take1/018.wav,phrase,булат табан,суллар табан,False,0.404965,_reject
+mms/rate115_take1/019.wav,phrase,аня алга,аня алга,True,0.538716,_reject
+mms/rate115_take1/020.wav,phrase,аня табан,аида табан,False,0.493533,_reject
+mms/rate115_take1/021.wav,phrase,егор алга,зилә алга,False,0.410787,_reject
+mms/rate115_take1/022.wav,phrase,егор табан,егор алга,False,0.173217,_reject
+mms/rate115_take1/023.wav,phrase,илдар алга,илдар табан,False,0.223031,_reject
+mms/rate115_take1/024.wav,phrase,илдар табан,илдар,False,0.441016,_reject
+mms/rate115_take1/025.wav,phrase,зилә алга,зилә алга,True,0.571559,_reject
+mms/rate115_take1/026.wav,phrase,зилә табан,зилә алга,False,0.498788,_reject
+mms/rate115_take1/027.wav,phrase,глеб алга,глеб алга,True,0.271854,_reject
+mms/rate115_take1/028.wav,phrase,глеб табан,илдар табан,False,0.3506,_reject
+mms/rate115_take1/029.wav,phrase,аида алга,аня алга,False,0.222105,_reject
+mms/rate115_take1/030.wav,phrase,аида табан,бергә алга,False,0.396613,_reject
+mms/rate115_take1/031.wav,phrase,гөлназ алга,гөлназ табан,False,0.505541,_reject
+mms/rate115_take1/032.wav,phrase,гөлназ табан,суллар табан,False,0.268335,_reject
+mms/rate115_take1/033.wav,phrase,суллар алга,суллар алга,True,0.580987,_reject
+mms/rate115_take1/034.wav,phrase,суллар табан,суллар табан,True,0.74918,_reject
+mms/rate115_take1/035.wav,phrase,уңнар алга,уңнар алга,True,0.671595,_reject
+mms/rate115_take1/036.wav,phrase,уңнар табан,уңнар табан,True,0.557224,_reject
+mms/rate115_take1/037.wav,phrase,барыгыз алга,гөлназ табан,False,0.485909,_reject
+mms/rate115_take1/038.wav,phrase,барыгыз табан,барыгыз табан,True,0.707063,_reject
+mms/rate115_take1/039.wav,phrase,бергә алга,зилә алга,False,0.173665,_reject
+mms/rate115_take1/040.wav,phrase,бергә табан,гөлназ алга,False,0.188929,_reject
+mms/rate115_take2/000.wav,word,ләйсән,ләйсән,True,0.827924,ләйсән
+mms/rate115_take2/001.wav,word,булат,глеб алга,False,0.575944,_reject
+mms/rate115_take2/002.wav,word,аня,гөлназ алга,False,0.171669,_reject
+mms/rate115_take2/003.wav,word,егор,илдар,False,0.728543,_reject
+mms/rate115_take2/004.wav,word,илдар,булат,False,0.163304,_reject
+mms/rate115_take2/005.wav,word,зилә,зилә,True,0.655508,_reject
+mms/rate115_take2/006.wav,word,глеб,глеб,True,0.716242,_reject
+mms/rate115_take2/007.wav,word,аида,аня,False,0.22679,_reject
+mms/rate115_take2/008.wav,word,гөлназ,гөлназ,True,0.367708,_reject
+mms/rate115_take2/009.wav,word,суллар,суллар,True,0.802417,суллар
+mms/rate115_take2/010.wav,word,уңнар,табан,False,0.726448,_reject
+mms/rate115_take2/011.wav,word,барыгыз,гөлназ,False,0.538653,_reject
+mms/rate115_take2/012.wav,word,бергә,зилә,False,0.699575,_reject
+mms/rate115_take2/013.wav,word,алга,глеб алга,False,0.462882,_reject
+mms/rate115_take2/014.wav,word,табан,табан,True,0.438049,_reject
+mms/rate115_take2/015.wav,phrase,ләйсән алга,ләйсән алга,True,0.70517,_reject
+mms/rate115_take2/016.wav,phrase,ләйсән табан,ләйсән табан,True,0.63527,_reject
+mms/rate115_take2/017.wav,phrase,булат алга,суллар алга,False,0.291972,_reject
+mms/rate115_take2/018.wav,phrase,булат табан,суллар алга,False,0.202915,_reject
+mms/rate115_take2/019.wav,phrase,аня алга,аня алга,True,0.769561,аня алга
+mms/rate115_take2/020.wav,phrase,аня табан,аида,False,0.323852,_reject
+mms/rate115_take2/021.wav,phrase,егор алга,суллар алга,False,0.706613,_reject
+mms/rate115_take2/022.wav,phrase,егор табан,булат,False,0.241747,_reject
+mms/rate115_take2/023.wav,phrase,илдар алга,илдар табан,False,0.719722,_reject
+mms/rate115_take2/024.wav,phrase,илдар табан,егор табан,False,0.495061,_reject
+mms/rate115_take2/025.wav,phrase,зилә алга,зилә алга,True,0.605946,_reject
+mms/rate115_take2/026.wav,phrase,зилә табан,зилә табан,True,0.648103,_reject
+mms/rate115_take2/027.wav,phrase,глеб алга,глеб алга,True,0.39092,_reject
+mms/rate115_take2/028.wav,phrase,глеб табан,зилә табан,False,0.270454,_reject
+mms/rate115_take2/029.wav,phrase,аида алга,суллар алга,False,0.225003,_reject
+mms/rate115_take2/030.wav,phrase,аида табан,бергә алга,False,0.370249,_reject
+mms/rate115_take2/031.wav,phrase,гөлназ алга,суллар алга,False,0.238422,_reject
+mms/rate115_take2/032.wav,phrase,гөлназ табан,барыгыз табан,False,0.378616,_reject
+mms/rate115_take2/033.wav,phrase,суллар алга,суллар алга,True,0.510612,_reject
+mms/rate115_take2/034.wav,phrase,суллар табан,суллар табан,True,0.690375,_reject
+mms/rate115_take2/035.wav,phrase,уңнар алга,уңнар алга,True,0.670503,_reject
+mms/rate115_take2/036.wav,phrase,уңнар табан,уңнар табан,True,0.452411,_reject
+mms/rate115_take2/037.wav,phrase,барыгыз алга,барыгыз табан,False,0.835911,барыгыз табан
+mms/rate115_take2/038.wav,phrase,барыгыз табан,барыгыз табан,True,0.448131,_reject
+mms/rate115_take2/039.wav,phrase,бергә алга,глеб алга,False,0.508625,_reject
+mms/rate115_take2/040.wav,phrase,бергә табан,бергә табан,True,0.756479,бергә табан
+mms/rate85_take0/000.wav,word,ләйсән,ләйсән,True,0.88366,ләйсән
+mms/rate85_take0/001.wav,word,булат,глеб алга,False,0.456593,_reject
+mms/rate85_take0/002.wav,word,аня,суллар алга,False,0.282087,_reject
+mms/rate85_take0/003.wav,word,егор,зилә алга,False,0.24584,_reject
+mms/rate85_take0/004.wav,word,илдар,бергә алга,False,0.284249,_reject
+mms/rate85_take0/005.wav,word,зилә,зилә алга,False,0.325771,_reject
+mms/rate85_take0/006.wav,word,глеб,бергә,False,0.300177,_reject
+mms/rate85_take0/007.wav,word,аида,аня,False,0.514872,_reject
+mms/rate85_take0/008.wav,word,гөлназ,гөлназ,True,0.268567,_reject
+mms/rate85_take0/009.wav,word,суллар,суллар,True,0.484422,_reject
+mms/rate85_take0/010.wav,word,уңнар,суллар табан,False,0.175856,_reject
+mms/rate85_take0/011.wav,word,барыгыз,суллар,False,0.181911,_reject
+mms/rate85_take0/012.wav,word,бергә,зилә,False,0.397531,_reject
+mms/rate85_take0/013.wav,word,алга,глеб алга,False,0.419019,_reject
+mms/rate85_take0/014.wav,word,табан,илдар табан,False,0.142291,_reject
+mms/rate85_take0/015.wav,phrase,ләйсән алга,ләйсән алга,True,0.518465,_reject
+mms/rate85_take0/016.wav,phrase,ләйсән табан,ләйсән табан,True,0.774086,ләйсән табан
+mms/rate85_take0/017.wav,phrase,булат алга,суллар табан,False,0.480079,_reject
+mms/rate85_take0/018.wav,phrase,булат табан,суллар табан,False,0.328304,_reject
+mms/rate85_take0/019.wav,phrase,аня алга,аня алга,True,0.701517,_reject
+mms/rate85_take0/020.wav,phrase,аня табан,аида табан,False,0.444868,_reject
+mms/rate85_take0/021.wav,phrase,егор алга,зилә алга,False,0.393736,_reject
+mms/rate85_take0/022.wav,phrase,егор табан,егор табан,True,0.582928,_reject
+mms/rate85_take0/023.wav,phrase,илдар алга,илдар табан,False,0.773968,илдар табан
+mms/rate85_take0/024.wav,phrase,илдар табан,илдар табан,True,0.816365,илдар табан
+mms/rate85_take0/025.wav,phrase,зилә алга,зилә табан,False,0.710269,_reject
+mms/rate85_take0/026.wav,phrase,зилә табан,зилә табан,True,0.787681,зилә табан
+mms/rate85_take0/027.wav,phrase,глеб алга,аида алга,False,0.286411,_reject
+mms/rate85_take0/028.wav,phrase,глеб табан,суллар табан,False,0.339202,_reject
+mms/rate85_take0/029.wav,phrase,аида алга,суллар табан,False,0.196183,_reject
+mms/rate85_take0/030.wav,phrase,аида табан,аида табан,True,0.409094,_reject
+mms/rate85_take0/031.wav,phrase,гөлназ алга,гөлназ табан,False,0.192001,_reject
+mms/rate85_take0/032.wav,phrase,гөлназ табан,гөлназ табан,True,0.593839,_reject
+mms/rate85_take0/033.wav,phrase,суллар алга,суллар табан,False,0.698671,_reject
+mms/rate85_take0/034.wav,phrase,суллар табан,суллар табан,True,0.798233,суллар табан
+mms/rate85_take0/035.wav,phrase,уңнар алга,уңнар алга,True,0.604726,_reject
+mms/rate85_take0/036.wav,phrase,уңнар табан,уңнар табан,True,0.539176,_reject
+mms/rate85_take0/037.wav,phrase,барыгыз алга,барыгыз табан,False,0.561395,_reject
+mms/rate85_take0/038.wav,phrase,барыгыз табан,гөлназ табан,False,0.569612,_reject
+mms/rate85_take0/039.wav,phrase,бергә алга,илдар алга,False,0.271451,_reject
+mms/rate85_take0/040.wav,phrase,бергә табан,бергә табан,True,0.679661,_reject
+mms/rate85_take1/000.wav,word,ләйсән,ләйсән,True,0.781251,ләйсән
+mms/rate85_take1/001.wav,word,булат,гөлназ алга,False,0.172251,_reject
+mms/rate85_take1/002.wav,word,аня,суллар алга,False,0.365739,_reject
+mms/rate85_take1/003.wav,word,егор,зилә алга,False,0.256388,_reject
+mms/rate85_take1/004.wav,word,илдар,илдар,True,0.738657,_reject
+mms/rate85_take1/005.wav,word,зилә,зилә алга,False,0.523147,_reject
+mms/rate85_take1/006.wav,word,глеб,бергә алга,False,0.589469,_reject
+mms/rate85_take1/007.wav,word,аида,бергә,False,0.363724,_reject
+mms/rate85_take1/008.wav,word,гөлназ,гөлназ,True,0.280395,_reject
+mms/rate85_take1/009.wav,word,суллар,суллар,True,0.77962,суллар
+mms/rate85_take1/010.wav,word,уңнар,булат табан,False,0.374896,_reject
+mms/rate85_take1/011.wav,word,барыгыз,гөлназ,False,0.420463,_reject
+mms/rate85_take1/012.wav,word,бергә,зилә,False,0.966438,зилә
+mms/rate85_take1/013.wav,word,алга,глеб алга,False,0.358836,_reject
+mms/rate85_take1/014.wav,word,табан,суллар,False,0.313179,_reject
+mms/rate85_take1/015.wav,phrase,ләйсән алга,ләйсән алга,True,0.475375,_reject
+mms/rate85_take1/016.wav,phrase,ләйсән табан,ләйсән табан,True,0.663243,_reject
+mms/rate85_take1/017.wav,phrase,булат алга,суллар табан,False,0.464677,_reject
+mms/rate85_take1/018.wav,phrase,булат табан,гөлназ алга,False,0.219148,_reject
+mms/rate85_take1/019.wav,phrase,аня алга,аня алга,True,0.761609,аня алга
+mms/rate85_take1/020.wav,phrase,аня табан,аида табан,False,0.657734,_reject
+mms/rate85_take1/021.wav,phrase,егор алга,суллар алга,False,0.596761,_reject
+mms/rate85_take1/022.wav,phrase,егор табан,егор табан,True,0.16908,_reject
+mms/rate85_take1/023.wav,phrase,илдар алга,илдар табан,False,0.820486,илдар табан
+mms/rate85_take1/024.wav,phrase,илдар табан,илдар табан,True,0.477115,_reject
+mms/rate85_take1/025.wav,phrase,зилә алга,зилә табан,False,0.645788,_reject
+mms/rate85_take1/026.wav,phrase,зилә табан,зилә табан,True,0.83384,зилә табан
+mms/rate85_take1/027.wav,phrase,глеб алга,гөлназ алга,False,0.338732,_reject
+mms/rate85_take1/028.wav,phrase,глеб табан,суллар табан,False,0.221613,_reject
+mms/rate85_take1/029.wav,phrase,аида алга,аида алга,True,0.335954,_reject
+mms/rate85_take1/030.wav,phrase,аида табан,бергә алга,False,0.251363,_reject
+mms/rate85_take1/031.wav,phrase,гөлназ алга,зилә табан,False,0.289122,_reject
+mms/rate85_take1/032.wav,phrase,гөлназ табан,гөлназ табан,True,0.61277,_reject
+mms/rate85_take1/033.wav,phrase,суллар алга,суллар табан,False,0.615484,_reject
+mms/rate85_take1/034.wav,phrase,суллар табан,суллар табан,True,0.637893,_reject
+mms/rate85_take1/035.wav,phrase,уңнар алга,уңнар алга,True,0.55204,_reject
+mms/rate85_take1/036.wav,phrase,уңнар табан,булат алга,False,0.416535,_reject
+mms/rate85_take1/037.wav,phrase,барыгыз алга,барыгыз табан,False,0.756791,барыгыз табан
+mms/rate85_take1/038.wav,phrase,барыгыз табан,гөлназ табан,False,0.650399,_reject
+mms/rate85_take1/039.wav,phrase,бергә алга,зилә табан,False,0.247307,_reject
+mms/rate85_take1/040.wav,phrase,бергә табан,бергә табан,True,0.783074,бергә табан
+mms/rate85_take2/000.wav,word,ләйсән,ләйсән,True,0.731138,_reject
+mms/rate85_take2/001.wav,word,булат,глеб алга,False,0.427305,_reject
+mms/rate85_take2/002.wav,word,аня,суллар алга,False,0.172335,_reject
+mms/rate85_take2/003.wav,word,егор,глеб табан,False,0.237513,_reject
+mms/rate85_take2/004.wav,word,илдар,бергә алга,False,0.501396,_reject
+mms/rate85_take2/005.wav,word,зилә,зилә алга,False,0.20147,_reject
+mms/rate85_take2/006.wav,word,глеб,глеб,True,0.614734,_reject
+mms/rate85_take2/007.wav,word,аида,суллар алга,False,0.189363,_reject
+mms/rate85_take2/008.wav,word,гөлназ,глеб алга,False,0.214477,_reject
+mms/rate85_take2/009.wav,word,суллар,суллар,True,0.595923,_reject
+mms/rate85_take2/010.wav,word,уңнар,булат табан,False,0.452265,_reject
+mms/rate85_take2/011.wav,word,барыгыз,гөлназ,False,0.730132,_reject
+mms/rate85_take2/012.wav,word,бергә,бергә,True,0.807233,бергә
+mms/rate85_take2/013.wav,word,алга,аида алга,False,0.274997,_reject
+mms/rate85_take2/014.wav,word,табан,суллар,False,0.30005,_reject
+mms/rate85_take2/015.wav,phrase,ләйсән алга,ләйсән алга,True,0.505213,_reject
+mms/rate85_take2/016.wav,phrase,ләйсән табан,ләйсән табан,True,0.744505,_reject
+mms/rate85_take2/017.wav,phrase,булат алга,суллар табан,False,0.376156,_reject
+mms/rate85_take2/018.wav,phrase,булат табан,суллар табан,False,0.682136,_reject
+mms/rate85_take2/019.wav,phrase,аня алга,аня алга,True,0.410587,_reject
+mms/rate85_take2/020.wav,phrase,аня табан,аида табан,False,0.498011,_reject
+mms/rate85_take2/021.wav,phrase,егор алга,егор алга,True,0.501125,_reject
+mms/rate85_take2/022.wav,phrase,егор табан,егор табан,True,0.503653,_reject
+mms/rate85_take2/023.wav,phrase,илдар алга,илдар табан,False,0.828003,илдар табан
+mms/rate85_take2/024.wav,phrase,илдар табан,илдар табан,True,0.685495,_reject
+mms/rate85_take2/025.wav,phrase,зилә алга,зилә алга,True,0.648496,_reject
+mms/rate85_take2/026.wav,phrase,зилә табан,зилә табан,True,0.761591,зилә табан
+mms/rate85_take2/027.wav,phrase,глеб алга,зилә алга,False,0.227171,_reject
+mms/rate85_take2/028.wav,phrase,глеб табан,зилә табан,False,0.394007,_reject
+mms/rate85_take2/029.wav,phrase,аида алга,аня табан,False,0.295843,_reject
+mms/rate85_take2/030.wav,phrase,аида табан,глеб алга,False,0.268396,_reject
+mms/rate85_take2/031.wav,phrase,гөлназ алга,суллар табан,False,0.369472,_reject
+mms/rate85_take2/032.wav,phrase,гөлназ табан,гөлназ табан,True,0.776825,гөлназ табан
+mms/rate85_take2/033.wav,phrase,суллар алга,суллар табан,False,0.573842,_reject
+mms/rate85_take2/034.wav,phrase,суллар табан,суллар табан,True,0.678404,_reject
+mms/rate85_take2/035.wav,phrase,уңнар алга,уңнар алга,True,0.428073,_reject
+mms/rate85_take2/036.wav,phrase,уңнар табан,уңнар табан,True,0.624481,_reject
+mms/rate85_take2/037.wav,phrase,барыгыз алга,барыгыз табан,False,0.523561,_reject
+mms/rate85_take2/038.wav,phrase,барыгыз табан,гөлназ табан,False,0.419976,_reject
+mms/rate85_take2/039.wav,phrase,бергә алга,зилә табан,False,0.373677,_reject
+mms/rate85_take2/040.wav,phrase,бергә табан,бергә табан,True,0.708614,_reject

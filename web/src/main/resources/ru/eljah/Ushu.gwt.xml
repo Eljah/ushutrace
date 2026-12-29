@@ -2,7 +2,12 @@
   <inherits name="com.badlogic.gdx.backends.gdx_backends_gwt"/>
   <source path="ushu">
     <exclude name="JourneyAtlas.java"/>
+    <exclude name="web/LaunchAssets.java"/>
+    <exclude name="voice/LocalPhraseEngine.java"/>
+    <exclude name="voice/LocalPhraseScorer.java"/>
+    <exclude name="voice/LocalLogMels.java"/>
   </source>
+  <set-configuration-property name="gdx.assetfilterclass" value="ru.eljah.ushu.web.LaunchAssets"/>
   <entry-point class="ru.eljah.ushu.web.WebLauncher"/>
   <set-configuration-property name="gdx.assetpath" value="../core/src/main/resources"/>
   <set-configuration-property name="gdx.assetoutputpath" value="target/site"/>
