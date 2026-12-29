@@ -11,10 +11,7 @@
 В терминале Cloud Shell скачайте сервер и запустите развёртывание одной командой.
 
 ```bash
-git clone --branch main --depth 1 --filter=blob:none --sparse https://github.com/Eljah/ushutrace.git ushutrace-cloud &&
-  cd ushutrace-cloud &&
-  git sparse-checkout set server &&
-  bash server/deploy.sh
+d=$(mktemp -d) && git clone -q --branch main --depth 1 --filter=blob:none --sparse https://github.com/Eljah/ushutrace.git "$d" && git -C "$d" sparse-checkout set server && bash "$d/server/deploy.sh"
 ```
 
 Если вы уже в корне актуальной копии репозитория, достаточно команды

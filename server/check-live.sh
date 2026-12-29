@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Probe only public endpoints. No secrets, users, or database writes.
+set -euo pipefail
+url=${1:-https://ushutrace-349405259296.europe-west1.run.app}
+origin=https://eljah.github.io
+case "$url" in
+  https://*.run.app|http://127.0.0.1:*) ;;
+  *) echo 'Expected a Cloud Run or loopback URL' >&2; exit 2 ;;
+esac
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+probe() {
+  local expected=$1 method=$2 path=$3 actual
+  shift 3
+  actual=$(curl -sS -o "$tmp/body" -D "$tmp/headers" -w '%{http_code}' --connect-timeout 10 \
+    --max-time 50 -X "$method" -H "Origin: $origin" "$@" "$url$path") || return 1
+  if [[ "$actual" != "$expected" ]]; then
+    echo "$method $path: HTTP $actual (expected $expected)" >&2
+    return 1
+  fi
+  if ! tr -d '\r' < "$tmp/headers" | grep -Fxiq "access-control-allow-origin: $origin"; then
+    echo "$method $path: missing CORS permission for $origin" >&2
+    return 1
+  fi
+}
+ready=false
+for delay in 0 2 4 8 12; do
+  sleep "$delay"
+  if probe 204 GET /healthz; then ready=true; break; fi
+done
+[[ $ready == true ]] || { echo "Not ready: $url/healthz" >&2; exit 1; }
+probe 200 GET /v1/config
+jq -e --arg app "${EXPECTED_APP_ID:-}" '
+  .firebase | .projectId=="ushutrace" and .authDomain=="ushutrace.firebaseapp.com"
+  and (.appId|startswith("1:349405259296:web:")) and ($app=="" or .appId==$app)
+  and (.apiKey|type=="string" and length>0)' "$tmp/body" >/dev/null ||
+  { echo 'Firebase configuration mismatch' >&2; exit 1; }
+probe 204 OPTIONS /v1/progress -H 'Access-Control-Request-Method: POST' \
+  -H 'Access-Control-Request-Headers: authorization,content-type'
+grep -Eiq '^access-control-allow-methods:.*POST' "$tmp/headers"
+grep -Eiq '^access-control-allow-headers:.*authorization' "$tmp/headers"
+grep -Eiq '^access-control-allow-headers:.*content-type' "$tmp/headers"
+probe 401 GET /v1/progress
+probe 401 POST /v1/progress -H 'Content-Type: application/json' --data-binary '{}'
+echo "Ready: $url/v1/config (health, Firebase config, CORS, protected GET/POST)"

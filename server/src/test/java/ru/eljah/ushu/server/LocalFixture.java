@@ -25,7 +25,7 @@ public final class LocalFixture {
             token.equals("test-alex") || token.equals("test-ilya") ? token.substring(5) : null;
 
     public static void main(String[] args) throws Exception {
-        new ProgressHttp(Set.of("http://127.0.0.1:8989"), TEST, new Memory(), CONFIG)
+        new ProgressHttp(Set.of("http://127.0.0.1:8989", "https://eljah.github.io"), TEST, new Memory(), CONFIG)
                 .start(new InetSocketAddress("127.0.0.1", 8787));
         System.out.println("Local test fixture ready");
     }
