@@ -21,7 +21,7 @@ final class ProgressHttp implements HttpHandler {
         String uid(String firebaseIdToken) throws Exception;
     }
 
-    static final int MAX_BODY = 16 * 1024;
+    static final int MAX_BODY = 40 * 1024;
     record FirebaseConfig(String apiKey, String appId) {
         FirebaseConfig {
             if (apiKey == null || apiKey.isBlank() || appId == null || !appId.startsWith("1:349405259296:web:"))
@@ -97,6 +97,8 @@ final class ProgressHttp implements HttpHandler {
             return;
         }
         if (path.equals("/v1/config") && method.equals("GET")) {
+            headers.set("X-Ushu-Journal", "1");
+            headers.set("Access-Control-Expose-Headers", "X-Ushu-Journal");
             reply(e, 200, config.publicConfig());
             return;
         }

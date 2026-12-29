@@ -5,6 +5,7 @@ import org.junit.Test;
 
 import java.net.InetSocketAddress;
 import java.net.URI;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -37,6 +38,51 @@ public class FirestoreEmulatorTest {
             var store = new FirestoreProgress(db);
             assertEquals(1200, store.load(prefix + "alex").checkpoint());
             assertEquals(Progress.EMPTY, store.load(prefix + "ilya"));
+        }
+    }
+
+    @Test public void journalUpgradesAnExistingDocumentOnFirstChangeOnly() throws Exception {
+        String user = UUID.randomUUID().toString();
+        try (var db = emulator().getService()) {
+            var doc = db.collection("ushuProgress").document(user);
+            doc.set(Map.of("revision", 1, "checkpoint", 600, "missions", List.of("day1"),
+                    "records", Map.of("mill", 500))).get();
+            var a = new FirestoreProgress(db);
+            var b = new FirestoreProgress(db);
+            var original = doc.get().get().getUpdateTime();
+            var legacy = a.load(user);
+            assertEquals(List.of(), legacy.history());
+            assertEquals(List.of(), legacy.devices());
+            assertEquals(legacy, a.save(user, legacy).value());
+            assertEquals(original, doc.get().get().getUpdateTime());
+            var diary = Progress.parse(ProgressHttpTest.JOURNAL);
+            var saved = a.save(user, diary);
+            assertEquals(200, saved.status());
+            assertEquals(6, doc.get().get().getData().size());
+            assertEquals(saved.value(), b.load(user));
+            assertEquals(409, b.save(user, legacy).status());
+            var fromOldApp = b.save(user, Progress.parse("{\"revision\":2,\"checkpoint\":1200}"));
+            assertEquals(200, fromOldApp.status());
+            var actual = a.load(user);
+            assertEquals(1200, actual.checkpoint());
+            assertEquals(Map.of("mill", 500), actual.records());
+            assertEquals(diary.history(), actual.history());
+            assertEquals(diary.devices(), actual.devices());
+            var written = doc.get().get().getUpdateTime();
+            assertEquals(actual, a.save(user, actual).value());
+            assertEquals(written, doc.get().get().getUpdateTime());
+
+            // A partial or newer unknown schema must never be silently rewritten by a stale client.
+            doc.update("records", com.google.cloud.firestore.FieldValue.delete()).get();
+            var incomplete = doc.get().get();
+            assertThrows(IllegalStateException.class, () -> a.load(user));
+            assertThrows(java.util.concurrent.ExecutionException.class, () -> b.save(user, actual));
+            assertEquals(incomplete.getUpdateTime(), doc.get().get().getUpdateTime());
+            doc.update("records", Map.of("mill", 500), "futureField", true).get();
+            var future = doc.get().get();
+            assertThrows(IllegalArgumentException.class, () -> b.load(user));
+            assertThrows(java.util.concurrent.ExecutionException.class, () -> a.save(user, actual));
+            assertEquals(future.getUpdateTime(), doc.get().get().getUpdateTime());
         }
     }
 

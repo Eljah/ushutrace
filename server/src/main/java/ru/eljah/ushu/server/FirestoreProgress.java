@@ -6,6 +6,7 @@ import com.google.cloud.firestore.Firestore;
 import com.google.cloud.firestore.TransactionOptions;
 
 import java.time.Clock;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -33,9 +34,26 @@ final class FirestoreProgress implements Progress.Store {
 
     private static Progress read(DocumentSnapshot snapshot) {
         if (!snapshot.exists()) return Progress.EMPTY;
-        var progress = Progress.parse(Progress.JSON.toJson(snapshot.getData()));
-        if (snapshot.getData().size() != 4) throw new IllegalStateException("Incomplete progress document");
-        return progress;
+        var fields = snapshot.getData();
+        if (!fields.keySet().containsAll(List.of("revision", "checkpoint", "missions", "records")))
+            throw new IllegalStateException("Incomplete progress document");
+        return Progress.parse(Progress.JSON.toJson(fields));
+    }
+
+    private static Map<String, Object> fields(Progress progress) {
+        var data = new HashMap<String, Object>();
+        data.put("revision", progress.revision());
+        data.put("checkpoint", progress.checkpoint());
+        data.put("missions", List.copyOf(progress.missions()));
+        data.put("records", progress.records());
+        // Keep the original four fields until the first actual journal update.
+        if (!progress.history().isEmpty() || !progress.devices().isEmpty()) {
+            data.put("history", progress.history().stream().map(e -> Map.of("id", e.id(), "at", e.at(),
+                    "checkpoint", e.checkpoint(), "mission", e.mission(), "millis", e.millis())).toList());
+            data.put("devices", progress.devices().stream().map(d -> Map.of("id", d.id(), "platform", d.platform(),
+                    "browser", d.browser(), "first", d.first(), "last", d.last())).toList());
+        }
+        return data;
     }
 
     @Override public void checkPaused(boolean save) throws DailyBudget.Exhausted {
@@ -62,9 +80,7 @@ final class FirestoreProgress implements Progress.Store {
             Progress current = read(tx.get(target).get(10, TimeUnit.SECONDS));
             Progress.Reply reply = current.merge(proposal);
             Progress next = reply.value();
-            if (next.revision() != current.revision())
-                tx.set(target, Map.of("revision", next.revision(), "checkpoint", next.checkpoint(),
-                        "missions", List.copyOf(next.missions()), "records", next.records()));
+            if (next.revision() != current.revision()) tx.set(target, fields(next));
             return reply;
         }, TransactionOptions.createReadWriteOptionsBuilder().setNumberOfAttempts(DailyBudget.SAVE_ATTEMPTS).build())
                 .get(20, TimeUnit.SECONDS);
