@@ -1,0 +1,1329 @@
+{
+ "mms": {
+  "whole": {
+   "words": {
+    "total": 135,
+    "correct": 40,
+    "accepted_correct": 16,
+    "accepted_wrong": 6
+   },
+   "phrases": {
+    "total": 234,
+    "correct": 104,
+    "accepted_correct": 20,
+    "accepted_wrong": 7
+   },
+   "by_prompt": {
+    "ләйсән": {
+     "total": 9,
+     "correct": 9,
+     "accepted_correct": 8,
+     "accepted_wrong": 0
+    },
+    "булат": {
+     "total": 9,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "аня": {
+     "total": 9,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "егор": {
+     "total": 9,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "илдар": {
+     "total": 9,
+     "correct": 2,
+     "accepted_correct": 0,
+     "accepted_wrong": 1
+    },
+    "зилә": {
+     "total": 9,
+     "correct": 4,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "глеб": {
+     "total": 9,
+     "correct": 5,
+     "accepted_correct": 2,
+     "accepted_wrong": 0
+    },
+    "аида": {
+     "total": 9,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "гөлназ": {
+     "total": 9,
+     "correct": 7,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "суллар": {
+     "total": 9,
+     "correct": 9,
+     "accepted_correct": 5,
+     "accepted_wrong": 0
+    },
+    "уңнар": {
+     "total": 9,
+     "correct": 1,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "барыгыз": {
+     "total": 9,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 2
+    },
+    "бергә": {
+     "total": 9,
+     "correct": 1,
+     "accepted_correct": 1,
+     "accepted_wrong": 3
+    },
+    "алга": {
+     "total": 9,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "табан": {
+     "total": 9,
+     "correct": 2,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "ләйсән алга": {
+     "total": 9,
+     "correct": 9,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "ләйсән табан": {
+     "total": 9,
+     "correct": 9,
+     "accepted_correct": 5,
+     "accepted_wrong": 0
+    },
+    "булат алга": {
+     "total": 9,
+     "correct": 1,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "булат табан": {
+     "total": 9,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "аня алга": {
+     "total": 9,
+     "correct": 7,
+     "accepted_correct": 3,
+     "accepted_wrong": 0
+    },
+    "аня табан": {
+     "total": 9,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "егор алга": {
+     "total": 9,
+     "correct": 3,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "егор табан": {
+     "total": 9,
+     "correct": 4,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "илдар алга": {
+     "total": 9,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 4
+    },
+    "илдар табан": {
+     "total": 9,
+     "correct": 6,
+     "accepted_correct": 1,
+     "accepted_wrong": 0
+    },
+    "зилә алга": {
+     "total": 9,
+     "correct": 5,
+     "accepted_correct": 1,
+     "accepted_wrong": 0
+    },
+    "зилә табан": {
+     "total": 9,
+     "correct": 7,
+     "accepted_correct": 4,
+     "accepted_wrong": 0
+    },
+    "глеб алга": {
+     "total": 9,
+     "correct": 4,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "глеб табан": {
+     "total": 9,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "аида алга": {
+     "total": 9,
+     "correct": 1,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "аида табан": {
+     "total": 9,
+     "correct": 2,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "гөлназ алга": {
+     "total": 9,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "гөлназ табан": {
+     "total": 9,
+     "correct": 4,
+     "accepted_correct": 1,
+     "accepted_wrong": 0
+    },
+    "суллар алга": {
+     "total": 9,
+     "correct": 6,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "суллар табан": {
+     "total": 9,
+     "correct": 9,
+     "accepted_correct": 1,
+     "accepted_wrong": 0
+    },
+    "уңнар алга": {
+     "total": 9,
+     "correct": 9,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "уңнар табан": {
+     "total": 9,
+     "correct": 6,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "барыгыз алга": {
+     "total": 9,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 3
+    },
+    "барыгыз табан": {
+     "total": 9,
+     "correct": 4,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "бергә алга": {
+     "total": 9,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "бергә табан": {
+     "total": 9,
+     "correct": 8,
+     "accepted_correct": 4,
+     "accepted_wrong": 0
+    }
+   }
+  }
+ },
+ "extra": {
+  "names": {
+   "words": {
+    "total": 285,
+    "correct": 49,
+    "accepted_correct": 37,
+    "accepted_wrong": 51
+   },
+   "phrases": {
+    "total": 494,
+    "correct": 0,
+    "accepted_correct": 0,
+    "accepted_wrong": 0
+   },
+   "by_prompt": {
+    "ләйсән": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "булат": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "аня": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 19,
+     "accepted_wrong": 0
+    },
+    "егор": {
+     "total": 19,
+     "correct": 8,
+     "accepted_correct": 6,
+     "accepted_wrong": 0
+    },
+    "илдар": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "зилә": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 7
+    },
+    "глеб": {
+     "total": 19,
+     "correct": 17,
+     "accepted_correct": 12,
+     "accepted_wrong": 1
+    },
+    "аида": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 15
+    },
+    "гөлназ": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "суллар": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "уңнар": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "барыгыз": {
+     "total": 19,
+     "correct": 5,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "бергә": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 17
+    },
+    "алга": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 4
+    },
+    "табан": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 7
+    },
+    "ләйсән алга": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "ләйсән табан": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "булат алга": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "булат табан": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "аня алга": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "аня табан": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "егор алга": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "егор табан": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "илдар алга": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "илдар табан": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "зилә алга": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "зилә табан": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "глеб алга": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "глеб табан": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "аида алга": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "аида табан": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "гөлназ алга": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "гөлназ табан": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "суллар алга": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "суллар табан": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "уңнар алга": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "уңнар табан": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "барыгыз алга": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "барыгыз табан": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "бергә алга": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "бергә табан": {
+     "total": 19,
+     "correct": 0,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    }
+   }
+  },
+  "mixed": {
+   "words": {
+    "total": 285,
+    "correct": 271,
+    "accepted_correct": 220,
+    "accepted_wrong": 2
+   },
+   "phrases": {
+    "total": 494,
+    "correct": 432,
+    "accepted_correct": 271,
+    "accepted_wrong": 3
+   },
+   "by_prompt": {
+    "ләйсән": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 19,
+     "accepted_wrong": 0
+    },
+    "булат": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 17,
+     "accepted_wrong": 0
+    },
+    "аня": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 19,
+     "accepted_wrong": 0
+    },
+    "егор": {
+     "total": 19,
+     "correct": 18,
+     "accepted_correct": 15,
+     "accepted_wrong": 0
+    },
+    "илдар": {
+     "total": 19,
+     "correct": 18,
+     "accepted_correct": 14,
+     "accepted_wrong": 0
+    },
+    "зилә": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 18,
+     "accepted_wrong": 0
+    },
+    "глеб": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 15,
+     "accepted_wrong": 0
+    },
+    "аида": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 19,
+     "accepted_wrong": 0
+    },
+    "гөлназ": {
+     "total": 19,
+     "correct": 15,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "суллар": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 19,
+     "accepted_wrong": 0
+    },
+    "уңнар": {
+     "total": 19,
+     "correct": 11,
+     "accepted_correct": 0,
+     "accepted_wrong": 2
+    },
+    "барыгыз": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 19,
+     "accepted_wrong": 0
+    },
+    "бергә": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 13,
+     "accepted_wrong": 0
+    },
+    "алга": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 14,
+     "accepted_wrong": 0
+    },
+    "табан": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 19,
+     "accepted_wrong": 0
+    },
+    "ләйсән алга": {
+     "total": 19,
+     "correct": 11,
+     "accepted_correct": 2,
+     "accepted_wrong": 1
+    },
+    "ләйсән табан": {
+     "total": 19,
+     "correct": 17,
+     "accepted_correct": 13,
+     "accepted_wrong": 0
+    },
+    "булат алга": {
+     "total": 19,
+     "correct": 18,
+     "accepted_correct": 9,
+     "accepted_wrong": 1
+    },
+    "булат табан": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 16,
+     "accepted_wrong": 0
+    },
+    "аня алга": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 18,
+     "accepted_wrong": 0
+    },
+    "аня табан": {
+     "total": 19,
+     "correct": 18,
+     "accepted_correct": 16,
+     "accepted_wrong": 0
+    },
+    "егор алга": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 17,
+     "accepted_wrong": 0
+    },
+    "егор табан": {
+     "total": 19,
+     "correct": 18,
+     "accepted_correct": 13,
+     "accepted_wrong": 0
+    },
+    "илдар алга": {
+     "total": 19,
+     "correct": 18,
+     "accepted_correct": 14,
+     "accepted_wrong": 0
+    },
+    "илдар табан": {
+     "total": 19,
+     "correct": 18,
+     "accepted_correct": 4,
+     "accepted_wrong": 1
+    },
+    "зилә алга": {
+     "total": 19,
+     "correct": 15,
+     "accepted_correct": 13,
+     "accepted_wrong": 0
+    },
+    "зилә табан": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 19,
+     "accepted_wrong": 0
+    },
+    "глеб алга": {
+     "total": 19,
+     "correct": 16,
+     "accepted_correct": 12,
+     "accepted_wrong": 0
+    },
+    "глеб табан": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 16,
+     "accepted_wrong": 0
+    },
+    "аида алга": {
+     "total": 19,
+     "correct": 17,
+     "accepted_correct": 12,
+     "accepted_wrong": 0
+    },
+    "аида табан": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 18,
+     "accepted_wrong": 0
+    },
+    "гөлназ алга": {
+     "total": 19,
+     "correct": 9,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "гөлназ табан": {
+     "total": 19,
+     "correct": 17,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "суллар алга": {
+     "total": 19,
+     "correct": 18,
+     "accepted_correct": 14,
+     "accepted_wrong": 0
+    },
+    "суллар табан": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 18,
+     "accepted_wrong": 0
+    },
+    "уңнар алга": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "уңнар табан": {
+     "total": 19,
+     "correct": 12,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "барыгыз алга": {
+     "total": 19,
+     "correct": 9,
+     "accepted_correct": 1,
+     "accepted_wrong": 0
+    },
+    "барыгыз табан": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 11,
+     "accepted_wrong": 0
+    },
+    "бергә алга": {
+     "total": 19,
+     "correct": 13,
+     "accepted_correct": 4,
+     "accepted_wrong": 0
+    },
+    "бергә табан": {
+     "total": 19,
+     "correct": 17,
+     "accepted_correct": 11,
+     "accepted_wrong": 0
+    }
+   }
+  },
+  "balanced": {
+   "words": {
+    "total": 285,
+    "correct": 272,
+    "accepted_correct": 229,
+    "accepted_wrong": 1
+   },
+   "phrases": {
+    "total": 494,
+    "correct": 421,
+    "accepted_correct": 278,
+    "accepted_wrong": 1
+   },
+   "by_prompt": {
+    "ләйсән": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 16,
+     "accepted_wrong": 0
+    },
+    "булат": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 17,
+     "accepted_wrong": 0
+    },
+    "аня": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 19,
+     "accepted_wrong": 0
+    },
+    "егор": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 18,
+     "accepted_wrong": 0
+    },
+    "илдар": {
+     "total": 19,
+     "correct": 17,
+     "accepted_correct": 13,
+     "accepted_wrong": 1
+    },
+    "зилә": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 19,
+     "accepted_wrong": 0
+    },
+    "глеб": {
+     "total": 19,
+     "correct": 18,
+     "accepted_correct": 15,
+     "accepted_wrong": 0
+    },
+    "аида": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 19,
+     "accepted_wrong": 0
+    },
+    "гөлназ": {
+     "total": 19,
+     "correct": 15,
+     "accepted_correct": 4,
+     "accepted_wrong": 0
+    },
+    "суллар": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 19,
+     "accepted_wrong": 0
+    },
+    "уңнар": {
+     "total": 19,
+     "correct": 13,
+     "accepted_correct": 2,
+     "accepted_wrong": 0
+    },
+    "барыгыз": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 19,
+     "accepted_wrong": 0
+    },
+    "бергә": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 19,
+     "accepted_wrong": 0
+    },
+    "алга": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 14,
+     "accepted_wrong": 0
+    },
+    "табан": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 16,
+     "accepted_wrong": 0
+    },
+    "ләйсән алга": {
+     "total": 19,
+     "correct": 11,
+     "accepted_correct": 5,
+     "accepted_wrong": 0
+    },
+    "ләйсән табан": {
+     "total": 19,
+     "correct": 16,
+     "accepted_correct": 8,
+     "accepted_wrong": 0
+    },
+    "булат алга": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 5,
+     "accepted_wrong": 0
+    },
+    "булат табан": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 16,
+     "accepted_wrong": 0
+    },
+    "аня алга": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 14,
+     "accepted_wrong": 0
+    },
+    "аня табан": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 19,
+     "accepted_wrong": 0
+    },
+    "егор алга": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 16,
+     "accepted_wrong": 0
+    },
+    "егор табан": {
+     "total": 19,
+     "correct": 18,
+     "accepted_correct": 18,
+     "accepted_wrong": 0
+    },
+    "илдар алга": {
+     "total": 19,
+     "correct": 18,
+     "accepted_correct": 9,
+     "accepted_wrong": 0
+    },
+    "илдар табан": {
+     "total": 19,
+     "correct": 18,
+     "accepted_correct": 9,
+     "accepted_wrong": 1
+    },
+    "зилә алга": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 11,
+     "accepted_wrong": 0
+    },
+    "зилә табан": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 19,
+     "accepted_wrong": 0
+    },
+    "глеб алга": {
+     "total": 19,
+     "correct": 18,
+     "accepted_correct": 11,
+     "accepted_wrong": 0
+    },
+    "глеб табан": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 16,
+     "accepted_wrong": 0
+    },
+    "аида алга": {
+     "total": 19,
+     "correct": 18,
+     "accepted_correct": 11,
+     "accepted_wrong": 0
+    },
+    "аида табан": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 19,
+     "accepted_wrong": 0
+    },
+    "гөлназ алга": {
+     "total": 19,
+     "correct": 2,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "гөлназ табан": {
+     "total": 19,
+     "correct": 14,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "суллар алга": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 12,
+     "accepted_wrong": 0
+    },
+    "суллар табан": {
+     "total": 19,
+     "correct": 18,
+     "accepted_correct": 18,
+     "accepted_wrong": 0
+    },
+    "уңнар алга": {
+     "total": 19,
+     "correct": 16,
+     "accepted_correct": 3,
+     "accepted_wrong": 0
+    },
+    "уңнар табан": {
+     "total": 19,
+     "correct": 7,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "барыгыз алга": {
+     "total": 19,
+     "correct": 1,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "барыгыз табан": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 10,
+     "accepted_wrong": 0
+    },
+    "бергә алга": {
+     "total": 19,
+     "correct": 18,
+     "accepted_correct": 11,
+     "accepted_wrong": 0
+    },
+    "бергә табан": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 18,
+     "accepted_wrong": 0
+    }
+   }
+  },
+  "whole": {
+   "words": {
+    "total": 285,
+    "correct": 274,
+    "accepted_correct": 226,
+    "accepted_wrong": 3
+   },
+   "phrases": {
+    "total": 494,
+    "correct": 436,
+    "accepted_correct": 75,
+    "accepted_wrong": 3
+   },
+   "by_prompt": {
+    "ләйсән": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 19,
+     "accepted_wrong": 0
+    },
+    "булат": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 11,
+     "accepted_wrong": 0
+    },
+    "аня": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 19,
+     "accepted_wrong": 0
+    },
+    "егор": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 12,
+     "accepted_wrong": 0
+    },
+    "илдар": {
+     "total": 19,
+     "correct": 18,
+     "accepted_correct": 17,
+     "accepted_wrong": 0
+    },
+    "зилә": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 19,
+     "accepted_wrong": 0
+    },
+    "глеб": {
+     "total": 19,
+     "correct": 10,
+     "accepted_correct": 6,
+     "accepted_wrong": 2
+    },
+    "аида": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 14,
+     "accepted_wrong": 0
+    },
+    "гөлназ": {
+     "total": 19,
+     "correct": 18,
+     "accepted_correct": 16,
+     "accepted_wrong": 1
+    },
+    "суллар": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 14,
+     "accepted_wrong": 0
+    },
+    "уңнар": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 10,
+     "accepted_wrong": 0
+    },
+    "барыгыз": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 17,
+     "accepted_wrong": 0
+    },
+    "бергә": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 19,
+     "accepted_wrong": 0
+    },
+    "алга": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 14,
+     "accepted_wrong": 0
+    },
+    "табан": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 19,
+     "accepted_wrong": 0
+    },
+    "ләйсән алга": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 5,
+     "accepted_wrong": 0
+    },
+    "ләйсән табан": {
+     "total": 19,
+     "correct": 18,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "булат алга": {
+     "total": 19,
+     "correct": 12,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "булат табан": {
+     "total": 19,
+     "correct": 16,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "аня алга": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 10,
+     "accepted_wrong": 0
+    },
+    "аня табан": {
+     "total": 19,
+     "correct": 13,
+     "accepted_correct": 2,
+     "accepted_wrong": 0
+    },
+    "егор алга": {
+     "total": 19,
+     "correct": 13,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "егор табан": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 1,
+     "accepted_wrong": 0
+    },
+    "илдар алга": {
+     "total": 19,
+     "correct": 13,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "илдар табан": {
+     "total": 19,
+     "correct": 16,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "зилә алга": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 3,
+     "accepted_wrong": 0
+    },
+    "зилә табан": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 2,
+     "accepted_wrong": 0
+    },
+    "глеб алга": {
+     "total": 19,
+     "correct": 13,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "глеб табан": {
+     "total": 19,
+     "correct": 16,
+     "accepted_correct": 6,
+     "accepted_wrong": 1
+    },
+    "аида алга": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "аида табан": {
+     "total": 19,
+     "correct": 13,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "гөлназ алга": {
+     "total": 19,
+     "correct": 16,
+     "accepted_correct": 6,
+     "accepted_wrong": 1
+    },
+    "гөлназ табан": {
+     "total": 19,
+     "correct": 17,
+     "accepted_correct": 1,
+     "accepted_wrong": 1
+    },
+    "суллар алга": {
+     "total": 19,
+     "correct": 18,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "суллар табан": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "уңнар алга": {
+     "total": 19,
+     "correct": 18,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "уңнар табан": {
+     "total": 19,
+     "correct": 16,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "барыгыз алга": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 12,
+     "accepted_wrong": 0
+    },
+    "барыгыз табан": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 18,
+     "accepted_wrong": 0
+    },
+    "бергә алга": {
+     "total": 19,
+     "correct": 18,
+     "accepted_correct": 0,
+     "accepted_wrong": 0
+    },
+    "бергә табан": {
+     "total": 19,
+     "correct": 19,
+     "accepted_correct": 9,
+     "accepted_wrong": 0
+    }
+   }
+  }
+ },
+ "real": {
+  "words": 38,
+  "total": 293,
+  "targets": 29,
+  "n": 159,
+  "false_pairs_xsid": {
+   "0": 498,
+   "0.5": 477,
+   "0.75": 377,
+   "0.9": 202,
+   "0.95": 109
+  }
+ }
+}

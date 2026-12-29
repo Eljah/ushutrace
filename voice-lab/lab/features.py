@@ -23,7 +23,7 @@ def split_commands():
 
 def mels(x):
     t = torch.as_tensor(x, dtype=torch.float32)
-    # one second of real audio or zero padding of shorter isolated words
+    # One or two seconds, with zero padding of shorter utterances.
     t = t - t.mean(dim=1, keepdim=True)
     t = torch.cat([t[:, :1], t[:, 1:] - 0.97 * t[:, :-1]], 1)
     spec = (
@@ -53,7 +53,8 @@ def mels(x):
     e = (e - e.mean((1, 2), keepdim=True)) / (
         e.std((1, 2), keepdim=True, correction=0) + 0.001
     )
-    return (e[:, :100:2] + e[:, 1:100:2]) * 0.5
+    frames = (e.shape[1] // 2) * 2
+    return (e[:, :frames:2] + e[:, 1:frames:2]) * 0.5
 
 
 def prepare():

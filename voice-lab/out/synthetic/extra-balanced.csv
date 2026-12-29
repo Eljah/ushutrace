@@ -1,0 +1,780 @@
+file,kind,expected,predicted,correct,confidence,decision
+extra/tat_adiba/000.wav,word,ләйсән,ләйсән,True,0.925961,ләйсән
+extra/tat_adiba/001.wav,word,булат,булат,True,0.936385,булат
+extra/tat_adiba/002.wav,word,аня,аня,True,0.987373,аня
+extra/tat_adiba/003.wav,word,егор,егор,True,0.958808,егор
+extra/tat_adiba/004.wav,word,илдар,илдар,True,0.922474,илдар
+extra/tat_adiba/005.wav,word,зилә,зилә,True,0.925397,зилә
+extra/tat_adiba/006.wav,word,глеб,глеб,True,0.899164,глеб
+extra/tat_adiba/007.wav,word,аида,аида,True,0.961653,аида
+extra/tat_adiba/008.wav,word,гөлназ,гөлназ,True,0.687588,_reject
+extra/tat_adiba/009.wav,word,суллар,суллар,True,0.887655,суллар
+extra/tat_adiba/010.wav,word,уңнар,гөлназ,False,0.527304,_reject
+extra/tat_adiba/011.wav,word,барыгыз,барыгыз,True,0.953494,барыгыз
+extra/tat_adiba/012.wav,word,бергә,бергә,True,0.87787,бергә
+extra/tat_adiba/013.wav,word,алга,алга,True,0.855909,алга
+extra/tat_adiba/014.wav,word,табан,табан,True,0.547235,_reject
+extra/tat_adiba/015.wav,phrase,ләйсән алга,ләйсән алга,True,0.67063,_reject
+extra/tat_adiba/016.wav,phrase,ләйсән табан,ләйсән табан,True,0.533331,_reject
+extra/tat_adiba/017.wav,phrase,булат алга,булат алга,True,0.775012,булат алга
+extra/tat_adiba/018.wav,phrase,булат табан,булат табан,True,0.757568,булат табан
+extra/tat_adiba/019.wav,phrase,аня алга,аня алга,True,0.814618,аня алга
+extra/tat_adiba/020.wav,phrase,аня табан,аня табан,True,0.928588,аня табан
+extra/tat_adiba/021.wav,phrase,егор алга,егор алга,True,0.802468,егор алга
+extra/tat_adiba/022.wav,phrase,егор табан,егор табан,True,0.779214,егор табан
+extra/tat_adiba/023.wav,phrase,илдар алга,илдар алга,True,0.687868,_reject
+extra/tat_adiba/024.wav,phrase,илдар табан,илдар табан,True,0.88212,илдар табан
+extra/tat_adiba/025.wav,phrase,зилә алга,зилә алга,True,0.879604,зилә алга
+extra/tat_adiba/026.wav,phrase,зилә табан,зилә табан,True,0.910907,зилә табан
+extra/tat_adiba/027.wav,phrase,глеб алга,глеб алга,True,0.837945,глеб алга
+extra/tat_adiba/028.wav,phrase,глеб табан,глеб табан,True,0.934621,глеб табан
+extra/tat_adiba/029.wav,phrase,аида алга,аида алга,True,0.845278,аида алга
+extra/tat_adiba/030.wav,phrase,аида табан,аида табан,True,0.934398,аида табан
+extra/tat_adiba/031.wav,phrase,гөлназ алга,гөлназ суллар,False,0.430433,_reject
+extra/tat_adiba/032.wav,phrase,гөлназ табан,гөлназ табан,True,0.630706,_reject
+extra/tat_adiba/033.wav,phrase,суллар алга,суллар алга,True,0.767043,суллар алга
+extra/tat_adiba/034.wav,phrase,суллар табан,суллар табан,True,0.838687,суллар табан
+extra/tat_adiba/035.wav,phrase,уңнар алга,уңнар алга,True,0.519783,_reject
+extra/tat_adiba/036.wav,phrase,уңнар табан,гөлназ табан,False,0.3893,_reject
+extra/tat_adiba/037.wav,phrase,барыгыз алга,барыгыз _other,False,0.403974,_reject
+extra/tat_adiba/038.wav,phrase,барыгыз табан,барыгыз табан,True,0.64542,_reject
+extra/tat_adiba/039.wav,phrase,бергә алга,бергә алга,True,0.885927,бергә алга
+extra/tat_adiba/040.wav,phrase,бергә табан,бергә табан,True,0.901127,бергә табан
+extra/tat_alsou/000.wav,word,ләйсән,ләйсән,True,0.966456,ләйсән
+extra/tat_alsou/001.wav,word,булат,булат,True,0.964055,булат
+extra/tat_alsou/002.wav,word,аня,аня,True,0.988141,аня
+extra/tat_alsou/003.wav,word,егор,егор,True,0.939048,егор
+extra/tat_alsou/004.wav,word,илдар,илдар,True,0.90512,илдар
+extra/tat_alsou/005.wav,word,зилә,зилә,True,0.971865,зилә
+extra/tat_alsou/006.wav,word,глеб,_other,False,0.521393,_reject
+extra/tat_alsou/007.wav,word,аида,аида,True,0.959416,аида
+extra/tat_alsou/008.wav,word,гөлназ,аида,False,0.367448,_reject
+extra/tat_alsou/009.wav,word,суллар,суллар,True,0.868809,суллар
+extra/tat_alsou/010.wav,word,уңнар,гөлназ,False,0.298961,_reject
+extra/tat_alsou/011.wav,word,барыгыз,барыгыз,True,0.953551,барыгыз
+extra/tat_alsou/012.wav,word,бергә,бергә,True,0.941374,бергә
+extra/tat_alsou/013.wav,word,алга,алга,True,0.827332,алга
+extra/tat_alsou/014.wav,word,табан,табан,True,0.65711,_reject
+extra/tat_alsou/015.wav,phrase,ләйсән алга,ләйсән алга,True,0.817543,ләйсән алга
+extra/tat_alsou/016.wav,phrase,ләйсән табан,ләйсән табан,True,0.856832,ләйсән табан
+extra/tat_alsou/017.wav,phrase,булат алга,булат алга,True,0.655222,_reject
+extra/tat_alsou/018.wav,phrase,булат табан,булат табан,True,0.847856,булат табан
+extra/tat_alsou/019.wav,phrase,аня алга,аня алга,True,0.885089,аня алга
+extra/tat_alsou/020.wav,phrase,аня табан,аня табан,True,0.920379,аня табан
+extra/tat_alsou/021.wav,phrase,егор алга,егор алга,True,0.864547,егор алга
+extra/tat_alsou/022.wav,phrase,егор табан,егор табан,True,0.785792,егор табан
+extra/tat_alsou/023.wav,phrase,илдар алга,илдар алга,True,0.792373,илдар алга
+extra/tat_alsou/024.wav,phrase,илдар табан,илдар табан,True,0.836959,илдар табан
+extra/tat_alsou/025.wav,phrase,зилә алга,зилә алга,True,0.878048,зилә алга
+extra/tat_alsou/026.wav,phrase,зилә табан,зилә табан,True,0.936594,зилә табан
+extra/tat_alsou/027.wav,phrase,глеб алга,глеб алга,True,0.8702,глеб алга
+extra/tat_alsou/028.wav,phrase,глеб табан,глеб табан,True,0.927918,глеб табан
+extra/tat_alsou/029.wav,phrase,аида алга,аида алга,True,0.827855,аида алга
+extra/tat_alsou/030.wav,phrase,аида табан,аида табан,True,0.947181,аида табан
+extra/tat_alsou/031.wav,phrase,гөлназ алга,глеб алга,False,0.28853,_reject
+extra/tat_alsou/032.wav,phrase,гөлназ табан,глеб табан,False,0.35094,_reject
+extra/tat_alsou/033.wav,phrase,суллар алга,суллар алга,True,0.771006,суллар алга
+extra/tat_alsou/034.wav,phrase,суллар табан,суллар табан,True,0.822022,суллар табан
+extra/tat_alsou/035.wav,phrase,уңнар алга,уңнар алга,True,0.56622,_reject
+extra/tat_alsou/036.wav,phrase,уңнар табан,гөлназ табан,False,0.424757,_reject
+extra/tat_alsou/037.wav,phrase,барыгыз алга,барыгыз табан,False,0.303429,_reject
+extra/tat_alsou/038.wav,phrase,барыгыз табан,барыгыз табан,True,0.886376,барыгыз табан
+extra/tat_alsou/039.wav,phrase,бергә алга,бергә алга,True,0.870488,бергә алга
+extra/tat_alsou/040.wav,phrase,бергә табан,бергә табан,True,0.951197,бергә табан
+extra/tat_amir/000.wav,word,ләйсән,ләйсән,True,0.868789,ләйсән
+extra/tat_amir/001.wav,word,булат,булат,True,0.834408,булат
+extra/tat_amir/002.wav,word,аня,аня,True,0.972476,аня
+extra/tat_amir/003.wav,word,егор,егор,True,0.964405,егор
+extra/tat_amir/004.wav,word,илдар,илдар,True,0.900703,илдар
+extra/tat_amir/005.wav,word,зилә,зилә,True,0.970358,зилә
+extra/tat_amir/006.wav,word,глеб,глеб,True,0.928219,глеб
+extra/tat_amir/007.wav,word,аида,аида,True,0.961786,аида
+extra/tat_amir/008.wav,word,гөлназ,гөлназ,True,0.766766,гөлназ
+extra/tat_amir/009.wav,word,суллар,суллар,True,0.863098,суллар
+extra/tat_amir/010.wav,word,уңнар,уңнар,True,0.40312,_reject
+extra/tat_amir/011.wav,word,барыгыз,барыгыз,True,0.954807,барыгыз
+extra/tat_amir/012.wav,word,бергә,бергә,True,0.885973,бергә
+extra/tat_amir/013.wav,word,алга,алга,True,0.783997,алга
+extra/tat_amir/014.wav,word,табан,табан,True,0.895564,табан
+extra/tat_amir/015.wav,phrase,ләйсән алга,ләйсән суллар,False,0.43731,_reject
+extra/tat_amir/016.wav,phrase,ләйсән табан,ләйсән табан,True,0.760171,ләйсән табан
+extra/tat_amir/017.wav,phrase,булат алга,булат алга,True,0.459279,_reject
+extra/tat_amir/018.wav,phrase,булат табан,булат табан,True,0.691367,_reject
+extra/tat_amir/019.wav,phrase,аня алга,аня алга,True,0.870483,аня алга
+extra/tat_amir/020.wav,phrase,аня табан,аня табан,True,0.965063,аня табан
+extra/tat_amir/021.wav,phrase,егор алга,егор алга,True,0.881707,егор алга
+extra/tat_amir/022.wav,phrase,егор табан,егор табан,True,0.934219,егор табан
+extra/tat_amir/023.wav,phrase,илдар алга,илдар алга,True,0.803363,илдар алга
+extra/tat_amir/024.wav,phrase,илдар табан,илдар табан,True,0.63152,_reject
+extra/tat_amir/025.wav,phrase,зилә алга,зилә алга,True,0.749022,_reject
+extra/tat_amir/026.wav,phrase,зилә табан,зилә табан,True,0.95693,зилә табан
+extra/tat_amir/027.wav,phrase,глеб алга,глеб алга,True,0.776847,глеб алга
+extra/tat_amir/028.wav,phrase,глеб табан,глеб табан,True,0.875953,глеб табан
+extra/tat_amir/029.wav,phrase,аида алга,аида алга,True,0.73789,_reject
+extra/tat_amir/030.wav,phrase,аида табан,аида табан,True,0.909598,аида табан
+extra/tat_amir/031.wav,phrase,гөлназ алга,гөлназ суллар,False,0.31193,_reject
+extra/tat_amir/032.wav,phrase,гөлназ табан,гөлназ табан,True,0.641741,_reject
+extra/tat_amir/033.wav,phrase,суллар алга,суллар алга,True,0.816364,суллар алга
+extra/tat_amir/034.wav,phrase,суллар табан,суллар табан,True,0.803333,суллар табан
+extra/tat_amir/035.wav,phrase,уңнар алга,уңнар алга,True,0.643575,_reject
+extra/tat_amir/036.wav,phrase,уңнар табан,гөлназ табан,False,0.385992,_reject
+extra/tat_amir/037.wav,phrase,барыгыз алга,барыгыз суллар,False,0.329179,_reject
+extra/tat_amir/038.wav,phrase,барыгыз табан,барыгыз табан,True,0.808547,барыгыз табан
+extra/tat_amir/039.wav,phrase,бергә алга,бергә алга,True,0.655912,_reject
+extra/tat_amir/040.wav,phrase,бергә табан,бергә табан,True,0.870288,бергә табан
+extra/tat_azat/000.wav,word,ләйсән,ләйсән,True,0.930178,ләйсән
+extra/tat_azat/001.wav,word,булат,булат,True,0.653235,_reject
+extra/tat_azat/002.wav,word,аня,аня,True,0.958763,аня
+extra/tat_azat/003.wav,word,егор,егор,True,0.967163,егор
+extra/tat_azat/004.wav,word,илдар,илдар,True,0.920853,илдар
+extra/tat_azat/005.wav,word,зилә,зилә,True,0.962474,зилә
+extra/tat_azat/006.wav,word,глеб,глеб,True,0.859671,глеб
+extra/tat_azat/007.wav,word,аида,аида,True,0.985441,аида
+extra/tat_azat/008.wav,word,гөлназ,гөлназ,True,0.750273,гөлназ
+extra/tat_azat/009.wav,word,суллар,суллар,True,0.863026,суллар
+extra/tat_azat/010.wav,word,уңнар,уңнар,True,0.562345,_reject
+extra/tat_azat/011.wav,word,барыгыз,барыгыз,True,0.920431,барыгыз
+extra/tat_azat/012.wav,word,бергә,бергә,True,0.92491,бергә
+extra/tat_azat/013.wav,word,алга,алга,True,0.844954,алга
+extra/tat_azat/014.wav,word,табан,табан,True,0.714071,_reject
+extra/tat_azat/015.wav,phrase,ләйсән алга,ләйсән суллар,False,0.526206,_reject
+extra/tat_azat/016.wav,phrase,ләйсән табан,ләйсән _other,False,0.781729,_reject
+extra/tat_azat/017.wav,phrase,булат алга,булат алга,True,0.605016,_reject
+extra/tat_azat/018.wav,phrase,булат табан,булат табан,True,0.914036,булат табан
+extra/tat_azat/019.wav,phrase,аня алга,аня алга,True,0.88793,аня алга
+extra/tat_azat/020.wav,phrase,аня табан,аня табан,True,0.826728,аня табан
+extra/tat_azat/021.wav,phrase,егор алга,егор алга,True,0.894157,егор алга
+extra/tat_azat/022.wav,phrase,егор табан,егор табан,True,0.951593,егор табан
+extra/tat_azat/023.wav,phrase,илдар алга,илдар алга,True,0.809738,илдар алга
+extra/tat_azat/024.wav,phrase,илдар табан,илдар табан,True,0.921482,илдар табан
+extra/tat_azat/025.wav,phrase,зилә алга,зилә алга,True,0.573461,_reject
+extra/tat_azat/026.wav,phrase,зилә табан,зилә табан,True,0.93229,зилә табан
+extra/tat_azat/027.wav,phrase,глеб алга,глеб алга,True,0.893164,глеб алга
+extra/tat_azat/028.wav,phrase,глеб табан,глеб табан,True,0.917883,глеб табан
+extra/tat_azat/029.wav,phrase,аида алга,аида алга,True,0.857176,аида алга
+extra/tat_azat/030.wav,phrase,аида табан,аида табан,True,0.91179,аида табан
+extra/tat_azat/031.wav,phrase,гөлназ алга,гөлназ суллар,False,0.408741,_reject
+extra/tat_azat/032.wav,phrase,гөлназ табан,гөлназ табан,True,0.589805,_reject
+extra/tat_azat/033.wav,phrase,суллар алга,суллар алга,True,0.782484,суллар алга
+extra/tat_azat/034.wav,phrase,суллар табан,суллар табан,True,0.813266,суллар табан
+extra/tat_azat/035.wav,phrase,уңнар алга,уңнар алга,True,0.66251,_reject
+extra/tat_azat/036.wav,phrase,уңнар табан,уңнар табан,True,0.494674,_reject
+extra/tat_azat/037.wav,phrase,барыгыз алга,барыгыз суллар,False,0.287923,_reject
+extra/tat_azat/038.wav,phrase,барыгыз табан,барыгыз табан,True,0.538695,_reject
+extra/tat_azat/039.wav,phrase,бергә алга,бергә алга,True,0.712802,_reject
+extra/tat_azat/040.wav,phrase,бергә табан,бергә табан,True,0.461452,_reject
+extra/tat_batir/000.wav,word,ләйсән,ләйсән,True,0.971035,ләйсән
+extra/tat_batir/001.wav,word,булат,булат,True,0.953229,булат
+extra/tat_batir/002.wav,word,аня,аня,True,0.983022,аня
+extra/tat_batir/003.wav,word,егор,егор,True,0.905648,егор
+extra/tat_batir/004.wav,word,илдар,илдар,True,0.96596,илдар
+extra/tat_batir/005.wav,word,зилә,зилә,True,0.968928,зилә
+extra/tat_batir/006.wav,word,глеб,глеб,True,0.934662,глеб
+extra/tat_batir/007.wav,word,аида,аида,True,0.99046,аида
+extra/tat_batir/008.wav,word,гөлназ,гөлназ,True,0.689702,_reject
+extra/tat_batir/009.wav,word,суллар,суллар,True,0.876117,суллар
+extra/tat_batir/010.wav,word,уңнар,уңнар,True,0.424351,_reject
+extra/tat_batir/011.wav,word,барыгыз,барыгыз,True,0.942128,барыгыз
+extra/tat_batir/012.wav,word,бергә,бергә,True,0.953069,бергә
+extra/tat_batir/013.wav,word,алга,алга,True,0.865893,алга
+extra/tat_batir/014.wav,word,табан,табан,True,0.948222,табан
+extra/tat_batir/015.wav,phrase,ләйсән алга,ләйсән алга,True,0.906766,ләйсән алга
+extra/tat_batir/016.wav,phrase,ләйсән табан,ләйсән табан,True,0.914004,ләйсән табан
+extra/tat_batir/017.wav,phrase,булат алга,булат алга,True,0.75374,булат алга
+extra/tat_batir/018.wav,phrase,булат табан,булат табан,True,0.959581,булат табан
+extra/tat_batir/019.wav,phrase,аня алга,аня алга,True,0.735885,_reject
+extra/tat_batir/020.wav,phrase,аня табан,аня табан,True,0.96048,аня табан
+extra/tat_batir/021.wav,phrase,егор алга,егор алга,True,0.874243,егор алга
+extra/tat_batir/022.wav,phrase,егор табан,егор табан,True,0.860845,егор табан
+extra/tat_batir/023.wav,phrase,илдар алга,илдар алга,True,0.683861,_reject
+extra/tat_batir/024.wav,phrase,илдар табан,илдар табан,True,0.951612,илдар табан
+extra/tat_batir/025.wav,phrase,зилә алга,зилә алга,True,0.823565,зилә алга
+extra/tat_batir/026.wav,phrase,зилә табан,зилә табан,True,0.968797,зилә табан
+extra/tat_batir/027.wav,phrase,глеб алга,глеб алга,True,0.720382,_reject
+extra/tat_batir/028.wav,phrase,глеб табан,глеб табан,True,0.877541,глеб табан
+extra/tat_batir/029.wav,phrase,аида алга,аида алга,True,0.735072,_reject
+extra/tat_batir/030.wav,phrase,аида табан,аида табан,True,0.964838,аида табан
+extra/tat_batir/031.wav,phrase,гөлназ алга,гөлназ суллар,False,0.402111,_reject
+extra/tat_batir/032.wav,phrase,гөлназ табан,гөлназ табан,True,0.626522,_reject
+extra/tat_batir/033.wav,phrase,суллар алга,суллар алга,True,0.822436,суллар алга
+extra/tat_batir/034.wav,phrase,суллар табан,суллар табан,True,0.804045,суллар табан
+extra/tat_batir/035.wav,phrase,уңнар алга,уңнар алга,True,0.665638,_reject
+extra/tat_batir/036.wav,phrase,уңнар табан,уңнар табан,True,0.527265,_reject
+extra/tat_batir/037.wav,phrase,барыгыз алга,барыгыз суллар,False,0.462895,_reject
+extra/tat_batir/038.wav,phrase,барыгыз табан,барыгыз табан,True,0.875082,барыгыз табан
+extra/tat_batir/039.wav,phrase,бергә алга,бергә алга,True,0.860107,бергә алга
+extra/tat_batir/040.wav,phrase,бергә табан,бергә табан,True,0.950559,бергә табан
+extra/tat_bulat/000.wav,word,ләйсән,ләйсән,True,0.946699,ләйсән
+extra/tat_bulat/001.wav,word,булат,булат,True,0.902478,булат
+extra/tat_bulat/002.wav,word,аня,аня,True,0.952855,аня
+extra/tat_bulat/003.wav,word,егор,егор,True,0.961411,егор
+extra/tat_bulat/004.wav,word,илдар,илдар,True,0.502014,_reject
+extra/tat_bulat/005.wav,word,зилә,зилә,True,0.978461,зилә
+extra/tat_bulat/006.wav,word,глеб,глеб,True,0.925243,глеб
+extra/tat_bulat/007.wav,word,аида,аида,True,0.982993,аида
+extra/tat_bulat/008.wav,word,гөлназ,гөлназ,True,0.735527,_reject
+extra/tat_bulat/009.wav,word,суллар,суллар,True,0.906448,суллар
+extra/tat_bulat/010.wav,word,уңнар,уңнар,True,0.636292,_reject
+extra/tat_bulat/011.wav,word,барыгыз,барыгыз,True,0.929989,барыгыз
+extra/tat_bulat/012.wav,word,бергә,бергә,True,0.93009,бергә
+extra/tat_bulat/013.wav,word,алга,алга,True,0.781804,алга
+extra/tat_bulat/014.wav,word,табан,табан,True,0.856085,табан
+extra/tat_bulat/015.wav,phrase,ләйсән алга,ләйсән _other,False,0.249347,_reject
+extra/tat_bulat/016.wav,phrase,ләйсән табан,ләйсән табан,True,0.702734,_reject
+extra/tat_bulat/017.wav,phrase,булат алга,булат алга,True,0.490488,_reject
+extra/tat_bulat/018.wav,phrase,булат табан,булат табан,True,0.728224,_reject
+extra/tat_bulat/019.wav,phrase,аня алга,аня алга,True,0.609418,_reject
+extra/tat_bulat/020.wav,phrase,аня табан,аня табан,True,0.847503,аня табан
+extra/tat_bulat/021.wav,phrase,егор алга,егор алга,True,0.821799,егор алга
+extra/tat_bulat/022.wav,phrase,егор табан,егор табан,True,0.917468,егор табан
+extra/tat_bulat/023.wav,phrase,илдар алга,илдар алга,True,0.606094,_reject
+extra/tat_bulat/024.wav,phrase,илдар табан,илдар табан,True,0.430526,_reject
+extra/tat_bulat/025.wav,phrase,зилә алга,зилә алга,True,0.554131,_reject
+extra/tat_bulat/026.wav,phrase,зилә табан,зилә табан,True,0.902088,зилә табан
+extra/tat_bulat/027.wav,phrase,глеб алга,глеб алга,True,0.59931,_reject
+extra/tat_bulat/028.wav,phrase,глеб табан,глеб табан,True,0.935078,глеб табан
+extra/tat_bulat/029.wav,phrase,аида алга,аида алга,True,0.512396,_reject
+extra/tat_bulat/030.wav,phrase,аида табан,аида табан,True,0.852793,аида табан
+extra/tat_bulat/031.wav,phrase,гөлназ алга,гөлназ суллар,False,0.49099,_reject
+extra/tat_bulat/032.wav,phrase,гөлназ табан,гөлназ табан,True,0.524205,_reject
+extra/tat_bulat/033.wav,phrase,суллар алга,суллар алга,True,0.704921,_reject
+extra/tat_bulat/034.wav,phrase,суллар табан,суллар табан,True,0.821075,суллар табан
+extra/tat_bulat/035.wav,phrase,уңнар алга,гөлназ алга,False,0.436596,_reject
+extra/tat_bulat/036.wav,phrase,уңнар табан,гөлназ табан,False,0.5925,_reject
+extra/tat_bulat/037.wav,phrase,барыгыз алга,барыгыз суллар,False,0.455048,_reject
+extra/tat_bulat/038.wav,phrase,барыгыз табан,барыгыз табан,True,0.652879,_reject
+extra/tat_bulat/039.wav,phrase,бергә алга,бергә алга,True,0.59611,_reject
+extra/tat_bulat/040.wav,phrase,бергә табан,бергә табан,True,0.91978,бергә табан
+extra/tat_damir/000.wav,word,ләйсән,ләйсән,True,0.948349,ләйсән
+extra/tat_damir/001.wav,word,булат,булат,True,0.937778,булат
+extra/tat_damir/002.wav,word,аня,аня,True,0.956039,аня
+extra/tat_damir/003.wav,word,егор,егор,True,0.962564,егор
+extra/tat_damir/004.wav,word,илдар,илдар,True,0.617782,_reject
+extra/tat_damir/005.wav,word,зилә,зилә,True,0.97015,зилә
+extra/tat_damir/006.wav,word,глеб,глеб,True,0.960414,глеб
+extra/tat_damir/007.wav,word,аида,аида,True,0.98514,аида
+extra/tat_damir/008.wav,word,гөлназ,гөлназ,True,0.566301,_reject
+extra/tat_damir/009.wav,word,суллар,суллар,True,0.89804,суллар
+extra/tat_damir/010.wav,word,уңнар,уңнар,True,0.612404,_reject
+extra/tat_damir/011.wav,word,барыгыз,барыгыз,True,0.921832,барыгыз
+extra/tat_damir/012.wav,word,бергә,бергә,True,0.926636,бергә
+extra/tat_damir/013.wav,word,алга,алга,True,0.771534,алга
+extra/tat_damir/014.wav,word,табан,табан,True,0.846746,табан
+extra/tat_damir/015.wav,phrase,ләйсән алга,ләйсән табан,False,0.408013,_reject
+extra/tat_damir/016.wav,phrase,ләйсән табан,ләйсән табан,True,0.854021,ләйсән табан
+extra/tat_damir/017.wav,phrase,булат алга,булат алга,True,0.366447,_reject
+extra/tat_damir/018.wav,phrase,булат табан,булат табан,True,0.818621,булат табан
+extra/tat_damir/019.wav,phrase,аня алга,аня алга,True,0.570425,_reject
+extra/tat_damir/020.wav,phrase,аня табан,аня табан,True,0.945435,аня табан
+extra/tat_damir/021.wav,phrase,егор алга,егор алга,True,0.71829,_reject
+extra/tat_damir/022.wav,phrase,егор табан,егор табан,True,0.94551,егор табан
+extra/tat_damir/023.wav,phrase,илдар алга,илдар алга,True,0.546667,_reject
+extra/tat_damir/024.wav,phrase,илдар табан,илдар табан,True,0.56054,_reject
+extra/tat_damir/025.wav,phrase,зилә алга,зилә алга,True,0.42804,_reject
+extra/tat_damir/026.wav,phrase,зилә табан,зилә табан,True,0.936849,зилә табан
+extra/tat_damir/027.wav,phrase,глеб алга,глеб алга,True,0.718741,_reject
+extra/tat_damir/028.wav,phrase,глеб табан,глеб табан,True,0.949769,глеб табан
+extra/tat_damir/029.wav,phrase,аида алга,аида алга,True,0.452002,_reject
+extra/tat_damir/030.wav,phrase,аида табан,аида табан,True,0.922694,аида табан
+extra/tat_damir/031.wav,phrase,гөлназ алга,гөлназ суллар,False,0.359001,_reject
+extra/tat_damir/032.wav,phrase,гөлназ табан,гөлназ табан,True,0.533549,_reject
+extra/tat_damir/033.wav,phrase,суллар алга,суллар алга,True,0.729033,_reject
+extra/tat_damir/034.wav,phrase,суллар табан,суллар табан,True,0.844156,суллар табан
+extra/tat_damir/035.wav,phrase,уңнар алга,уңнар алга,True,0.613104,_reject
+extra/tat_damir/036.wav,phrase,уңнар табан,гөлназ табан,False,0.514636,_reject
+extra/tat_damir/037.wav,phrase,барыгыз алга,барыгыз суллар,False,0.302476,_reject
+extra/tat_damir/038.wav,phrase,барыгыз табан,барыгыз табан,True,0.742408,_reject
+extra/tat_damir/039.wav,phrase,бергә алга,бергә алга,True,0.562759,_reject
+extra/tat_damir/040.wav,phrase,бергә табан,бергә табан,True,0.945028,бергә табан
+extra/tat_guzel/000.wav,word,ләйсән,ләйсән,True,0.901842,ләйсән
+extra/tat_guzel/001.wav,word,булат,булат,True,0.878772,булат
+extra/tat_guzel/002.wav,word,аня,аня,True,0.980984,аня
+extra/tat_guzel/003.wav,word,егор,егор,True,0.971365,егор
+extra/tat_guzel/004.wav,word,илдар,илдар,True,0.937653,илдар
+extra/tat_guzel/005.wav,word,зилә,зилә,True,0.859958,зилә
+extra/tat_guzel/006.wav,word,глеб,глеб,True,0.912815,глеб
+extra/tat_guzel/007.wav,word,аида,аида,True,0.933561,аида
+extra/tat_guzel/008.wav,word,гөлназ,глеб,False,0.316024,_reject
+extra/tat_guzel/009.wav,word,суллар,суллар,True,0.87336,суллар
+extra/tat_guzel/010.wav,word,уңнар,уңнар,True,0.451297,_reject
+extra/tat_guzel/011.wav,word,барыгыз,барыгыз,True,0.960835,барыгыз
+extra/tat_guzel/012.wav,word,бергә,бергә,True,0.835076,бергә
+extra/tat_guzel/013.wav,word,алга,алга,True,0.821874,алга
+extra/tat_guzel/014.wav,word,табан,табан,True,0.910927,табан
+extra/tat_guzel/015.wav,phrase,ләйсән алга,ләйсән алга,True,0.825145,ләйсән алга
+extra/tat_guzel/016.wav,phrase,ләйсән табан,ләйсән табан,True,0.621953,_reject
+extra/tat_guzel/017.wav,phrase,булат алга,булат алга,True,0.701648,_reject
+extra/tat_guzel/018.wav,phrase,булат табан,булат табан,True,0.957765,булат табан
+extra/tat_guzel/019.wav,phrase,аня алга,аня алга,True,0.932417,аня алга
+extra/tat_guzel/020.wav,phrase,аня табан,аня табан,True,0.96736,аня табан
+extra/tat_guzel/021.wav,phrase,егор алга,егор алга,True,0.928346,егор алга
+extra/tat_guzel/022.wav,phrase,егор табан,егор табан,True,0.968499,егор табан
+extra/tat_guzel/023.wav,phrase,илдар алга,илдар алга,True,0.856363,илдар алга
+extra/tat_guzel/024.wav,phrase,илдар табан,илдар табан,True,0.824111,илдар табан
+extra/tat_guzel/025.wav,phrase,зилә алга,зилә алга,True,0.902773,зилә алга
+extra/tat_guzel/026.wav,phrase,зилә табан,зилә табан,True,0.878645,зилә табан
+extra/tat_guzel/027.wav,phrase,глеб алга,глеб алга,True,0.81077,глеб алга
+extra/tat_guzel/028.wav,phrase,глеб табан,глеб табан,True,0.938598,глеб табан
+extra/tat_guzel/029.wav,phrase,аида алга,аида алга,True,0.848517,аида алга
+extra/tat_guzel/030.wav,phrase,аида табан,аида табан,True,0.87379,аида табан
+extra/tat_guzel/031.wav,phrase,гөлназ алга,гөлназ суллар,False,0.341066,_reject
+extra/tat_guzel/032.wav,phrase,гөлназ табан,глеб табан,False,0.360668,_reject
+extra/tat_guzel/033.wav,phrase,суллар алга,суллар алга,True,0.771444,суллар алга
+extra/tat_guzel/034.wav,phrase,суллар табан,суллар табан,True,0.829197,суллар табан
+extra/tat_guzel/035.wav,phrase,уңнар алга,уңнар алга,True,0.539695,_reject
+extra/tat_guzel/036.wav,phrase,уңнар табан,гөлназ табан,False,0.37617,_reject
+extra/tat_guzel/037.wav,phrase,барыгыз алга,барыгыз алга,True,0.215883,_reject
+extra/tat_guzel/038.wav,phrase,барыгыз табан,барыгыз табан,True,0.843628,барыгыз табан
+extra/tat_guzel/039.wav,phrase,бергә алга,бергә алга,True,0.899083,бергә алга
+extra/tat_guzel/040.wav,phrase,бергә табан,бергә табан,True,0.922129,бергә табан
+extra/tat_ildar/000.wav,word,ләйсән,ләйсән,True,0.83925,ләйсән
+extra/tat_ildar/001.wav,word,булат,булат,True,0.902006,булат
+extra/tat_ildar/002.wav,word,аня,аня,True,0.946285,аня
+extra/tat_ildar/003.wav,word,егор,егор,True,0.828819,егор
+extra/tat_ildar/004.wav,word,илдар,илдар,True,0.419548,_reject
+extra/tat_ildar/005.wav,word,зилә,зилә,True,0.970098,зилә
+extra/tat_ildar/006.wav,word,глеб,глеб,True,0.938068,глеб
+extra/tat_ildar/007.wav,word,аида,аида,True,0.986309,аида
+extra/tat_ildar/008.wav,word,гөлназ,аида,False,0.62056,_reject
+extra/tat_ildar/009.wav,word,суллар,суллар,True,0.892872,суллар
+extra/tat_ildar/010.wav,word,уңнар,уңнар,True,0.484235,_reject
+extra/tat_ildar/011.wav,word,барыгыз,барыгыз,True,0.961192,барыгыз
+extra/tat_ildar/012.wav,word,бергә,бергә,True,0.943298,бергә
+extra/tat_ildar/013.wav,word,алга,алга,True,0.546339,_reject
+extra/tat_ildar/014.wav,word,табан,табан,True,0.839609,табан
+extra/tat_ildar/015.wav,phrase,ләйсән алга,ләйсән _other,False,0.560506,_reject
+extra/tat_ildar/016.wav,phrase,ләйсән табан,ләйсән табан,True,0.670806,_reject
+extra/tat_ildar/017.wav,phrase,булат алга,булат алга,True,0.490775,_reject
+extra/tat_ildar/018.wav,phrase,булат табан,булат табан,True,0.836658,булат табан
+extra/tat_ildar/019.wav,phrase,аня алга,аня алга,True,0.55877,_reject
+extra/tat_ildar/020.wav,phrase,аня табан,аня табан,True,0.963981,аня табан
+extra/tat_ildar/021.wav,phrase,егор алга,егор алга,True,0.470391,_reject
+extra/tat_ildar/022.wav,phrase,егор табан,егор табан,True,0.915285,егор табан
+extra/tat_ildar/023.wav,phrase,илдар алга,илдар алга,True,0.410231,_reject
+extra/tat_ildar/024.wav,phrase,илдар табан,илдар табан,True,0.49688,_reject
+extra/tat_ildar/025.wav,phrase,зилә алга,зилә алга,True,0.454681,_reject
+extra/tat_ildar/026.wav,phrase,зилә табан,зилә табан,True,0.953976,зилә табан
+extra/tat_ildar/027.wav,phrase,глеб алга,глеб алга,True,0.699532,_reject
+extra/tat_ildar/028.wav,phrase,глеб табан,глеб табан,True,0.889312,глеб табан
+extra/tat_ildar/029.wav,phrase,аида алга,аида алга,True,0.691261,_reject
+extra/tat_ildar/030.wav,phrase,аида табан,аида табан,True,0.953989,аида табан
+extra/tat_ildar/031.wav,phrase,гөлназ алга,гөлназ _other,False,0.400656,_reject
+extra/tat_ildar/032.wav,phrase,гөлназ табан,гөлназ табан,True,0.436469,_reject
+extra/tat_ildar/033.wav,phrase,суллар алга,суллар алга,True,0.329233,_reject
+extra/tat_ildar/034.wav,phrase,суллар табан,суллар табан,True,0.852912,суллар табан
+extra/tat_ildar/035.wav,phrase,уңнар алга,уңнар алга,True,0.324935,_reject
+extra/tat_ildar/036.wav,phrase,уңнар табан,гөлназ табан,False,0.370601,_reject
+extra/tat_ildar/037.wav,phrase,барыгыз алга,барыгыз суллар,False,0.280738,_reject
+extra/tat_ildar/038.wav,phrase,барыгыз табан,барыгыз табан,True,0.514233,_reject
+extra/tat_ildar/039.wav,phrase,бергә алга,бергә алга,True,0.653296,_reject
+extra/tat_ildar/040.wav,phrase,бергә табан,бергә табан,True,0.907359,бергә табан
+extra/tat_ilgiz/000.wav,word,ләйсән,ләйсән,True,0.956108,ләйсән
+extra/tat_ilgiz/001.wav,word,булат,булат,True,0.890343,булат
+extra/tat_ilgiz/002.wav,word,аня,аня,True,0.974719,аня
+extra/tat_ilgiz/003.wav,word,егор,егор,True,0.954369,егор
+extra/tat_ilgiz/004.wav,word,илдар,илдар,True,0.908857,илдар
+extra/tat_ilgiz/005.wav,word,зилә,зилә,True,0.976478,зилә
+extra/tat_ilgiz/006.wav,word,глеб,глеб,True,0.943415,глеб
+extra/tat_ilgiz/007.wav,word,аида,аида,True,0.978814,аида
+extra/tat_ilgiz/008.wav,word,гөлназ,гөлназ,True,0.475629,_reject
+extra/tat_ilgiz/009.wav,word,суллар,суллар,True,0.873704,суллар
+extra/tat_ilgiz/010.wav,word,уңнар,уңнар,True,0.640682,_reject
+extra/tat_ilgiz/011.wav,word,барыгыз,барыгыз,True,0.967375,барыгыз
+extra/tat_ilgiz/012.wav,word,бергә,бергә,True,0.922589,бергә
+extra/tat_ilgiz/013.wav,word,алга,алга,True,0.890242,алга
+extra/tat_ilgiz/014.wav,word,табан,табан,True,0.941968,табан
+extra/tat_ilgiz/015.wav,phrase,ләйсән алга,ләйсән табан,False,0.607393,_reject
+extra/tat_ilgiz/016.wav,phrase,ләйсән табан,ләйсән табан,True,0.851043,ләйсән табан
+extra/tat_ilgiz/017.wav,phrase,булат алга,булат алга,True,0.605751,_reject
+extra/tat_ilgiz/018.wav,phrase,булат табан,булат табан,True,0.884019,булат табан
+extra/tat_ilgiz/019.wav,phrase,аня алга,аня алга,True,0.900232,аня алга
+extra/tat_ilgiz/020.wav,phrase,аня табан,аня табан,True,0.959235,аня табан
+extra/tat_ilgiz/021.wav,phrase,егор алга,егор алга,True,0.900005,егор алга
+extra/tat_ilgiz/022.wav,phrase,егор табан,егор табан,True,0.961082,егор табан
+extra/tat_ilgiz/023.wav,phrase,илдар алга,илдар алга,True,0.884824,илдар алга
+extra/tat_ilgiz/024.wav,phrase,илдар табан,илдар табан,True,0.89529,илдар табан
+extra/tat_ilgiz/025.wav,phrase,зилә алга,зилә алга,True,0.880318,зилә алга
+extra/tat_ilgiz/026.wav,phrase,зилә табан,зилә табан,True,0.964005,зилә табан
+extra/tat_ilgiz/027.wav,phrase,глеб алга,глеб алга,True,0.890991,глеб алга
+extra/tat_ilgiz/028.wav,phrase,глеб табан,глеб табан,True,0.938581,глеб табан
+extra/tat_ilgiz/029.wav,phrase,аида алга,аида алга,True,0.823237,аида алга
+extra/tat_ilgiz/030.wav,phrase,аида табан,аида табан,True,0.862211,аида табан
+extra/tat_ilgiz/031.wav,phrase,гөлназ алга,гөлназ суллар,False,0.271693,_reject
+extra/tat_ilgiz/032.wav,phrase,гөлназ табан,гөлназ табан,True,0.414725,_reject
+extra/tat_ilgiz/033.wav,phrase,суллар алга,суллар алга,True,0.826704,суллар алга
+extra/tat_ilgiz/034.wav,phrase,суллар табан,суллар табан,True,0.814221,суллар табан
+extra/tat_ilgiz/035.wav,phrase,уңнар алга,уңнар алга,True,0.805012,уңнар алга
+extra/tat_ilgiz/036.wav,phrase,уңнар табан,уңнар табан,True,0.473456,_reject
+extra/tat_ilgiz/037.wav,phrase,барыгыз алга,барыгыз суллар,False,0.449588,_reject
+extra/tat_ilgiz/038.wav,phrase,барыгыз табан,барыгыз табан,True,0.80494,барыгыз табан
+extra/tat_ilgiz/039.wav,phrase,бергә алга,бергә алга,True,0.848066,бергә алга
+extra/tat_ilgiz/040.wav,phrase,бергә табан,бергә табан,True,0.942109,бергә табан
+extra/tat_karim/000.wav,word,ләйсән,ләйсән,True,0.732219,_reject
+extra/tat_karim/001.wav,word,булат,булат,True,0.671214,_reject
+extra/tat_karim/002.wav,word,аня,аня,True,0.964497,аня
+extra/tat_karim/003.wav,word,егор,егор,True,0.926415,егор
+extra/tat_karim/004.wav,word,илдар,илдар,True,0.924314,илдар
+extra/tat_karim/005.wav,word,зилә,зилә,True,0.947432,зилә
+extra/tat_karim/006.wav,word,глеб,глеб,True,0.41339,_reject
+extra/tat_karim/007.wav,word,аида,аида,True,0.977406,аида
+extra/tat_karim/008.wav,word,гөлназ,гөлназ,True,0.751275,гөлназ
+extra/tat_karim/009.wav,word,суллар,суллар,True,0.87188,суллар
+extra/tat_karim/010.wav,word,уңнар,уңнар,True,0.542847,_reject
+extra/tat_karim/011.wav,word,барыгыз,барыгыз,True,0.974929,барыгыз
+extra/tat_karim/012.wav,word,бергә,бергә,True,0.892671,бергә
+extra/tat_karim/013.wav,word,алга,алга,True,0.64865,_reject
+extra/tat_karim/014.wav,word,табан,табан,True,0.930826,табан
+extra/tat_karim/015.wav,phrase,ләйсән алга,ләйсән суллар,False,0.555303,_reject
+extra/tat_karim/016.wav,phrase,ләйсән табан,ләйсән табан,True,0.691238,_reject
+extra/tat_karim/017.wav,phrase,булат алга,булат алга,True,0.751799,булат алга
+extra/tat_karim/018.wav,phrase,булат табан,булат табан,True,0.853955,булат табан
+extra/tat_karim/019.wav,phrase,аня алга,аня алга,True,0.807255,аня алга
+extra/tat_karim/020.wav,phrase,аня табан,аня табан,True,0.959357,аня табан
+extra/tat_karim/021.wav,phrase,егор алга,егор алга,True,0.830044,егор алга
+extra/tat_karim/022.wav,phrase,егор табан,егор табан,True,0.912365,егор табан
+extra/tat_karim/023.wav,phrase,илдар алга,илдар алга,True,0.488227,_reject
+extra/tat_karim/024.wav,phrase,илдар табан,илдар табан,True,0.747243,_reject
+extra/tat_karim/025.wav,phrase,зилә алга,зилә алга,True,0.672837,_reject
+extra/tat_karim/026.wav,phrase,зилә табан,зилә табан,True,0.940845,зилә табан
+extra/tat_karim/027.wav,phrase,глеб алга,глеб алга,True,0.725628,_reject
+extra/tat_karim/028.wav,phrase,глеб табан,глеб табан,True,0.876414,глеб табан
+extra/tat_karim/029.wav,phrase,аида алга,аида алга,True,0.68098,_reject
+extra/tat_karim/030.wav,phrase,аида табан,аида табан,True,0.901981,аида табан
+extra/tat_karim/031.wav,phrase,гөлназ алга,гөлназ алга,True,0.355231,_reject
+extra/tat_karim/032.wav,phrase,гөлназ табан,гөлназ табан,True,0.529699,_reject
+extra/tat_karim/033.wav,phrase,суллар алга,суллар алга,True,0.423502,_reject
+extra/tat_karim/034.wav,phrase,суллар табан,суллар табан,True,0.828576,суллар табан
+extra/tat_karim/035.wav,phrase,уңнар алга,уңнар алга,True,0.606034,_reject
+extra/tat_karim/036.wav,phrase,уңнар табан,уңнар табан,True,0.39731,_reject
+extra/tat_karim/037.wav,phrase,барыгыз алга,барыгыз суллар,False,0.475433,_reject
+extra/tat_karim/038.wav,phrase,барыгыз табан,барыгыз табан,True,0.880978,барыгыз табан
+extra/tat_karim/039.wav,phrase,бергә алга,бергә алга,True,0.601208,_reject
+extra/tat_karim/040.wav,phrase,бергә табан,бергә табан,True,0.893083,бергә табан
+extra/tat_mansur/000.wav,word,ләйсән,ләйсән,True,0.956655,ләйсән
+extra/tat_mansur/001.wav,word,булат,булат,True,0.951815,булат
+extra/tat_mansur/002.wav,word,аня,аня,True,0.971826,аня
+extra/tat_mansur/003.wav,word,егор,егор,True,0.961367,егор
+extra/tat_mansur/004.wav,word,илдар,илдар,True,0.946175,илдар
+extra/tat_mansur/005.wav,word,зилә,зилә,True,0.974132,зилә
+extra/tat_mansur/006.wav,word,глеб,глеб,True,0.786311,глеб
+extra/tat_mansur/007.wav,word,аида,аида,True,0.980525,аида
+extra/tat_mansur/008.wav,word,гөлназ,гөлназ,True,0.54782,_reject
+extra/tat_mansur/009.wav,word,суллар,суллар,True,0.885052,суллар
+extra/tat_mansur/010.wav,word,уңнар,уңнар,True,0.803507,уңнар
+extra/tat_mansur/011.wav,word,барыгыз,барыгыз,True,0.916617,барыгыз
+extra/tat_mansur/012.wav,word,бергә,бергә,True,0.926636,бергә
+extra/tat_mansur/013.wav,word,алга,алга,True,0.725369,_reject
+extra/tat_mansur/014.wav,word,табан,табан,True,0.847998,табан
+extra/tat_mansur/015.wav,phrase,ләйсән алга,ләйсән алга,True,0.524348,_reject
+extra/tat_mansur/016.wav,phrase,ләйсән табан,ләйсән табан,True,0.939808,ләйсән табан
+extra/tat_mansur/017.wav,phrase,булат алга,булат алга,True,0.631989,_reject
+extra/tat_mansur/018.wav,phrase,булат табан,булат табан,True,0.639898,_reject
+extra/tat_mansur/019.wav,phrase,аня алга,аня алга,True,0.785075,аня алга
+extra/tat_mansur/020.wav,phrase,аня табан,аня табан,True,0.861467,аня табан
+extra/tat_mansur/021.wav,phrase,егор алга,егор алга,True,0.888922,егор алга
+extra/tat_mansur/022.wav,phrase,егор табан,егор табан,True,0.905414,егор табан
+extra/tat_mansur/023.wav,phrase,илдар алга,илдар алга,True,0.676562,_reject
+extra/tat_mansur/024.wav,phrase,илдар табан,илдар табан,True,0.91496,илдар табан
+extra/tat_mansur/025.wav,phrase,зилә алга,зилә алга,True,0.703578,_reject
+extra/tat_mansur/026.wav,phrase,зилә табан,зилә табан,True,0.883911,зилә табан
+extra/tat_mansur/027.wav,phrase,глеб алга,зилә алга,False,0.68075,_reject
+extra/tat_mansur/028.wav,phrase,глеб табан,глеб табан,True,0.892318,глеб табан
+extra/tat_mansur/029.wav,phrase,аида алга,аида табан,False,0.451768,_reject
+extra/tat_mansur/030.wav,phrase,аида табан,аида табан,True,0.843114,аида табан
+extra/tat_mansur/031.wav,phrase,гөлназ алга,уңнар алга,False,0.402674,_reject
+extra/tat_mansur/032.wav,phrase,гөлназ табан,гөлназ табан,True,0.498061,_reject
+extra/tat_mansur/033.wav,phrase,суллар алга,суллар алга,True,0.712111,_reject
+extra/tat_mansur/034.wav,phrase,суллар табан,суллар табан,True,0.843846,суллар табан
+extra/tat_mansur/035.wav,phrase,уңнар алга,уңнар алга,True,0.580895,_reject
+extra/tat_mansur/036.wav,phrase,уңнар табан,уңнар табан,True,0.59866,_reject
+extra/tat_mansur/037.wav,phrase,барыгыз алга,барыгыз табан,False,0.45808,_reject
+extra/tat_mansur/038.wav,phrase,барыгыз табан,барыгыз табан,True,0.811292,барыгыз табан
+extra/tat_mansur/039.wav,phrase,бергә алга,бергә алга,True,0.807913,бергә алга
+extra/tat_mansur/040.wav,phrase,бергә табан,бергә табан,True,0.937427,бергә табан
+extra/tat_murat/000.wav,word,ләйсән,ләйсән,True,0.789414,ләйсән
+extra/tat_murat/001.wav,word,булат,булат,True,0.932413,булат
+extra/tat_murat/002.wav,word,аня,аня,True,0.953985,аня
+extra/tat_murat/003.wav,word,егор,егор,True,0.932517,егор
+extra/tat_murat/004.wav,word,илдар,илдар,True,0.700428,_reject
+extra/tat_murat/005.wav,word,зилә,зилә,True,0.918939,зилә
+extra/tat_murat/006.wav,word,глеб,глеб,True,0.389032,_reject
+extra/tat_murat/007.wav,word,аида,аида,True,0.982684,аида
+extra/tat_murat/008.wav,word,гөлназ,гөлназ,True,0.377622,_reject
+extra/tat_murat/009.wav,word,суллар,суллар,True,0.755057,суллар
+extra/tat_murat/010.wav,word,уңнар,гөлназ,False,0.476244,_reject
+extra/tat_murat/011.wav,word,барыгыз,барыгыз,True,0.906706,барыгыз
+extra/tat_murat/012.wav,word,бергә,бергә,True,0.770228,бергә
+extra/tat_murat/013.wav,word,алга,алга,True,0.511081,_reject
+extra/tat_murat/014.wav,word,табан,табан,True,0.865201,табан
+extra/tat_murat/015.wav,phrase,ләйсән алга,ләйсән алга,True,0.396311,_reject
+extra/tat_murat/016.wav,phrase,ләйсән табан,ләйсән табан,True,0.643021,_reject
+extra/tat_murat/017.wav,phrase,булат алга,булат алга,True,0.482036,_reject
+extra/tat_murat/018.wav,phrase,булат табан,булат табан,True,0.857984,булат табан
+extra/tat_murat/019.wav,phrase,аня алга,аня алга,True,0.56879,_reject
+extra/tat_murat/020.wav,phrase,аня табан,аня табан,True,0.949127,аня табан
+extra/tat_murat/021.wav,phrase,егор алга,егор алга,True,0.711232,_reject
+extra/tat_murat/022.wav,phrase,егор табан,егор табан,True,0.89397,егор табан
+extra/tat_murat/023.wav,phrase,илдар алга,ләйсән алга,False,0.476546,_reject
+extra/tat_murat/024.wav,phrase,илдар табан,ләйсән табан,False,0.81406,ләйсән табан
+extra/tat_murat/025.wav,phrase,зилә алга,зилә алга,True,0.253932,_reject
+extra/tat_murat/026.wav,phrase,зилә табан,зилә табан,True,0.885507,зилә табан
+extra/tat_murat/027.wav,phrase,глеб алга,глеб алга,True,0.552276,_reject
+extra/tat_murat/028.wav,phrase,глеб табан,глеб табан,True,0.591891,_reject
+extra/tat_murat/029.wav,phrase,аида алга,аида алга,True,0.560103,_reject
+extra/tat_murat/030.wav,phrase,аида табан,аида табан,True,0.797218,аида табан
+extra/tat_murat/031.wav,phrase,гөлназ алга,гөлназ барыгыз,False,0.398736,_reject
+extra/tat_murat/032.wav,phrase,гөлназ табан,гөлназ _other,False,0.359649,_reject
+extra/tat_murat/033.wav,phrase,суллар алга,суллар алга,True,0.491722,_reject
+extra/tat_murat/034.wav,phrase,суллар табан,_other табан,False,0.315161,_reject
+extra/tat_murat/035.wav,phrase,уңнар алга,гөлназ алга,False,0.374391,_reject
+extra/tat_murat/036.wav,phrase,уңнар табан,гөлназ табан,False,0.500133,_reject
+extra/tat_murat/037.wav,phrase,барыгыз алга,барыгыз суллар,False,0.272204,_reject
+extra/tat_murat/038.wav,phrase,барыгыз табан,барыгыз табан,True,0.282012,_reject
+extra/tat_murat/039.wav,phrase,бергә алга,бергә алга,True,0.428807,_reject
+extra/tat_murat/040.wav,phrase,бергә табан,бергә табан,True,0.842965,бергә табан
+extra/tat_rasima/000.wav,word,ләйсән,ләйсән,True,0.903273,ләйсән
+extra/tat_rasima/001.wav,word,булат,булат,True,0.952169,булат
+extra/tat_rasima/002.wav,word,аня,аня,True,0.986322,аня
+extra/tat_rasima/003.wav,word,егор,егор,True,0.974395,егор
+extra/tat_rasima/004.wav,word,илдар,илдар,True,0.935736,илдар
+extra/tat_rasima/005.wav,word,зилә,зилә,True,0.961261,зилә
+extra/tat_rasima/006.wav,word,глеб,глеб,True,0.942782,глеб
+extra/tat_rasima/007.wav,word,аида,аида,True,0.985066,аида
+extra/tat_rasima/008.wav,word,гөлназ,гөлназ,True,0.435889,_reject
+extra/tat_rasima/009.wav,word,суллар,суллар,True,0.875157,суллар
+extra/tat_rasima/010.wav,word,уңнар,гөлназ,False,0.69642,_reject
+extra/tat_rasima/011.wav,word,барыгыз,барыгыз,True,0.929512,барыгыз
+extra/tat_rasima/012.wav,word,бергә,бергә,True,0.856667,бергә
+extra/tat_rasima/013.wav,word,алга,алга,True,0.852362,алга
+extra/tat_rasima/014.wav,word,табан,табан,True,0.822894,табан
+extra/tat_rasima/015.wav,phrase,ләйсән алга,ләйсән алга,True,0.813613,ләйсән алга
+extra/tat_rasima/016.wav,phrase,ләйсән табан,ләйсән табан,True,0.906097,ләйсән табан
+extra/tat_rasima/017.wav,phrase,булат алга,булат алга,True,0.70861,_reject
+extra/tat_rasima/018.wav,phrase,булат табан,булат табан,True,0.886139,булат табан
+extra/tat_rasima/019.wav,phrase,аня алга,аня алга,True,0.839703,аня алга
+extra/tat_rasima/020.wav,phrase,аня табан,аня табан,True,0.963514,аня табан
+extra/tat_rasima/021.wav,phrase,егор алга,егор алга,True,0.883451,егор алга
+extra/tat_rasima/022.wav,phrase,егор табан,егор табан,True,0.962277,егор табан
+extra/tat_rasima/023.wav,phrase,илдар алга,илдар алга,True,0.761946,илдар алга
+extra/tat_rasima/024.wav,phrase,илдар табан,илдар табан,True,0.884672,илдар табан
+extra/tat_rasima/025.wav,phrase,зилә алга,зилә алга,True,0.832294,зилә алга
+extra/tat_rasima/026.wav,phrase,зилә табан,зилә табан,True,0.966103,зилә табан
+extra/tat_rasima/027.wav,phrase,глеб алга,глеб алга,True,0.460668,_reject
+extra/tat_rasima/028.wav,phrase,глеб табан,глеб табан,True,0.705649,_reject
+extra/tat_rasima/029.wav,phrase,аида алга,аида алга,True,0.812553,аида алга
+extra/tat_rasima/030.wav,phrase,аида табан,аида табан,True,0.97564,аида табан
+extra/tat_rasima/031.wav,phrase,гөлназ алга,гөлназ суллар,False,0.324006,_reject
+extra/tat_rasima/032.wav,phrase,гөлназ табан,гөлназ табан,True,0.341331,_reject
+extra/tat_rasima/033.wav,phrase,суллар алга,суллар алга,True,0.669644,_reject
+extra/tat_rasima/034.wav,phrase,суллар табан,суллар табан,True,0.837982,суллар табан
+extra/tat_rasima/035.wav,phrase,уңнар алга,уңнар алга,True,0.531614,_reject
+extra/tat_rasima/036.wav,phrase,уңнар табан,гөлназ табан,False,0.35408,_reject
+extra/tat_rasima/037.wav,phrase,барыгыз алга,барыгыз _other,False,0.570731,_reject
+extra/tat_rasima/038.wav,phrase,барыгыз табан,барыгыз табан,True,0.915537,барыгыз табан
+extra/tat_rasima/039.wav,phrase,бергә алга,бергә алга,True,0.846797,бергә алга
+extra/tat_rasima/040.wav,phrase,бергә табан,бергә табан,True,0.941334,бергә табан
+extra/tat_rustem/000.wav,word,ләйсән,ләйсән,True,0.954087,ләйсән
+extra/tat_rustem/001.wav,word,булат,булат,True,0.938942,булат
+extra/tat_rustem/002.wav,word,аня,аня,True,0.958676,аня
+extra/tat_rustem/003.wav,word,егор,егор,True,0.9352,егор
+extra/tat_rustem/004.wav,word,илдар,егор,False,0.538323,_reject
+extra/tat_rustem/005.wav,word,зилә,зилә,True,0.975205,зилә
+extra/tat_rustem/006.wav,word,глеб,глеб,True,0.850445,глеб
+extra/tat_rustem/007.wav,word,аида,аида,True,0.984061,аида
+extra/tat_rustem/008.wav,word,гөлназ,гөлназ,True,0.806845,гөлназ
+extra/tat_rustem/009.wav,word,суллар,суллар,True,0.890585,суллар
+extra/tat_rustem/010.wav,word,уңнар,уңнар,True,0.774608,уңнар
+extra/tat_rustem/011.wav,word,барыгыз,барыгыз,True,0.940243,барыгыз
+extra/tat_rustem/012.wav,word,бергә,бергә,True,0.879333,бергә
+extra/tat_rustem/013.wav,word,алга,алга,True,0.78548,алга
+extra/tat_rustem/014.wav,word,табан,табан,True,0.950015,табан
+extra/tat_rustem/015.wav,phrase,ләйсән алга,ләйсән алга,True,0.447363,_reject
+extra/tat_rustem/016.wav,phrase,ләйсән табан,ләйсән табан,True,0.90612,ләйсән табан
+extra/tat_rustem/017.wav,phrase,булат алга,булат алга,True,0.847265,булат алга
+extra/tat_rustem/018.wav,phrase,булат табан,булат табан,True,0.912783,булат табан
+extra/tat_rustem/019.wav,phrase,аня алга,аня алга,True,0.871473,аня алга
+extra/tat_rustem/020.wav,phrase,аня табан,аня табан,True,0.964823,аня табан
+extra/tat_rustem/021.wav,phrase,егор алга,егор алга,True,0.923325,егор алга
+extra/tat_rustem/022.wav,phrase,егор табан,егор табан,True,0.954467,егор табан
+extra/tat_rustem/023.wav,phrase,илдар алга,илдар алга,True,0.492064,_reject
+extra/tat_rustem/024.wav,phrase,илдар табан,илдар табан,True,0.931153,илдар табан
+extra/tat_rustem/025.wav,phrase,зилә алга,зилә алга,True,0.86411,зилә алга
+extra/tat_rustem/026.wav,phrase,зилә табан,зилә табан,True,0.966036,зилә табан
+extra/tat_rustem/027.wav,phrase,глеб алга,глеб алга,True,0.780359,глеб алга
+extra/tat_rustem/028.wav,phrase,глеб табан,глеб табан,True,0.861223,глеб табан
+extra/tat_rustem/029.wav,phrase,аида алга,аида алга,True,0.764436,аида алга
+extra/tat_rustem/030.wav,phrase,аида табан,аида табан,True,0.966913,аида табан
+extra/tat_rustem/031.wav,phrase,гөлназ алга,гөлназ алга,True,0.50702,_reject
+extra/tat_rustem/032.wav,phrase,гөлназ табан,гөлназ табан,True,0.715445,_reject
+extra/tat_rustem/033.wav,phrase,суллар алга,суллар алга,True,0.813526,суллар алга
+extra/tat_rustem/034.wav,phrase,суллар табан,суллар табан,True,0.812929,суллар табан
+extra/tat_rustem/035.wav,phrase,уңнар алга,уңнар алга,True,0.798863,уңнар алга
+extra/tat_rustem/036.wav,phrase,уңнар табан,уңнар табан,True,0.630314,_reject
+extra/tat_rustem/037.wav,phrase,барыгыз алга,барыгыз суллар,False,0.365791,_reject
+extra/tat_rustem/038.wav,phrase,барыгыз табан,барыгыз табан,True,0.808281,барыгыз табан
+extra/tat_rustem/039.wav,phrase,бергә алга,бергә алга,True,0.828201,бергә алга
+extra/tat_rustem/040.wav,phrase,бергә табан,бергә табан,True,0.86805,бергә табан
+extra/tat_timur/000.wav,word,ләйсән,ләйсән,True,0.825943,ләйсән
+extra/tat_timur/001.wav,word,булат,булат,True,0.952726,булат
+extra/tat_timur/002.wav,word,аня,аня,True,0.980465,аня
+extra/tat_timur/003.wav,word,егор,егор,True,0.906712,егор
+extra/tat_timur/004.wav,word,илдар,егор,False,0.837465,егор
+extra/tat_timur/005.wav,word,зилә,зилә,True,0.948509,зилә
+extra/tat_timur/006.wav,word,глеб,глеб,True,0.929389,глеб
+extra/tat_timur/007.wav,word,аида,аида,True,0.983868,аида
+extra/tat_timur/008.wav,word,гөлназ,гөлназ,True,0.717245,_reject
+extra/tat_timur/009.wav,word,суллар,суллар,True,0.885521,суллар
+extra/tat_timur/010.wav,word,уңнар,уңнар,True,0.516781,_reject
+extra/tat_timur/011.wav,word,барыгыз,барыгыз,True,0.967243,барыгыз
+extra/tat_timur/012.wav,word,бергә,бергә,True,0.894057,бергә
+extra/tat_timur/013.wav,word,алга,алга,True,0.819492,алга
+extra/tat_timur/014.wav,word,табан,табан,True,0.931184,табан
+extra/tat_timur/015.wav,phrase,ләйсән алга,ләйсән алга,True,0.475209,_reject
+extra/tat_timur/016.wav,phrase,ләйсән табан,ләйсән табан,True,0.654906,_reject
+extra/tat_timur/017.wav,phrase,булат алга,булат алга,True,0.831902,булат алга
+extra/tat_timur/018.wav,phrase,булат табан,булат табан,True,0.794156,булат табан
+extra/tat_timur/019.wav,phrase,аня алга,аня алга,True,0.878241,аня алга
+extra/tat_timur/020.wav,phrase,аня табан,аня табан,True,0.970253,аня табан
+extra/tat_timur/021.wav,phrase,егор алга,егор алга,True,0.895398,егор алга
+extra/tat_timur/022.wav,phrase,егор табан,егор табан,True,0.961624,егор табан
+extra/tat_timur/023.wav,phrase,илдар алга,илдар алга,True,0.721956,_reject
+extra/tat_timur/024.wav,phrase,илдар табан,илдар табан,True,0.623741,_reject
+extra/tat_timur/025.wav,phrase,зилә алга,зилә алга,True,0.852039,зилә алга
+extra/tat_timur/026.wav,phrase,зилә табан,зилә табан,True,0.915386,зилә табан
+extra/tat_timur/027.wav,phrase,глеб алга,глеб алга,True,0.830721,глеб алга
+extra/tat_timur/028.wav,phrase,глеб табан,глеб табан,True,0.81926,глеб табан
+extra/tat_timur/029.wav,phrase,аида алга,аида алга,True,0.849297,аида алга
+extra/tat_timur/030.wav,phrase,аида табан,аида табан,True,0.957343,аида табан
+extra/tat_timur/031.wav,phrase,гөлназ алга,гөлназ суллар,False,0.511393,_reject
+extra/tat_timur/032.wav,phrase,гөлназ табан,гөлназ табан,True,0.690654,_reject
+extra/tat_timur/033.wav,phrase,суллар алга,суллар алга,True,0.834129,суллар алга
+extra/tat_timur/034.wav,phrase,суллар табан,суллар табан,True,0.843486,суллар табан
+extra/tat_timur/035.wav,phrase,уңнар алга,уңнар алга,True,0.805284,уңнар алга
+extra/tat_timur/036.wav,phrase,уңнар табан,гөлназ табан,False,0.397292,_reject
+extra/tat_timur/037.wav,phrase,барыгыз алга,барыгыз суллар,False,0.498855,_reject
+extra/tat_timur/038.wav,phrase,барыгыз табан,барыгыз табан,True,0.753201,барыгыз табан
+extra/tat_timur/039.wav,phrase,бергә алга,бергә алга,True,0.856515,бергә алга
+extra/tat_timur/040.wav,phrase,бергә табан,бергә табан,True,0.931505,бергә табан
+extra/tat_zifa/000.wav,word,ләйсән,ләйсән,True,0.695819,_reject
+extra/tat_zifa/001.wav,word,булат,булат,True,0.915806,булат
+extra/tat_zifa/002.wav,word,аня,аня,True,0.984409,аня
+extra/tat_zifa/003.wav,word,егор,егор,True,0.968247,егор
+extra/tat_zifa/004.wav,word,илдар,илдар,True,0.93463,илдар
+extra/tat_zifa/005.wav,word,зилә,зилә,True,0.946028,зилә
+extra/tat_zifa/006.wav,word,глеб,глеб,True,0.923303,глеб
+extra/tat_zifa/007.wav,word,аида,аида,True,0.983194,аида
+extra/tat_zifa/008.wav,word,гөлназ,_other,False,0.301897,_reject
+extra/tat_zifa/009.wav,word,суллар,суллар,True,0.872932,суллар
+extra/tat_zifa/010.wav,word,уңнар,гөлназ,False,0.494964,_reject
+extra/tat_zifa/011.wav,word,барыгыз,барыгыз,True,0.960491,барыгыз
+extra/tat_zifa/012.wav,word,бергә,бергә,True,0.884951,бергә
+extra/tat_zifa/013.wav,word,алга,алга,True,0.664013,_reject
+extra/tat_zifa/014.wav,word,табан,табан,True,0.859352,табан
+extra/tat_zifa/015.wav,phrase,ләйсән алга,ләйсән алга,True,0.700914,_reject
+extra/tat_zifa/016.wav,phrase,ләйсән табан,ләйсән _other,False,0.472378,_reject
+extra/tat_zifa/017.wav,phrase,булат алга,булат алга,True,0.625347,_reject
+extra/tat_zifa/018.wav,phrase,булат табан,булат табан,True,0.953633,булат табан
+extra/tat_zifa/019.wav,phrase,аня алга,аня алга,True,0.88286,аня алга
+extra/tat_zifa/020.wav,phrase,аня табан,аня табан,True,0.963071,аня табан
+extra/tat_zifa/021.wav,phrase,егор алга,егор алга,True,0.855705,егор алга
+extra/tat_zifa/022.wav,phrase,егор табан,егор табан,True,0.820377,егор табан
+extra/tat_zifa/023.wav,phrase,илдар алга,илдар алга,True,0.778833,илдар алга
+extra/tat_zifa/024.wav,phrase,илдар табан,илдар табан,True,0.679481,_reject
+extra/tat_zifa/025.wav,phrase,зилә алга,зилә алга,True,0.864754,зилә алга
+extra/tat_zifa/026.wav,phrase,зилә табан,зилә табан,True,0.925431,зилә табан
+extra/tat_zifa/027.wav,phrase,глеб алга,глеб алга,True,0.847825,глеб алга
+extra/tat_zifa/028.wav,phrase,глеб табан,глеб табан,True,0.944177,глеб табан
+extra/tat_zifa/029.wav,phrase,аида алга,аида алга,True,0.822736,аида алга
+extra/tat_zifa/030.wav,phrase,аида табан,аида табан,True,0.959193,аида табан
+extra/tat_zifa/031.wav,phrase,гөлназ алга,_other суллар,False,0.288207,_reject
+extra/tat_zifa/032.wav,phrase,гөлназ табан,глеб табан,False,0.361205,_reject
+extra/tat_zifa/033.wav,phrase,суллар алга,суллар алга,True,0.760735,суллар алга
+extra/tat_zifa/034.wav,phrase,суллар табан,суллар табан,True,0.791668,суллар табан
+extra/tat_zifa/035.wav,phrase,уңнар алга,гөлназ алга,False,0.462062,_reject
+extra/tat_zifa/036.wav,phrase,уңнар табан,гөлназ табан,False,0.456906,_reject
+extra/tat_zifa/037.wav,phrase,барыгыз алга,барыгыз _other,False,0.325049,_reject
+extra/tat_zifa/038.wav,phrase,барыгыз табан,барыгыз табан,True,0.538929,_reject
+extra/tat_zifa/039.wav,phrase,бергә алга,бергә алга,True,0.873256,бергә алга
+extra/tat_zifa/040.wav,phrase,бергә табан,бергә табан,True,0.930414,бергә табан
+extra/tat_zufar/000.wav,word,ләйсән,ләйсән,True,0.975958,ләйсән
+extra/tat_zufar/001.wav,word,булат,булат,True,0.951279,булат
+extra/tat_zufar/002.wav,word,аня,аня,True,0.958285,аня
+extra/tat_zufar/003.wav,word,егор,егор,True,0.654053,_reject
+extra/tat_zufar/004.wav,word,илдар,илдар,True,0.92164,илдар
+extra/tat_zufar/005.wav,word,зилә,зилә,True,0.95818,зилә
+extra/tat_zufar/006.wav,word,глеб,глеб,True,0.376203,_reject
+extra/tat_zufar/007.wav,word,аида,аида,True,0.950964,аида
+extra/tat_zufar/008.wav,word,гөлназ,гөлназ,True,0.710052,_reject
+extra/tat_zufar/009.wav,word,суллар,суллар,True,0.883288,суллар
+extra/tat_zufar/010.wav,word,уңнар,уңнар,True,0.547094,_reject
+extra/tat_zufar/011.wav,word,барыгыз,барыгыз,True,0.963082,барыгыз
+extra/tat_zufar/012.wav,word,бергә,бергә,True,0.950031,бергә
+extra/tat_zufar/013.wav,word,алга,алга,True,0.904359,алга
+extra/tat_zufar/014.wav,word,табан,табан,True,0.956423,табан
+extra/tat_zufar/015.wav,phrase,ләйсән алга,ләйсән алга,True,0.908812,ләйсән алга
+extra/tat_zufar/016.wav,phrase,ләйсән табан,ләйсән табан,True,0.479002,_reject
+extra/tat_zufar/017.wav,phrase,булат алга,булат алга,True,0.561201,_reject
+extra/tat_zufar/018.wav,phrase,булат табан,булат табан,True,0.796974,булат табан
+extra/tat_zufar/019.wav,phrase,аня алга,аня алга,True,0.905313,аня алга
+extra/tat_zufar/020.wav,phrase,аня табан,аня табан,True,0.956355,аня табан
+extra/tat_zufar/021.wav,phrase,егор алга,егор алга,True,0.89943,егор алга
+extra/tat_zufar/022.wav,phrase,егор табан,илдар табан,False,0.339653,_reject
+extra/tat_zufar/023.wav,phrase,илдар алга,илдар алга,True,0.851172,илдар алга
+extra/tat_zufar/024.wav,phrase,илдар табан,илдар табан,True,0.74276,_reject
+extra/tat_zufar/025.wav,phrase,зилә алга,зилә алга,True,0.85596,зилә алга
+extra/tat_zufar/026.wav,phrase,зилә табан,зилә табан,True,0.942948,зилә табан
+extra/tat_zufar/027.wav,phrase,глеб алга,глеб алга,True,0.761086,глеб алга
+extra/tat_zufar/028.wav,phrase,глеб табан,глеб табан,True,0.728032,_reject
+extra/tat_zufar/029.wav,phrase,аида алга,аида алга,True,0.882429,аида алга
+extra/tat_zufar/030.wav,phrase,аида табан,аида табан,True,0.941634,аида табан
+extra/tat_zufar/031.wav,phrase,гөлназ алга,гөлназ суллар,False,0.540035,_reject
+extra/tat_zufar/032.wav,phrase,гөлназ табан,гөлназ табан,True,0.657808,_reject
+extra/tat_zufar/033.wav,phrase,суллар алга,суллар алга,True,0.82351,суллар алга
+extra/tat_zufar/034.wav,phrase,суллар табан,суллар табан,True,0.81732,суллар табан
+extra/tat_zufar/035.wav,phrase,уңнар алга,уңнар алга,True,0.515322,_reject
+extra/tat_zufar/036.wav,phrase,уңнар табан,уңнар табан,True,0.382172,_reject
+extra/tat_zufar/037.wav,phrase,барыгыз алга,барыгыз суллар,False,0.442212,_reject
+extra/tat_zufar/038.wav,phrase,барыгыз табан,барыгыз табан,True,0.517353,_reject
+extra/tat_zufar/039.wav,phrase,бергә алга,бергә булат,False,0.476365,_reject
+extra/tat_zufar/040.wav,phrase,бергә табан,бергә табан,True,0.940734,бергә табан
+extra/tat_zulfiya/000.wav,word,ләйсән,ләйсән,True,0.610271,_reject
+extra/tat_zulfiya/001.wav,word,булат,булат,True,0.957002,булат
+extra/tat_zulfiya/002.wav,word,аня,аня,True,0.987489,аня
+extra/tat_zulfiya/003.wav,word,егор,егор,True,0.970872,егор
+extra/tat_zulfiya/004.wav,word,илдар,илдар,True,0.863853,илдар
+extra/tat_zulfiya/005.wav,word,зилә,зилә,True,0.95863,зилә
+extra/tat_zulfiya/006.wav,word,глеб,глеб,True,0.962084,глеб
+extra/tat_zulfiya/007.wav,word,аида,аида,True,0.984169,аида
+extra/tat_zulfiya/008.wav,word,гөлназ,гөлназ,True,0.365104,_reject
+extra/tat_zulfiya/009.wav,word,суллар,суллар,True,0.889809,суллар
+extra/tat_zulfiya/010.wav,word,уңнар,гөлназ,False,0.444473,_reject
+extra/tat_zulfiya/011.wav,word,барыгыз,барыгыз,True,0.837741,барыгыз
+extra/tat_zulfiya/012.wav,word,бергә,бергә,True,0.898095,бергә
+extra/tat_zulfiya/013.wav,word,алга,алга,True,0.756945,алга
+extra/tat_zulfiya/014.wav,word,табан,табан,True,0.945775,табан
+extra/tat_zulfiya/015.wav,phrase,ләйсән алга,_other алга,False,0.663975,_reject
+extra/tat_zulfiya/016.wav,phrase,ләйсән табан,_other табан,False,0.729687,_reject
+extra/tat_zulfiya/017.wav,phrase,булат алга,булат алга,True,0.561727,_reject
+extra/tat_zulfiya/018.wav,phrase,булат табан,булат табан,True,0.896305,булат табан
+extra/tat_zulfiya/019.wav,phrase,аня алга,аня алга,True,0.845642,аня алга
+extra/tat_zulfiya/020.wav,phrase,аня табан,аня табан,True,0.962459,аня табан
+extra/tat_zulfiya/021.wav,phrase,егор алга,егор алга,True,0.889763,егор алга
+extra/tat_zulfiya/022.wav,phrase,егор табан,егор табан,True,0.953306,егор табан
+extra/tat_zulfiya/023.wav,phrase,илдар алга,илдар алга,True,0.818478,илдар алга
+extra/tat_zulfiya/024.wav,phrase,илдар табан,илдар табан,True,0.716231,_reject
+extra/tat_zulfiya/025.wav,phrase,зилә алга,зилә алга,True,0.819916,зилә алга
+extra/tat_zulfiya/026.wav,phrase,зилә табан,зилә табан,True,0.948271,зилә табан
+extra/tat_zulfiya/027.wav,phrase,глеб алга,глеб алга,True,0.767411,глеб алга
+extra/tat_zulfiya/028.wav,phrase,глеб табан,глеб табан,True,0.927644,глеб табан
+extra/tat_zulfiya/029.wav,phrase,аида алга,аида алга,True,0.853579,аида алга
+extra/tat_zulfiya/030.wav,phrase,аида табан,аида табан,True,0.940747,аида табан
+extra/tat_zulfiya/031.wav,phrase,гөлназ алга,глеб суллар,False,0.353215,_reject
+extra/tat_zulfiya/032.wav,phrase,гөлназ табан,глеб табан,False,0.484587,_reject
+extra/tat_zulfiya/033.wav,phrase,суллар алга,суллар алга,True,0.757735,суллар алга
+extra/tat_zulfiya/034.wav,phrase,суллар табан,суллар табан,True,0.827019,суллар табан
+extra/tat_zulfiya/035.wav,phrase,уңнар алга,уңнар алга,True,0.43954,_reject
+extra/tat_zulfiya/036.wav,phrase,уңнар табан,_other табан,False,0.497806,_reject
+extra/tat_zulfiya/037.wav,phrase,барыгыз алга,барыгыз _other,False,0.395581,_reject
+extra/tat_zulfiya/038.wav,phrase,барыгыз табан,барыгыз табан,True,0.551716,_reject
+extra/tat_zulfiya/039.wav,phrase,бергә алга,бергә алга,True,0.856388,бергә алга
+extra/tat_zulfiya/040.wav,phrase,бергә табан,бергә табан,True,0.894462,бергә табан

@@ -6,7 +6,6 @@ import java.util.Arrays;
 final class LogMels {
     static final int SAMPLES = 16_000, BANDS = 40;
     private static final int FFT = 512, WINDOW = 400, HOP = 160;
-    private static final int FRAMES = 1 + SAMPLES / HOP;
     private static final double[] HANN = new double[WINDOW];
     private static final double[][] BANK = new double[FFT / 2 + 1][BANDS];
     private static final double[] COS = new double[FFT / 2], SIN = new double[FFT / 2];
@@ -57,23 +56,29 @@ final class LogMels {
     }
 
     static float[][] extract(float[] samples) {
-        float[] signal = Arrays.copyOf(samples, SAMPLES);
+        return extract(samples, SAMPLES);
+    }
+
+    static float[][] extract(float[] samples, int size) {
+        if (size != SAMPLES && size != 2 * SAMPLES) throw new IllegalArgumentException("Window size");
+        int frames = 1 + size / HOP;
+        float[] signal = Arrays.copyOf(samples, size);
         double sum = 0;
         for (float x : signal) sum += x;
-        float mean = (float) (sum / SAMPLES);
-        for (int i = SAMPLES - 1; i > 0; i--)
+        float mean = (float) (sum / size);
+        for (int i = size - 1; i > 0; i--)
             signal[i] = signal[i] - mean - 0.97f * (signal[i-1] - mean);
         signal[0] -= mean;
 
         double[] re = new double[FFT], im = new double[FFT];
-        double[][] mel = new double[FRAMES][BANDS];
+        double[][] mel = new double[frames][BANDS];
         double peak = 0;
-        for (int t = 0; t < FRAMES; t++) {
+        for (int t = 0; t < frames; t++) {
             Arrays.fill(re, 0);
             Arrays.fill(im, 0);
             for (int i = 0; i < WINDOW; i++) {
                 int pos = t * HOP - WINDOW / 2 + i;
-                if (pos >= 0 && pos < SAMPLES)
+                if (pos >= 0 && pos < size)
                     re[(FFT - WINDOW)/2 + i] = signal[pos] * HANN[i];
             }
             fft(re, im);
@@ -84,7 +89,7 @@ final class LogMels {
             for (double v : mel[t]) peak = Math.max(peak, v);
         }
 
-        // Include the 101st frame in normalization, then only pool the first 100.
+        // Include the final frame in normalization, then only pool the preceding frames.
         double floor = peak * 1e-7 + 1e-12;
         sum = 0;
         for (double[] frame : mel)
@@ -92,11 +97,11 @@ final class LogMels {
                 frame[j] = Math.log(Math.max(floor, frame[j]));
                 sum += frame[j];
             }
-        double avg = sum / (FRAMES * BANDS), variance = 0;
+        double avg = sum / (frames * BANDS), variance = 0;
         for (double[] frame : mel)
             for (double v : frame) variance += (v - avg) * (v - avg);
-        double scale = Math.sqrt(variance / (FRAMES * BANDS)) + 0.001;
-        float[][] out = new float[FRAMES/2][BANDS];
+        double scale = Math.sqrt(variance / (frames * BANDS)) + 0.001;
+        float[][] out = new float[frames/2][BANDS];
         for (int t = 0; t < out.length; t++)
             for (int j = 0; j < BANDS; j++)
                 out[t][j] = (float) ((0.5 * (mel[2*t][j] + mel[2*t+1][j]) - avg) / scale);

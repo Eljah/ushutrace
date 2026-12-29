@@ -1,0 +1,947 @@
+[
+ {
+  "file": "cache/tts/espeak/f3/010.wav",
+  "expected": "уңнар",
+  "readback": "уңнар"
+ },
+ {
+  "file": "cache/tts/espeak/f3/013.wav",
+  "expected": "алга",
+  "readback": "алта"
+ },
+ {
+  "file": "cache/tts/espeak/m3/013.wav",
+  "expected": "алга",
+  "readback": "аута"
+ },
+ {
+  "file": "cache/tts/espeak/m3/010.wav",
+  "expected": "уңнар",
+  "readback": "умлары"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_nostress_tat_marat_call/013.wav",
+  "expected": "алга",
+  "readback": "алга"
+ },
+ {
+  "file": "cache/tts/espeak/m3/009.wav",
+  "expected": "суллар",
+  "readback": "сулар"
+ },
+ {
+  "file": "cache/tts/espeak/f3/009.wav",
+  "expected": "суллар",
+  "readback": "сулар"
+ },
+ {
+  "file": "cache/tts/mms/rate115_take2/010.wav",
+  "expected": "уңнар",
+  "readback": "улылар"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_nostress_tat_albina_call/013.wav",
+  "expected": "алга",
+  "readback": "алга"
+ },
+ {
+  "file": "cache/tts/mms/rate115_take1/010.wav",
+  "expected": "уңнар",
+  "readback": "будар"
+ },
+ {
+  "file": "cache/tts/espeak/f2/010.wav",
+  "expected": "уңнар",
+  "readback": "үмтар"
+ },
+ {
+  "file": "cache/tts/espeak/f2/013.wav",
+  "expected": "алга",
+  "readback": "алша"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_nostress_tat_marat_call/010.wav",
+  "expected": "уңнар",
+  "readback": "уннар"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_nostress_tat_marat_call/009.wav",
+  "expected": "суллар",
+  "readback": "сулар"
+ },
+ {
+  "file": "cache/tts/espeak/m2/010.wav",
+  "expected": "уңнар",
+  "readback": "митаар"
+ },
+ {
+  "file": "cache/tts/espeak/m2/013.wav",
+  "expected": "алга",
+  "readback": "авыл шара"
+ },
+ {
+  "file": "cache/tts/mms/rate115_take0/010.wav",
+  "expected": "уңнар",
+  "readback": "булы дар"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_tat_marat_call/013.wav",
+  "expected": "алга",
+  "readback": "ауга"
+ },
+ {
+  "file": "cache/tts/alt/female_fast/010.wav",
+  "expected": "уңнар",
+  "readback": "уңнар"
+ },
+ {
+  "file": "cache/tts/alt/male_fast/010.wav",
+  "expected": "уңнар",
+  "readback": "уңар"
+ },
+ {
+  "file": "cache/tts/alt/female_fast/009.wav",
+  "expected": "суллар",
+  "readback": "суллар"
+ },
+ {
+  "file": "cache/tts/espeak/f2/009.wav",
+  "expected": "суллар",
+  "readback": "сулар"
+ },
+ {
+  "file": "cache/tts/espeak/m2/009.wav",
+  "expected": "суллар",
+  "readback": "семулар"
+ },
+ {
+  "file": "cache/tts/alt/female_fast/013.wav",
+  "expected": "алга",
+  "readback": "алга"
+ },
+ {
+  "file": "cache/tts/alt/female_normal/010.wav",
+  "expected": "уңнар",
+  "readback": "уңнар"
+ },
+ {
+  "file": "cache/tts/mms/rate85_take1/010.wav",
+  "expected": "уңнар",
+  "readback": "буллаар"
+ },
+ {
+  "file": "cache/tts/alt/male_fast/009.wav",
+  "expected": "суллар",
+  "readback": "сулар"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_nostress_tat_albina_call/010.wav",
+  "expected": "уңнар",
+  "readback": "уңнар"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_tat_albina_call/013.wav",
+  "expected": "алга",
+  "readback": "алга"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_tat_marat_call/010.wav",
+  "expected": "уңнар",
+  "readback": "уңнар"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_tat_marat_plain/013.wav",
+  "expected": "алга",
+  "readback": "алга"
+ },
+ {
+  "file": "cache/tts/espeak/f3/035.wav",
+  "expected": "уңнар алга",
+  "readback": "ыннан алта"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_nostress_tat_albina_call/009.wav",
+  "expected": "суллар",
+  "readback": "сулар"
+ },
+ {
+  "file": "cache/tts/mms/rate100_take2/013.wav",
+  "expected": "алга",
+  "readback": "һә"
+ },
+ {
+  "file": "cache/tts/mms/rate115_take2/013.wav",
+  "expected": "алга",
+  "readback": "әла"
+ },
+ {
+  "file": "cache/tts/espeak/m3/035.wav",
+  "expected": "уңнар алга",
+  "readback": "уйнар алта"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_nostress_tat_marat_plain/013.wav",
+  "expected": "алга",
+  "readback": "алгы"
+ },
+ {
+  "file": "cache/tts/mms/rate100_take2/010.wav",
+  "expected": "уңнар",
+  "readback": "буныар"
+ },
+ {
+  "file": "cache/tts/alt/male_fast/013.wav",
+  "expected": "алга",
+  "readback": "алга"
+ },
+ {
+  "file": "cache/tts/alt/female_slow/010.wav",
+  "expected": "уңнар",
+  "readback": "уннар"
+ },
+ {
+  "file": "cache/tts/mms/rate100_take1/013.wav",
+  "expected": "алга",
+  "readback": "а"
+ },
+ {
+  "file": "cache/tts/mms/rate115_take0/013.wav",
+  "expected": "алга",
+  "readback": "ала"
+ },
+ {
+  "file": "cache/tts/mms/rate115_take1/013.wav",
+  "expected": "алга",
+  "readback": "ә"
+ },
+ {
+  "file": "cache/tts/espeak/m3/031.wav",
+  "expected": "гөлназ алга",
+  "readback": "елда салт ка"
+ },
+ {
+  "file": "cache/tts/espeak/f3/031.wav",
+  "expected": "гөлназ алга",
+  "readback": "елдап алта"
+ },
+ {
+  "file": "cache/tts/espeak/f3/036.wav",
+  "expected": "уңнар табан",
+  "readback": "умна табган"
+ },
+ {
+  "file": "cache/tts/mms/rate100_take0/013.wav",
+  "expected": "алга",
+  "readback": "һә"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_tat_albina_plain/013.wav",
+  "expected": "алга",
+  "readback": "ал га"
+ },
+ {
+  "file": "cache/tts/espeak/m3/036.wav",
+  "expected": "уңнар табан",
+  "readback": "умнар табагый"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_nostress_tat_albina_plain/013.wav",
+  "expected": "алга",
+  "readback": "алгы"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_tat_marat_call/009.wav",
+  "expected": "суллар",
+  "readback": "суллар"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_tat_marat_plain/010.wav",
+  "expected": "уңнар",
+  "readback": "уңнар"
+ },
+ {
+  "file": "cache/tts/alt/male_fast/020.wav",
+  "expected": "аня табан",
+  "readback": "ане табан"
+ },
+ {
+  "file": "cache/tts/mms/rate85_take1/013.wav",
+  "expected": "алга",
+  "readback": "әлла"
+ },
+ {
+  "file": "cache/tts/mms/rate85_take2/010.wav",
+  "expected": "уңнар",
+  "readback": "булы да"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_nostress_tat_marat_plain/010.wav",
+  "expected": "уңнар",
+  "readback": "уңнар"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_tat_albina_call/010.wav",
+  "expected": "уңнар",
+  "readback": "уңнар"
+ },
+ {
+  "file": "cache/tts/alt/female_normal/009.wav",
+  "expected": "суллар",
+  "readback": "суллар"
+ },
+ {
+  "file": "cache/tts/alt/male_normal/009.wav",
+  "expected": "суллар",
+  "readback": "суллар"
+ },
+ {
+  "file": "cache/tts/alt/male_normal/010.wav",
+  "expected": "уңнар",
+  "readback": "уңнар"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_nostress_tat_marat_plain/009.wav",
+  "expected": "суллар",
+  "readback": "суллар"
+ },
+ {
+  "file": "cache/tts/mms/rate115_take1/020.wav",
+  "expected": "аня табан",
+  "readback": "ая табан"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_tat_albina_call/009.wav",
+  "expected": "суллар",
+  "readback": "суллар"
+ },
+ {
+  "file": "cache/tts/alt/male_slow/010.wav",
+  "expected": "уңнар",
+  "readback": "уңнар"
+ },
+ {
+  "file": "cache/tts/mms/rate85_take2/013.wav",
+  "expected": "алга",
+  "readback": "һә зар"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_nostress_tat_marat_call/020.wav",
+  "expected": "аня табан",
+  "readback": "анә табан"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_tat_albina_plain/010.wav",
+  "expected": "уңнар",
+  "readback": "уңнар"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_tat_marat_plain/009.wav",
+  "expected": "суллар",
+  "readback": "суллар"
+ },
+ {
+  "file": "cache/tts/alt/female_slow/009.wav",
+  "expected": "суллар",
+  "readback": "суллар"
+ },
+ {
+  "file": "cache/tts/alt/male_normal/020.wav",
+  "expected": "аня табан",
+  "readback": "ане табан"
+ },
+ {
+  "file": "cache/tts/mms/rate115_take1/009.wav",
+  "expected": "суллар",
+  "readback": "сулар"
+ },
+ {
+  "file": "cache/tts/mms/rate85_take0/013.wav",
+  "expected": "алга",
+  "readback": "ә а"
+ },
+ {
+  "file": "cache/tts/alt/male_fast/035.wav",
+  "expected": "уңнар алга",
+  "readback": "уңнар алга"
+ },
+ {
+  "file": "cache/tts/alt/male_normal/035.wav",
+  "expected": "уңнар алга",
+  "readback": "уңнар улга"
+ },
+ {
+  "file": "cache/tts/alt/female_fast/036.wav",
+  "expected": "уңнар табан",
+  "readback": "унар табан"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_nostress_tat_albina_plain/010.wav",
+  "expected": "уңнар",
+  "readback": "уңнар"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_tat_albina_plain/009.wav",
+  "expected": "суллар",
+  "readback": "суллар"
+ },
+ {
+  "file": "cache/tts/alt/female_normal/013.wav",
+  "expected": "алга",
+  "readback": "алга"
+ },
+ {
+  "file": "cache/tts/mms/rate100_take1/009.wav",
+  "expected": "суллар",
+  "readback": "сулар"
+ },
+ {
+  "file": "cache/tts/mms/rate115_take2/009.wav",
+  "expected": "суллар",
+  "readback": "туллар"
+ },
+ {
+  "file": "cache/tts/espeak/m3/020.wav",
+  "expected": "аня табан",
+  "readback": "анята багый"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_nostress_tat_marat_call/035.wav",
+  "expected": "уңнар алга",
+  "readback": "уннар алга"
+ },
+ {
+  "file": "cache/tts/alt/female_fast/020.wav",
+  "expected": "аня табан",
+  "readback": "ани табан"
+ },
+ {
+  "file": "cache/tts/alt/male_fast/036.wav",
+  "expected": "уңнар табан",
+  "readback": "уңнар табан"
+ },
+ {
+  "file": "cache/tts/alt/male_slow/009.wav",
+  "expected": "суллар",
+  "readback": "суллар"
+ },
+ {
+  "file": "cache/tts/espeak/f3/020.wav",
+  "expected": "аня табан",
+  "readback": "анда табаң"
+ },
+ {
+  "file": "cache/tts/mms/rate100_take2/009.wav",
+  "expected": "суллар",
+  "readback": "суллар"
+ },
+ {
+  "file": "cache/tts/mms/rate115_take0/009.wav",
+  "expected": "суллар",
+  "readback": "фулла"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_nostress_tat_albina_call/020.wav",
+  "expected": "аня табан",
+  "readback": "анә табан"
+ },
+ {
+  "file": "cache/tts/alt/female_fast/035.wav",
+  "expected": "уңнар алга",
+  "readback": "уңнаралга"
+ },
+ {
+  "file": "cache/tts/alt/female_slow/013.wav",
+  "expected": "алга",
+  "readback": "халга"
+ },
+ {
+  "file": "cache/tts/mms/rate100_take2/036.wav",
+  "expected": "уңнар табан",
+  "readback": "булнар табан"
+ },
+ {
+  "file": "cache/tts/alt/male_fast/031.wav",
+  "expected": "гөлназ алга",
+  "readback": "гөлназ алга"
+ },
+ {
+  "file": "cache/tts/espeak/f2/031.wav",
+  "expected": "гөлназ алга",
+  "readback": "елда авытка"
+ },
+ {
+  "file": "cache/tts/espeak/f2/035.wav",
+  "expected": "уңнар алга",
+  "readback": "умнар авлтга"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_nostress_tat_albina_plain/009.wav",
+  "expected": "суллар",
+  "readback": "суллар"
+ },
+ {
+  "file": "cache/tts/alt/male_normal/013.wav",
+  "expected": "алга",
+  "readback": "алгы"
+ },
+ {
+  "file": "cache/tts/mms/rate100_take0/010.wav",
+  "expected": "уңнар",
+  "readback": "улынар"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_nostress_tat_marat_call/036.wav",
+  "expected": "уңнар табан",
+  "readback": "уңнар табан"
+ },
+ {
+  "file": "cache/tts/alt/male_slow/020.wav",
+  "expected": "аня табан",
+  "readback": "ания табан"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_nostress_tat_marat_call/031.wav",
+  "expected": "гөлназ алга",
+  "readback": "гөлназ алга"
+ },
+ {
+  "file": "cache/tts/alt/male_normal/031.wav",
+  "expected": "гөлназ алга",
+  "readback": "гөнна залга"
+ },
+ {
+  "file": "cache/tts/mms/rate100_take1/010.wav",
+  "expected": "уңнар",
+  "readback": "булыга"
+ },
+ {
+  "file": "cache/tts/espeak/f2/036.wav",
+  "expected": "уңнар табан",
+  "readback": "умнар тамган ик"
+ },
+ {
+  "file": "cache/tts/espeak/m2/035.wav",
+  "expected": "уңнар алга",
+  "readback": "митар авып шо"
+ },
+ {
+  "file": "cache/tts/mms/rate100_take1/036.wav",
+  "expected": "уңнар табан",
+  "readback": "улнар таба"
+ },
+ {
+  "file": "cache/tts/mms/rate100_take0/009.wav",
+  "expected": "суллар",
+  "readback": "сулар"
+ },
+ {
+  "file": "cache/tts/mms/rate115_take0/020.wav",
+  "expected": "аня табан",
+  "readback": "ая табан"
+ },
+ {
+  "file": "cache/tts/mms/rate115_take2/020.wav",
+  "expected": "аня табан",
+  "readback": "аны табан"
+ },
+ {
+  "file": "cache/tts/mms/rate85_take0/010.wav",
+  "expected": "уңнар",
+  "readback": "буллар"
+ },
+ {
+  "file": "cache/tts/mms/rate85_take1/036.wav",
+  "expected": "уңнар табан",
+  "readback": "улнар табан"
+ },
+ {
+  "file": "cache/tts/alt/female_normal/020.wav",
+  "expected": "аня табан",
+  "readback": "ай табан"
+ },
+ {
+  "file": "cache/tts/alt/female_slow/020.wav",
+  "expected": "аня табан",
+  "readback": "айни табан"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_nostress_tat_albina_call/035.wav",
+  "expected": "уңнар алга",
+  "readback": "уңнар алга"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_nostress_tat_marat_plain/020.wav",
+  "expected": "аня табан",
+  "readback": "аня табан"
+ },
+ {
+  "file": "cache/tts/espeak/m2/031.wav",
+  "expected": "гөлназ алга",
+  "readback": "елта салыш лара"
+ },
+ {
+  "file": "cache/tts/espeak/m2/036.wav",
+  "expected": "уңнар табан",
+  "readback": "аритап барал"
+ },
+ {
+  "file": "cache/tts/alt/female_normal/036.wav",
+  "expected": "уңнар табан",
+  "readback": "уңнар табан"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_tat_marat_plain/035.wav",
+  "expected": "уңнар алга",
+  "readback": "уңнар алга"
+ },
+ {
+  "file": "cache/tts/mms/rate100_take1/020.wav",
+  "expected": "аня табан",
+  "readback": "аны табан"
+ },
+ {
+  "file": "cache/tts/mms/rate115_take2/036.wav",
+  "expected": "уңнар табан",
+  "readback": "уллар табан"
+ },
+ {
+  "file": "cache/tts/alt/female_fast/031.wav",
+  "expected": "гөлназ алга",
+  "readback": "гөл назалга"
+ },
+ {
+  "file": "cache/tts/alt/male_slow/035.wav",
+  "expected": "уңнар алга",
+  "readback": "уңнары улга"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_nostress_tat_marat_plain/035.wav",
+  "expected": "уңнар алга",
+  "readback": "уннар алгы"
+ },
+ {
+  "file": "cache/tts/alt/male_slow/036.wav",
+  "expected": "уңнар табан",
+  "readback": "уңнар табан"
+ },
+ {
+  "file": "cache/tts/mms/rate100_take2/020.wav",
+  "expected": "аня табан",
+  "readback": "айда табан"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_nostress_tat_albina_call/036.wav",
+  "expected": "уңнар табан",
+  "readback": "уңнар табан"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_tat_marat_plain/020.wav",
+  "expected": "аня табан",
+  "readback": "аня табан"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_nostress_tat_albina_plain/020.wav",
+  "expected": "аня табан",
+  "readback": "аня табан"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_tat_marat_plain/036.wav",
+  "expected": "уңнар табан",
+  "readback": "уңнар табан"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_nostress_tat_marat_plain/036.wav",
+  "expected": "уңнар табан",
+  "readback": "уннар табан"
+ },
+ {
+  "file": "cache/tts/mms/rate115_take1/036.wav",
+  "expected": "уңнар табан",
+  "readback": "улнар табан"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_nostress_tat_marat_plain/031.wav",
+  "expected": "гөлназ алга",
+  "readback": "гөлна салгы"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_tat_albina_plain/035.wav",
+  "expected": "уңнар алга",
+  "readback": "уңнар алга"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_nostress_tat_albina_call/031.wav",
+  "expected": "гөлназ алга",
+  "readback": "гөлназ алга"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_tat_marat_plain/031.wav",
+  "expected": "гөлназ алга",
+  "readback": "гөлна салгы"
+ },
+ {
+  "file": "cache/tts/mms/rate100_take0/036.wav",
+  "expected": "уңнар табан",
+  "readback": "улдары табан"
+ },
+ {
+  "file": "cache/tts/mms/rate115_take0/036.wav",
+  "expected": "уңнар табан",
+  "readback": "улнар табан"
+ },
+ {
+  "file": "cache/tts/alt/female_slow/035.wav",
+  "expected": "уңнар алга",
+  "readback": "уңнар алга"
+ },
+ {
+  "file": "cache/tts/alt/female_slow/036.wav",
+  "expected": "уңнар табан",
+  "readback": "уңнар табан"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_tat_albina_plain/020.wav",
+  "expected": "аня табан",
+  "readback": "анә табан"
+ },
+ {
+  "file": "cache/tts/mms/rate85_take2/036.wav",
+  "expected": "уңнар табан",
+  "readback": "улнар табан"
+ },
+ {
+  "file": "cache/tts/espeak/f2/020.wav",
+  "expected": "аня табан",
+  "readback": "аня табаун"
+ },
+ {
+  "file": "cache/tts/alt/male_normal/036.wav",
+  "expected": "уңнар табан",
+  "readback": "уңнары табан"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_tat_marat_call/035.wav",
+  "expected": "уңнар алга",
+  "readback": "уңнар алга"
+ },
+ {
+  "file": "cache/tts/mms/rate100_take0/020.wav",
+  "expected": "аня табан",
+  "readback": "аны табан"
+ },
+ {
+  "file": "cache/tts/alt/female_normal/035.wav",
+  "expected": "уңнар алга",
+  "readback": "ун нараулга"
+ },
+ {
+  "file": "cache/tts/mms/rate85_take1/009.wav",
+  "expected": "суллар",
+  "readback": "суллар"
+ },
+ {
+  "file": "cache/tts/mms/rate85_take2/009.wav",
+  "expected": "суллар",
+  "readback": "суллар"
+ },
+ {
+  "file": "cache/tts/mms/rate115_take2/035.wav",
+  "expected": "уңнар алга",
+  "readback": "унар алыга"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_nostress_tat_albina_plain/035.wav",
+  "expected": "уңнар алга",
+  "readback": "уңнар алга"
+ },
+ {
+  "file": "cache/tts/mms/rate115_take0/035.wav",
+  "expected": "уңнар алга",
+  "readback": "уннар алыга"
+ },
+ {
+  "file": "cache/tts/mms/rate115_take1/035.wav",
+  "expected": "уңнар алга",
+  "readback": "унынар алыга"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_nostress_tat_albina_plain/036.wav",
+  "expected": "уңнар табан",
+  "readback": "уңнар табан"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_tat_albina_plain/031.wav",
+  "expected": "гөлназ алга",
+  "readback": "гөрена салга"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_tat_albina_plain/036.wav",
+  "expected": "уңнар табан",
+  "readback": "уңнар табан"
+ },
+ {
+  "file": "cache/tts/espeak/m2/020.wav",
+  "expected": "аня табан",
+  "readback": "яттан барагн"
+ },
+ {
+  "file": "cache/tts/mms/rate115_take0/031.wav",
+  "expected": "гөлназ алга",
+  "readback": "белмас балга"
+ },
+ {
+  "file": "cache/tts/mms/rate85_take1/020.wav",
+  "expected": "аня табан",
+  "readback": "аны табан"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_tat_marat_call/036.wav",
+  "expected": "уңнар табан",
+  "readback": "уңнар табан"
+ },
+ {
+  "file": "cache/tts/mms/rate100_take2/035.wav",
+  "expected": "уңнар алга",
+  "readback": "унунар алыга"
+ },
+ {
+  "file": "cache/tts/mms/rate85_take0/020.wav",
+  "expected": "аня табан",
+  "readback": "айны табан"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_nostress_tat_albina_plain/031.wav",
+  "expected": "гөлназ алга",
+  "readback": "гөрна салгы"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_tat_marat_call/031.wav",
+  "expected": "гөлназ алга",
+  "readback": "гөл наз алга"
+ },
+ {
+  "file": "cache/tts/mms/rate100_take0/035.wav",
+  "expected": "уңнар алга",
+  "readback": "уннар алыга"
+ },
+ {
+  "file": "cache/tts/mms/rate115_take1/031.wav",
+  "expected": "гөлназ алга",
+  "readback": "бөренназ алга"
+ },
+ {
+  "file": "cache/tts/mms/rate85_take0/009.wav",
+  "expected": "суллар",
+  "readback": "суллар"
+ },
+ {
+  "file": "cache/tts/mms/rate85_take2/020.wav",
+  "expected": "аня табан",
+  "readback": "анида табан"
+ },
+ {
+  "file": "cache/tts/alt/female_slow/031.wav",
+  "expected": "гөлназ алга",
+  "readback": "гөн назалга"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_tat_marat_call/020.wav",
+  "expected": "аня табан",
+  "readback": "аня табан"
+ },
+ {
+  "file": "cache/tts/mms/rate115_take2/031.wav",
+  "expected": "гөлназ алга",
+  "readback": "вөрназ ала"
+ },
+ {
+  "file": "cache/tts/mms/rate85_take0/036.wav",
+  "expected": "уңнар табан",
+  "readback": "пулнар табан"
+ },
+ {
+  "file": "cache/tts/alt/male_slow/013.wav",
+  "expected": "алга",
+  "readback": "аулга"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_tat_albina_call/035.wav",
+  "expected": "уңнар алга",
+  "readback": "уңнар алга"
+ },
+ {
+  "file": "cache/tts/alt/female_normal/031.wav",
+  "expected": "гөлназ алга",
+  "readback": "гиназалга"
+ },
+ {
+  "file": "cache/tts/mms/rate100_take1/035.wav",
+  "expected": "уңнар алга",
+  "readback": "уңнар алыга"
+ },
+ {
+  "file": "cache/tts/alt/male_slow/031.wav",
+  "expected": "гөлназ алга",
+  "readback": "гөлназ алга"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_tat_albina_call/036.wav",
+  "expected": "уңнар табан",
+  "readback": "уңнар табан"
+ },
+ {
+  "file": "cache/tts/mms/rate85_take2/035.wav",
+  "expected": "уңнар алга",
+  "readback": "бунар алыга"
+ },
+ {
+  "file": "cache/tts/mms/rate85_take1/035.wav",
+  "expected": "уңнар алга",
+  "readback": "мунар алыга"
+ },
+ {
+  "file": "cache/tts/mms/rate100_take0/031.wav",
+  "expected": "гөлназ алга",
+  "readback": "гөлназ алга"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_tat_albina_call/031.wav",
+  "expected": "гөлназ алга",
+  "readback": "гөл наз алга"
+ },
+ {
+  "file": "cache/tts/silero/v5_cis_base_tat_albina_call/020.wav",
+  "expected": "аня табан",
+  "readback": "анья табан"
+ },
+ {
+  "file": "cache/tts/mms/rate100_take1/031.wav",
+  "expected": "гөлназ алга",
+  "readback": "бөлназ алга"
+ },
+ {
+  "file": "cache/tts/mms/rate85_take0/035.wav",
+  "expected": "уңнар алга",
+  "readback": "уннар алыга"
+ },
+ {
+  "file": "cache/tts/mms/rate100_take2/031.wav",
+  "expected": "гөлназ алга",
+  "readback": "беленаз алла"
+ },
+ {
+  "file": "cache/tts/mms/rate85_take2/031.wav",
+  "expected": "гөлназ алга",
+  "readback": "вөлназ алыга"
+ },
+ {
+  "file": "cache/tts/mms/rate85_take0/031.wav",
+  "expected": "гөлназ алга",
+  "readback": "бөлназ алала"
+ },
+ {
+  "file": "cache/tts/mms/rate85_take1/031.wav",
+  "expected": "гөлназ алга",
+  "readback": "вөлназ алыга"
+ }
+]

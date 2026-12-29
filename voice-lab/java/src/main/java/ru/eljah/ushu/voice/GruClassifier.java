@@ -79,9 +79,16 @@ public final class GruClassifier {
 
     /** Center model masks the first 12 and last 13 frames after normalization. */
     public float[] scores(float[] samples, boolean center) {
+        return fromFrames(LogMels.extract(samples), center);
+    }
+
+    float[] wholeScores(float[] samples) {
+        return fromFrames(LogMels.extract(samples, 2 * LogMels.SAMPLES), false);
+    }
+
+    private float[] fromFrames(float[][] frames, boolean center) {
         float[] h1 = new float[width], h2 = new float[width], pooled = new float[width];
         float[] a = new float[3 * width], b = new float[3 * width];
-        float[][] frames = LogMels.extract(samples);
         if (center) {
             for (int i = 0; i < frames.length; i++) {
                 if (i < 12 || i >= 37) java.util.Arrays.fill(frames[i], 0f);
@@ -98,14 +105,14 @@ public final class GruClassifier {
         return logits;
     }
 
-    private static float[] wav(Path file) throws IOException, UnsupportedAudioFileException {
+    static float[] wav(Path file, int limit) throws IOException, UnsupportedAudioFileException {
         try (AudioInputStream src = AudioSystem.getAudioInputStream(file.toFile())) {
             AudioFormat f = src.getFormat();
             if (f.getChannels() != 1 || f.getSampleRate() != 16000)
                 throw new IOException("Expected mono 16 kHz: " + file);
             AudioFormat pcm = new AudioFormat(16000, 16, 1, true, false);
             try (AudioInputStream audio = AudioSystem.getAudioInputStream(pcm, src)) {
-                byte[] bytes = audio.readNBytes(LogMels.SAMPLES * 2);
+                byte[] bytes = audio.readNBytes(limit * 2);
                 ShortBuffer data = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer();
                 float[] samples = new float[data.remaining()];
                 for (int i = 0; i < samples.length; i++) samples[i] = data.get() / 32768f;
@@ -121,7 +128,7 @@ public final class GruClassifier {
         if (labels.size() != net.classes) throw new IllegalArgumentException("Wrong label count");
         PrintWriter out = new PrintWriter(System.out, true, StandardCharsets.UTF_8);
         for (int i = 2; i < args.length; i++) {
-            float[] y = net.scores(wav(Path.of(args[i])), Boolean.getBoolean("ushut.center"));
+            float[] y = net.scores(wav(Path.of(args[i]), LogMels.SAMPLES), Boolean.getBoolean("ushut.center"));
             int best = 0;
             for (int j = 1; j < y.length; j++) if (y[j] > y[best]) best = j;
             StringBuilder line = new StringBuilder(args[i]).append('\t').append(labels.get(best));
