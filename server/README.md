@@ -4,7 +4,7 @@
 
 ## Запуск в Google Cloud
 
-[Открыть проект и инструкцию в Cloud Shell](https://shell.cloud.google.com/?project=ushutrace&cloudshell_git_repo=https%3A%2F%2Fgithub.com%2FEljah%2Fushutrace.git&cloudshell_git_branch=main&cloudshell_tutorial=server%2FCLOUD_SHELL.md)
+[Открыть обычный Cloud Shell проекта](https://shell.cloud.google.com/?project=ushutrace) · [Краткая инструкция](CLOUD_SHELL.md)
 
 Используется проект `ushutrace` с номером `349405259296`. Скрипт проверяет проект и привязку к платёжному аккаунту. Развёртывание требует прав на управление Firebase, Cloud Run, IAM, Cloud Build, Firestore и включение API. Для первого подключения Firebase может потребоваться принять условия в [консоли Firebase](https://console.firebase.google.com/).
 
@@ -14,12 +14,13 @@
 bash server/deploy.sh
 ```
 
-Если в Cloud Shell ещё нет копии репозитория, её можно получить так
+Если в Cloud Shell ещё нет копии репозитория, скачайте только серверную часть. В обычном Cloud Shell можно авторизовать gcloud в своём проекте. Ссылка с параметром `cloudshell_git_repo` для стороннего репозитория [открывает временное окружение без доступа к учётным данным](https://docs.cloud.google.com/shell/docs/open-in-cloud-shell).
 
 ```bash
-git clone --depth 1 https://github.com/Eljah/ushutrace.git
-cd ushutrace
-bash server/deploy.sh
+git clone --branch main --depth 1 --filter=blob:none --sparse https://github.com/Eljah/ushutrace.git ushutrace-cloud &&
+  cd ushutrace-cloud &&
+  git sparse-checkout set server &&
+  bash server/deploy.sh
 ```
 
 Что делает [скрипт](deploy.sh)

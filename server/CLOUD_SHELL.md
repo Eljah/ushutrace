@@ -2,11 +2,22 @@
 
 ## Проверка проекта
 
-Войдите в Google Cloud под администратором проекта `ushutrace` с номером `349405259296`. Скрипт проверит номер и наличие активного платёжного аккаунта. При первом подключении Firebase может потребоваться принять условия в [консоли](https://console.firebase.google.com/).
+Откройте [Cloud Shell](https://shell.cloud.google.com/?project=ushutrace) под администратором проекта `ushutrace` с номером `349405259296`. Скрипт проверит номер и наличие активного платёжного аккаунта. При первом подключении Firebase может потребоваться принять условия в [консоли](https://console.firebase.google.com/).
 
 Для нового Firestore будет выбран регион `europe-west1`. Сервис Cloud Run работает в том же регионе, от 0 до 2 экземпляров. Возможны расходы на облачные ресурсы. Перед запуском ознакомьтесь с описанием разрешений и проверок в `server/README.md`.
 
-## Развёртывание из корня репозитория
+## Первый запуск
+
+В терминале Cloud Shell скачайте сервер и запустите развёртывание одной командой.
+
+```bash
+git clone --branch main --depth 1 --filter=blob:none --sparse https://github.com/Eljah/ushutrace.git ushutrace-cloud &&
+  cd ushutrace-cloud &&
+  git sparse-checkout set server &&
+  bash server/deploy.sh
+```
+
+Если вы уже в корне актуальной копии репозитория, достаточно команды
 
 ```bash
 bash server/deploy.sh
