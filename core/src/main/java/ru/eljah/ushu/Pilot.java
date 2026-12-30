@@ -121,6 +121,40 @@ final class Pilot {
         delta-=.43*b.yawRate()+.35*f.drift(d,s);
         row(race,delta,.10);
     }
+    // The legacy atlas pilot and the visual pilot never run together.
+    // Reuse the saved track as a short detour around a remembered grounding.
+    void stranded(Race r){
+        if(!RiverSight.limited(r)||!r.journey()||r.river.origin()+r.station<GeoRiver.MOUTH)return;
+        double here=r.river.offset(r.boat.x,r.boat.y,r.station)-r.river.center(r.station);
+        boolean repeat=reach==r.river&&Math.abs(r.station-origin)<36;
+        double previous=repeat?track[0]:0;
+        double lane=0;
+        if(repeat){
+            if(previous==0)lane=here>0?-8:8;
+            else lane=previous>0?-previous:8-previous;
+            if(Math.abs(lane)>32)lane=8;
+        }
+        reach=r.river;
+        origin=r.station;
+        for(int j=0;j<ROWS;j++)track[j]=lane;
+    }
+    boolean detour(Race r){
+        return RiverSight.limited(r)&&reach==r.river&&track[0]!=0&&
+                r.station>origin-55&&r.station<origin+25;
+    }
+    private double detourAim(Race r,double t,double fallback){
+        if(!detour(r))return fallback;
+        Flow f=r.river;
+        double lo=f.left(t)+3,hi=f.right(t)-3;
+        if(lo>hi)return fallback;
+        double lane=Math.max(lo,Math.min(hi,f.center(t)+track[0]));
+        for(IletBridge bridge:r.landmarks.bridges)if(Math.abs(bridge.s-t)<15){
+            double loPier=bridge.lo+3,hiPier=bridge.hi-3;
+            if(loPier<=hiPier)lane=Math.max(loPier,Math.min(hiPier,lane));
+        }
+        return RiverSight.visible(r,lane,t)?lane:fallback;
+    }
+
     void steer(Race race) {
         if (race.done) return;
         boolean limited=RiverSight.limited(race);
@@ -145,6 +179,7 @@ final class Pilot {
         double target=limited?RiverSight.aim(race,look):race.aim(look);
         if(race.journey())target=route(race,target,look,limited);
         else if(limited&&race.visible(race.next))target+=book.aim(race,race.next);
+        target=detourAim(race,t,target);
         double desired = Math.atan2(race.river.east(target,t) - b.x, race.river.north(target,t) - b.y);
         // Aim slightly upstream of the target. Approximate the sideways drift
         // over 1.6 s (roughly two strokes) at the 8 m sight distance.
@@ -218,7 +253,7 @@ final class Pilot {
 
     void snapshot(Snapshot s,Flow river){
         book.snapshot(s);
-        // Only the legacy Ilet navigator retains a planned track between calls.
+        // The visual pilot stores its last grounding and detour in the same slots.
         if(s.b(reach!=null)){
             reach=river;origin=s.d(origin);s.doubles(track);
         }else reach=null;

@@ -54,10 +54,20 @@ public final class OnlineMatch {
                 error="server-"+in.u8();
                 return;
             }
-            if(in.type==WELCOME&&!joined){
-                slot=in.u8();check(slot<fleet.races.length);
-                start=in.number();check(start>=fleet.tick-fleet.tick%BATCH);
-                sequence=in.number();token=in.bytes(TOKEN);in.end();
+            if(in.type==WELCOME){
+                int id=in.u8();check(id<fleet.races.length);
+                int base=in.number();check(base>=fleet.tick-fleet.tick%BATCH&&base%BATCH==0);
+                int accepted=in.number();byte[] key=in.bytes(TOKEN);in.end();
+                if(joined){
+                    // Same connection, new snapshot after a long stall. Preserve
+                    // input numbers already sent but not yet processed.
+                    check(id==slot&&base>=tail&&java.util.Arrays.equals(key,token)&&state==null);
+                    current=null;packets.clear();offset=0;
+                    for(int seat=0;seat<6;seat++)sent[seat]=0;
+                }
+                slot=id;start=base;token=key;
+                sequence=joined?Math.max(sequence,accepted):accepted;
+                confirmed[slot]=accepted;
                 tail=fleet.tick-fleet.tick%BATCH;
                 joined=true;waiting=0;
                 return;
@@ -74,7 +84,7 @@ public final class OnlineMatch {
                     fleet.snapshot(snapshot);snapshot.end();
                     check(fleet.tick==start);
                     state=null;offset=0;tail=fleet.tick;
-                    confirmed[slot]=sequence;
+                    // The WELCOME carried the actual server acknowledgement.
                 }
                 return;
             }

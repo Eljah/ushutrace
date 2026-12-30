@@ -84,6 +84,25 @@ public final class MatchRecoveryTest {
         assertTrue(p.fullBytes>0);
     }
 
+    @Test public void suspendedTabReceivesFreshStateAndKeepsItsBoat() throws Exception {
+        try(MatchServer server=new MatchServer("127.0.0.1",0,temp.newFolder().toPath(),1);
+            MatchProbe p=new MatchProbe(server.port(),"stalled",Fleet.JAM,2)){
+            until(p.game::ready,p);
+            int slot=p.game.slot,bytes=p.fullBytes;
+            p.command(DRIFT,0);
+            until(()->p.game.acknowledged()==1,p);
+            // The WebSocket stays open while the tab stops consuming events,
+            // long enough for the substitute captain to take over.
+            int resume=p.fleet.tick+416;
+            until(()->server.rooms.get("stalled").published>=resume);
+            until(()->p.fullBytes>bytes&&p.fleet.tick>=resume&&p.game.ready(),p);
+            assertEquals(slot,p.game.slot);
+            assertEquals(1,p.game.acknowledged());
+            p.command(DUCK,0);
+            until(()->p.game.acknowledged()==2,p);
+        }
+    }
+
     @Test public void aSlowRenderLoopDoesNotStarveCommandsOrCredit(){
         Fleet client=MatchServer.world(Fleet.JAM,4);
         Fleet host=MatchServer.world(Fleet.JAM,4);

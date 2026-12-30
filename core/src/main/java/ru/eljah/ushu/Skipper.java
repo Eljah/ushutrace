@@ -29,7 +29,7 @@ final class Skipper {
             return;
         }
         if(fleet.withEffort)pilot.book.observe(r);
-        if(fleet.withEffort&&fleet.mode==Fleet.RIVER&&pause(fleet,r,elapsed))return;
+        if(fleet.withEffort&&fleet.mode==Fleet.RIVER&&!pilot.detour(r)&&pause(fleet,r,elapsed))return;
         if(r.rescues>0&&r.time<retryTime){
             // Leave room for the turn at the end of the preceding opening.
             pilot.steer(r);
@@ -40,6 +40,7 @@ final class Skipper {
         if(stuck>60*(r.flood==null?28:13+id)){
             if(!fleet.canRetry(r))return;
             passing.reset();
+            pilot.stranded(r);
             r.rescue();
             if(r.flood!=null){retryTime=r.time+34;resumed=fleet.tick+1;}
             best=-1;stuck=waiting=0;
@@ -77,7 +78,7 @@ final class Skipper {
             pilot.row(r,atan2(sin(turn),cos(turn))-.5*b.yawRate(),.16);
             return;
         }
-        if(Passing.clearReach(r)&&((id>0||fleet.withEffort)&&passing.steer(r,pilot)||passing.alongside(r,pilot))){
+        if(!pilot.detour(r)&&Passing.clearReach(r)&&((id>0||fleet.withEffort)&&passing.steer(r,pilot)||passing.alongside(r,pilot))){
             waiting=0;
             return;
         }

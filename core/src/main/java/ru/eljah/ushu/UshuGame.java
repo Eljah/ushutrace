@@ -48,7 +48,7 @@ public final class UshuGame extends ApplicationAdapter {
     private final FleetBoard board=new FleetBoard();
     private boolean showBoard,saveError;
     private int savedAt,lastNight;
-    private double netTime;
+    private double netTime,lastPaint,drawAfter;
     public interface Sockets {OnlineMatch.Socket create(String address);}
     private Sockets sockets;
     private OnlineMatch.Socket socket;
@@ -400,7 +400,7 @@ public final class UshuGame extends ApplicationAdapter {
         lastNight=match.day[0];
         tripVoice=false;
         demo=guided=assisted=auto;
-        accumulator=netTime=0;
+        accumulator=netTime=lastPaint=drawAfter=0;
         to(Page.RUN);
         waiting=atStart;
         voice.setNames(viewing().names());
@@ -981,6 +981,21 @@ public final class UshuGame extends ApplicationAdapter {
         double dt=Math.min(.1,Gdx.graphics.getDeltaTime());
         now+=dt;
         update(dt);
+        if(online!=null&&online.ready()&&page==Page.RUN&&!showBoard&&
+                Gdx.app.getType()==Application.ApplicationType.WebGL){
+            // Software WebGL can occupy the browser event loop for an
+            // entire network window. Yield paint frames after such a stall.
+            // Continue input, audio capture and the match on every callback.
+            double stamp=clock(),cost=stamp-lastPaint;
+            if(drawAfter!=0){
+                if(stamp<drawAfter)return;
+                drawAfter=0;
+            }else if(lastPaint!=0&&cost>.18){
+                drawAfter=stamp+Math.min(1.25,cost*.85);
+                return;
+            }
+            lastPaint=stamp;
+        }else lastPaint=drawAfter=0;
         Gdx.gl.glClearColor(.06f,.15f,.18f,1); Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
         buttons=0;
         p.begin(w,h);

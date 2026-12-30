@@ -203,6 +203,31 @@ public class TacticalLearningTest {
     private static byte[] asset(String name)throws Exception{
         return Files.readAllBytes(Paths.get("src/main/resources/assets",name));
     }
+    @Test public void repeatedGroundingKeepsDetourOnlyAroundTheSameShoal()throws Exception{
+        Fleet f=new Fleet(Fleet.RIVER,1,crew,asset("yushut.bin"),asset("ilet.bin"),
+                new String(asset("wood.json"),"UTF-8"),asset("ilet-drift.bin"),null,true);
+        Race r=f.races[1];
+        r.startAt(f.crews[1],48490);
+        Pilot pilot=new Pilot();
+        pilot.stranded(r);
+        assertFalse(pilot.detour(r));
+        r.station+=2;
+        pilot.stranded(r);
+        r.station-=19; // Relaunch upstream of the same shoal.
+        assertTrue(pilot.detour(r));
+        Snapshot save=new Snapshot();
+        pilot.snapshot(save,r.river);
+        Pilot restored=new Pilot();
+        Snapshot input=new Snapshot(save.encode());
+        restored.snapshot(input,r.river);input.end();
+        r.station=48516;
+        assertTrue(restored.detour(r));
+        r.station=48517;
+        assertFalse(restored.detour(r));
+        r.startAt(f.crews[1],48600);
+        restored.stranded(r);
+        assertFalse(restored.detour(r));
+    }
     @Test public void twoCrewsExchangeStartingSlotsAndCanStillCompleteTheRace()throws Exception{
         for(boolean swap:new boolean[]{false,true}){
             Fleet f=new Fleet(Fleet.BOB,1,new Crew(0),asset("yushut.bin"),asset("ilet.bin"),

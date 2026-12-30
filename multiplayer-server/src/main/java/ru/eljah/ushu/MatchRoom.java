@@ -60,6 +60,10 @@ final class MatchRoom implements AutoCloseable {
         clients[id]=p;
         boolean full=journal.tick()-j.from()>120;
         p.cursor=p.ack=full?journal.tick():j.from();
+        p.lastCredit=p.ack;
+        welcome(p,id,full);
+    }
+    private void welcome(Peer p,int id,boolean full){
         Writer response=new Writer(WELCOME);
         response.u8(id);response.number(journal.tick());response.number(accepted[id]);response.bytes(tokens[id]);
         p.send(response.finish());
@@ -138,6 +142,20 @@ final class MatchRoom implements AutoCloseable {
                 journal.commit(frame.finish());frame=null;
                 published=fleet.tick;
                 if(fleet.tick%3600==0)journal.checkpoint(fleet,accepted);
+                // A tab may be suspended while the room continues. The first
+                // returning credit after a long gap allows a bounded resync.
+                // Never stream large snapshots to a client that is not reading.
+                for(int id=0;id<clients.length;id++){
+                    Peer p=clients[id];
+                    if(p==null||!p.writable())continue;
+                    int ack=p.ack;
+                    if(ack<=p.lastCredit)continue;
+                    p.lastCredit=ack;
+                    if(fleet.tick-ack<120||fleet.tick<p.nextSnapshot)continue;
+                    p.nextSnapshot=fleet.tick+480;
+                    p.rebase(fleet.tick);
+                    welcome(p,id,true);
+                }
             }
             int bytes=0;
             for(Peer p:clients)if(p!=null){

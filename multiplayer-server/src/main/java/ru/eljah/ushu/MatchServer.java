@@ -99,6 +99,17 @@ public final class MatchServer implements AutoCloseable {
         Join join;
         final ArrayBlockingQueue<Input> queue=new ArrayBlockingQueue<>(24);
         volatile int cursor,ack;
+        int lastCredit,nextSnapshot;
+        private int floor;
+        synchronized void rebase(int tick){
+            cursor=ack=lastCredit=floor=tick;
+        }
+        private synchronized void credit(int tick){
+            check(tick>=0&&tick%BATCH==0&&tick<=cursor);
+            if(tick<floor)return; // Acknowledges a packet already superseded on the wire.
+            check(tick>=ack);
+            ack=tick;
+        }
         int lastRescue=-120;
         boolean automatic;
         private long window;
@@ -140,7 +151,7 @@ public final class MatchServer implements AutoCloseable {
                     server.admit(this);
                 }else if(in.type==ACK){
                     int tick=in.number();in.end();
-                    check(tick>=ack&&tick<=cursor&&tick%BATCH==0);ack=tick;
+                    credit(tick);
                 }else{
                     check(in.type==INPUT);
                     int tick=in.number();check(tick>=0);
