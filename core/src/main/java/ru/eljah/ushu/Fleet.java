@@ -16,7 +16,11 @@ final class Fleet {
     final int mode,first,limit;
     final Crew[] crews;
     final MatchOrders[] orders;
+    final boolean withEffort;
     boolean applying;
+    private boolean wasAutomatic;
+    int seatState(int seat){return orders[0].state(seat);}
+    boolean waiting(int seat){return orders[0].waiting(seat);}
     final Race[] races;
     private final Skipper[] skippers;
     private final int[] contacts,place,pad,approach;
@@ -52,6 +56,10 @@ final class Fleet {
     }
 
     Fleet(int mode,int bots,Crew player,byte[] map,byte[] ilet,String wood,byte[] drift,String flood){
+        this(mode,bots,player,map,ilet,wood,drift,flood,true);
+    }
+    Fleet(int mode,int bots,Crew player,byte[] map,byte[] ilet,String wood,byte[] drift,String flood,boolean withEffort){
+        this.withEffort=withEffort;
         if(mode<0||mode>=KEYS.length||bots<1||bots>7)throw new IllegalArgumentException("Invalid match");
         this.mode=mode;
         first=mode==FEST?RouteSites.FIRST_FEST:0;
@@ -67,11 +75,14 @@ final class Fleet {
         for(int i=0;i<count;i++){
             pad[i]=approach[i]=-1;nextCamp[i]=first;
             crews[i]=i==0?player:new Crew((i+2)%Outfit.JACKETS.length);
+            // The first rival keeps the default six as a reference. Other teams
+            // rotate through the same nine people, with separate per-crew histories.
+            if(withEffort&&i>1)for(int j=0;j<6;j++)crews[i].choose(j,(i-1+j)%Crew.TEAM.length);
             skippers[i]=new Skipper(i);
             Race r=races[i]=mode==JAM?Race.flood(map,wood,flood):mode==BENDS?
                     new Race(new GeoRiver(map,BendCourse.ORIGIN),wood):
                     Race.journey(map,ilet,GeoRiver.START,wood,drift);
-            r.fleet=this;r.slot=i;orders[i]=new MatchOrders();
+            r.fleet=this;r.slot=i;orders[i]=new MatchOrders(withEffort?crews[i]:null);
         }
         Race r=races[0];
         start=mode==BOB?105655-GeoRiver.START:mode==FEST?122015-GeoRiver.START:
@@ -101,13 +112,12 @@ final class Fleet {
         if(ahead){
             depart[i]=-HEAD_START;
             for(int t=0;t<HEAD_START;t++){
-                if(t%6==0){
-                    skippers[i].castOff(r,t);
-                    applying=true;
-                    orders[i].drain(r);
-                    applying=false;
-                }
+                if(t%6==0)skippers[i].castOff(r,t);
+                applying=true;
+                orders[i].drain(r,t-HEAD_START,true);
+                applying=false;
                 r.boat.step(DT,r);
+                orders[i].finishTick(r.boat);
                 r.station=r.boat.station;
             }
         }else if(i>0){
@@ -130,6 +140,7 @@ final class Fleet {
 
         double back=cut?start:max(landing()?start-48:start,s-19);
         if(!launch(id,back,true))return false;
+        orders[id].relaunched();
         if(cut)nextRetry=tick+10*60;
         r.next=0;
         while(r.next<r.gaps.length&&r.gaps[r.next].s+3.6<=r.station)r.next++;
@@ -184,12 +195,16 @@ final class Fleet {
     /** Commands are submitted by the human or a policy before one fixed tick.
      * Collision passes include landed hulls as immovable shore obstacles. */
     void step(boolean automatic){
+        if(automatic!=wasAutomatic){
+            orders[0].clearPending();
+            wasAutomatic=automatic;
+        }
         for(int i=0;i<races.length;i++)if(active(i)){
             if(i>0||automatic)skippers[i].steer(this);
             contacts[i]=races[i].boat.contacts;
         }
         applying=true;
-        for(int i=0;i<races.length;i++)if(active(i))orders[i].drain(races[i]);
+        for(int i=0;i<races.length;i++)if(active(i))orders[i].drain(races[i],tick,i>0||automatic);
         applying=false;
         for(int sub=0;sub<2;sub++){
             for(Race r:races)if(active(r.slot))r.boat.beginStep(DT/2,r);
@@ -208,6 +223,7 @@ final class Fleet {
         }
         for(int i=0;i<races.length;i++)if(active(i)){
             Race r=races[i];
+            orders[i].finishTick(r.boat);
             r.complete(DT,contacts[i]);
             if(landing()||mode==RIVER&&RouteSites.near(r.station+r.river.origin()))land(i);
             if(r.done&&(!landing()||moored(i)))place[i]=++finishers;

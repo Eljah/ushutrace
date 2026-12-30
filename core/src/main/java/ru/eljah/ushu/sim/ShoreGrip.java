@@ -10,6 +10,7 @@ public final class ShoreGrip {
     public interface Branches {
         void nearby(Boat b,ShoreGrip grip,double station);
     }
+    private final int seat;
     private final double seatX,seatY,side;
     private boolean active,branch,holding;
     private double notice;
@@ -21,6 +22,7 @@ public final class ShoreGrip {
     public static final double TOE=.19;
 
     ShoreGrip(int seat){
+        this.seat=seat;
         seatX=Boat.seatX(seat);seatY=Boat.seatY(seat);side=signum(seatX);
     }
     public boolean active(){return active;}
@@ -140,8 +142,8 @@ public final class ShoreGrip {
             restX=localX(b);restY=localY(b);restZ=localZ(b);
         }
         double limit=(branch?285:325)*strength;
-        double demand=b.gripForce(px,py,pz,b.worldX(restX,restY,restZ),
-            b.worldY(restX,restY,restZ),b.worldZ(restX,restY,restZ),limit);
+        double demand=b.gripForce(seat,px,py,pz,b.worldX(restX,restY,restZ),
+            b.worldY(restX,restY,restZ),b.worldZ(restX,restY,restZ),limit,dt);
         load=min(1,demand/limit);
         // Brief shocks are absorbed by the arms, sustained overload pulls
         // the blade free or opens the hand. No automatic re-grab.

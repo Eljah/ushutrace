@@ -64,7 +64,7 @@ final class Skipper {
             pilot.row(r,atan2(sin(turn),cos(turn))-.5*b.yawRate(),.16);
             return;
         }
-        if(Passing.clearReach(r)&&(id>0&&passing.steer(r,pilot)||passing.alongside(r,pilot))){
+        if(Passing.clearReach(r)&&((id>0||fleet.withEffort)&&passing.steer(r,pilot)||passing.alongside(r,pilot))){
             waiting=0;
             return;
         }

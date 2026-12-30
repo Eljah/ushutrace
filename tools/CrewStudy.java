@@ -113,24 +113,15 @@ public final class CrewStudy {
         for(int t:first)check(t>0,"missing reserve threshold");
         System.out.println("Pass t at or below 30% (s) "+java.util.Arrays.toString(first));
     }
-    // Only the study classpath uses the extra work counter. The probe sees actual
+    // The probe reads the live per-seat work meter. It includes actual
     // signed force after immersion, technique, strength and force limiting.
     static void measure() throws Exception {
         Path compiled=Path.of("core/target/classes");
-        Path source=Path.of("core/src/main/java/ru/eljah/ushu/sim/Boat.java");
-        String code=Files.readString(source);
-        String type="public final class Boat {";
-        String apply="apply(f.x, f.y, f.z, f.nx * force, f.ny * force, 0);";
-        for(String key:new String[]{type,apply})
-            check(code.indexOf(key)>=0&&code.indexOf(key)==code.lastIndexOf(key),"Recheck Boat.blade metering point");
         check(Files.isDirectory(compiled),"Run mvn -pl core -am compile first");
         Path temp=Files.createTempDirectory("ushu-work-");
         try{
-            Path instrumented=temp.resolve("Boat.java");
-            Files.writeString(instrumented,code.replace(type,type+"\n    public final double[] driveWork=new double[6];")
-                    .replace(apply,"driveWork[i]+=Math.max(0,-force*f.driveSpeed)*dt;\n        "+apply));
             int rc=ToolProvider.getSystemJavaCompiler().run(null,null,null,"-proc:none","-encoding","UTF-8",
-                    "-cp",compiled.toString(),"-d",temp.toString(),instrumented.toString(),"tools/PaddleWorkStudy.java");
+                    "-cp",compiled.toString(),"-d",temp.toString(),"tools/PaddleWorkStudy.java");
             check(rc==0,"probe compile");
             String java=Path.of(System.getProperty("java.home"),"bin","java").toString();
             Path file=temp.resolve("power.txt");

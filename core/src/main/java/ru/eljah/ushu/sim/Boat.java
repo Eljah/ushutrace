@@ -13,12 +13,16 @@ public final class Boat {
     // Full-face braking and working-stroke effective area. See docs/paddle-brake.md.
     private static final double FACE_AREA = .0768, FACE_CD = 1.50, DRIVE_CDA = .05 * 1.25;
     private static final double ENTRY_MASS = Math.PI / 4 * RHO * FACE_AREA * .18;
+    // Equivalent speeds in m/s for loaded holds and pushes. These are
+    // gameplay costs, not blade motion or metabolic energy estimates.
+    private static final double HOLD_SPEED = .08, PUSH_SPEED = .20;
     private static final int SLICES = 12;
     private static final double DL = LENGTH / SLICES;
     private final Flow river;
     private final Inertia body = new Inertia();
     private final boolean touring;
     private final double[] kg = new double[6], strength = new double[6], technique = new double[6];
+    private final double[] work = new double[6], remaining = new double[6];
     private final Paddle[] paddles = new Paddle[6];
     private final BladeFlow[] flows = new BladeFlow[6];
     private final FootPush[] feet = new FootPush[6];
@@ -61,6 +65,30 @@ public final class Boat {
         strength[seat] = power;
         technique[seat] = skill;
         body.rebuild(kg,touring);
+    }
+
+    /** Collect positive blade work plus equivalent hold and push costs in J.
+     * Reading one seat does not replenish its allowance. */
+    public double takeWork(int seat) {
+        double joules = work[seat];
+        work[seat] = 0;
+        return joules;
+    }
+
+    /** Replace this seat's remaining allowance in J. Unlimited after reset. */
+    public void workLimit(int seat, double joules) {
+        if (!(joules >= 0)) throw new IllegalArgumentException("Invalid work allowance");
+        remaining[seat] = joules;
+    }
+
+    // At the prescribed blade speed, work is linear in force. Scale only
+    // this paddler's load, including a final fraction of a substep.
+    private double effortFraction(int seat, double joules) {
+        if (joules <= 0) return 1;
+        double paid = Math.min(joules, remaining[seat]);
+        work[seat] += paid;
+        remaining[seat] -= paid;
+        return paid < joules ? paid / joules : 1;
     }
 
     public double mass() { return body.mass; }
@@ -190,6 +218,10 @@ public final class Boat {
 
     /** Launch at a surveyed station with a preferred offset from mid-channel. */
     public void reset(double start, double offset) {
+        for (int i = 0; i < 6; i++) {
+            work[i] = 0;
+            remaining[i] = Double.POSITIVE_INFINITY;
+        }
         contacts = 0;
         station = start;
         launch(offset);
@@ -367,10 +399,12 @@ public final class Boat {
         centreAndOmega();
         fx = fy = tx = ty = tz = 0;
         fz = -G * body.mass;
-        if(pushOff>0){
+        if(pushOff>0 && dt>0){
             // Both bow paddlers push against the shore until arm extension.
             // Combined force at the bow enters the normal rigid-body solver.
+            double cost=PUSH_SPEED*340*Math.min(pushOff,dt);
             double thrust=2*340*Math.min(pushOff,dt)/dt;
+            thrust*=.5*(effortFraction(0,cost)+effortFraction(1,cost));
             apply(worldX(0,2.35,.35),worldY(0,2.35,.35),worldZ(0,2.35,.35),
                     -r01*thrust,-r11*thrust,0);
             pushOff=Math.max(0,pushOff-dt);
@@ -459,8 +493,8 @@ public final class Boat {
     public void block(double px,double py,double pz,double nx,double ny,double depth,double dt) {
         double a=px-cx,b=py-cy,c=pz-cz;
         double bias=Math.min(.45,.16*Math.max(0,depth-.002)/dt);
-        double normal=impulse(a,b,c,nx,ny,bias,0,Double.MAX_VALUE);
-        if(normal>0)impulse(a,b,c,-ny,nx,0,-.42*normal,.42*normal);
+        double normal=impulse(a,b,c,nx,ny,bias,0,Double.MAX_VALUE,-1);
+        if(normal>0)impulse(a,b,c,-ny,nx,0,-.42*normal,.42*normal,-1);
     }
 
     /** Report only the fixed trunks that generated a lower-hull contact. */
@@ -469,17 +503,18 @@ public final class Boat {
         for(FootPush p:feet)p.observe(this,ax,ay,az,ar,bx,by,bz,br,nx,ny);
     }
 
-    double kick(double px,double py,double pz,double nx,double ny,double limit) {
-        return impulse(px-cx,py-cy,pz-cz,nx,ny,1.20,0,limit);
+    double kick(int seat,double px,double py,double pz,double nx,double ny,double limit) {
+        return impulse(px-cx,py-cy,pz-cz,nx,ny,1.20,0,limit,seat);
     }
 
     // Inverse contact mass = 1/m + (r x n)^T I_world^-1 (r x n).
     private double impulse(double a,double b,double c,double nx,double ny,
-                           double target,double lo,double hi) {
+                           double target,double lo,double hi,int pushingSeat) {
         double u=-c*ny,v=c*nx,w=a*ny-b*nx;
         double speed=nx*vx+ny*vy+u*wx+v*wy+w*wz;
         double inv=inverseMass(u,v,w);
         double load=Math.min(hi,Math.max(lo,(target-speed)/inv));
+        if(pushingSeat>=0)load*=effortFraction(pushingSeat,PUSH_SPEED*load);
         if(load!=0)transmitImpulse(nx,ny,u,v,w,load);
         return load;
     }
@@ -688,6 +723,7 @@ public final class Boat {
     }
 
     private void blade(int i, Paddle p, double dt) {
+        if (dt <= 0) return;
         if(p.grip.active()){
             p.grip.step(this,p,dt,strength[i]);
             return;
@@ -716,6 +752,10 @@ public final class Boat {
         double effort = technique[i] * relative * (.5 * RHO * wet * resistance + entry);
         double limit = 335 * strength[i] * wet;
         double force = Math.max(-limit, Math.min(limit, effort));
+        // The drive direction is the blade normal. Water accelerating a
+        // moving blade costs no positive work and cannot recharge the seat.
+        double power = p.bracing() ? HOLD_SPEED * Math.abs(force) : Math.max(0, -force * f.driveSpeed);
+        force *= effortFraction(i, power * dt);
         apply(f.x, f.y, f.z, f.nx * force, f.ny * force, 0);
     }
 
@@ -727,11 +767,12 @@ public final class Boat {
 
     // Elastic grip of a fixed support. The arm damper senses the velocity
     // of the point on the moving frame, including heel and yaw.
-    double gripForce(double px,double py,double pz,double sx,double sy,double sz,double limit){
+    double gripForce(int seat,double px,double py,double pz,double sx,double sy,double sz,double limit,double dt){
         double u=vx+wy*(sz-cz)-wz*(sy-cy),v=vy+wz*(sx-cx)-wx*(sz-cz);
         double a=1550*(px-sx)-630*u,b=1550*(py-sy)-630*v;
         double force=Math.sqrt(a*a+b*b);
         double scale=force>limit?limit/force:1;
+        scale*=effortFraction(seat,HOLD_SPEED*Math.min(force,limit)*dt);
         apply(px,py,pz,a*scale,b*scale,0);
         return force;
     }

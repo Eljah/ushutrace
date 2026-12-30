@@ -150,6 +150,6 @@ public final class FootPush {
         // point velocity, so an already departing hull unloads the legs.
         double ex=normalX-steer*normalY,ey=normalY+steer*normalX;
         double scale=1/sqrt(1+steer*steer);
-        impulse+=b.kick(anchorX,anchorY,anchorZ,ex*scale,ey*scale,force*dt);
+        impulse+=b.kick(seat,anchorX,anchorY,anchorZ,ex*scale,ey*scale,force*dt);
     }
 }

@@ -1,0 +1,78 @@
+package ru.eljah.ushu;
+
+import static java.lang.Math.*;
+
+/** One person's work and order practice in one crew. See docs/crew-effort.md. */
+final class CrewEffort {
+    private static final double CP=105, CAPACITY=2200, FAST=.5067;
+    private static final double ABSORPTION=-expm1(-1./1200);
+    // Splitting a debt of .70 can leave .3000000000000001 after subtraction.
+    private static final double LIMIT=.30, EPS=1e-12;
+    private final CrewProfile profile;
+    private int ticks,orders;
+    private double work,fast,slow,load,fuelDeficit,food;
+    private boolean limited,exhausted;
+
+    CrewEffort(int personId){profile=CrewProfile.of(personId);}
+
+    private static double clamp(double x){return max(0,min(1,x));}
+
+    // State at the most recent whole second. Reserve is the fraction of W' remaining.
+    double criticalPower(){return CP*(1-.09*fuelDeficit);}
+    double capacity(){return CAPACITY*(1-.23*load);}
+    double reserve(){return clamp(1-fast-slow);}
+    double fatigue(){return clamp(1-reserve()*(capacity()/CAPACITY)*(criticalPower()/CP));}
+    boolean limited(){return limited;}
+    boolean exhausted(){return exhausted;}
+
+    /** Joules left in the current one-second window, including its single CP allowance. */
+    double availableWork(){
+        return exhausted?0:max(0,criticalPower()+reserve()*capacity()-work);
+    }
+
+    double workToLimit(){
+        return limited?0:max(0,criticalPower()+(reserve()-LIMIT)*capacity()-work);
+    }
+
+    /** Record actual positive work from both substeps. The blade enforces the budget. */
+    void tick(double workJ){
+        if(!(workJ>=0)||!Double.isFinite(workJ))throw new IllegalArgumentException("Invalid work");
+        work+=workJ;
+        if(++ticks<60)return;
+        double power=work,threshold=criticalPower(),ratio=power/CP;
+        ticks=0;
+        work=0;
+        if(power>threshold){
+            double spend=min(reserve(),(power-threshold)/capacity());
+            fast+=FAST*spend;
+            slow+=(1-FAST)*spend;
+        }else{
+            double rest=1-power/threshold;
+            fast*=exp(-rest/21.5);
+            slow*=exp(-rest/388);
+        }
+        load=clamp(load*exp(-max(0,1-2*ratio)/7200)+ratio/7200);
+        double used=min(1./60,food*ABSORPTION);
+        food-=used;
+        fuelDeficit=clamp(fuelDeficit+ratio/7200-used/120);
+
+        double s=reserve(),f=fatigue();
+        limited=limited?s<.60-EPS:s<=LIMIT+EPS;
+        exhausted=exhausted?s<.25-EPS||f>.80+EPS:s<=.05+EPS||f>=.95-EPS;
+    }
+
+    // Only completed meals supply fuel. Absorption happens over subsequent seconds.
+    void snack(){food+=15;}
+    void lunch(){food+=60;}
+
+    // Executed orders improve response independently of self-directed experience.
+    void completedOrder(){orders++;}
+    int completedOrders(){return orders;}
+    double response(){return 1-.2*exp(-orders/400.);}
+    int delayTicks(){return delayTicks(.70);}
+    int delayTicks(double mood){
+        double f=fatigue();
+        double penalty=.040*f*f+.10*clamp((.70-mood)/.70);
+        return (int)ceil(60*(.12+.48*(1-response())+profile.kDrop*penalty));
+    }
+}

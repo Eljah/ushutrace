@@ -13,8 +13,11 @@ public class FleetTest {
         return Files.readAllBytes(Paths.get("src/main/resources/assets",name));
     }
     private static Fleet fleet(int mode,int bots)throws Exception{
+        return fleet(mode,bots,true);
+    }
+    private static Fleet fleet(int mode,int bots,boolean effort)throws Exception{
         return new Fleet(mode,bots,new Crew(0),asset("yushut.bin"),asset("ilet.bin"),
-                new String(asset("wood.json"),"UTF-8"),asset("ilet-drift.bin"),new String(asset("flood.json"),"UTF-8"));
+                new String(asset("wood.json"),"UTF-8"),asset("ilet-drift.bin"),new String(asset("flood.json"),"UTF-8"),effort);
     }
     @Test public void allStartsFitEightAndEveryRivalHasOneUniform()throws Exception{
         for(int mode=0;mode<Fleet.KEYS.length;mode++){
@@ -54,6 +57,8 @@ public class FleetTest {
                     assertTrue(r.station>6&&fromBank>6);
                     assertTrue(b.vx*b.vx+b.vy*b.vy>.5);
                     assertTrue(f.orders[i].sequence>0);
+                    assertTrue(f.orders[i].effort(0).completedOrders()>0);
+                    assertTrue(f.orders[i].effort(0).fatigue()>0);
                 }
             }
             assertTrue(early>0);
@@ -65,6 +70,8 @@ public class FleetTest {
                     assertEquals(east[i],f.races[i].boat.x,0);
                     assertEquals(north[i],f.races[i].boat.y,0);
                     assertEquals(0,f.orders[i].sequence);
+                    assertEquals(0,f.orders[i].effort(0).completedOrders());
+                    assertEquals(1,f.orders[i].effort(0).reserve(),0);
                 }
                 f.step(true);
                 if(t==180)assertTrue(f.onBank(bots-1)&&!f.onBank(bots));
@@ -81,35 +88,55 @@ public class FleetTest {
 
     @Test public void aChaserCanPassUnderPowerForTheSamePitch()throws Exception{
         for(int mode:new int[]{Fleet.BOB,Fleet.FEST}){
-            Fleet f=fleet(mode,3);
-            Race player=f.races[0],chaser=f.races[1];
-            int pitch=f.goal(player);
-            assertTrue(pitch>=0&&chaser.station<player.station-3);
-            boolean alongside=false;
-            for(int t=0;t<60*16&&chaser.station<player.station+3;t++){
-                f.step(true);
-                assertEquals(pitch,f.goal(chaser));
-                assertEquals(pitch,f.goal(player));
-                if(Math.abs(chaser.station-player.station)<.25){
-                    alongside=true;
-                    assertTrue(Math.hypot(chaser.boat.x-player.boat.x,chaser.boat.y-player.boat.y)>Boat.BEAM);
-                }
+            for(boolean effort:new boolean[]{false,true})checkPass(mode,effort);
+        }
+    }
+    private void checkPass(int mode,boolean effort)throws Exception{
+        Fleet f=fleet(mode,3,effort);
+        Race player=f.races[0],chaser=f.races[1];
+        int pitch=f.goal(player);
+        assertTrue(pitch>=0&&chaser.station<player.station-3);
+        boolean alongside=false;
+        for(int t=0;t<60*(effort?21:16)&&chaser.station<player.station+3;t++){
+            f.step(true);
+            assertEquals(pitch,f.goal(chaser));
+            assertEquals(pitch,f.goal(player));
+            if(Math.abs(chaser.station-player.station)<.25){
+                alongside=true;
+                assertTrue(Math.hypot(chaser.boat.x-player.boat.x,chaser.boat.y-player.boat.y)>Boat.BEAM);
             }
-            assertTrue(alongside);
-            assertTrue(chaser.station>=player.station+3);
-            assertTrue(f.rank(1)<f.rank(0));
+        }
+        assertTrue(alongside);
+        assertTrue(chaser.station>=player.station+3);
+        assertTrue(f.rank(1)<f.rank(0));
+        assertEquals(0,chaser.rescues+player.rescues);
+        assertTrue(f.free(pitch));
+        if(!effort)return;
+        boolean spent=false;
+        for(int i=0;i<6;i++)spent|=f.orders[1].effort(i).limited();
+        assertTrue(spent);
+        if(mode==Fleet.BOB){
+            while(f.tick<60*26&&player.station<chaser.station+3)f.step(true);
+            assertTrue(player.station>=chaser.station+3);
             assertEquals(0,chaser.rescues+player.rescues);
             assertTrue(f.free(pitch));
         }
     }
 
-    @Test public void lateStarterCatchesTheAutomaticCrewOnOpenWater()throws Exception{
-        Fleet f=fleet(Fleet.RIVER,3);
+    @Test public void lateStarterCatchesTheAutomaticCrewInTheOriginalMode()throws Exception{
+        checkLateStarter(false);
+    }
+    @Test public void lateStarterCanCatchTheRestingCrewOnOpenWater()throws Exception{
+        checkLateStarter(true);
+    }
+    private void checkLateStarter(boolean effort)throws Exception{
+        Fleet f=fleet(Fleet.RIVER,3,effort);
         Race player=f.races[0],late=f.races[2];
         assertTrue(f.onBank(late.slot));
         boolean behind=false,passed=false;
         for(int t=0;t<60*80&&!passed;t++){
-            f.step(true);
+            // Start under autopilot. In the new mode give the paddlers a break at 30 s.
+            f.step(!effort||t<60*30);
             if(f.onBank(late.slot))continue;
             double lead=late.station-player.station;
             if(lead< -5)behind=true;
@@ -154,13 +181,69 @@ public class FleetTest {
         assertFalse(q.offer(10,MatchOrders.RUDDER,1,null,null,0,0));
         assertFalse(q.offer(11,MatchOrders.PATH,0,a,b,3,.2));
         assertFalse(f.races[0].boat.busy(0));
+        // The ingress payload has been copied, then waits 13 ticks for the person.
+        for(int i=0;i<13;i++){
+            f.step(false);
+            assertTrue(f.waiting(0));
+            assertFalse(f.races[0].boat.busy(0));
+        }
         f.step(false);
         assertTrue(f.races[0].boat.stroking(0));
-        for(int i=0;i<25;i++)f.step(false);
+        assertFalse(f.waiting(0));
+        for(int i=0;i<12;i++)f.step(false);
         assertEquals(f.races[0].time,f.races[1].time,0);
         assertTrue(f.orders[1].sequence>0);
         assertEquals(26,f.tick);
     }
+    @Test public void takingOverAndRelaunchingClearOnlyUnstartedOrders()throws Exception{
+        Fleet f=fleet(Fleet.BOB,1);
+        Race r=f.races[0];
+        r.voiceCommand(8,false,1.26,1.72);
+        for(int i=0;i<15;i++)f.step(false);
+        assertTrue(r.boat.stroking(0));
+        r.command(0,true);
+        f.step(false);
+        assertTrue(f.waiting(0));
+        f.step(true);
+        assertFalse(f.waiting(0));
+        assertTrue(r.boat.stroking(0));
+        for(int i=0;i<50;i++)f.step(false);
+        CrewEffort person=f.orders[0].effort(0);
+        assertEquals(1,person.completedOrders());
+        double reserve=person.reserve();
+        assertTrue(reserve<1);
+        r.command(8,false);
+        f.step(false);
+        assertTrue(f.waiting(0));
+        r.rescue();
+        f.step(false);
+        assertEquals(1,r.rescues);
+        assertFalse(f.waiting(0));
+        assertSame(person,f.orders[0].effort(0));
+        assertEquals(reserve,person.reserve(),0);
+        for(int i=0;i<20;i++)f.step(false);
+        assertFalse(r.boat.busy(0));
+        assertEquals(1,person.completedOrders());
+    }
+
+    @Test public void everyRivalUsesThePlayerPoolAndControlUsesTheOriginalSix()throws Exception{
+        for(boolean effort:new boolean[]{true,false}){
+            Fleet f=fleet(Fleet.BENDS,7,effort);
+            int pool=0;
+            for(int i=1;i<8;i++){
+                int team=0;
+                for(int id:f.crews[i].seats)team|=1<<id;
+                assertEquals(6,Integer.bitCount(team));
+                pool|=team;
+            }
+            assertEquals(effort?511:63,pool);
+            f.races[0].command(8,false);
+            f.step(false);
+            assertEquals(effort,f.waiting(0));
+            assertEquals(!effort,f.races[0].boat.stroking(0));
+        }
+    }
+
     @Test public void glancingBlowExchangesMomentumAndTurnsBothBoats(){
         Flow water=new Flow(){
             public double left(double s){return -20;}

@@ -35,8 +35,9 @@ public final class UshuGame extends ApplicationAdapter {
     private boolean demo,assisted;
     private Paint p;
     private Crew crew;
-    private static final int MULTI=-300, HEAT=-320, BOTS=-340;
+    private static final int MULTI=-300, HEAT=-320, BOTS=-340, EFFORT=-341;
     private int bots=3,heat=-1;
+    private boolean withEffort=true;
     public void opponents(String count){
         if("1".equals(count)||"3".equals(count)||"7".equals(count))bots=Integer.parseInt(count);
     }
@@ -347,7 +348,7 @@ public final class UshuGame extends ApplicationAdapter {
     }
     private void raceFleet(int mode){
         Fleet match=new Fleet(mode,bots,crew,mapData,iletData,inventory,driftData,
-                mode==Fleet.JAM?Gdx.files.internal("assets/flood.json").readString("UTF-8"):null);
+                mode==Fleet.JAM?Gdx.files.internal("assets/flood.json").readString("UTF-8"):null,withEffort);
         use(match.races[0]);
         tripVoice=demo=guided=assisted=false;
         accumulator=0;
@@ -447,6 +448,7 @@ public final class UshuGame extends ApplicationAdapter {
         if(page==Page.FLEET){
             if(id>=HEAT&&id<HEAT+Fleet.KEYS.length){raceFleet(id-HEAT);return;}
             if(id==BOTS+1||id==BOTS+3||id==BOTS+7){bots=id-BOTS;return;}
+            if(id==EFFORT){withEffort=!withEffort;return;}
         }
         if(id==PROFILE&&page==Page.TITLE){
             if(profile!=null)profile.show();
@@ -845,17 +847,20 @@ public final class UshuGame extends ApplicationAdapter {
             button(BOTS+n,""+n,x-266+100*i,y+190,88,56,bots==n);
         }
         languageBar(x+68,y+190);
+        button(EFFORT,t(withEffort?"Усталость и отклик · вкл.":"Усталость и отклик · выкл."),x-490,y+126,380,50,withEffort);
+        if(withEffort)seatLegend(x-80,y+151);
+        else p.midFit(t("Команды выполняются сразу, гребцы не устают."),x+203,y+151,20,IVORY,565);
         String[] hints={"Пропусти лодку впереди и пройди за ней.","Обойди завалы на поворотах.",
             "Займи первую свободную стоянку.","Причаль под деревьями за порогом.",
             "Финишируй первым у моста.","Мочалище · Юшут · Илеть"};
         for(int i=0;i<Fleet.KEYS.length;i++){
-            double u=x-490+501*(i%2),v=y+88-111*(i/2);
+            double u=x-490+501*(i%2),v=y+44-106*(i/2);
             button(HEAT+i,t(Fleet.TITLES[i]),u,v,477,63,i==0);
             p.midFit(t(hints[i]),u+238,v-22,19,MINT,470);
         }
-        p.midFit(t("У чалки замедлись до 6 км/ч и подойди к золотой отметке."),x,y-214,22,GOLD,976);
-        p.midFit(t("Коснись гребца у берега, чтобы зацепиться. Ещё раз — отпустить."),x,y-253,21,IVORY,976);
-        p.midFit(t("Локальная гонка · без записи в дневник"),x,y-305,18,MINT,970);
+        p.midFit(t("У чалки замедлись до 6 км/ч и подойди к золотой отметке."),x,y-238,22,GOLD,976);
+        p.midFit(t("Коснись гребца у берега, чтобы зацепиться. Ещё раз — отпустить."),x,y-272,21,IVORY,976);
+        p.midFit(t("Локальная гонка · без записи в дневник"),x,y-316,18,MINT,970);
     }
     private void title(){
         float dark=pack(0x0c2328,.64),clear=pack(0x0c2328,0);
@@ -1177,6 +1182,30 @@ public final class UshuGame extends ApplicationAdapter {
             p.textFit(lines[i],x+24,v,21.8,i<8?IVORY:MINT,950);
         }
         button(RETURN,back==Page.PAUSE?t("К паузе"):t("Понятно"),x,y-319,240,60,true);
+        if(back==Page.PAUSE&&showEffort())seatLegend(x+320,y-289);
+    }
+    private boolean showEffort(){
+        return race.fleet!=null&&race.slot==0&&race.fleet.withEffort;
+    }
+    private void seatLegend(double x,double y){
+        orderDots(x,y,MINT);
+        fatigueMark(2,x+225,y);
+        fatigueMark(3,x+399,y);
+        p.textFit(t("Команда в очереди"),x+19,y,20,IVORY,182);
+        p.textFit(t("Сбавил темп"),x+244,y,20,IVORY,135);
+        p.textFit(t("Выдохся"),x+418,y,20,IVORY,150);
+    }
+    private void orderDots(double x,double y,int color){
+        for(int i=-1;i<=1;i++)p.rect(x+8*i-2.5,y-2.5,5,5,color==MINT?0x94eaff:color,1);
+    }
+    private void fatigueMark(int state,double x,double y){
+        if(state==2){
+            p.line(x-8,y+4,x+1,y-4,4,GOLD,1);
+            p.line(x+8,y+4,x-1,y-4,4,GOLD,1);
+        }else if(state==3){
+            p.line(x-6,y-6,x+6,y+6,4,0xff836f,1);
+            p.line(x-6,y+6,x+6,y-6,4,0xff836f,1);
+        }
     }
     private static String time(double seconds){
         int t=(int)seconds,s=t%60;
@@ -1364,15 +1393,22 @@ public final class UshuGame extends ApplicationAdapter {
         hit(CLIMATE,22,wy,152,44);
         Atmosphere.icon(p,view.weather,47,wy+22,29);
         p.midFit(t(view.weather.label),116,wy+22,17,IVORY,102);
+        boolean effort=showEffort();
         for(int group=6;group<=(demo||waiting?7:8);group++){
             double a=group==8?mid:group==6?139:w-139;
             p.box(a-115,18,230,64,18,INK,.87);
-            p.mid(group==8?t("Все"):group==6?t("Левый борт"):t("Правый борт"),a,55,22,IVORY);
+            p.mid(group==8?t("Все"):group==6?t("Левый борт"):t("Правый борт"),a,effort?61:55,22,IVORY);
             int n=group==8?6:3;
             for(int i=0;i<n;i++){
                 int seatIndex=group==8?i:i*2+(group&1);
-                p.rect(a+(i-n*.5)*22+2,29,18,4,race.trip.active&&race.trip.out(crew.seats[seatIndex])?0xff7f69:
-                        b.rudder(seatIndex)?GOLD:b.planted(seatIndex)?0x5ddaff:b.busy(seatIndex)?GOLD:race.trip.pending(seatIndex)?0xff9f63:MINT,1);
+                double x=a+(i-(n-1)*.5)*(effort?34:22);
+                int color=race.trip.active&&race.trip.out(crew.seats[seatIndex])?0xff7f69:
+                        b.rudder(seatIndex)?GOLD:b.planted(seatIndex)?0x5ddaff:b.busy(seatIndex)?GOLD:race.trip.pending(seatIndex)?0xff9f63:MINT;
+                int state=effort?race.fleet.seatState(seatIndex):0;
+                if(state>=2)fatigueMark(state,x,40);
+                // A pending command can coexist with a slow stroke. Keep its blade colour.
+                if(state==1||state>=2&&race.fleet.waiting(seatIndex))orderDots(x,27,color);
+                else p.rect(x-9,effort?25:29,18,4,color,1);
             }
         }
         rudderPad(true);

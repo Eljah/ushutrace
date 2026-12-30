@@ -1,13 +1,12 @@
 package ru.eljah.ushu;
 
-import java.util.Arrays;
 import java.io.PrintWriter;
 import java.util.Locale;
 import ru.eljah.ushu.sim.Boat;
 import ru.eljah.ushu.sim.Flow;
 import ru.eljah.ushu.sim.StrokeLimits;
 
-/** Paired with a metered copy of Boat. Run java tools/CrewStudy.java --boat. */
+/** Read the same per-seat work meter as a live race. Run java tools/CrewStudy.java --boat. */
 public final class PaddleWorkStudy {
     private static final class Pool implements Flow {
         public double left(double s){return -150;}
@@ -40,7 +39,7 @@ public final class PaddleWorkStudy {
         for(int k=0;k<960;k++){
             if(k==480){
                 origin=b.y;
-                Arrays.fill(b.driveWork,0);
+                for(int i=0;i<6;i++)b.takeWork(i);
             }
             if(k%6==0)for(int i=0;i<6;i++)command(b,i,factor);
             for(int j=0;j<2;j++){
@@ -50,7 +49,8 @@ public final class PaddleWorkStudy {
         }
         System.out.printf(Locale.ROOT,"%.2f  %.3f ",factor,(b.y-origin)/8);
         double mean=0;
-        for(double work:b.driveWork){
+        for(int i=0;i<6;i++){
+            double work=b.takeWork(i);
             System.out.printf(Locale.ROOT," %6.1f",work/8);
             mean+=work/48;
         }
@@ -69,9 +69,8 @@ public final class PaddleWorkStudy {
                 b.endStep(1./120);
             }
             if((k+1)%60==0){
-                for(double w:b.driveWork)output.print(w+" ");
+                for(int i=0;i<6;i++)output.print(b.takeWork(i)+" ");
                 output.println();
-                Arrays.fill(b.driveWork,0);
             }
         }
     }

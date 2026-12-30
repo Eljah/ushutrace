@@ -170,8 +170,14 @@ final class Pilot {
         double aim=3.5*Math.atan2(cross-2.25*sideSpeed,Math.max(8,forward));
         double yaw=b.yaw-course;
         double drift=f.drift(f.offset(b.x,b.y,b.station),b.station);
-        double error=aim-Math.atan2(Math.sin(yaw),Math.cos(yaw))-.5*b.yawRate()-1.3*drift;
-        row(race,error,.14);
+        boolean delayed=race.fleet!=null&&race.fleet.withEffort;
+        // With a delayed stroke, anticipate more of the current turn.
+        // Counter-row early enough for the stern to clear the cut.
+        double error=aim-Math.atan2(Math.sin(yaw),Math.cos(yaw))-(delayed?1.25:.5)*b.yawRate()-1.3*drift;
+        if(delayed&&Math.abs(error)>.35){
+            race.command(error>0?6:7,false);
+            race.command(error>0?7:6,true);
+        }else row(race,error,delayed?.10:.14);
     }
 
     void row(Race race,double delta,double tolerance){
