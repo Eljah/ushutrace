@@ -8,7 +8,7 @@ import static org.junit.Assert.*;
 public class WaterGestureTest {
     // Project known positions on the water through the in-game camera.
     private static class Lens {
-        final double yaw,zoom,lens,pitch,lift;
+        final double yaw,zoom,lens,pitch,lift,heightLens,pan;
         final double[] hx=new double[6],hy=new double[6];
         Lens(double a,double z){
             this(a,z,RiverView.NORMAL_LENS);
@@ -17,6 +17,10 @@ public class WaterGestureTest {
             this(a,z,lens,.65);
         }
         Lens(double a,double z,double lens,double pitch){
+            this(a,z,lens,pitch,.053,.42);
+        }
+        Lens(double a,double z,double lens,double pitch,double heightLens,double pan){
+            this.heightLens=heightLens;this.pan=pan;
             yaw=a;zoom=z;this.lens=lens;this.pitch=pitch;lift=sqrt(1-pitch*pitch);
             for(int i=0;i<6;i++){
                 hx[i]=x(Boat.seatX(i),Boat.seatY(i),1.35);
@@ -25,14 +29,14 @@ public class WaterGestureTest {
         }
         double f(double d,double s){return s*cos(yaw)-d*sin(yaw);}
         double x(double d,double s,double h){
-            return 619+(d*cos(yaw)+s*sin(yaw)-.42)*zoom/(1+lens*f(d,s)-.053*h);
+            return 619+(d*cos(yaw)+s*sin(yaw)-pan)*zoom/(1+lens*f(d,s)-heightLens*h);
         }
         double y(double d,double s,double h){
-            return 302+(pitch*f(d,s)+lift*h)*zoom/(1+lens*f(d,s)-.053*h);
+            return 302+(pitch*f(d,s)+lift*h)*zoom/(1+lens*f(d,s)-heightLens*h);
         }
         StrokeGesture begin(double x,double y){
             StrokeGesture g=new StrokeGesture();
-            g.beginWater(x,y,1,619,302,zoom,.42,yaw,lens,pitch,lift,hx,hy);
+            g.beginWater(x,y,1,619,302,zoom,pan,yaw,lens,pitch,lift,heightLens,hx,hy);
             return g;
         }
         StrokeGesture sweep(int seat,double reach,double finish,boolean reverse){
@@ -49,6 +53,15 @@ public class WaterGestureTest {
             g.add(x(d+curve,(s+end)/2,0),y(d+curve,(s+end)/2,0));
             g.add(x(d,end,0),y(d,end,0));
             return g;
+        }
+    }
+
+    @Test public void dunePanKeepsTheSixSeatTapsAndSideGestures(){
+        for(double yaw:new double[]{0,.53,PI/2,-1.63,PI}){
+            Lens l=new Lens(yaw,14.4,.020,.44,.006,12.64);
+            for(int i=0;i<6;i++)assertEquals(i,l.begin(l.hx[i],l.hy[i]).target);
+            for(int side:new int[]{-1,1})assertEquals(side<0?6:7,l.swipe(side*1.6,1.8,-1.8,.14).target);
+            assertEquals(8,l.swipe(0,2,-2,.21).target);
         }
     }
 

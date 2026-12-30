@@ -8,7 +8,7 @@ import static ru.eljah.ushu.RiverView.noise;
 /** An illustrated bank section at one metre of OSM chainage. No physics or collision bodies. */
 final class BankProfile {
     final int side,seed,station;
-    final double meadow,flood,cliff,crest;
+    final double meadow,flood,cliff,crest,dune;
     final GeoRiver geo;
     final double east,north,de,dn;
     final double steep,marsh,ledge,rise,slope,wood,light,bar,toe;
@@ -27,6 +27,7 @@ final class BankProfile {
         double hill=river.relief(side,s);
         cliff=geo!=null&&geo.isJourney()?RouteSites.hill(d,side,0):0;
         crest=geo!=null&&geo.isJourney()?RouteSites.hill(d,side,1):0;
+        dune=smooth(1,3.5,cliff);
         // Positive turn = right bend = cut bank on the left. Avoid discontinuities near south.
         double outer=clampSigned(-side*sin(river.direction(s+10)-river.direction(s-10))*2.1);
         double patch=patch(d,23,side*765);
@@ -45,27 +46,43 @@ final class BankProfile {
         // mesh. Add only a short backshore before last year's vegetation.
         ledge=.09+(beach+ilet*.85)*(1-steep)+.41*steep+.12*noise(seed+408)
                 +bar*min(6.2-4*ilet,.34*river.width(s));
-        rise=max(max(toe+.05,.52*cliff),.065+.046*ledge+steep*(.79+.96*patch(d,11,side*612)+.13*noise(seed+411)
+        double ordinary=max(toe+.05,.065+.046*ledge+steep*(.79+.96*patch(d,11,side*612)+.13*noise(seed+411)
                 +ilet*.45*smooth(0,10,hill)));
+        // The DEM compares opposite banks. It cannot resolve an undercut
+        // at the waterline. Keep a short wet apron and let the sand run out.
+        rise=ordinary+dune*(toe+ledge*(.21+.17*patch(d,6,821))-ordinary);
         slope=max(.015,min(.29,hill/(42+40*ilet)+.038+.044*steep));
         wood=smooth(0,1,.11+.42*steep+.55*patch(d,35,side*241)+.20*patch-.28*marsh);
         light=patch(d,4.2,side*19)*.42+patch*.39+.19*noise(seed+31);
         dist=new double[]{0,.145*ledge,.29*ledge,.82*ledge,ledge,ledge+.09,ledge+.42,ledge+1.2,ledge+4,ledge+11,ledge+21};
-        if(crest>0){
-            double t=smooth(0,4,cliff);
-            dist[9]+=(10-dist[9])*t;
-            dist[10]+=(30-dist[10])*t;
-        }
         height=new double[dist.length];
-        for(int i=0;i<dist.length;i++) height[i]=elevation(dist[i]);
+        for(int i=0;i<dist.length;i++)
+            height[i]=i<4?toe+(rise-toe)*dist[i]/ledge:rise+(dist[i]-ledge)*slope;
+        if(dune>0){
+            // Dry sand falls at 30–34 degrees. Only the thin root-bound
+            // cap can hang steeply over the fan. Preserve total relief.
+            double grade=tan(toRadians(30+4*patch(d,8,6983)));
+            double lip=.38+.86*patch(d,3.7,415)+.15*noise(seed+8);
+            double run=max(.4,(crest-lip-rise)/grade);
+            double brow=ledge+run+.36*lip;
+            for(int i=5;i<=10;i++){
+                double u=i==5?.28:i==6?.67:1;
+                double inland=i<=7?ledge+run*u:brow+(i==8?0:i==9?2:12);
+                double z=i<=7?rise+run*grade*u:rise+run*grade+lip+.026*(inland-brow);
+                dist[i]+=dune*(inland-dist[i]);
+                height[i]+=dune*(z-height[i]);
+            }
+        }
     }
     double elevation(double distance){
         if(distance<ledge)return toe+(rise-toe)*distance/ledge;
-        double ordinary=rise+(distance-ledge)*slope;
-        if(crest==0)return ordinary;
-        double section=distance<=10?rise+(cliff-rise)*(distance-ledge)/(10-ledge)
-                :cliff+(crest-cliff)*min(1,(distance-10)/20);
-        return ordinary+(section-ordinary)*smooth(0,4,cliff);
+        if(dune==0)return rise+(distance-ledge)*slope;
+        // Ground the vegetation on exactly the same triangles as the sand.
+        for(int i=5;i<dist.length;i++)if(distance<=dist[i]){
+            double t=(distance-dist[i-1])/(dist[i]-dist[i-1]);
+            return height[i-1]+t*(height[i]-height[i-1]);
+        }
+        return height[10];
     }
     // Fraction of the backshore painted as bare sand in MayBanks and the atlas.
     double sandCover(){return smooth(.08,.78,bar);}

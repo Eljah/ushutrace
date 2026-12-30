@@ -40,6 +40,8 @@ final class RiverView {
     boolean close;
     private int framing=0;
     private double zoomRatio,neckPan;
+    double panorama;
+    double heightLens=.053;
     void closeUp(){framing=2;close=true;zoomRatio=0;}
     void changeZoom(){
         framing=(framing+1)%3;
@@ -122,15 +124,15 @@ final class RiverView {
     double forward(double e,double n){return (e-b.x)*sn+(n-b.y)*cs;}
     double lateral(double e,double n){return (e-b.x)*cs-(n-b.y)*sn;}
     // Prevent a 15–20 m escarpment from crossing the near plane of the low camera.
-    private double projectedHeight(double z){return z<=3?z:3+(z-3)/(1+.145*(z-3));}
-    double k(double e,double n,double z){ return zoom/Math.max(.33,1+forward(e,n)*lens-projectedHeight(z)*.053); }
+    private double projectedHeight(double z){return z<=3?z:3+(z-3)/(1+.145*(1-panorama)*(z-3));}
+    double k(double e,double n,double z){ return zoom/Math.max(.33,1+forward(e,n)*lens-projectedHeight(z)*heightLens); }
     double x(double e,double n,double z){ return p.w*.5+offsetX+(lateral(e,n)-camera)*k(e,n,z); }
     double y(double e,double n,double z){ return base+(forward(e,n)*pitch+projectedHeight(z)*lift)*k(e,n,z); }
 
     // Free orbit in the outfitting screen. Race starts with fresh momentum and camera.
     void orbit(double t,double angle){
         now=t;
-        lens=NORMAL_LENS;tilt(0);
+        lens=NORMAL_LENS;heightLens=.053;panorama=0;tilt(0);
         yaw=b.yaw-angle;
         sn=Math.sin(yaw); cs=Math.cos(yaw);
         base=p.h*.46;
@@ -142,7 +144,7 @@ final class RiverView {
     // seat after projection, leaving perspective unchanged between the two panels.
     void compare(double angle,int seat,boolean focus,boolean illustrated,
                  double midX,double midY,double width,double height){
-        lens=NORMAL_LENS;tilt(0);
+        lens=NORMAL_LENS;heightLens=.053;panorama=0;tilt(0);
         yaw=b.yaw-angle;
         sn=Math.sin(yaw);cs=Math.cos(yaw);
         camera=offsetX=base=0;
@@ -167,6 +169,19 @@ final class RiverView {
     static double surveyLens(double zoom,double rise,double station){
         double limit=Math.max(36,Math.min(92,.8*(END-station)));
         return Math.min(NORMAL_LENS,.65*zoom/rise-1/limit);
+    }
+
+    // The widest view pulls back before the first fan and stays open
+    // until its pine line has passed astern. Use absolute route metres.
+    static double duneView(double m){
+        double amount=0;
+        for(int[] reach:RouteSites.HEIGHT){
+            double first=reach[0],last=first+5*((reach.length-1)/2-1);
+            if(m<first-48)break;
+            if(m<last+24)amount=Math.max(amount,BankProfile.smooth(first-48,first+5,m)*
+                    (1-BankProfile.smooth(last-5,last+24,m)));
+        }
+        return amount;
     }
 
     void draw(double time,double dt){
@@ -205,19 +220,28 @@ final class RiverView {
         double launch=launchView(race);
         tilt(launch);
         survey+=(.052-survey)*launch;
+        double dune=framing==0&&race.journey()?duneView(r.origin()+s):0;
+        double aspect=p.w/p.h;
+        survey+=(Math.min(.020,Math.max(.014,aspect/79))-survey)*dune;
         double ratio=close?.142:framing==1?.093:survey;
         double blend=zoomRatio<=0||dt==0?1:1-Math.exp(-9*dt);
+        panorama+=(dune-panorama)*blend;
+        if(panorama<.001)panorama=0;
+        heightLens=.053-.047*panorama;
+        pitch-=.21*panorama;
+        if(panorama>0)lift=Math.sqrt(1-pitch*pitch);
         zoomRatio+=(ratio-zoomRatio)*blend;
         neckPan+=(neck-neckPan)*blend;
-        base=p.h*(.375+.055*launch+.105*Math.max(0,(zoomRatio-.09)/.052));
+        base=p.h*(.375+.055*launch-.045*panorama+.105*Math.max(0,(zoomRatio-.09)/.052));
         zoom=p.h*zoomRatio;
         // The journey has a permanent forward margin, including the mouth.
         // Keep the lens independent of both the window and score milestones.
         lens=surveyLens(zoom,p.h-base,race.journey()?0:s);
         if(zoomRatio<.045)lens+=.007*BankProfile.smooth(.032,.045,.077-zoomRatio)*(1-Math.abs(neckPan));
+        lens+=(.020-lens)*panorama;
         double c=r.center(s+5);
         double look=lateral(r.east(c,s+5),r.north(c,s+5));
-        camera=.14*Math.max(-5,Math.min(5,look))+2*neckPan;
+        camera=.14*Math.max(-5,Math.min(5,look))+2*neckPan+panorama*.16*p.w/zoom;
         banks.frame(sn,cs);
         int first=window.waterFirst,size=window.waterLast-first;
         for(int j=0;j<=size;j++)waterRow(strips[j],first+j);
@@ -360,7 +384,7 @@ final class RiverView {
         double[] q=cached(station);
         for(int i=0;i<=LAST;i+=5){
             double e=q[i],n=q[i+1],z=q[i+2];
-            double d=forward(e,n),k=zoom/Math.max(.33,1+d*lens-z*.053);
+            double d=forward(e,n),k=zoom/Math.max(.33,1+d*lens-z*heightLens);
             v[i]=(float)(p.w*.5+offsetX+(lateral(e,n)-camera)*k);
             v[i+1]=(float)(base+(d*pitch+z*lift)*k);
             v[i+2]=(float)q[i+3];v[i+3]=(float)q[i+4];v[i+4]=station;

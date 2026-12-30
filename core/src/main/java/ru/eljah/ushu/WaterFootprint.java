@@ -34,9 +34,9 @@ final class WaterFootprint {
         }
         boolean contains(double x,double y){return x>=left&&x<=right&&y>=bottom&&y<=top;}
         boolean near(BankProfile a,BankProfile b){
-            // Every planted root lies within 16 m of the ledge, including
-            // the interpolation between two adjacent bank normals.
-            double pad=max(a.ledge,b.ledge)+16;
+            // Include the forest behind a dune's crest when a different
+            // arm of the river enters or leaves the moving water mask.
+            double pad=max(a.dist[10],b.dist[10]);
             return max(a.east,b.east)+pad>=left&&min(a.east,b.east)-pad<=right
                 &&max(a.north,b.north)+pad>=bottom&&min(a.north,b.north)-pad<=top;
         }

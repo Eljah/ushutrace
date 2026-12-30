@@ -30,7 +30,7 @@ final class StrokeGesture {
     }
 
     void beginWater(double a,double b,double clock,double mid,double base,double zoom,
-                    double camera,double angle,double lens,double pitch,double lift,
+                    double camera,double angle,double lens,double pitch,double lift,double heightLens,
                     double[] headX,double[] headY){
         water=true;
         dragged=false;
@@ -45,7 +45,7 @@ final class StrokeGesture {
         double best=1;
         for(int i=0;i<6;i++){
             double d=Boat.seatX(i),s=Boat.seatY(i),f=s*cs-d*sn;
-            double k=zoom/(1+lens*f-.053*LoadPlan.PELVIS);
+            double k=zoom/(1+lens*f-heightLens*LoadPlan.PELVIS);
             double hx=headX[i],hy=headY[i],dx=a-hx,dy=b-hy;
             double u=mid+(d*cs+s*sn-camera)*k-hx,v=base+(pitch*f+lift*LoadPlan.PELVIS)*k-hy;
             double t=max(0,min(1,(dx*u+dy*v)/max(1,u*u+v*v)));

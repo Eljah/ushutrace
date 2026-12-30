@@ -695,7 +695,7 @@ public final class UshuGame extends ApplicationAdapter {
         if(b>=18&&b<=82&&(Math.abs(a-139)<=115||Math.abs(a-w+139)<=115||Math.abs(a-w*.5)<=115)){
             g.begin(Math.abs(a-w*.5)<=115?8:a<w*.5?6:7,a,b,clock());
         }else{
-            g.beginWater(a,b,clock(),w*.5,view.base,view.zoom,view.camera,race.boat.yaw-view.yaw,view.lens,view.pitch,view.lift,
+            g.beginWater(a,b,clock(),w*.5,view.base,view.zoom,view.camera,race.boat.yaw-view.yaw,view.lens,view.pitch,view.lift,view.heightLens,
                 view.raft.headX,view.raft.headY);
         }
         return true;

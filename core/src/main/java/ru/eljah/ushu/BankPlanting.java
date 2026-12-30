@@ -76,6 +76,20 @@ final class BankPlanting {
     private void scatter(WaterFootprint water,BankProfile a,BankProfile b){
         int id=a.seed;
         double soil=a.ledge;
+        if(a.dune>0||b.dune>0){
+            // Receding lip of an exposed dune. No brush on the loose
+            // sand or along its rim. Pine roots hang over the dark cap.
+            double brow=max(a.dist[8],b.dist[8]);
+            for(int row=0;row<4;row++){
+                int seed=id+7531+row*589;
+                if(noise(seed+3)>(row==0?.32:.46))continue;
+                double foot=.22+row*3.14+noise(seed+15)*(row==0?1.6:2.24);
+                put(water,a,b,seed,PINE,brow+foot,9.4+6.3*noise(seed+5));
+                if(row==0&&foot<1.25&&a.dune>.85)
+                    put(water,a,b,seed+377,ROOTS,a.dist[8]-.08,1.18+1.1*noise(seed+6));
+            }
+            return;
+        }
         if(a.meadow>0)for(int j=0;j<4;j++){
             int seed=id+6481+j*753;
             if(noise(seed+8)<a.meadow)
@@ -162,8 +176,7 @@ final class BankPlanting {
         double e=a.east+(b.east-a.east)*f+dist*(a.de+(b.de-a.de)*f);
         double n=a.north+(b.north-a.north)*f+dist*(a.dn+(b.dn-a.dn)*f);
         if(a.geo!=null&&a.geo.isJourney()&&
-                (RouteSites.clear(a.geo,a.geo.origin()+a.station+f,a.side,e,n)
-                    ||dist>=0&&dist<9*BankProfile.smooth(1,5,a.cliff+(b.cliff-a.cliff)*f)))return;
+                RouteSites.clear(a.geo,a.geo.origin()+a.station+f,a.side,e,n))return;
         if(dist<0){
             double s=a.geo.station(e,n,a.station+f);
             double edge=a.side<0?a.geo.left(s):a.geo.right(s);

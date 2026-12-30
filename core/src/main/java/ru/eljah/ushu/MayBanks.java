@@ -73,7 +73,7 @@ final class MayBanks {
     void dispose(){sheet.dispose();if(soil!=null)soil.dispose();}
 
     void frame(double sn,double cs){
-        v.window.scan(bank,survey.from,start(),v.b.x,v.b.y,sn,cs,v.camera,v.zoom,p.w,p.h,v.base,v.lens);
+        v.window.scan(bank,survey.from,start(),v.b.x,v.b.y,sn,cs,v.camera,v.zoom,p.w,p.h,v.base,v.lens,v.pitch);
     }
     BankProfile profile(int side,int station){return bank[side][station-survey.from];}
 
@@ -88,8 +88,9 @@ final class MayBanks {
     /** Distant backdrop. All terrain and water are painted over it. */
     private void horizon(){
         double horizon=v.base+v.zoom*8.2;
+        horizon+=(p.h*.73-horizon)*v.panorama;
         int fog=v.weather.horizon;
-        p.rect(0,0,p.w,p.h,0x66513d,1);
+        p.rect(0,0,p.w,p.h,mix(0x66513d,0x494632,v.panorama),1);
         if(horizon>p.h+3*v.zoom)return;
         int sky=sunny?0xa2c7d9:mix(fog,0x687f90,.43);
         float air=pack(fog,1),blue=pack(sky,1);
@@ -115,6 +116,27 @@ final class MayBanks {
                 float low=pack(fog,row==0?.61:.39),high=pack(fog,0);
                 p.gradient(0,horizon-1.45*v.zoom,p.w,horizon-1.45*v.zoom,p.w,p.h,0,p.h,low,low,high,high);
             }
+        }
+        if(v.panorama>0)distantForest(horizon);
+    }
+
+    // In the wide view a straight reach can expose the end of the
+    // 21 m forest skirt. Continue it behind the surveyed ground and water.
+    private void distantForest(double horizon){
+        double y=horizon,h=v.zoom*6;
+        for(int row=0;y+h>0&&row<16;row++){
+            double step=h*.26,offset=v.yaw*180/(2*PI);
+            int count=(int)ceil(.5*p.w/step)+2;
+            for(int j=-count;j<=count;j++){
+                int cell=(int)floor(offset)+j;
+                int id=(cell%180+180)%180*5687+row*911;
+                int kind=noise(id)<.57?PINE:noise(id+1)<.62?SPRUCE:BIRCH;
+                double x=.5*p.w+(cell-offset+.7*noise(id+8))*step;
+                double size=h*(.72+.54*noise(id+4));
+                int tint=mix(sunny?0x9ba58b:0x809098,0x635c4d,smooth(0,7,row));
+                p.image(sprite[kind],x-.26*size,y-h*(.48+.27*noise(id+7)),size*.54,size,tint,v.panorama);
+            }
+            y-=h*.38;h*=1.24;
         }
     }
 
@@ -159,6 +181,10 @@ final class MayBanks {
             }
         }
         if(soil!=null)p.batch.setShader(null);
+        for(int i=first;i<last;i++){
+            BankProfile a=bank[1][i];
+            if(a.dune>.8&&v.window.bank(1,a.station))scarp(a);
+        }
         ShoreLife life=v.wildlife.life;
         life.advance(v.r,v.b,v.now);
         // A flying raven can stay in the frustum after its launch site has gone.
@@ -194,12 +220,6 @@ final class MayBanks {
         ramp[8]=mix(0x564434,leaf,.39);
         ramp[9]=mix(0x4b4134,0x384034,a.wood);
         ramp[10]=0x66513d;
-        if(a.cliff>0){
-            double exposed=smooth(1,5,a.cliff);
-            int dune=mix(0x986141,0xffdaa2,light);
-            for(int i=2;i<9;i++)
-                ramp[i]=mix(ramp[i],mix(dune,0x8f512e,i==5?.37:i==3?.25:.08),exposed);
-        }
         if(a.meadow>0){
             int dryGrass=mix(0x91805a,0xd2b674,light);
             for(int i=5;i<=10;i++)
@@ -207,7 +227,7 @@ final class MayBanks {
         }
         // A low ochre fringe, damp apricot sand, then a pale backshore.
         // Keep the canopy's dappled lighting out of this open patch.
-        double bar=a.sandCover();
+        double bar=a.sandCover()*(1-a.dune);
         if(bar>0){
             double sky=sunny?.83+.17*a.light:v.weather==Weather.RAIN?0:.35;
             int wet=mix(0x89684d,0xd5ad76,sky),dry=mix(0xa08b72,0xf6dfb8,sky);
@@ -218,14 +238,61 @@ final class MayBanks {
             ramp[4]=mix(ramp[4],mix(dry,leaf,.27),bar);
             ramp[5]=mix(ramp[5],mix(dry,leaf,.43),bar);
         }
+        if(a.dune>0){
+            double sky=sunny?.55+.42*light:v.weather==Weather.RAIN?.10:.30;
+            int dry=mix(0x95836f,0xfae5b9,sky),wet=mix(0x665140,0xc3976b,sky);
+            for(int i=1;i<=4;i++)ramp[i]=mix(ramp[i],mix(wet,dry,i*.11),a.dune);
+            ramp[5]=mix(ramp[5],dry,a.dune);
+            ramp[6]=mix(ramp[6],mix(dry,0xb18d61,.16),a.dune);
+            ramp[7]=mix(ramp[7],mix(dry,0x684431,.46-.34*a.light),a.dune);
+            ramp[8]=mix(ramp[8],0x38251e,a.dune);
+            ramp[9]=mix(ramp[9],mix(0x494034,0x797040,light),a.dune);
+        }
         for(int i=0;i<11;i++){
             double d=a.dist[i],z=a.height[i],e=a.east+a.de*d,n=a.north+a.dn*d;
             int k=i*5;
             q[k]=(float)v.x(e,n,z);q[k+1]=(float)v.y(e,n,z);
             // The soil shader draws opaque geometry and reads the unused alpha
             // channel as a material weight. Keep the no-shader fallback opaque.
-            q[k+2]=pack(ramp[i],soil!=null&&i<=5?1-bar:1);
-            q[k+3]=(float)(d*a.side);q[k+4]=s;
+            boolean slip=soil!=null&&i<=8&&a.dune>0;
+            double material=slip?min(1,(a.dist[8]-d)/32):i<=5?1-bar:1;
+            q[k+2]=pack(ramp[i],soil!=null?material:1);
+            // Only right banks have dune sections. The vertex shader
+            // decodes the tag before interpolation across the rim.
+            q[k+3]=(float)(d*a.side+(slip?100:0));
+            q[k+4]=s;
+        }
+    }
+
+    // Roots and a few bleached stems on the dry slope. Both ends rest
+    // on the sampled profile, well above the navigable part of the river.
+    private void scarp(BankProfile a){
+        int seed=a.seed+417;
+        boolean trunk=noise(seed)<.074;
+        if(!trunk&&noise(seed)>.48)return;
+        double back=a.dist[8]-.1;
+        double e=a.east+a.de*back,n=a.north+a.dn*back,z=a.elevation(back);
+        double x=v.x(e,n,z),y=v.y(e,n,z),k=v.k(e,n,z);
+        double length=trunk?min(back*.68,3.1+6.9*noise(seed+53)):.4+1.86*noise(seed+94);
+        if(y< -length*k||x< -length*k||x>p.w+length*k||y>p.h+length*k)return;
+        double drift=(noise(seed+70)-.5)*.85;
+        double fade=smooth(.80,1,a.dune);
+        for(int i=1;i<=4;i++){
+            double f=i*.25,along=length*f*(drift+.076*(noise(seed+i)-.5));
+            double d=back-length*f;
+            e=a.east+a.de*d-a.dn*along;
+            n=a.north+a.dn*d+a.de*along;
+            z=a.elevation(d);
+            double u=v.x(e,n,z),w=v.y(e,n,z);
+            double width=k*(trunk?.32-.16*f:.113-.07*f);
+            p.line(x+.14*k,y-.08*k,u+.14*k,w-.08*k,width*1.6,0x392717,.28*fade);
+            p.line(x,y,u,w,width,trunk?0x4d392f:0x30251d,.91*fade);
+            if(trunk)p.line(x,y+.04*k,u,w+.04*k,width*.52,0xb3a08a,.94*fade);
+            if(i<4&&noise(seed+19*i)<(trunk?.28:.6)){
+                double dx=u-x,dy=w-y,side=noise(seed-i)<.5?-1:1;
+                p.line(u,w,u+.38*dx-side*.24*dy,w+.38*dy+side*.24*dx,width*.46,0x443328,.77*fade);
+            }
+            x=u;y=w;
         }
     }
 
@@ -263,9 +330,10 @@ final class MayBanks {
         double e=site.e,n=site.n,z=site.z,dist=site.dist,metres=site.metres;
         double depth=v.forward(e,n);
         boolean tree=kind<=ALDER;
-        if(depth< -11||!tree&&depth>68)return;
-        double k=v.zoom/max(.33,1+depth*v.lens-z*.053),h=k*metres;
-        double y=v.base+(depth*v.pitch+z*v.lift)*k,w=h*site.aspect;
+        double behind=11+v.panorama*(a.dune>0?23:2);
+        if(depth< -behind||!tree&&depth>68)return;
+        double k=v.k(e,n,z),h=k*metres;
+        double y=v.y(e,n,z),w=h*site.aspect;
         if(y+h<0||h<2||kind!=ROOTS&&y>p.h)return;
         double x=p.w*.5+(v.lateral(e,n)-v.camera)*k;
         if(kind==ROOTS){
@@ -285,14 +353,14 @@ final class MayBanks {
         }
         double alpha=tree?1:1-smooth(43,68,depth);
         if(tree){
-            double gap=(abs(x-p.w*.5)-w*.33)/p.h;
+            double gap=(abs(x-p.w*.5+v.panorama*v.camera*v.zoom)-w*.33)/p.h;
             // The canopy stays in front. Thin only the trees across the line of sight.
             alpha=.17+.83*smooth(.045,.285,gap+max(0,depth-7)*.008);
             double across=(1-smooth(-.04,.04,(y-v.base)/p.h))*smooth(-.25,-.17,(y+h-v.base)/p.h);
             alpha*=1-.38*across*(1-smooth(.06,.24,gap));
             if(animal!=null&&animal.tree==site)alpha=max(.66,alpha);
         }
-        alpha*=smooth(-11,-8,depth);
+        alpha*=smooth(-behind,3-behind,depth);
         if(alpha<.01)return;
         if(kind!=ROOTS){
             double shade=tree?.21:.11;

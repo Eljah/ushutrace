@@ -13,21 +13,59 @@ public class RouteSitesTest {
         return GeoRiver.journey(Files.readAllBytes(Paths.get("src/main/resources/assets/yushut.bin")),origin);
     }
 
-    @Test public void rightBankAboveFestivalReachesTheMeasuredBandsFromAnyLaunch()throws Exception{
+    @Test public void rightBankAboveFestivalKeepsReliefWithoutAnArtificialWall()throws Exception{
         // N56°13.11' E48°20.05', snapped to the survey axis.
         for(int origin:new int[]{GeoRiver.START,121695}){
             GeoRiver r=route(origin);
             int s=121695-(int)r.origin();
             BankProfile right=new BankProfile(r,s,1),left=new BankProfile(r,s,-1);
-            assertEquals(11.4,right.elevation(10),1e-6);
-            assertEquals(19.1,right.elevation(30),1e-6);
-            assertEquals(10,right.dist[9],1e-6);
-            assertEquals(30,right.dist[10],1e-6);
-            assertEquals(11.4,right.height[9],1e-6);
-            assertEquals(19.1,right.height[10],1e-6);
-            assertTrue(right.rise>5);
+            assertEquals(11.4,right.cliff,1e-6);
+            assertEquals(19.1,right.crest,1e-6);
+            assertTrue(right.dist[8]>27&&right.dist[8]<34);
+            assertEquals(19.1,right.elevation(right.dist[8]),1e-6);
+            assertTrue(right.elevation(10)>5&&right.elevation(10)<7);
+            assertTrue(right.rise<.32);
             assertEquals(0,left.cliff,0);
-            assertTrue(left.elevation(30)<right.elevation(10));
+            assertTrue(left.elevation(30)<right.crest);
+        }
+    }
+
+    @Test public void drySandRunsOutToTheWaterBelowPinesOnAllDunes()throws Exception{
+        GeoRiver r=route(GeoRiver.START);
+        for(int[] reach:RouteSites.HEIGHT){
+            int first=reach[0]-(int)r.origin(),last=first+5*((reach.length-1)/2-1);
+            WaterFootprint water=new WaterFootprint(r,first-100,last+100);
+            int fans=0,pines=0;
+            BankProfile a=new BankProfile(r,first,1);
+            for(int s=first;s<last;s++){
+                BankProfile b=new BankProfile(r,s+1,1);
+                for(int i=1;i<a.dist.length;i++){
+                    assertTrue(a.dist[i]>a.dist[i-1]);
+                    assertTrue(a.height[i]>=a.height[i-1]);
+                    assertEquals(a.height[i],a.elevation(a.dist[i]),1e-6);
+                }
+                if(a.dune==1){
+                    fans++;
+                    for(int j=5;j<=7;j++){
+                        double angle=toDegrees(atan2(a.height[j]-a.height[j-1],a.dist[j]-a.dist[j-1]));
+                        assertTrue("slope "+angle,angle>=30&&angle<=34);
+                    }
+                    assertEquals(a.crest,a.height[8],1e-6);
+                    assertTrue(a.height[8]-a.height[7]<1.4);
+                    assertEquals(1,RiverView.duneView(r.origin()+s),1e-6);
+                }
+                if(a.dune>0||b.dune>0)for(BankPlanting.Site site:new BankPlanting(water,a,b).sites){
+                    if(site.kind==BankPlanting.ROOTS)continue;
+                    assertEquals(BankPlanting.PINE,site.kind);
+                    assertTrue(site.dist>=a.dist[8]&&site.dist>=b.dist[8]);
+                    assertFalse(water.covers(site.e,site.n));
+                    pines++;
+                }
+                a=b;
+            }
+            assertTrue(fans>10&&pines>10);
+            assertEquals(0,RiverView.duneView(reach[0]-50),0);
+            assertEquals(0,RiverView.duneView(last+r.origin()+25),0);
         }
     }
 

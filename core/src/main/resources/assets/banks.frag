@@ -7,6 +7,7 @@ precision mediump float;
 #endif
 varying vec4 pigment;
 varying vec2 plane;
+varying vec2 talus;
 uniform sampler2D u_texture;
 
 // Texture follows the shore, with distance from the channel across u and metres along v.
@@ -44,6 +45,26 @@ void main(){
         vec3 sand=pigment.rgb+shell*vec3(1.,1.04,.93);
         sand-=vec3(.19,.16,.12)*smoothstep(.76,.93,grains)*smoothstep(.55,.8,stains);
         c=mix(sand,c,pigment.a);
+    }
+    if(talus.x>.01){
+        // Windblown sand runs downslope in narrow fans. A dark, broken
+        // root mat overhangs their heads. d runs from the ridge to the toe.
+        float d=talus.y, s=plane.y;
+        float fan=noise(vec2(.16*s,.12*d));
+        float path=s+1.8*fan+.105*broad;
+        float flute=noise(vec2(1.4*path,.19*d));
+        float rill=noise(vec2(5.7*path,.54*d));
+        float cut=smoothstep(.61,.83,flute+.09*rill);
+        float strata=noise(vec2(.51*s,2.6*d+2.4*fan+.45*broad));
+        float apron=smoothstep(0.,1.8,plane.x);
+        float earth=1.-smoothstep(.08,1.1,d-1.78*fan*fan-.24*stains);
+        float shade=noise(vec2(.42*(s+.41*d),.32*d));
+        float shadows=smoothstep(.44,.82,shade+.09*stains)*(1.-smoothstep(1.,9.,d));
+        float relief=.25*(fan-.5)+.18*(flute-.5)+.080*(rill-.5)+.13*(grains-.5);
+        relief-=.20*cut*(.21+.79*strata)+.05*smoothstep(.6,.86,strata);
+        relief-=.27*earth+.24*shadows+.15*(1.-apron);
+        vec3 sand=pigment.rgb+vec3(1.,.97,.87)*relief;
+        c=mix(c,max(sand,vec3(.12,.084,.059)),talus.x);
     }
     gl_FragColor=vec4(c,1.)*texture2D(u_texture,vec2(.5));
 }
