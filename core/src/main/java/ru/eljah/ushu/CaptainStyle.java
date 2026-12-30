@@ -15,6 +15,9 @@ enum CaptainStyle {
     CaptainStyle(int seconds,double riskCost,double sprint,double repairWeight){
         horizon=seconds;this.riskCost=riskCost;this.sprint=sprint;this.repairWeight=repairWeight;
     }
+    static CaptainStyle forRace(Race r){
+        return r.fleet!=null&&r.fleet.equalCrews?ANALYTICAL:forHelm(r.slot);
+    }
     static CaptainStyle forHelm(int id){
         switch(id%4){
             case 0:return ANALYTICAL;

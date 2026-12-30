@@ -39,6 +39,12 @@ public final class UshuGame extends ApplicationAdapter {
     private int bots=3,heat=-1;
     private boolean withEffort=true,showCrew,showTraits;
     private static final int DRIFT=-342,SHORE=-343,REPORT_CREW=-344,TRAITS=-345;
+    private static final int LINEUP=-356,SPRINT=-357;
+    private Boolean matched;
+    private boolean equalCrews(){return withEffort&&(matched==null?bots==1:matched);}
+    public void lineups(String choice){
+        if("equal".equals(choice)||"mixed".equals(choice))matched="equal".equals(choice);
+    }
     public void opponents(String count){
         if("1".equals(count)||"3".equals(count)||"7".equals(count))bots=Integer.parseInt(count);
     }
@@ -244,7 +250,10 @@ public final class UshuGame extends ApplicationAdapter {
                 if(page==Page.DIARY&&(key==LEFT||key==RIGHT)){act(key==LEFT?NEWER:OLDER);return true;}
                 if(page==Page.STUDY){study.key(key,view);return true;}
                 if(key==H&&(page==Page.RUN||page==Page.VOICE)){act(HEADSET);return true;}
-                if(page==Page.RUN&&waiting&&key!=Z&&key!=B&&key!=C&&key!=M)waiting=false;
+                if(page==Page.RUN&&waiting&&key!=Z&&key!=B&&key!=C&&key!=M&&key!=SHIFT_LEFT&&key!=SHIFT_RIGHT){
+                    if(key==W||key==SPACE||key==UP)act(CAST_OFF);
+                    else waiting=false;
+                }
                 if(key==B&&(page==Page.ORBIT||page==Page.RUN)){act(STYLE);return true;}
                 if(page==Page.SCOUT&&race==floodRace&&(key==LEFT||key==RIGHT)){
                     brief.flood.select(key==LEFT?FloodPanel.PREV:FloodPanel.NEXT);
@@ -387,10 +396,9 @@ public final class UshuGame extends ApplicationAdapter {
         closeConnection();
         boolean tour=mode==TOUR_MODE;
         if(tour)mode=Fleet.RIVER;
-        Fleet match=new Fleet(mode,bots,crew,mapData,iletData,inventory,driftData,floodData(mode),
-                tour||withEffort,view.weather,(int)TimeUtils.millis());
+        Fleet match=FleetSave.local(mode,bots,crew,mapData,iletData,inventory,driftData,floodData(mode),
+                tour||withEffort,view.weather,(int)TimeUtils.millis(),equalCrews(),prefs);
         if(tour)match.startTour();
-        FleetSave.careers(match,prefs,false);
         beginMatch(match,false,true);
     }
     private void beginMatch(Fleet match,boolean auto,boolean atStart){
@@ -411,7 +419,7 @@ public final class UshuGame extends ApplicationAdapter {
         Fleet f=race.fleet;
         if(f==null||!f.withEffort||online!=null||f.tick==0)return;
         try{
-            FleetSave.careers(f,prefs,true);
+            FleetSave.saveCareers(f,prefs);
             if(f.tour!=null){
                 String text=FleetSave.encode(f,demo);
                 prefs.putString(FleetSave.KEY,text);
@@ -425,6 +433,8 @@ public final class UshuGame extends ApplicationAdapter {
             FleetSave.Saved saved=new FleetSave.Saved(prefs.getString(FleetSave.KEY,""),new Crew(prefs),
                     mapData,iletData,inventory,driftData);
             bots=saved.fleet.races.length-1;
+            matched=saved.fleet.equalCrews;
+            withEffort=true;
             beginMatch(saved.fleet,saved.automatic,false);
             if(race.done)to(Page.FINISH);
         }catch(RuntimeException bad){saveError=true;}
@@ -556,7 +566,11 @@ public final class UshuGame extends ApplicationAdapter {
         if(tripVoice&&voice.available())voice.listen();
         tripVoice=false;
     }
-    private void takeOver(){switchHelm(false);}
+    private boolean castingOff(){return race.fleet!=null&&race.fleet.castingOff;}
+    private void takeOver(){
+        if(castingOff())race.fleet.takeHelm();
+        switchHelm(false);
+    }
     private void switchHelm(boolean automatic){
         if(demo==automatic||!(page==Page.RUN||page==Page.PAUSE))return;
         if(online!=null)online.order(OnlineWire.AUTO,automatic?1:0,null,null,0,0);
@@ -611,6 +625,11 @@ public final class UshuGame extends ApplicationAdapter {
             if(id>=HEAT&&id<HEAT+Fleet.KEYS.length){raceFleet(id-HEAT);return;}
             if(id==BOTS+1||id==BOTS+3||id==BOTS+7){bots=id-BOTS;return;}
             if(id==EFFORT){withEffort=!withEffort;return;}
+            if(id==LINEUP){
+                matched=!equalCrews();
+                if(matched)withEffort=true;
+                return;
+            }
         }
         if(id==PROFILE&&page==Page.TITLE){
             if(profile!=null)profile.show();
@@ -650,14 +669,23 @@ public final class UshuGame extends ApplicationAdapter {
             heard=""; fade=0; buttons=0;
             return;
         }
-        if(id==CAST_OFF){waiting=false;return;}
+        if(id==CAST_OFF){
+            if(waiting&&race.fleet!=null)race.fleet.castOff();
+            waiting=false;return;
+        }
+        if(id==SPRINT&&race.fleet!=null&&race.fleet.equalCrews&&!waiting){
+            takeOver();race.fleet.sprint(race.slot);return;
+        }
         if(id==RUDDER_PORT||id==RUDDER_STARBOARD){
             waiting=false;
             takeOver();
             race.rudder(id==RUDDER_PORT?4:5);
             return;
         }
-        if(id==AUTOPILOT){waiting=false;switchHelm(true);return;}
+        if(id==AUTOPILOT){
+            if(castingOff())race.fleet.takeHelm();
+            waiting=false;switchHelm(true);return;
+        }
         if(id==LANGUAGE_MENU){languageOpen=!languageOpen;return;}
         if(id>=LANGUAGE&&id<LANGUAGE+Language.NAMES.length){
             languageOpen=false;
@@ -912,7 +940,7 @@ public final class UshuGame extends ApplicationAdapter {
         }
         if(page!=Page.RUN||waiting)return;
         boolean f=held(W)||held(UP)||held(SPACE),rev=held(S)||held(DOWN);
-        if(f||rev||held(A)||held(D)||held(Q)||held(E)||held(LEFT)||held(RIGHT)) takeOver();
+        if((f&&!castingOff())||rev||held(A)||held(D)||held(Q)||held(E)||held(LEFT)||held(RIGHT)) takeOver();
         accumulator+=dt;
         while(accumulator+1e-10>=1./60&&!race.done&&!race.trip.camp){
             accumulator-=1./60;
@@ -927,7 +955,11 @@ public final class UshuGame extends ApplicationAdapter {
         if(held(E)||held(RIGHT))race.command(7,true);
         if(held(A)||held(RIGHT))race.command(6,false);
         if(held(D)||held(LEFT))race.command(7,false);
-        if(f||rev)race.command(8,rev);
+        if(!castingOff()&&(f||rev)){
+            if(!rev&&race.fleet!=null&&race.fleet.equalCrews&&(held(SHIFT_LEFT)||held(SHIFT_RIGHT)))
+                race.fleet.sprint(race.slot);
+            else race.command(8,rev);
+        }
         if(race.fleet!=null){
             if(online!=null)return;
             race.fleet.step(demo);
@@ -1070,8 +1102,12 @@ public final class UshuGame extends ApplicationAdapter {
         }
         languageBar(x+68,y+190);
         button(EFFORT,t(withEffort?"Усталость и отклик · вкл.":"Усталость и отклик · выкл."),x-490,y+126,380,50,withEffort);
-        if(withEffort)seatLegend(x-80,y+151);
-        else p.midFit(t("Команды выполняются сразу, гребцы не устают."),x+203,y+151,20,IVORY,565);
+        button(LINEUP,t(equalCrews()?"Равные экипажи":"Разные экипажи"),x-87,y+126,284,50,equalCrews());
+        if(withEffort)p.midFit(t(equalCrews()?"Ваш состав и опыт":"Свои составы и опыт"),x+349,y+151,19,MINT,273);
+        else{
+            p.midFit(t("Без усталости"),x+349,y+163,18,IVORY,273);
+            p.midFit(t("Кроме трёх дней"),x+349,y+140,17,MINT,273);
+        }
         String[] hints={"Пропусти лодку впереди и пройди за ней.","Обойди завалы на поворотах.",
             "Займи первую свободную стоянку.","Причаль под деревьями за порогом.",
             "Финишируй первым у моста.","Мочалище · Юшут · Илеть"};
@@ -1571,7 +1607,8 @@ public final class UshuGame extends ApplicationAdapter {
         if(waiting){
             if(race.fleet!=null){
                 p.box(mid-290,94,580,38,12,INK,.91);
-                p.midFit(t(race.fleet.landing()?"У чалки замедлись до 6 км/ч и подойди к золотой отметке.":
+                p.midFit(t(race.fleet.equalCrews&&race.fleet.mode==Fleet.RIVER?"Старт · экипаж сам отойдёт от берега":
+                        race.fleet.landing()?"У чалки замедлись до 6 км/ч и подойди к золотой отметке.":
                         "Коснись гребца у берега, чтобы зацепиться. Ещё раз — отпустить."),mid,113,18,IVORY,560);
             }else if(atlas!=null){
                 GeoRiver f=(GeoRiver)race.river;
@@ -1584,6 +1621,9 @@ public final class UshuGame extends ApplicationAdapter {
                 p.midFit(t("Мочалище · левый берег"),mid,113,19,IVORY,320);
             }
             button(CAST_OFF,t(race.fleet==null?"Стапель":"Старт"),mid-115,18,230,64,true);
+        }else if(castingOff()&&race.flash<=0){
+            p.box(mid-245,96,490,39,12,INK,.9);
+            p.midFit(t("Отходим · поворот вернёт управление"),mid,116,18,MINT,470);
         }else if(race.time<9&&!demo&&!view.close&&race.flash<=0&&!race.onWood()) {
             p.box(mid-263,96,526,39,12,INK,.85);
             p.midFit(t(race.time<4?"Касание гребца — опустить или поднять весло":
@@ -1698,6 +1738,10 @@ public final class UshuGame extends ApplicationAdapter {
                 p.box(w*.5-153,h-119,306,36,12,INK,.86);
                 p.midFit(t("Наслаждаемся природой"),w*.5,h-101,18,MINT,280);
             }
+        }
+        if(f.equalCrews&&!waiting&&!castingOff()&&!demo&&!stop.ashore()&&!stop.approaching()&&
+                !f.night(race.slot)&&!q.enjoying&&race.flash<=0){
+            button(SPRINT,t("Рывок"),w-231,96,199,44,held(SHIFT_LEFT)||held(SHIFT_RIGHT));
         }
         int bank=stop.nearest(race);
         if(!waiting&&!f.night(race.slot)&&(stop.ashore()||stop.approaching()||bank!=0&&stop.available(race))){

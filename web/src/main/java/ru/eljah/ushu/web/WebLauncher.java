@@ -59,6 +59,7 @@ public final class WebLauncher extends GwtApplication {
         bindLauncher(game);
         game.network(BrowserSocket::new,Window.Location.getParameter("server"),Window.Location.getParameter("room"));
         game.opponents(Window.Location.getParameter("bots"));
+        game.lineups(Window.Location.getParameter("crews"));
         game.riverOffset(Window.Location.getParameter("from"));
         game.atlasLaunch(Window.Location.getParameter("at"),Window.Location.getParameter("j"));
         return game.openView(Window.Location.getParameter("view"),Window.Location.getParameter("mode"),

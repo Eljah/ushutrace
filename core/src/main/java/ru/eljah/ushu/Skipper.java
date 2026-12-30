@@ -18,13 +18,18 @@ final class Skipper {
         if(ticks<135)r.command(8,true);
         else pilot.steer(r);
     }
+    static int interval(boolean closeQuarters){return closeQuarters?6:12;}
     void steer(Fleet fleet){
         Race r=fleet.races[id];
-        if(fleet.mode!=Fleet.RIVER&&fleet.tick<id*7)return;
-        int elapsed=r.rescues>0&&r.flood!=null?5:5+id%4;
+        if(!fleet.equalCrews&&fleet.mode!=Fleet.RIVER&&fleet.tick<id*7)return;
+        boolean launch=fleet.mode==Fleet.RIVER&&fleet.launchAge(id)<Fleet.CAST_OFF_TICKS&&r.rescues==0;
+        // Equal helms reassess the course five times per second. Keep the
+        // finer cadence for the narrow cut and the turn away from shore.
+        int elapsed=fleet.equalCrews?interval(launch||r.flood!=null):
+                r.rescues>0&&r.flood!=null?5:5+id%4;
         if((fleet.tick-resumed)%elapsed!=0)return;
         Boat b=r.boat;
-        if(fleet.mode==Fleet.RIVER&&fleet.launchAge(id)<10*60&&r.rescues==0&&r.station<35){
+        if(launch&&r.station<35){
             castOff(r,fleet.launchAge(id));
             return;
         }
@@ -37,7 +42,7 @@ final class Skipper {
         }
         if(r.station>best+.65){best=r.station;stuck=0;}
         else stuck+=elapsed;
-        if(stuck>60*(r.flood==null?28:13+id)){
+        if(stuck>60*(r.flood==null?28:13+(fleet.equalCrews?0:id))){
             if(!fleet.canRetry(r))return;
             passing.reset();
             pilot.stranded(r);

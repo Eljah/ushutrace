@@ -33,7 +33,11 @@ final class Pilot {
             double side=race.boat.vx*Math.cos(angle)-race.boat.vy*Math.sin(angle);
             return centre+fade*(offset+.75*(offset-d)-4*drift-(gap.overhead()?2.5*side:0));
         }
-        if(limited)return RiverSight.channel(race,look);
+        if(limited){
+            if(race.fleet.equalCrews&&f.origin()+s>=GeoRiver.MOUTH&&!detour(race))
+                return visibleArm(race,look);
+            return RiverSight.channel(race,look);
+        }
         // Shoals can reach the centreline after the flood recedes. Seek
         // sufficient depth without steering all the way to the far bank.
         double position=f.offset(race.boat.x,race.boat.y,s);
@@ -50,6 +54,35 @@ final class Pilot {
         }
         return target;
     }
+    // A still patch in the middle of a wide reach can be the head of an
+    // island. Wait until it is visible. Look for moving foam in a side arm
+    // and on its approach. The helmsman never compares their exact speeds.
+    private double visibleArm(Race r,double look){
+        Flow f=r.river;
+        double t=r.station+look,scout=r.station+36;
+        if(RiverSight.foam(r,f.center(scout),scout)!=RiverSight.SLOW){
+            scout=t;
+            if(RiverSight.foam(r,f.center(t),t)!=RiverSight.SLOW&&
+                    RiverSight.foam(r,f.center(r.station),r.station)!=RiverSight.SLOW)
+                return f.center(t);
+        }
+        double pitch=Math.min(18,.26*f.width(scout));
+        double near=r.station+15,entry=Math.min(pitch,.26*f.width(near));
+        double here=f.offset(r.boat.x,r.boat.y,r.station)-f.center(r.station);
+        // Prefer the arm already entered. Close to the centre, look to port
+        // first, as in RiverSight.channel. Limit the initial sideways aim.
+        int side=here>3?1:-1;
+        for(int j=0;j<2;j++,side=-side){
+            if(RiverSight.foam(r,f.center(scout)+side*pitch,scout)<=RiverSight.SLOW||
+                    RiverSight.foam(r,f.center(near)+side*entry,near)<=RiverSight.SLOW)continue;
+            double lane=f.center(t)+Math.max(here-6,Math.min(here+6,side*pitch));
+            for(IletBridge b:r.landmarks.bridges)if(Math.abs(b.s-t)<15)
+                lane=Math.max(b.lo+4,Math.min(b.hi-4,lane));
+            if(RiverSight.visible(r,lane,t))return lane;
+        }
+        return RiverSight.channel(r,look);
+    }
+
     // Choose a continuous track through the wide Ilet at the actual stage.
     // Test the entire width of the raft and both pier lines. The hard cost
     // of stranding dominates the preference for a deeper, faster channel.
@@ -212,7 +245,7 @@ final class Pilot {
             }else{
                 double distance=race.fleet.distance(race.slot);
                 if(distance>21&&distance<36&&race.fleet.goal(race)>=0){
-                    race.voiceCommand(8,false,CaptainStyle.forHelm(race.slot).sprint,1.55);
+                    race.voiceCommand(8,false,CaptainStyle.forRace(race).sprint,1.55);
                     return;
                 }
             }

@@ -177,7 +177,7 @@
   });
   Promise.race([Promise.all(first), new Promise(resolve => setTimeout(resolve,1800))]).then(() => {
     const client = document.createElement('script');
-    client.src = 'ushu/ushu.nocache.js?v=fleet7';
+    client.src = 'ushu/ushu.nocache.js?v=fleet8';
     client.onerror = () => error(failure);
     document.body.appendChild(client);
   });

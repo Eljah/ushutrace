@@ -122,7 +122,7 @@ final class Passing {
             pilot.row(r,turn,.03);
         }else if(abs(turn)<.34){
             // A quicker, longer legal paddle path, through the same queue as a swipe.
-            double pace=RiverSight.limited(r)?CaptainStyle.forHelm(r.slot).sprint:1.26;
+            double pace=RiverSight.limited(r)?CaptainStyle.forRace(r).sprint:1.26;
             r.voiceCommand(6,false,pace+min(.08,.52*turn),1.72);
             r.voiceCommand(7,false,pace+min(.08,-.52*turn),1.72);
         }else pilot.row(r,turn,.12);

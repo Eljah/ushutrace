@@ -30,7 +30,7 @@ final class TrafficForecast {
     private final Track[] tracks={port,starboard,wait};
     private final double[] x0=new double[8],y0=new double[8],vx=new double[8],vy=new double[8];
     int choose(Race r,Race leader,double x,double left,double right,double portValue,double starboardValue){
-        CaptainStyle style=CaptainStyle.forHelm(r.slot);
+        CaptainStyle style=CaptainStyle.forRace(r);
         double c=r.river.direction(r.station),cs=cos(c),sn=sin(c);
         double drive=r.boat.vx*sn+r.boat.vy*cs,drift=r.boat.vx*cs-r.boat.vy*sn;
         double cruise=max(1.6,drive),dash=cruise+.48*style.sprint;

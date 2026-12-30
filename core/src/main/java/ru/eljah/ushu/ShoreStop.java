@@ -50,7 +50,7 @@ final class ShoreStop {
     }
     private static boolean repairWorthwhile(Fleet f,Race r){
         boolean narrow=r.rescues>0||r.visible(r.next)&&2*r.half(r.next)<Boat.BEAM+.7;
-        return CaptainStyle.forHelm(r.slot).repair(r.boat.damage.beam(),f.distance(r.slot),narrow);
+        return CaptainStyle.forRace(r).repair(r.boat.damage.beam(),f.distance(r.slot),narrow);
     }
     boolean steer(Fleet f,int id,boolean auto){
         Race r=f.races[id];

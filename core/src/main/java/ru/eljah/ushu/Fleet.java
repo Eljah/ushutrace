@@ -15,10 +15,20 @@ final class Fleet {
     static final String[] TITLES={"Очередь в пропил","Крутые излучины","Бобровая поляна","Фестиваль за Мельницей","Места в автобусе","Весь сплав до А-295"};
     static final double DT=1./60;
     private static final int HEAD_START=17*60;
+    static final int CAST_OFF_TICKS=10*60;
     final int mode,first,limit;
     final Crew[] crews;
     final MatchOrders[] orders;
-    final boolean withEffort;
+    final boolean withEffort,equalCrews;
+    // Local launch assistance uses the same helm and strokes as the rivals.
+    boolean castingOff;
+    void castOff(){
+        castingOff=equalCrews&&mode==RIVER&&tick==0;
+    }
+    void takeHelm(){
+        if(castingOff)orders[0].clearPending();
+        castingOff=false;
+    }
     final MatchWeather sky;
     final ShoreStop[] stops;
     private final boolean[] bumped;
@@ -42,6 +52,14 @@ final class Fleet {
     }
     boolean night(int i){return tour!=null&&tour.night(i);}
     int campOwner(int n){return owner[n]-1;}
+    void sprint(int id){
+        if(!equalCrews||!active(id))return;
+        Race r=races[id];
+        for(int seat=0;seat<6;seat++){
+            if(r.boat.stroking(seat)||r.boat.push(seat).active()||orders[id].waiting(seat))continue;
+            r.voiceCommand(seat,false,CaptainStyle.forRace(r).sprint,1.72);
+        }
+    }
     void duck(int id){if(withEffort&&active(id))orders[id].add(MatchOrders.DUCK,0);}
     int seatState(int seat){return orders[viewer].state(seat);}
     boolean waiting(int seat){return orders[viewer].waiting(seat);}
@@ -88,7 +106,13 @@ final class Fleet {
     }
     Fleet(int mode,int bots,Crew player,byte[] map,byte[] ilet,String wood,byte[] drift,String flood,
           boolean withEffort,Weather initial,int seed){
+        this(mode,bots,player,map,ilet,wood,drift,flood,withEffort,initial,seed,false,false,null);
+    }
+    Fleet(int mode,int bots,Crew player,byte[] map,byte[] ilet,String wood,byte[] drift,String flood,
+          boolean withEffort,Weather initial,int seed,boolean equalCrews,boolean swapLanes,double[][] experience){
         this.withEffort=withEffort;
+        this.equalCrews=equalCrews;
+        if(equalCrews&&!withEffort)throw new IllegalArgumentException("Equal crews require crew simulation");
         mapBytes=map;iletBytes=ilet;driftBytes=drift;timber=wood;closures=flood;
         sky=new MatchWeather(seed,initial);
         if(mode<0||mode>=KEYS.length||bots<1||bots>7)throw new IllegalArgumentException("Invalid match");
@@ -109,13 +133,17 @@ final class Fleet {
             crews[i]=i==0?player:new Crew((i+2)%Outfit.JACKETS.length);
             // The first rival keeps the default six as a reference. Other teams
             // rotate through the same nine people, with separate per-crew histories.
-            if(withEffort&&i>1)for(int j=0;j<6;j++)crews[i].choose(j,(i-1+j)%Crew.TEAM.length);
+            if(equalCrews&&i>0)System.arraycopy(player.seats,0,crews[i].seats,0,6);
+            else if(withEffort&&i>1)for(int j=0;j<6;j++)crews[i].choose(j,(i-1+j)%Crew.TEAM.length);
             skippers[i]=new Skipper(i);
             Race r=races[i]=mode==JAM?Race.flood(map,wood,flood):mode==BENDS?
                     new Race(new GeoRiver(map,BendCourse.ORIGIN),wood):
                     Race.journey(map,ilet,GeoRiver.START,wood,drift);
             r.fleet=this;r.slot=i;orders[i]=new MatchOrders(withEffort?crews[i]:null);
             orders[i].seed(i);
+            // Set the initial skills before the first early boat leaves shore.
+            if(experience!=null)for(int j=0;j<Crew.TEAM.length;j++)
+                orders[i].initiative.memory(j).experience=experience[equalCrews?0:i][j];
             stops[i]=new ShoreStop();
             if(withEffort)r.boat.damage.enable();
         }
@@ -128,7 +156,7 @@ final class Fleet {
             Race a=races[i];
             a.startAt(crews[i],a.journey()?start:0);
             if(mode==RIVER)putIn(i,bots);
-            else if(!launch(i,start,false))throw new IllegalStateException("No start grid "+mode+"/"+i);
+            else if(!launch(i,start,false,swapLanes))throw new IllegalStateException("No start grid "+mode+"/"+i);
             a.next=0;
             while(a.next<a.gaps.length&&a.gaps[a.next].s+3.6<=a.station)a.next++;
         }
@@ -147,7 +175,8 @@ final class Fleet {
         if(ahead){
             depart[i]=-HEAD_START;
             for(int t=0;t<HEAD_START;t++){
-                if(t%6==0)skippers[i].castOff(r,t);
+                int interval=equalCrews?Skipper.interval(t<CAST_OFF_TICKS):6;
+                if(t%interval==0)skippers[i].castOff(r,t);
                 applying=true;
                 orders[i].drain(r,t-HEAD_START,true);
                 applying=false;
@@ -185,6 +214,9 @@ final class Fleet {
         return true;
     }
     private boolean launch(int id,double origin,boolean recovery){
+        return launch(id,origin,recovery,false);
+    }
+    private boolean launch(int id,double origin,boolean recovery,boolean swapLanes){
         Race r=races[id];
         // Probe on an independent hull so a failed search cannot move this boat.
         Boat probe=recovery?new Boat(r.river,true):r.boat;
@@ -193,7 +225,10 @@ final class Fleet {
         // Pack the tail only as tightly as needed in the 48 m starting area.
         boolean campStart=landing()&&!recovery;
         double lateral=0;
-        if(campStart){
+        if(equalCrews&&races.length==2&&!recovery&&(campStart||mode==BUS)){
+            // Aligned bows in open water. Leave the narrow training starts in file.
+            lateral=((id==0)^swapLanes)?-2.5:2.5;
+        }else if(campStart){
             if(id<2){
                 origin-=id*3.35;
                 lateral=id==1?1.90:-1.90;
@@ -285,7 +320,9 @@ final class Fleet {
     /** Commands are submitted by the human or a policy before one fixed tick.
      * Collision passes include landed hulls as immovable shore obstacles. */
     void step(boolean automatic){
-        stepMask(automatic?-1:-2);
+        if(castingOff&&(automatic||tick>=CAST_OFF_TICKS||races[0].rescues!=0))takeHelm();
+        stepMask(automatic||castingOff?-1:-2);
+        if(castingOff&&tick>=CAST_OFF_TICKS)takeHelm();
     }
     void stepMask(int autoMask){
         stepping=true;

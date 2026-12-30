@@ -39,7 +39,8 @@ final class FleetBoard {
         double a=w*.5-490,b=h*.5,mx=a+202;
         p.rect(0,0,w,h,0x041615,.69);
         p.box(a-18,b-309,1016,618,25,INK,.99);
-        p.textFit(t("Карта гонки")+"  ·  "+t(f.tour==null?Fleet.TITLES[f.mode]:"Три дня на Юшуте"),a+10,b+262,29,IVORY,760);
+        p.textFit(t("Карта гонки")+"  ·  "+t(f.tour==null?Fleet.TITLES[f.mode]:"Три дня на Юшуте")+
+                (f.equalCrews?"  ·  "+t("Равные экипажи"):""),a+10,b+262,29,IVORY,760);
         p.box(a,b-209,407,423,20,0x123d42,1);
         for(int j=1;j<x.length;j++)p.line(mx+(x[j-1]-cx)*scale,b+(y[j-1]-cy)*scale,
                 mx+(x[j]-cx)*scale,b+(y[j]-cy)*scale,4,0x63bebe,.88);
