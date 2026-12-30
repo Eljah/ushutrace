@@ -10,7 +10,7 @@ a:assets/paddle.mp3:assets/paddle-2e148d3b4a64c75735872db170695409.mp3:12112:aud
 i:assets/may.jpg:assets/may-9e837c2e90254470b145594db94ca1b2.jpg:1053803:image/jpeg:1
 i:assets/ushut-title.png:assets/ushut-title-76b8142264aa5dacd54e6f87b916a2ef.png:201462:image/png:1
 t:assets/labels.txt:assets/labels-ff3c8c1775f155ac27ef04dcd77a303f.txt:53880:text/plain:1
-b:assets/banks.vert:assets/banks-da6280013473ac97109cf6a91b629af0.vert:254:application/unknown:1
+b:assets/banks.vert:assets/banks-73717980685bb7b402f1290d3dd399dc.vert:406:application/unknown:1
 i:assets/gaiters.png:assets/gaiters-94c3d832c46466ca1d88be60953a13fc.png:2277511:image/png:1
 i:assets/type.png:assets/type-1a618cefe159e0a167e92eab9514517a.png:80043:image/png:1
 a:assets/beaver.mp3:assets/beaver-37e3613361782c74df79ed36976fd9a1.mp3:18476:audio/mpeg:1
@@ -37,7 +37,7 @@ i:assets/paddlers.png:assets/paddlers-cb6467ad125b043d2a7ee861e0056dfc.png:19197
 b:assets/yushut.bin:assets/yushut-4c6a81e4a499a894053ce447df0cbc5b.bin:3646780:application/octet-stream:1
 b:assets/cel.vert:assets/cel-34bb864dbf50d9b7951cfb1b0eed53fa.vert:540:application/unknown:1
 i:assets/brush.png:assets/brush-43764783dc454139a209f8d48435a2e1.png:22975:image/png:1
-b:assets/banks.frag:assets/banks-7cc0603973a4a0755c18f142b1347326.frag:1901:application/unknown:1
+b:assets/banks.frag:assets/banks-5caa312fc8b470ebae0256a0b20f42fd.frag:3009:application/unknown:1
 i:assets/pixel.png:assets/pixel-ae1ed0b22b1cc73157da36102598117b.png:71:image/png:1
 i:assets/golnaz-head.png:assets/golnaz-head-18e32db5092472ce76365bd06eedb2c1.png:2068434:image/png:1
 i:assets/may-banks.png:assets/may-banks-816eaad1d440874c872050b0516fe383.png:1512894:image/png:1
