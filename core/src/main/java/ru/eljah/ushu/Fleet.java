@@ -23,6 +23,7 @@ final class Fleet {
     private final int[] owner=new int[RouteSites.PADS.length];
     private final int[] waited,depart,nextCamp;
     private final boolean[][] touching;
+    private final HullContact[] patches;
     private int finishers,nextRetry;
     int tick,collisions;
     final double start,finish;
@@ -56,6 +57,8 @@ final class Fleet {
         first=mode==FEST?RouteSites.FIRST_FEST:0;
         limit=mode==BOB?RouteSites.FIRST_FEST:mode==FEST||mode==RIVER?owner.length:0;
         int count=bots+1;
+        patches=new HullContact[count*(count-1)/2];
+        for(int i=0;i<patches.length;i++)patches[i]=new HullContact();
         orders=new MatchOrders[count];
         crews=new Crew[count];races=new Race[count];skippers=new Skipper[count];
         contacts=new int[count];place=new int[count];pad=new int[count];
@@ -190,19 +193,17 @@ final class Fleet {
         applying=false;
         for(int sub=0;sub<2;sub++){
             for(Race r:races)if(active(r.slot))r.boat.beginStep(DT/2,r);
-            for(int pass=0;pass<3;pass++){
-                boolean any=false;
-                for(int i=0;i<races.length;i++)if(present(i))
-                    for(int j=i+1;j<races.length;j++)if(present(j)){
-                        boolean hit=HullContact.solve(races[i].boat,races[j].boat,!active(i),!active(j),DT/2);
-                        if(pass==0){
-                            if(hit&&!touching[i][j])collisions++;
-                            touching[i][j]=hit;
-                        }
-                        any|=hit;
+            int size=0;
+            for(int i=0;i<races.length;i++)if(present(i))
+                for(int j=i+1;j<races.length;j++)if(present(j)){
+                    boolean hit=patches[size].prepare(races[i].boat,races[j].boat,!active(i),!active(j));
+                    if(hit){
+                        size++;
+                        if(!touching[i][j])collisions++;
                     }
-                if(!any)break;
-            }
+                    touching[i][j]=hit;
+                }
+            if(size>0)HullContact.solveAll(patches,size,DT/2);
             for(Race r:races)if(active(r.slot))r.boat.endStep(DT/2);
         }
         for(int i=0;i<races.length;i++)if(active(i)){

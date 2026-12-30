@@ -7,13 +7,14 @@ package ru.eljah.ushu.sim;
  * positive roll lowers the starboard pontoon. Pass elapsed time in seconds.
  */
 public final class Boat {
+    public static final double LENGTH=4.8;
     public static final double PONTOON_OFFSET=LoadPlan.TUBE, PONTOON_RADIUS=.31, BEAM=2*(PONTOON_OFFSET+PONTOON_RADIUS);
     private static final double G = 9.81, RHO = 1000;
     // Full-face braking and working-stroke effective area. See docs/paddle-brake.md.
     private static final double FACE_AREA = .0768, FACE_CD = 1.50, DRIVE_CDA = .05 * 1.25;
     private static final double ENTRY_MASS = Math.PI / 4 * RHO * FACE_AREA * .18;
     private static final int SLICES = 12;
-    private static final double DL = 4.8 / SLICES;
+    private static final double DL = LENGTH / SLICES;
     private final Flow river;
     private final Inertia body = new Inertia();
     private final boolean touring;
@@ -493,11 +494,19 @@ public final class Boat {
         lx+=load*u; ly+=load*v; lz+=load*w;
         omega();
     }
+    double pointSpeed(double x,double y,double z,double nx,double ny){
+        return nx*vx+ny*vy+(z-cz)*(nx*wy-ny*wx)+((x-cx)*ny-(y-cy)*nx)*wz;
+    }
+    // Split position correction. endStep integrates from the cached mass centre.
+    void translate(double dx,double dy){
+        x+=dx;y+=dy;cx+=dx;cy+=dy;
+    }
     double pairImpulse(Boat other,boolean fixed,boolean fixedOther,
                        double px,double py,double pz,double nx,double ny,double target,double lo,double hi){
         double u=-(pz-cz)*ny,v=(pz-cz)*nx,w=(px-cx)*ny-(py-cy)*nx;
         double i=-(pz-other.cz)*ny,j=(pz-other.cz)*nx,k=(px-other.cx)*ny-(py-other.cy)*nx;
-        double speed=nx*(vx-other.vx)+ny*(vy-other.vy)+u*wx+v*wy+w*wz-i*other.wx-j*other.wy-k*other.wz;
+        double speed=(fixed?0:nx*vx+ny*vy+u*wx+v*wy+w*wz)
+                   -(fixedOther?0:nx*other.vx+ny*other.vy+i*other.wx+j*other.wy+k*other.wz);
         double inv=(fixed?0:inverseMass(u,v,w))+(fixedOther?0:other.inverseMass(i,j,k));
         double load=Math.min(hi,Math.max(lo,(target-speed)/inv));
         if(!fixed)transmitImpulse(nx,ny,u,v,w,load);

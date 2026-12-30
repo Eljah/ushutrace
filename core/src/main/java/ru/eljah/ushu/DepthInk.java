@@ -20,6 +20,7 @@ final class DepthInk {
     private final Paint p;
     private final ShaderProgram ink;
     private final float[] q=new float[20];
+    private final Sleeve sleeve=new Sleeve();
     DepthInk(Paint p) {
         this.p=p;
         // For solid ink the texture is a single white texel. The first UV component
@@ -72,6 +73,42 @@ final class DepthInk {
         vertex(0,x+dy,y-dx,z,color);vertex(5,u+dy,v-dx,d,color);
         vertex(10,u-dy,v+dx,d,color);vertex(15,x-dy,y+dx,z,color);emit();
         oval(x,y,z,r,r,rgb);oval(u,v,d,r,r,rgb);
+    }
+    // One indexed sprite for the trim and cloth together. Clipped corners
+    // overlap at the elbow without the two oval fans of a regular ink line.
+    static final class Sleeve {
+        final float[] vertices=new float[16*5];
+        static final short[] FACES={
+            0,1,4, 4,5,0, 1,2,3, 3,4,1, 5,6,7, 7,0,5,
+            8,9,12, 12,13,8, 9,10,11, 11,12,9, 13,14,15, 15,8,13
+        };
+        void fill(double x,double y,double z,double u,double v,double d,double r,int cloth,int edge){
+            double dx=u-x,dy=v-y,len=Math.sqrt(dx*dx+dy*dy);
+            if(len<.001){dx=r;dy=0;}
+            else{dx*=r/len;dy*=r/len;}
+            for(int i=0;i<=8;i+=8){
+                float color=Paint.pack(i==0?edge:cloth,1);
+                // Caps retain the joint depth, even on a foreshortened arm.
+                point(i,x+dy,y-dx,z,color);
+                point(i+1,u+dy,v-dx,d,color);
+                point(i+2,u+.8*dx+.6*dy,v+.8*dy-.6*dx,d,color);
+                point(i+3,u+.8*dx-.6*dy,v+.8*dy+.6*dx,d,color);
+                point(i+4,u-dy,v+dx,d,color);
+                point(i+5,x-dy,y+dx,z,color);
+                point(i+6,x-.8*dx-.6*dy,y-.8*dy+.6*dx,z,color);
+                point(i+7,x-.8*dx+.6*dy,y-.8*dy-.6*dx,z,color);
+                dx*=.63;dy*=.63;z-=.004;d-=.004;
+            }
+        }
+        private void point(int index,double x,double y,double z,float color){
+            int i=index*5;
+            vertices[i]=(float)x;vertices[i+1]=(float)y;vertices[i+2]=color;vertices[i+3]=(float)clip(z);
+        }
+    }
+    void sleeve(double x,double y,double z,double u,double v,double d,double r,int cloth,int edge){
+        sleeve.fill(x,y,z,u,v,d,r,cloth,edge);
+        if(p.batch.getShader()!=ink)p.batch.setShader(ink);
+        p.batch.draw(p.white,sleeve.vertices,0,sleeve.vertices.length,Sleeve.FACES,0,Sleeve.FACES.length);
     }
     void oval(double x,double y,double z,double rx,double ry,int rgb){
         if(p.batch.getShader()!=ink)p.batch.setShader(ink);

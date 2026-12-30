@@ -157,11 +157,12 @@ final class Raft {
         double pad=5*view.k(q.x,q.y,2);
         return x>=-pad&&x<=p.w+pad&&y>=-pad&&y<=p.h+pad;
     }
-    // Camera scale is measured in virtual screen units per metre. Protect a
-    // close pass even in the panoramic view. The two bands avoid flicker on waves.
-    static boolean distant(int slot,boolean previous,double range2,double scale){
+    // Signed metres along the camera, not chainage or radial distance. Keep
+    // the whole foreground and two extra hull lengths beyond the passing zone.
+    private static final double EXTRA_DETAIL=2*Boat.LENGTH;
+    static boolean distant(int slot,boolean previous,double forward,double scale){
         if(slot==0)return false;
-        return previous?range2>25&&scale<52:range2>49&&scale<44;
+        return previous?forward>5+EXTRA_DETAIL&&scale<52:forward>7+EXTRA_DETAIL&&scale<44;
     }
     void fleet(Fleet group){
         if(group==null){draw(false);return;}
@@ -178,15 +179,15 @@ final class Raft {
             if(fleetMotion[i]==null)fleetMotion[i]=new Motion();
             Boat q=member.boat;
             Motion state=fleetMotion[i];
-            double dx=q.x-view.b.x,dy=q.y-view.b.y;
-            boolean far=distant(i,state.distant,dx*dx+dy*dy,view.k(q.x,q.y,.65));
+            double forward=view.forward(q.x,q.y);
+            boolean far=distant(i,state.distant,forward,view.k(q.x,q.y,.65));
             if(state.distant!=far){
                 state.distant=far;
                 // Keep the joint filters continuous, but never join a stale
                 // ribbon of foam to the blade when the boat comes back.
                 state.paddles.reset();
             }
-            double depth=distances[i]=DepthInk.distance(view.forward(q.x,q.y),q.z);
+            double depth=distances[i]=DepthInk.distance(forward,q.z);
             int j=size++;
             while(j>0&&distances[visible[j-1]]<depth){visible[j]=visible[j-1];j--;}
             visible[j]=i;
@@ -249,23 +250,33 @@ final class Raft {
         }
         ink.end();
     }
+    // COAT from tools/BakePaddlers.java, indexed by the torso tile, not by
+    // the paddler. The painted jacket and the small atlas use different dyes.
+    private static final int[] COAT={0x15858a,0x354d79,0x853a53,0x647043,0xbf3931,
+        0x873b70,0xe8a12a,0x265990,0x6f8541};
     private void distantLimbs(int i){
         RowPose pose=motion.poses[i];
         Outfit kit=cast.outfit(i);
+        int cloth=COAT[kit.jacket.torso],edge=mix(OUTLINE,kit.jacket.trim,.25);
         for(int sign=-1;sign<=1;sign+=2){
             leg.solve(i,sign,view.now+cast.seats[i]*4.17);
             leg.push(b,pose,i,sign);
             segment(leg.hip,leg.knee,.17,kit.pants.colour);
             segment(leg.knee,leg.ankle,.14,kit.boots.colour);
             RowPose.Arm arm=sign<0?pose.in:pose.out;
-            segment(arm.root,arm.elbow,.143,kit.jacket.colour);
-            segment(arm.elbow,arm.hand,.115,kit.jacket.colour);
+            sleeve(arm.root,arm.elbow,.086*kit.jacket.fit,cloth,edge);
+            sleeve(arm.elbow,arm.hand,.070*kit.jacket.fit,cloth,edge);
         }
         RowPose.Point t=pose.blade,d=pose.axis;
         double top=RowPose.TOP;
         bar(t.x,t.y,t.z,t.x+top*d.x,t.y+top*d.y,t.z+top*d.z,.052,0x403233);
         bar(t.x-.22*d.x,t.y-.22*d.y,t.z-.22*d.z,t.x+.20*d.x,t.y+.20*d.y,t.z+.20*d.z,
             .153,b.worldZ(t.x,t.y,t.z)<0?0xb98944:0xffbc4a,.025);
+    }
+    private void sleeve(RowPose.Point a,RowPose.Point b,double radius,int cloth,int edge){
+        ink.sleeve(x(a.x,a.y,a.z),y(a.x,a.y,a.z),depth(a)-.04,
+                   x(b.x,b.y,b.z),y(b.x,b.y,b.z),depth(b)-.04,
+                   scale(a.x,a.y,a.z)*radius,cloth,edge);
     }
     private void segment(RowPose.Point a,RowPose.Point b,double width,int colour){
         bar(a.x,a.y,a.z,b.x,b.y,b.z,width,colour);
