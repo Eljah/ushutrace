@@ -4,6 +4,24 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class RenderMeshTest {
+    @Test public void playerAndNearbyRivalsKeepTheirDetailEvenInPanorama(){
+        assertFalse(Raft.distant(0,false,40*40,12));
+        assertFalse(Raft.distant(0,true,40*40,12));
+        assertFalse(Raft.distant(1,false,4*4,14));
+        assertFalse(Raft.distant(7,true,5*5,14));
+        assertTrue(Raft.distant(1,false,11*11,30));
+        assertFalse(Raft.distant(1,true,11*11,60));
+    }
+
+    @Test public void cameraOrBoatOscillationDoesNotToggleTheModelEveryFrame(){
+        for(boolean distant:new boolean[]{false,true}){
+            assertEquals(distant,Raft.distant(3,distant,6*6,29));
+            assertEquals(distant,Raft.distant(3,distant,12*12,48));
+        }
+        assertTrue(Raft.distant(3,false,7.5*7.5,43));
+        assertFalse(Raft.distant(3,true,7.5*7.5,52));
+    }
+
     @Test public void indexedWaterMatchesBothTrianglesAndTheFootprintAtFolds(){
         int cells=WaterFootprint.BANDS+1, width=cells+1;
         short[] indices=RiverView.faces(cells);

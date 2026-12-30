@@ -23,6 +23,7 @@ final class Raft {
         final RowPose[] poses=new RowPose[6];
         final PaddleInk paddles=new PaddleInk(Raft.this,view,ink);
         double wake;
+        boolean distant;
         Motion(){for(int i=0;i<poses.length;i++)poses[i]=new RowPose();}
         void reset(){
             for(RowPose pose:poses)pose.reset();
@@ -156,6 +157,12 @@ final class Raft {
         double pad=5*view.k(q.x,q.y,2);
         return x>=-pad&&x<=p.w+pad&&y>=-pad&&y<=p.h+pad;
     }
+    // Camera scale is measured in virtual screen units per metre. Protect a
+    // close pass even in the panoramic view. The two bands avoid flicker on waves.
+    static boolean distant(int slot,boolean previous,double range2,double scale){
+        if(slot==0)return false;
+        return previous?range2>25&&scale<52:range2>49&&scale<44;
+    }
     void fleet(Fleet group){
         if(group==null){draw(false);return;}
         int count=group.races.length;
@@ -170,6 +177,15 @@ final class Raft {
             if(i!=0&&((member.done&&!group.moored(i))||!inFrame(member)))continue;
             if(fleetMotion[i]==null)fleetMotion[i]=new Motion();
             Boat q=member.boat;
+            Motion state=fleetMotion[i];
+            double dx=q.x-view.b.x,dy=q.y-view.b.y;
+            boolean far=distant(i,state.distant,dx*dx+dy*dy,view.k(q.x,q.y,.65));
+            if(state.distant!=far){
+                state.distant=far;
+                // Keep the joint filters continuous, but never join a stale
+                // ribbon of foam to the blade when the boat comes back.
+                state.paddles.reset();
+            }
             double depth=distances[i]=DepthInk.distance(view.forward(q.x,q.y),q.z);
             int j=size++;
             while(j>0&&distances[visible[j-1]]<depth){visible[j]=visible[j-1];j--;}
@@ -182,10 +198,77 @@ final class Raft {
             int i=visible[j];
             select(group.races[i],group.crews[i],fleetMotion[i]);
             boolean moored=group.moored(i);
-            if(pass==0){if(!moored)water();}
+            if(motion.distant){
+                if(pass==0){if(!moored)distantWater(group.onBank(i));}
+                else distantBody(moored);
+            }else if(pass==0){if(!moored)water();}
             else body(false,moored);
         }
         select(view.race,crew,player);
+    }
+    private void distantWater(boolean waiting){
+        double k=view.k(b.x,b.y,0);
+        for(int side=-1;side<=1;side+=2){
+            double a=side*Boat.PONTOON_OFFSET;
+            p.line(x(a,-2.2,0),y(a,-2.2,0),x(a,2.2,0),y(a,2.2,0),.68*k,0x10272c,.42);
+        }
+        // Same blade and pose each frame. Only the little surface glint
+        // remains at this distance, with no wake particles or trail simulation.
+        for(int i=0;i<6;i++){
+            RowPose pose=motion.poses[i];
+            pose.update(b,i,cast.seats[i],view.now);
+            if(waiting||!b.stroking(i))continue;
+            RowPose.Point t=pose.blade;
+            double height=b.worldZ(t.x,t.y,t.z);
+            if(height>.06)continue;
+            double e=b.worldX(t.x,t.y,t.z),n=b.worldY(t.x,t.y,t.z);
+            double u=view.x(e,n,0),v=view.y(e,n,0);
+            if(view.waterOnScreen.covers(u,v))p.oval(u,v,.16*k,.055*k,0xfff8de,.56);
+        }
+    }
+    private void distantBody(boolean moored){
+        double angle=b.yaw-view.yaw;
+        hull.draw(this,p,-1,0,angle,true);
+        ink.begin();
+        for(int i=0;i<6;i++)hull.draw(this,p,3+i,LoadPlan.bag(i).y,angle,true);
+        for(int i=0;i<3;i++)hull.draw(this,p,i,LoadPlan.bayY(i),angle,true);
+        if(!moored){
+            // The entire crew shares one solid-ink batch and one atlas batch.
+            // Per-vertex depth still orders sleeves, blades, baggage and faces.
+            for(int i=0;i<6;i++)distantLimbs(i);
+            art.beginDistant(p);
+            for(int i=0;i<6;i++){
+                RowPose pose=motion.poses[i];
+                RowPose.Point hip=pose.hip,neck=pose.neck,h=pose.head;
+                double a=(hip.x+neck.x)*.5,f=(hip.y+neck.y)*.5,z=(hip.z+neck.z)*.5;
+                art.distant(p,false,cast.outfit(i).jacket.torso,x(a,f,z),y(a,f,z),scale(a,f,z),
+                    angle+pose.twist,pose.roll-b.roll,depth(a,f,z)-.075,(depth(neck)-depth(hip))*.65);
+                art.distant(p,true,cast.seats[i],x(h.x,h.y,h.z),y(h.x,h.y,h.z),scale(h.x,h.y,h.z),
+                    angle+pose.look,pose.roll-b.roll,depth(h)-.105,0);
+            }
+        }
+        ink.end();
+    }
+    private void distantLimbs(int i){
+        RowPose pose=motion.poses[i];
+        Outfit kit=cast.outfit(i);
+        for(int sign=-1;sign<=1;sign+=2){
+            leg.solve(i,sign,view.now+cast.seats[i]*4.17);
+            leg.push(b,pose,i,sign);
+            segment(leg.hip,leg.knee,.17,kit.pants.colour);
+            segment(leg.knee,leg.ankle,.14,kit.boots.colour);
+            RowPose.Arm arm=sign<0?pose.in:pose.out;
+            segment(arm.root,arm.elbow,.143,kit.jacket.colour);
+            segment(arm.elbow,arm.hand,.115,kit.jacket.colour);
+        }
+        RowPose.Point t=pose.blade,d=pose.axis;
+        double top=RowPose.TOP;
+        bar(t.x,t.y,t.z,t.x+top*d.x,t.y+top*d.y,t.z+top*d.z,.052,0x403233);
+        bar(t.x-.22*d.x,t.y-.22*d.y,t.z-.22*d.z,t.x+.20*d.x,t.y+.20*d.y,t.z+.20*d.z,
+            .153,b.worldZ(t.x,t.y,t.z)<0?0xb98944:0xffbc4a,.025);
+    }
+    private void segment(RowPose.Point a,RowPose.Point b,double width,int colour){
+        bar(a.x,a.y,a.z,b.x,b.y,b.z,width,colour);
     }
     void draw(boolean studio){
         select(view.race,crew,player);

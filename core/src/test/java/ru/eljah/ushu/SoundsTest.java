@@ -3,7 +3,10 @@ package ru.eljah.ushu;
 import com.badlogic.gdx.audio.Music;
 import com.badlogic.gdx.audio.Sound;
 import java.lang.reflect.Proxy;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import org.junit.Test;
+import ru.eljah.ushu.sim.Boat;
 import static org.junit.Assert.*;
 
 public class SoundsTest {
@@ -32,7 +35,7 @@ public class SoundsTest {
             assertTrue(gain[0]>=previous-.001);
             previous=gain[0];
         }
-        assertEquals(1,play[0]);assertEquals(0,play[1]);assertTrue(play[2]>0);
+        assertEquals(1,play[0]);assertEquals(0,play[1]);assertEquals(1,play[2]);
         assertTrue(gain[1]>.46&&gain[1]<.70);
         // Close to a trunk, the river layer rises independently of strokes.
         race.boat.reset(345,-4.2);race.station=345;
@@ -41,5 +44,110 @@ public class SoundsTest {
         sound.update(race,false);sound.update(race,false);
         assertEquals(1,play[1]);
         sound.dispose();
+    }
+
+    private static final class Track {
+        int starts,stops;
+        float gain,pan;
+        final Sound clip=(Sound)Proxy.newProxyInstance(Sound.class.getClassLoader(),
+                new Class<?>[]{Sound.class},(o,m,args)->{
+            if("stop".equals(m.getName()))stops++;
+            if("play".equals(m.getName())){
+                gain=(float)args[0];pan=(float)args[2];
+                return (long)++starts;
+            }
+            return null;
+        });
+    }
+    private static Fleet fleet(int bots)throws Exception{
+        return new Fleet(Fleet.BENDS,bots,new Crew(0),
+                Files.readAllBytes(Paths.get("src/main/resources/assets/yushut.bin")),
+                null,TreeGapTest.inventory(),null,null);
+    }
+    // Fixed, deep water lets us vary only the distance and bearing of an actual drive.
+    private static void dip(Boat listener,Boat b,double side){
+        b.x=listener.x+side*Math.cos(listener.yaw);
+        b.y=listener.y-side*Math.sin(listener.yaw);
+        b.surface((x,y,s,w)->w.depth=2);
+        for(int seat=0;seat<6;seat++)assertTrue(b.stroke(seat,false));
+        b.rehearse(.15);
+    }
+
+    @Test public void sameStrokeFadesLinearlyAndTracksTheOtherCrew()throws Exception{
+        Fleet f=fleet(1);
+        Race r=f.races[0];
+        Boat b=f.races[1].boat;
+        Track strokes=new Track();
+        Sounds mixer=new Sounds(null,strokes.clip,null);
+        mixer.update(r,true);
+        for(int i=0;i<3;i++){
+            double d=new double[]{-6,18,26}[i];
+            dip(r.boat,b,d);
+            r.time+=.15;
+            mixer.update(r,true);
+            if(i<2){
+                assertEquals(.44*.686*(1-Math.abs(d)/24),strokes.gain,.0001);
+                assertEquals(.86*Math.signum(d),strokes.pan,.0001);
+            }
+            b.rehearse(1);
+            r.time+=1;
+            mixer.update(r,true);
+        }
+        assertEquals(2,strokes.starts);
+        f.races[1].done=true;
+        dip(r.boat,b,-6);
+        mixer.update(r,true);
+        assertEquals(2,strokes.starts);
+    }
+
+    @Test public void eightCrewsMixAsTwoVoicesAndNeverReplayAfterPause()throws Exception{
+        Fleet f=fleet(7);
+        Race r=f.races[0];
+        Track strokes=new Track(),shore=new Track();
+        Sounds mixer=new Sounds(null,strokes.clip,shore.clip);
+        mixer.update(r,true);
+        for(Race team:f.races)dip(r.boat,team.boat,team.slot*2.9);
+        r.time=.15;
+        mixer.update(r,true);
+        assertEquals(2,strokes.starts);
+        assertEquals(.34,strokes.gain,.0001);
+        // Several close contacts and sliding along a bank are separate from rowing.
+        f.collisions=10;
+        f.races[1].boat.contacts++;
+        mixer.update(r,true);
+        assertEquals(0,shore.starts);
+        r.boat.contacts++;
+        for(int t=0;t<15;t++){r.time+=1./60;mixer.update(r,true);}
+        assertEquals(1,shore.starts);
+        assertEquals(2,strokes.starts);
+        mixer.update(r,false);
+        mixer.update(r,false);
+        assertEquals(1,strokes.stops);
+        assertEquals(1,shore.stops);
+        mixer.update(r,true);
+        r.time+=.25;
+        mixer.update(r,true);
+        assertEquals(2,strokes.starts);
+        assertEquals(1,shore.starts);
+    }
+
+    @Test public void rollingOverAShoalDoesNotRetriggerTheSameDrive(){
+        Race r=new Race();
+        Track strokes=new Track();
+        Sounds mixer=new Sounds(null,strokes.clip,null);
+        mixer.update(r,true);
+        dip(r.boat,r.boat,0);
+        for(int i=0;i<3;i++){
+            r.boat.z=i==1?.5:0;
+            r.time+=.15;
+            mixer.update(r,true);
+        }
+        assertEquals(1,strokes.starts);
+        r.boat.rehearse(1);
+        r.time+=1;
+        mixer.update(r,true);
+        dip(r.boat,r.boat,0);
+        mixer.update(r,true);
+        assertEquals(2,strokes.starts);
     }
 }

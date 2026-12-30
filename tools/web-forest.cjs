@@ -3,6 +3,8 @@
 // Observe media, gains, panners and decoded buffers without changing the mix.
 const {chromium}=require('playwright'),path=require('path'),assert=require('assert'),fs=require('fs'),http=require('http');
 const root=path.resolve(process.argv[2]||'web/target/site');
+const bots=Number(process.env.FLEET_BOTS||0);
+assert([0,1,3,7].includes(bots),'FLEET_BOTS must be 0, 1, 3 or 7');
 const server=http.createServer((req,res)=>{
  const u=new URL(req.url,'http://localhost').pathname.replace(/^\/ushutrace\//,'');const file=path.resolve(root,u||'index.html');
  if(!file.startsWith(root+'/')||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);res.end();return;}
@@ -17,7 +19,7 @@ const server=http.createServer((req,res)=>{
  page.on('console',m=>{if(m.type()==='error')console.log('console',m.text().slice(0,180))});
  page.on('pageerror',e=>console.log('err',e.message.slice(0,230)));
  page.on('response',r=>{if(r.status()>=400)console.log('HTTP',r.status(),r.url())});
- page.setDefaultTimeout(50000);
+ page.setDefaultTimeout(+process.env.WAIT||50000);
  const assets=Object.fromEntries(fs.readdirSync(root+'/assets/assets').filter(s=>s.endsWith('.mp3')).map(s=>[fs.statSync(root+'/assets/assets/'+s).size,s.split('-')[0]]));
  for(const n of ['river','paddle','splash','spring','squirrel','beaver','raven','woodpecker'])
    assert(Object.values(assets).includes(n),'missing '+n+'.mp3 in built assets');
@@ -37,6 +39,7 @@ const server=http.createServer((req,res)=>{
    AudioContext.prototype.createMediaElementSource=function(m){const src=link.call(this,m);qa.channel.set(m,src);return src;};
    function monitor(n,node,media){
      if(!n||!node)return;
+     if(n==='paddle'&&node.playbackRate.value<.97)n='rival';
      let gain,pan,s=node;
      for(let i=0;s&&i<6;i++){
       if(!gain&&s.gain)gain=s.gain;
@@ -71,7 +74,8 @@ const server=http.createServer((req,res)=>{
  },assets);
  const details=()=>page.evaluate(()=>({bytes:qaForest.bytes,seen:qaForest.seen,tracks:qaForest.tracks}));
  try{
- await page.goto('http://127.0.0.1:'+server.address().port+'/ushutrace/?view=logs&lang=ru&weather=sun');
+ const route=bots?'fleet&mode=river&bots='+bots:'logs';
+ await page.goto('http://127.0.0.1:'+server.address().port+'/ushutrace/?view='+route+'&lang=ru&weather=sun');
  await page.waitForSelector('#launch',{state:'detached'});
  await page.waitForFunction(n=>qaForest.bytes.length>=n,6,{timeout:20000});
  await page.waitForTimeout(500);
@@ -84,6 +88,20 @@ const server=http.createServer((req,res)=>{
      console.log('PASS',n,'gain',t.maxGain.toFixed(3),'source peak',t.peak.toFixed(3),'pan',t.pan?.toFixed(2),'plays',result.seen[n]);
    }
  };
+ if(bots){
+   await verify(['river','paddle','rival']);
+   const tracks=(await details()).tracks;
+   assert(tracks.rival.gain<=.341&&tracks.rival.gain<tracks.paddle.gain);
+   assert(Math.abs(tracks.rival.pan)<=.861);
+   await page.keyboard.press('p');
+   await page.waitForFunction(()=>qaForest.tracks.river.paused);
+   const count=(await details()).seen.rival;
+   await page.waitForTimeout(650);
+   assert.equal((await details()).seen.rival,count);
+   assert.deepStrictEqual(errors,[]);
+   console.log('PASS own and distant strokes, lower remote gain and pause');
+   return;
+ }
  await verify(['river','paddle','spring','raven']);
  await page.keyboard.press('c');
  await page.waitForFunction(()=>qaForest.tracks.spring?.paused);

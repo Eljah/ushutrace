@@ -6,8 +6,15 @@ const root=path.resolve(process.argv[2]),cache=fs.readdirSync(root+'/ushu').find
 const table=fs.readFileSync(root+'/WEB-INF/deploy/ushu/symbolMaps/'+cache.replace('.cache.js','.symbolMap'),'utf8');
 const syms=new Map(table.split('\n').map(r=>{const [fn,id]=r.split(',');return [(id||'').split('(')[0].replace('ru.eljah.ushu.',''),fn]}));
 function g(k){let id=syms.get('UshuGame::'+k);assert(id,k);return id}
+// FLEET_BOTS=1, 3 or 7 selects the staggered start at Mochalishche.
+const bots=Number(process.env.FLEET_BOTS||0);
+assert([0,1,3,7].includes(bots),'FLEET_BOTS must be 0, 1, 3 or 7');
 function patch(js){
   let hooks={'UshuGame::$render':'total','UshuGame::$update':'update','RiverView::$draw':'scene','UshuGame::$hud':'hud','MayBanks::$ground':'land','MayBanks::$canopy':'trees','MayBanks::$shoreline':'rim','RiverView::$surface':'water','Raft::$draw':'raft','Windfall::$low':'logs','Windfall::$high':'upper','RiverView::$motes':'motes','UshuGame::$create':'create','MayBanks::$survey':'survey'};
+  if(bots){
+    delete hooks['Raft::$draw'];
+    hooks['Raft::$fleet']='raft';
+  }
   for(let [key,label] of Object.entries(hooks)){
     let id=syms.get(key);if(!id)continue;
     let start=js.indexOf('function '+id+'(');if(start<0)continue;
@@ -74,12 +81,14 @@ function report(frames){
  const page=await browser.newPage({viewport:{width:960,height:540}});
  page.on('pageerror',err=>console.error(err.message));page.on('console',msg=>{if(msg.type()==='error')console.error(msg.text().slice(0,200))});
  await page.addInitScript(init);
- await page.goto('http://127.0.0.1:'+server.address().port+'/ushutrace/?view=bends&bend=4&mode=play&lang=ru&weather=sun');
+ const route=bots?'fleet&mode=river&bots='+bots:'bends&bend=4&mode=play';
+ await page.goto('http://127.0.0.1:'+server.address().port+'/ushutrace/?view='+route+'&lang=ru&weather=sun');
  await page.waitForFunction(()=>!!window.pose,null,{timeout:100000});if(await page.evaluate(()=>pose()[0]===11))await page.keyboard.press('Enter');
  await page.waitForFunction(()=>window.hold===true,null,{timeout:100000});
  let first=await page.evaluate(()=>[pose(),samples]);
  console.log('initial',JSON.stringify(first[0]),first[1][0].end,first[1][0].create);
- assert.equal(first[0][0],4);assert(Math.abs(first[0][1]-349)<.2,'unexpected start');
+ assert.equal(first[0][0],4);assert(Math.abs(first[0][1]-(bots?0:349))<.2,'unexpected start');
+ if(bots)assert(first[1][2].calls_raft>0,'missing fleet profile');
  console.log('gpu',JSON.stringify(first[1][2]));
  const last=await page.evaluate(n=>bench(n),Number(process.env.STEPS||960));
  console.log('cpu',last.elapsed,last.pose, JSON.stringify(report(last.samples.slice(Math.floor(last.samples.length/3)))));

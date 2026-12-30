@@ -9,12 +9,15 @@ import ru.eljah.ushu.sim.Boat;
 /** Quiet river ambience, spring birds and spatially panned water and shore cues. */
 final class Sounds implements Disposable {
     private static final float OPEN_WATER=.08f;
+    private static final double HEARING=24, GROUP_TIME=.12;
     private final Sound paddle,splash;
     private final ForestSounds forest;
     private Music river;
-    private boolean running;
-    private int wetMask, lastContacts, variation;
-    private double lastDip, lastTime;
+    private Boat listener;
+    private final int[] wetMask=new int[8];
+    private int lastContacts,variation,remoteVariation;
+    private double lastDip,lastRemote,lastTime;
+    private double remotePower,remoteMoment;
     private float level;
 
     Sounds() {
@@ -62,10 +65,12 @@ final class Sounds implements Disposable {
             return;
         }
         Boat boat = race.boat;
-        if (!running) {
-            running = true;
+        if (listener!=boat||race.time<lastTime) stop();
+        boolean starting=listener==null;
+        if (starting) {
+            listener=boat;
             lastContacts = boat.contacts;
-            lastDip = -1;
+            lastDip=lastRemote=-1;
             lastTime = race.time;
             if (river != null) {
                 try { river.play(); } catch (RuntimeException ignored) { }
@@ -84,27 +89,61 @@ final class Sounds implements Disposable {
         if (boat.contacts > lastContacts) play(splash, .42f, 1, 0);
         lastContacts = boat.contacts;
 
-        int wet = 0, count = 0, balance = 0;
-        for (int i = 0; i < 6; i++) {
-            if (!boat.busy(i)||boat.push(i).active()) continue;
-            double x = boat.bladeX(i), y = boat.bladeY(i), z = boat.bladeZ(i);
-            if (z > .025 || boat.worldZ(x, y, z) > .08 ||
-                    race.river.depth(boat.worldX(x,y,z), boat.worldY(x,y,z)) <= 0) continue;
-            int bit = 1 << i;
-            wet |= bit;
-            if ((wetMask & bit) == 0) {
-                count++;
-                balance += (i & 1) == 0 ? -1 : 1;
+        if(paddle!=null){
+            int dips=entries(boat,race.slot);
+            // On resume, seed the masks without striking again with immersed blades.
+            if(!starting&&dips!=0&&race.time-lastDip>=GROUP_TIME){
+                int count=Integer.bitCount(dips);
+                int balance=2*Integer.bitCount(dips&0x2a)-count;
+                float pitch=.975f+(variation++%5)*.031f;
+                play(paddle,gain(count),pitch,.52f*balance/count);
+                lastDip=race.time;
             }
-        }
-        wetMask = wet;
-        // Treat a coordinated stroke as one broader splash rather than six identical clips.
-        if (count > 0 && race.time - lastDip > .052) {
-            float pitch = .975f + (variation++ % 5)*.031f;
-            play(paddle, .47f + .036f*count, pitch, .52f*balance/count);
-            lastDip = race.time;
+            if(race.fleet!=null)neighbors(race,view,starting);
         }
         if(forest!=null&&view!=null)forest.update(race,view.weather,view.wildlife.life,view.p.w);
+    }
+
+    private static float gain(int count){return .47f+.036f*count;}
+
+    // Latch each entry until the recovery. Roll, shoals or a planted paddle
+    // skimming the waterline must not keep restarting the loud attack.
+    private int entries(Boat boat,int slot){
+        int wet=0,previous=wetMask[slot];
+        for (int i = 0; i < 6; i++) {
+            if(!boat.busy(i)||boat.push(i).active())continue;
+            int bit=1<<i;
+            double z=boat.bladeZ(i);
+            if((previous&bit)!=0 ? z<.06 : z<=.025&&boat.bladeFlow(i).wet>.12)wet|=bit;
+        }
+        wetMask[slot]=wet;
+        return wet&~previous;
+    }
+
+    // One bounded group for the whole fleet. Sum energy, not identical
+    // waveforms, and place the resulting splash at the weighted bearing.
+    private void neighbors(Race race,RiverView view,boolean starting){
+        for(Race other:race.fleet.races){
+            if(other==race||other.done||race.fleet.onBank(other.slot))continue;
+            Boat b=other.boat;
+            int dips=entries(b,other.slot);
+            if(starting||dips==0)continue;
+            double dx=b.x-listener.x,dy=b.y-listener.y;
+            double distance=Math.sqrt(dx*dx+dy*dy);
+            if(distance>=HEARING)continue;
+            double side=view!=null?view.lateral(b.x,b.y):
+                    dx*Math.cos(listener.yaw)-dy*Math.sin(listener.yaw);
+            double pan=.86*side/Math.max(1,distance);
+            double level=.44*gain(Integer.bitCount(dips))*(1-distance/HEARING);
+            remotePower+=level*level;
+            remoteMoment+=pan*level*level;
+        }
+        if(remotePower>0&&race.time-lastRemote>=GROUP_TIME){
+            float pitch=.90f+(remoteVariation++%4)*.02f;
+            play(paddle,(float)Math.min(.34,Math.sqrt(remotePower)),pitch,(float)(remoteMoment/remotePower));
+            lastRemote=race.time;
+            remotePower=remoteMoment=0;
+        }
     }
 
     private static void play(Sound sound, float level, float pitch, float pan) {
@@ -113,9 +152,10 @@ final class Sounds implements Disposable {
     }
 
     void stop() {
-        if (!running) return;
-        running = false;
-        wetMask = 0;
+        if(listener==null)return;
+        listener=null;
+        remotePower=remoteMoment=0;
+        for(int i=0;i<wetMask.length;i++)wetMask[i]=0;
         if (river != null) try { river.pause(); river.setVolume(level=OPEN_WATER); } catch (RuntimeException ignored) { }
         if (paddle != null) try { paddle.stop(); } catch (RuntimeException ignored) { }
         if (splash != null) try { splash.stop(); } catch (RuntimeException ignored) { }

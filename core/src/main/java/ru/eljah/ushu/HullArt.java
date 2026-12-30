@@ -30,6 +30,9 @@ final class HullArt {
     }
     void dispose(){frame.dispose();packs.dispose();seats.dispose();shader.dispose();}
     void draw(Raft boat,Paint p,int group,double station,double angle){
+        draw(boat,p,group,station,angle,false);
+    }
+    void draw(Raft boat,Paint p,int group,double station,double angle,boolean distant){
         boolean bare=group<0,seat=group>=3;
         double right=seat?LoadPlan.bag(group-3).x:0;
         if(seat)group-=3;
@@ -56,6 +59,7 @@ final class HullArt {
         // The bags are flat, constant-depth planes. The cargo and its
         // depth relief retain the dense grid used for leg occlusion.
         int nx=bare?8:seat?4:12,ny=seat?4:12,n=0,k=0;
+        if(distant){nx=seat?2:4;ny=bare?6:nx;}
         double sn=Math.sin(angle),cs=Math.cos(angle);
         for(int row=0;row<=ny;row++){
             double f=(row*2./ny-1)*l.b;
