@@ -93,8 +93,22 @@ public final class MatchRecoveryTest {
             until(()->p.game.acknowledged()==1,p);
             // The WebSocket stays open while the tab stops consuming events,
             // long enough for the substitute captain to take over.
+            MatchRoom room=server.rooms.get("stalled");
             int resume=p.fleet.tick+416;
-            until(()->server.rooms.get("stalled").published>=resume);
+            until(()->room.published>=resume);
+            assertTrue((room.auto&(1<<slot))!=0);
+            // Allow only the first new credit. A fast loopback can otherwise
+            // drain the whole backlog between server checks and legitimately
+            // catch up without a snapshot.
+            int firstCredit=(p.fleet.tick/16+1)*16;
+            until(()->{
+                if(p.fleet.tick>=firstCredit)return true;
+                p.receiveOne();
+                p.game.tick();
+                assertNull(p.game.error);
+                return false;
+            });
+            until(()->(room.auto&(1<<slot))==0);
             until(()->p.fullBytes>bytes&&p.fleet.tick>=resume&&p.game.ready(),p);
             assertEquals(slot,p.game.slot);
             assertEquals(1,p.game.acknowledged());
