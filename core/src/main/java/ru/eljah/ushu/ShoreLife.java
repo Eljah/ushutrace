@@ -178,7 +178,7 @@ final class ShoreLife {
                 for(int side=0;side<2;side++){
                     BankProfile b=bank[side][s-from];
                     BankPlanting patch=planting[side][s-from];
-                    if(!patch.edge[0])continue;
+                    if(!habitat(bank[side],s-from,patch))continue;
                     double score=1-.071*abs(s-centre)+.28*noise(b.seed+61);
                     double dist=b.ledge+.10;
                     Site trunk=null;
@@ -221,7 +221,8 @@ final class ShoreLife {
             for(int s=max(base,start-5);s<=min(start-2,end);s++){
                 for(int side=0;side<2;side++){
                     BankProfile b=bank[side][s-from];
-                    if(!room(s,b.side)||!planting[side][s-from].edge[0]||b.toe>.09||b.elevation(.21)>.18)continue;
+                    if(!room(s,b.side)||!habitat(bank[side],s-from,planting[side][s-from])
+                            ||b.toe>.09||b.elevation(.21)>.18)continue;
                     double e=b.east+.21*b.de,n=b.north+.21*b.dn;
                     if(water.covers(e,n))continue;
                     double score=.6+b.marsh-.5*b.steep-.08*abs(s-start+3)-.5*clutter(planting[side],s-from,e,n);
@@ -244,6 +245,13 @@ final class ShoreLife {
                 at[i]=keep;
             else a.plan(river,bank[a.side<0?0:1][a.s-from],water);
         }
+    }
+
+    // A squirrel runs along the whole bank normal. Exclude surveyed cliffs
+    // through their tapered ends and both strips touching the launch point.
+    // Ordinary sand bars and meadows remain eligible on either bank.
+    private static boolean habitat(BankProfile[] bank,int i,BankPlanting patch){
+        return patch.edge[0]&&bank[i].cliff==0&&(i==0||bank[i-1].cliff==0)&&bank[i+1].cliff==0;
     }
 
     private boolean room(int s,int side){

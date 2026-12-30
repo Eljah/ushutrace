@@ -21,7 +21,9 @@ public class FleetTest {
             Fleet f=fleet(mode,7);
             for(int i=0;i<8;i++){
                 Race r=f.races[i];
-                assertTrue(r.station>=f.start&&r.station-f.start<20);
+                if(mode==Fleet.RIVER)assertTrue(r.station>=0&&r.station<30);
+                else if(f.landing())assertTrue(r.station>=f.start-48&&r.station<=f.start);
+                else assertTrue(r.station>=f.start&&r.station-f.start<20);
                 assertSame(f,r.fleet);
                 for(int j=0;j<6;j++)assertSame(f.crews[i].outfit(0).jacket,f.crews[i].outfit(j).jacket);
                 for(TreeGap g:r.gaps)if(g.first-5<=r.station&&g.last+5>=r.station)assertFalse(g.touches(r.boat));
@@ -31,6 +33,117 @@ public class FleetTest {
             assertTrue(f.races[0].time>0);
         }
     }
+    @Test public void mochalishcheCrewsReallyCastOffInWaves()throws Exception{
+        for(int bots:new int[]{1,3,7}){
+            Fleet f=fleet(Fleet.RIVER,bots);
+            assertEquals(0,f.tick);
+            assertEquals(0,f.races[0].time,0);
+            int early=0,late=0;
+            double[] east=new double[bots+1],north=new double[bots+1];
+            for(int i=0;i<=bots;i++){
+                Race r=f.races[i];
+                Boat b=r.boat;
+                east[i]=b.x;north[i]=b.y;
+                double fromBank=r.river.offset(b.x,b.y,r.station)-r.river.left(r.station);
+                if(i==0||f.onBank(i)){
+                    assertEquals(2.5,fromBank,.22);
+                    assertEquals(0,b.vx*b.vx+b.vy*b.vy,0);
+                    if(i>0)late++;
+                }else{
+                    early++;
+                    assertTrue(r.station>6&&fromBank>6);
+                    assertTrue(b.vx*b.vx+b.vy*b.vy>.5);
+                    assertTrue(f.orders[i].sequence>0);
+                }
+            }
+            assertTrue(early>0);
+            assertEquals(early+1,f.rank(0));
+            if(bots==1)continue;
+            assertTrue(late>=2);
+            for(int t=0;t<26*60;t++){
+                for(int i=1;i<=bots;i++)if(f.onBank(i)){
+                    assertEquals(east[i],f.races[i].boat.x,0);
+                    assertEquals(north[i],f.races[i].boat.y,0);
+                    assertEquals(0,f.orders[i].sequence);
+                }
+                f.step(true);
+                if(t==180)assertTrue(f.onBank(bots-1)&&!f.onBank(bots));
+            }
+            for(int i=1;i<=bots;i++){
+                Race r=f.races[i];
+                assertFalse(f.onBank(i));
+                assertTrue(f.orders[i].sequence>0);
+                assertTrue(r.river.offset(r.boat.x,r.boat.y,r.station)-r.river.left(r.station)>4);
+                assertEquals(0,r.rescues);
+            }
+        }
+    }
+
+    @Test public void aChaserCanPassUnderPowerForTheSamePitch()throws Exception{
+        for(int mode:new int[]{Fleet.BOB,Fleet.FEST}){
+            Fleet f=fleet(mode,3);
+            Race player=f.races[0],chaser=f.races[1];
+            int pitch=f.goal(player);
+            assertTrue(pitch>=0&&chaser.station<player.station-3);
+            boolean alongside=false;
+            for(int t=0;t<60*16&&chaser.station<player.station+3;t++){
+                f.step(true);
+                assertEquals(pitch,f.goal(chaser));
+                assertEquals(pitch,f.goal(player));
+                if(Math.abs(chaser.station-player.station)<.25){
+                    alongside=true;
+                    assertTrue(Math.hypot(chaser.boat.x-player.boat.x,chaser.boat.y-player.boat.y)>Boat.BEAM);
+                }
+            }
+            assertTrue(alongside);
+            assertTrue(chaser.station>=player.station+3);
+            assertTrue(f.rank(1)<f.rank(0));
+            assertEquals(0,chaser.rescues+player.rescues);
+            assertTrue(f.free(pitch));
+        }
+    }
+
+    @Test public void lateStarterCatchesTheAutomaticCrewOnOpenWater()throws Exception{
+        Fleet f=fleet(Fleet.RIVER,3);
+        Race player=f.races[0],late=f.races[2];
+        assertTrue(f.onBank(late.slot));
+        boolean behind=false,passed=false;
+        for(int t=0;t<60*80&&!passed;t++){
+            f.step(true);
+            if(f.onBank(late.slot))continue;
+            double lead=late.station-player.station;
+            if(lead< -5)behind=true;
+            if(behind&&lead>5)passed=true;
+        }
+        assertTrue(passed);
+        assertEquals(0,player.rescues+late.rescues);
+        assertEquals(0,f.goal(player));
+        assertEquals(f.goal(player),f.goal(late));
+    }
+
+    @Test public void throughRaceVisitsBothCampsWithoutEndingTheTrip()throws Exception{
+        Fleet f=fleet(Fleet.RIVER,1);
+        Race r=f.races[0];
+        assertFalse(f.landing());
+        for(int pitch:new int[]{0,RouteSites.FIRST_FEST}){
+            assertEquals(pitch,f.goal(r));
+            double s=RouteSites.at(pitch)-r.river.origin();
+            r.startAt(f.crews[0],s);
+            assertTrue(r.boat.tryPlace(s,RouteSites.edge(r.river,pitch)+2.6-r.river.center(s)));
+            for(int t=0;t<23;t++)f.step(false);
+            assertTrue(f.free(pitch));
+            f.step(false);
+            assertFalse(f.free(pitch));
+            assertFalse(f.target(0,pitch+1));
+            assertTrue(f.target(1,pitch+1));
+            assertFalse(r.done);
+            assertFalse(f.moored(0));
+        }
+        assertEquals(-1,f.goal(r));
+        assertEquals(f.finish-r.station,f.distance(0),.01);
+        assertEquals(1,f.goal(f.races[1]));
+    }
+
     @Test public void immutableInputsAndOneFixedTickForHumanAndRival()throws Exception{
         Fleet f=fleet(Fleet.BENDS,1);
         double[] a={1,1},b={.7,-.7};

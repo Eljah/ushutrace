@@ -271,7 +271,7 @@ final class RiverView {
     private void landings(Fleet fleet){
         for(int i=0;i<RouteSites.PADS.length;i++){
             double s=RouteSites.at(i)-r.origin();
-            if(s<window.waterFirst-2||s>window.waterLast+2||!fleet.free(i))continue;
+            if(s<window.waterFirst-2||s>window.waterLast+2||!fleet.target(0,i))continue;
             int side=RouteSites.side(i);
             double lastX=0,lastY=0,lastFade=0;
             for(int j=-6;j<=6;j++){

@@ -196,7 +196,7 @@ final class Raft {
     private void body(boolean studio,boolean moored){
         double angle=b.yaw-view.yaw;
         hull.draw(this,p,-1,0,angle);
-        if(!studio&&!moored){
+        if(!studio&&!moored&&(race.fleet==null||!race.fleet.onBank(race.slot))){
             double pixels=view.k(b.x,b.y,0);
             for(int side=-1;side<=1;side+=2){
                 double u=side*Boat.PONTOON_OFFSET;

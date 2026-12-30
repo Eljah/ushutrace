@@ -2,6 +2,8 @@ package ru.eljah.ushu;
 
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import javax.imageio.ImageIO;
 import org.junit.Test;
 import ru.eljah.ushu.sim.Boat;
@@ -12,6 +14,57 @@ import static java.lang.Math.*;
 import static org.junit.Assert.*;
 
 public class ShoreLifeTest {
+    @Test public void duneFacesStayEmptyWhileAnimalsUseTheOppositeBank()throws Exception{
+        GeoRiver f=GeoRiver.journey(Files.readAllBytes(Paths.get("src/main/resources/assets/yushut.bin")),GeoRiver.START);
+        JourneyWood wood=new JourneyWood(f,TreeGapTest.inventory());
+        ShoreSurvey world=new ShoreSurvey();
+        ShoreLife life=new ShoreLife();
+        Boat boat=new Boat(f);
+        TreeGap[] gaps=null;
+        int runs=0;
+        for(int[] reach:RouteSites.HEIGHT){
+            int first=reach[0]-GeoRiver.START,last=first+5*((reach.length-1)/2-1);
+            int centre=(first+last)/2;
+            gaps=wood.window(centre,gaps);
+            world.survey(f,true,centre,life,gaps);
+            int opposite=0;
+            for(int s=first;s<=last;s++){
+                Animal a=life.at(s);
+                if(a==null)continue;
+                assertEquals("Sandy cliff at "+(s+GeoRiver.START),-1,a.side);
+                opposite++;
+                if(a.species!=SQUIRREL)continue;
+                runs++;
+                BankProfile bank=world.bank[0][s-world.from];
+                a.startled=1;
+                for(int i=0;i<=60;i++){
+                    a.advance(f,boat,1+a.duration*i/60);
+                    double inland=(a.x-bank.east)*bank.de+(a.y-bank.north)*bank.dn;
+                    assertEquals(bank.elevation(inland),a.height,1e-6);
+                    assertFalse(world.water.covers(a.x,a.y));
+                }
+            }
+            assertTrue("Empty opposite bank at "+reach[0],opposite>0);
+        }
+        assertTrue(runs>0);
+    }
+
+    @Test public void meadowsAndLowSandBarsRemainAvailable()throws Exception{
+        ShoreSurvey world=new ShoreSurvey();
+        ShoreLife life=new ShoreLife();
+        boolean meadow=false,bar=false;
+        for(int origin:new int[]{GeoRiver.START,PointBar.ORIGIN}){
+            world.survey(MappedCourseTest.open(origin),false,0,life,new TreeGap[0]);
+            for(Animal a:life.at)if(a!=null){
+                BankProfile b=world.bank[a.side<0?0:1][a.s-world.from];
+                meadow|=b.meadow>.5;
+                bar|=b.sandCover()>.5&&b.steep<.1;
+            }
+        }
+        assertTrue(meadow);
+        assertTrue(bar);
+    }
+
     @Test public void allPosesArePresentAndHaveTransparentGutters() throws Exception {
         BufferedImage atlas=ImageIO.read(new File("src/main/resources/assets/wildlife.png"));
         assertEquals(1024,atlas.getWidth());assertEquals(512,atlas.getHeight());

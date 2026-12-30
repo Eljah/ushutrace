@@ -1467,7 +1467,7 @@ public final class UshuGame extends ApplicationAdapter {
                 p.oval(a,c,5,5,INK,1);
                 p.oval(a,c,3.7,3.7,fleet.moored(i)?0x99856c:fleet.crews[i].outfit(0).jacket.colour,1);
             }
-            for(int i=fleet.first;i<fleet.limit;i++)if(fleet.free(i)){
+            for(int i=fleet.first;i<fleet.limit;i++)if(fleet.target(0,i)){
                 int row=(int)Math.round(RouteSites.at(i)-f.origin()-race.station);
                 if(row<0||row>42)continue;
                 int j=row*2+(RouteSites.side(i)>0?1:0);
