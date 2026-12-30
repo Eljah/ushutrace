@@ -67,7 +67,7 @@ public class LocalFleetTest {
         Fleet next=start(Fleet.RIVER,1,true,true);
         assertEquals(.42f,next.orders[1].experience(0),0);
         assertTrue(next.orders[1].effort(0).fatigue()>0);
-        assertTrue(next.launchAge(1)>=17*60);
+        assertTrue(next.launchAge(1)>=5*60);
         assertEquals(next.launchAge(1),next.tour.score(1));
         assertEquals(0,next.tour.score(0));
     }
@@ -94,6 +94,28 @@ public class LocalFleetTest {
         manual.races[0].command(6,false);
         manual.step(false);
         assertEquals(seq+1,manual.orders[0].sequence);
+    }
+    @Test public void sevenTeamsHaveTheSameDepartureAndSprintControlsWithEitherLineup()throws Exception{
+        for(boolean equal:new boolean[]{false,true}){
+            Fleet f=start(Fleet.RIVER,6,equal,false);
+            f.castOff();
+            assertTrue(f.castingOff);
+            for(int t=0;t<120;t++)f.step(false);
+            Fleet saved=resume(FleetSave.encode(f,false));
+            assertEquals(7,saved.races.length);
+            assertEquals(equal,saved.equalCrews);
+            assertTrue(saved.castingOff);
+            for(int t=120;t<1800;t++){
+                if(!saved.castingOff)saved.races[0].command(8,false);
+                saved.step(false);
+            }
+            assertTrue(saved.races[0].station>saved.start+18);
+            assertEquals(0,saved.races[0].rescues);
+            Fleet sprint=start(Fleet.BUS,6,equal,false);
+            sprint.sprint(0);
+            sprint.step(false);
+            for(int j=0;j<6;j++)assertTrue(sprint.orders[0].waiting(j));
+        }
     }
     @Test public void originalCheckpointDoesNotAdoptNewRules()throws Exception{
         Fleet f=start(Fleet.RIVER,1,false,true);

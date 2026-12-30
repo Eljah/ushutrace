@@ -6,7 +6,7 @@ import ru.eljah.ushu.sim.Boat;
 /** The same bytes run in GWT, on desktop, on the server and in a replay.
  * Network byte order. No Java object serialization or platform charset. */
 final class OnlineWire {
-    static final int VERSION=1, RULES=3, BATCH=4, MAX=49152, TOKEN=16;
+    static final int VERSION=1, RULES=4, BATCH=4, MAX=49152, TOKEN=16;
     static final int JOIN=1,WELCOME=2,INPUT=3,STEPS=4,ACK=5,ERROR=6,FULL_STATE=7;
     static final int DRIFT=6,BANK=7,DUCK=8,AUTO=9;
     static final int BAD_PACKET=1,INCOMPATIBLE=2,FULL=3,DENIED=4,BUSY=5,STALE=6;

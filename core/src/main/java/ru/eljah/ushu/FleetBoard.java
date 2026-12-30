@@ -79,7 +79,8 @@ final class FleetBoard {
             String line=t("День ")+(f.day[id]+1)+"   ·   "+t("Вехи ")+f.races[id].milestones+
                     " / "+f.races[id].totalMilestones()+"   ·   "+t("Обед")+" "+f.tour.meals[id]+" / 3";
             for(int j=0;j<3;j++)if(f.tour.times[id][j]>0)line+="     "+(j+1)+"   "+UshuGame.time(f.tour.times[id][j]/60.);
-            p.midFit(line,a+490,b-256,21,MINT,956);
+            p.midFit(line,a+490,b-236,21,MINT,956);
+            p.midFit(t("Старт раздельный. Итоговое место зависит от времени каждой лодки в пути."),a+490,b-278,19,IVORY,956);
         }else p.midFit(t("Лодка")+"  #"+(f.viewer+1)+"    ·    "+t("Соперники")+"  "+(f.races.length-1),a+490,b-256,21,MINT,950);
     }
 }

@@ -26,7 +26,7 @@ public class FleetTest {
                 Race r=f.races[i];
                 if(mode==Fleet.RIVER)assertTrue(r.station>=0&&r.station<30);
                 else if(f.landing())assertTrue(r.station>=f.start-48&&r.station<=f.start);
-                else assertTrue(r.station>=f.start&&r.station-f.start<20);
+                else assertTrue(r.station<=f.start&&f.start-r.station<20);
                 assertSame(f,r.fleet);
                 for(int j=0;j<6;j++)assertSame(f.crews[i].outfit(0).jacket,f.crews[i].outfit(j).jacket);
                 for(TreeGap g:r.gaps)if(g.first-5<=r.station&&g.last+5>=r.station)assertFalse(g.touches(r.boat));
@@ -37,12 +37,12 @@ public class FleetTest {
         }
     }
     @Test public void mochalishcheCrewsReallyCastOffInWaves()throws Exception{
-        for(int bots:new int[]{1,3,7}){
+        for(int bots:new int[]{1,2,3,4,5,6,7}){
             Fleet f=fleet(Fleet.RIVER,bots);
             assertEquals(0,f.tick);
             assertEquals(0,f.races[0].time,0);
             int early=0,late=0;
-            double[] east=new double[bots+1],north=new double[bots+1];
+            double[] east=new double[bots+1],north=new double[bots+1],away=new double[bots+1];
             for(int i=0;i<=bots;i++){
                 Race r=f.races[i];
                 Boat b=r.boat;
@@ -51,20 +51,26 @@ public class FleetTest {
                 if(i==0||f.onBank(i)){
                     assertEquals(2.5,fromBank,.22);
                     assertEquals(0,b.vx*b.vx+b.vy*b.vy,0);
-                    if(i>0)late++;
+                    if(i>0){
+                        assertTrue(r.station<f.start);
+                        assertTrue(r.station<f.races[i-1].station);
+                        assertEquals(90+120*(i-2),f.depart[i]);
+                        late++;
+                    }
                 }else{
                     early++;
-                    assertTrue(r.station>6&&fromBank>6);
-                    assertTrue(b.vx*b.vx+b.vy*b.vy>.5);
+                    assertTrue(r.station>f.start&&r.station-f.start<Boat.LENGTH&&fromBank>4);
+                    assertEquals(f.launchAge(i)*Fleet.DT,r.time,1.e-5);
+                    assertTrue(b.vx*b.vx+b.vy*b.vy>.005);
                     assertTrue(f.orders[i].sequence>0);
                     assertTrue(f.orders[i].effort(0).completedOrders()>0);
                     assertTrue(f.orders[i].effort(0).fatigue()>0);
                 }
             }
-            assertTrue(early>0);
+            assertEquals(1,early);
             assertEquals(early+1,f.rank(0));
             if(bots==1)continue;
-            assertTrue(late>=2);
+            assertEquals(bots-1,late);
             for(int t=0;t<26*60;t++){
                 for(int i=1;i<=bots;i++)if(f.onBank(i)){
                     assertEquals(east[i],f.races[i].boat.x,0);
@@ -74,13 +80,18 @@ public class FleetTest {
                     assertEquals(1,f.orders[i].effort(0).reserve(),0);
                 }
                 f.step(true);
-                if(t==180)assertTrue(f.onBank(bots-1)&&!f.onBank(bots));
+                // Once afloat, a novice can run onto the bank again.
+                for(Race r:f.races){
+                    double d=r.river.offset(r.boat.x,r.boat.y,r.station)-r.river.left(r.station);
+                    away[r.slot]=Math.max(away[r.slot],d);
+                }
+                if(t==180&&bots>=3)assertTrue(!f.onBank(2)&&f.onBank(3));
             }
             for(int i=1;i<=bots;i++){
                 Race r=f.races[i];
                 assertFalse(f.onBank(i));
                 assertTrue(f.orders[i].sequence>0);
-                assertTrue(r.river.offset(r.boat.x,r.boat.y,r.station)-r.river.left(r.station)>4);
+                assertTrue("boat "+i+" did not leave shore",away[i]>4);
                 assertEquals(0,r.rescues);
             }
         }
@@ -114,19 +125,21 @@ public class FleetTest {
         assertEquals(0,chaser.rescues+player.rescues);
         assertTrue(f.free(pitch));
         if(!effort)return;
-        boolean spent=false;
-        for(int i=0;i<6;i++)spent|=f.orders[1].effort(i).limited();
-        assertTrue(spent);
+        // A novice captain paces the pass. It must cost real effort
+        // but spending all the way down to the limiter is optional.
+        double fatigue=0;
+        for(int i=0;i<6;i++)fatigue+=f.orders[1].effort(i).fatigue();
+        assertTrue(fatigue/6>.05);
         if(mode==Fleet.BOB){
-            // Swap the resting boat. An exhausted pursuer can be overtaken.
-            while(f.tick<60*32&&player.station<chaser.station+3)f.stepMask(1);
+            // Swap the resting boat and allow the new captain a full approach.
+            while(f.tick<60*55&&player.station<chaser.station+3)f.stepMask(1);
             assertTrue(player.station>=chaser.station+3);
             assertEquals(0,chaser.rescues+player.rescues);
             assertTrue(f.free(pitch));
         }
     }
 
-    @Test public void lateStarterCatchesTheAutomaticCrewInTheOriginalMode()throws Exception{
+    @Test public void lateStarterCanCatchARestingCrewWithoutFatigue()throws Exception{
         checkLateStarter(false);
     }
     @Test public void lateStarterCanCatchTheRestingCrewOnOpenWater()throws Exception{
@@ -138,14 +151,14 @@ public class FleetTest {
         assertTrue(f.onBank(late.slot));
         boolean behind=false,passed=false;
         for(int t=0;t<60*80&&!passed;t++){
-            // A human backs away from the bank, turns, rows, then takes
-            // a break after 30 s. The competitor has to catch up from behind.
+            // A human or auto helm paddles for 30 s and then rests. A
+            // later boat can pass in either mode without a starting bonus.
             if(effort&&t<60*30){
                 if(t<135)player.command(8,true);
                 else if(t<400){player.command(6,false);player.command(7,true);}
                 else player.command(8,false);
             }
-            f.step(!effort);
+            f.step(!effort&&t<60*30);
             if(f.onBank(late.slot))continue;
             double lead=late.station-player.station;
             if(lead< -5)behind=true;

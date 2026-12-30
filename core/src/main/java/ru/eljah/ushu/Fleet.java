@@ -14,7 +14,10 @@ final class Fleet {
     static final String[] KEYS={"jam","bends","bob","mill","bus","river"};
     static final String[] TITLES={"Очередь в пропил","Крутые излучины","Бобровая поляна","Фестиваль за Мельницей","Места в автобусе","Весь сплав до А-295"};
     static final double DT=1./60;
-    private static final int HEAD_START=17*60;
+    // One boat leaves the same berth just before the player arrives.
+    // Later boats wait UPSTREAM so no one gets distance for waiting.
+    private static final double BERTH=4.5;
+    private static final int HEAD_START=5*60;
     static final int CAST_OFF_TICKS=10*60;
     final int mode,first,limit;
     final Crew[] crews;
@@ -23,7 +26,7 @@ final class Fleet {
     // Local launch assistance is cancelled by the first manual change of course.
     boolean castingOff;
     void castOff(){
-        castingOff=equalCrews&&mode==RIVER&&tick==0;
+        castingOff=online==null&&mode==RIVER&&tick==0;
     }
     void takeHelm(){
         if(castingOff)orders[0].clearPending();
@@ -56,7 +59,7 @@ final class Fleet {
     boolean night(int i){return tour!=null&&tour.night(i);}
     int campOwner(int n){return owner[n]-1;}
     void sprint(int id){
-        if(!equalCrews||!active(id))return;
+        if(online!=null||!active(id))return;
         Race r=races[id];
         for(int seat=0;seat<6;seat++){
             if(r.boat.stroking(seat)||r.boat.push(seat).active()||orders[id].waiting(seat))continue;
@@ -153,7 +156,10 @@ final class Fleet {
             if(withEffort)r.boat.damage.enable();
         }
         Race r=races[0];
-        start=mode==BOB?105655-GeoRiver.START:mode==FEST?122015-GeoRiver.START:
+        // The bends start at the very first surveyed section. Leave one
+        // row upstream for the overflow when the channel is too narrow.
+        start=mode==BENDS&&count>5?5.95:mode==RIVER?(bots-1)*BERTH:
+                mode==BOB?105655-GeoRiver.START:mode==FEST?122015-GeoRiver.START:
                 mode==BUS?149195-GeoRiver.START:mode==JAM&&r.flood.closures.length>0?
                 max(0,r.gaps[r.flood.closures[0].index].s-51):0;
         finish=landing()?RouteSites.at(limit-1)+6-r.river.origin():r.length();
@@ -171,17 +177,13 @@ final class Fleet {
     // Run their strokes on the actual water, keeping the match clock at zero.
     private void putIn(int i,int bots){
         Race r=races[i];
-        int early=bots>=6?2:1;
-        boolean ahead=i>0&&i<=early;
-        double s=ahead?(i-1)*7.5:i==0?0:7.5+(i-early-1)*4.85;
-        // Place waiting boats only where the preceding beginners left room.
-        // Their planned mooring can still be occupied after a bad turn.
-        if(!ahead){
+        double s=i<2?start:(bots-i)*BERTH;
+        if(i!=1){
             while(!atBank(i,s)){
-                if(s>80)throw new IllegalStateException("Blocked put-in "+s);
-                s+=1;
+                if(s<=-6)throw new IllegalStateException("Blocked put-in "+s);
+                s-=.5;
             }
-            if(i>0)depart[i]=90+225*(bots-i+(i==early+1?1:0));
+            if(i>1)depart[i]=90+120*(i-2);
             return;
         }
         r.boat.reset(s,0);
@@ -205,19 +207,27 @@ final class Fleet {
             orders[i].live(r.boat,sky,minutes(i),false);
             r.station=r.boat.station;
             age++;
-        }while(age<HEAD_START||age<40*60&&(r.station<s+6||!clear(i,r.boat,false)));
+        }while(age<HEAD_START||age<40*60&&(r.station<s+.50||!berthFree(r)));
+        r.time=age*DT;
         depart[i]=-age;
         orders[i].shiftClock(-age);
         helm(i).shiftClock(-age);
-        if(!clear(i,r.boat,false)){
+        if(!berthFree(r)){
             // A stranded team re-launches from the first vacant berth.
             // Do not move a waiting boat through another hull.
             orders[i].relaunched();
             helm(i).release();
             r.rescues++;
-            for(double next=0;next<=80;next+=1)if(atBank(i,next))return;
+            for(double next=-5;next<=start;next+=1)if(atBank(i,next))return;
             throw new IllegalStateException("No free launch berth");
         }
+    }
+    // Check actual floats against the next boat. The broad-phase
+    // circle keeps a clear berth blocked through most of a turn.
+    private boolean berthFree(Race departing){
+        Boat a=departing.boat,b=races[0].boat;
+        double dx=a.x-b.x,dy=a.y-b.y;
+        return dx*dx+dy*dy>13&&!patches[0].prepare(a,b,false,true);
     }
     private boolean atBank(int i,double s){
         Race r=races[i];
@@ -236,7 +246,7 @@ final class Fleet {
         double s=r.station;
         boolean cut=mode==JAM&&s<start+56;
 
-        double back=cut?start:max(landing()?start-48:start,s-19);
+        double back=cut?start:max(mode==RIVER?0:landing()?start-48:start,s-19);
         if(!launch(id,back,true))return false;
         stops[id].reset();
         orders[id].relaunched();
@@ -282,7 +292,8 @@ final class Fleet {
             }
         }
         for(int row=0;row<12;row++){
-            double s=origin+(recovery?-1:1)*row*5.95;
+            // An overflow row always waits behind the first row.
+            double s=origin-row*5.95;
             if(s<max(0,start-48))break;
             for(int k=0;k<=24;k++){
                 if(recovery&&mode==JAM&&k>0)break;

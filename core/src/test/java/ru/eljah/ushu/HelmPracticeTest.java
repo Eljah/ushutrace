@@ -77,7 +77,7 @@ public class HelmPracticeTest {
                 null,true,Weather.SUN,23808,true,false,null);
             f.startTour();
             assertEquals(f.launchAge(1),f.tour.score(1));
-            assertTrue(f.launchAge(1)>=17*60);
+            assertTrue(f.launchAge(1)>=5*60);
             f.step(false);
             assertEquals(0,f.collisions);
         }

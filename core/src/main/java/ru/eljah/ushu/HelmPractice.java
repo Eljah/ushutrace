@@ -54,7 +54,7 @@ final class HelmPractice {
     private double noise(){return pick(2001)*.001-1;}
     private static int side(int i){return (i&1)==0?1:-1;}
     int skill(){return (int)(100*confidence());}
-    private double confidence(){return observations/(observations+90.);}
+    private double confidence(){return observations/(observations+165.);}
     double bearing(){return angle;}
     double turnGain(){return turn.gain();}
     boolean exploring(){return observations<14||abs(turn.gain())<.001||abs(drive.gain())<.001;}
@@ -130,7 +130,13 @@ final class HelmPractice {
         if(free==0)return;
         double uncertainty=1-confidence();
         boolean trial=exploring()||pick(1000)<(int)(290*uncertainty*uncertainty);
-        callAt=now+5+pick(5+(int)(6*uncertainty));
+        // On open water the captain must finish one short call and
+        // see who answered before choosing the next paddler.
+        boolean cruise=purpose==GO&&!narrow&&r.flood==null&&
+                (r.fleet.mode!=Fleet.RIVER||r.fleet.launchAge(r.slot)>=Fleet.CAST_OFF_TICKS)&&
+                !r.fleet.stops[r.slot].approaching()&&r.fleet.distance(r.slot)>19&&
+                !r.visible(r.next)&&abs(angle)<.65;
+        callAt=now+(cruise?11+pick(4)+(int)(4*uncertainty):5+pick(5+(int)(6*uncertainty)));
         int first=pick(6),seat=-1,direction=0;
         double force=1,length=1.35;
         if(trial){
@@ -174,6 +180,7 @@ final class HelmPractice {
                 else if(miss<1&&narrow)length=.74+.56*miss;
             }
             force+=.06*uncertainty*noise();
+            if(cruise)force=min(force,1.06+.11*confidence());
             length+=.22*uncertainty*noise();
         }
         expected[seat]=direction;
