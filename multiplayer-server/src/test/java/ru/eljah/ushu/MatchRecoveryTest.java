@@ -84,6 +84,38 @@ public final class MatchRecoveryTest {
         assertTrue(p.fullBytes>0);
     }
 
+    @Test public void aSlowRenderLoopDoesNotStarveCommandsOrCredit(){
+        Fleet client=MatchServer.world(Fleet.JAM,4);
+        Fleet host=MatchServer.world(Fleet.JAM,4);
+        ArrayList<byte[]> sent=new ArrayList<>();
+        OnlineMatch link=new OnlineMatch(client,"slow",sent::add);
+        link.connect();
+        Writer join=new Writer(WELCOME);
+        join.u8(1);join.number(0);join.number(0);join.bytes(new byte[TOKEN]);
+        link.receive(join.finish());
+        // Six seconds of packets, even if the renderer can only present
+        // two frames. The player must still be able to duck in between.
+        for(int n=0;n<90;n++){
+            Writer w=new Writer(STEPS);w.number(host.tick);
+            for(int i=0;i<BATCH;i++){
+                w.u8(13);w.u8(0);host.stepMask(13);
+            }
+            w.u8(0);
+            byte[] data=w.finish();link.receive(data);link.receive(data);
+            if(n%45==0)link.tick();
+            assertTrue(link.ready());
+            assertTrue(host.tick-client.tick<=3*BATCH);
+        }
+        link.order(DUCK,0,null,null,0,0);
+        assertEquals(INPUT,sent.get(sent.size()-1)[1]);
+        assertTrue(sent.size()>20);
+        for(int t=0;t<12;t++)link.tick();
+        assertEquals(host.tick,client.tick);
+        Writer a=new Writer(STEPS),b=new Writer(STEPS);
+        snapshot(a,host);snapshot(b,client);
+        assertArrayEquals(a.finish(),b.finish());
+    }
+
     @Test public void disconnectOneTickFromBerthAndJoinAfterClaim() throws Exception {
         try(MatchServer server=new MatchServer("127.0.0.1",0,seed(false),1);
             MatchProbe p=new MatchProbe(server.port(),"edge",Fleet.BOB,2)){

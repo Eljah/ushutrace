@@ -83,6 +83,11 @@ public final class OnlineMatch {
             if(t<tail)return;
             check(t==tail&&packets.size()<128);
             packets.add(frame);tail+=BATCH;waiting=0;
+            // All transports deliver on the game thread. Under a slow renderer
+            // return credit while receiving a burst, without waiting for the
+            // next frame or advancing any unconfirmed time. Keep two batches
+            // for smooth play. A packet duplicate cannot run this path.
+            if(tail-fleet.tick>3*BATCH)advance(tail-fleet.tick-2*BATCH);
         }catch(IllegalArgumentException bad){error="packet";}
     }
     /** One local 60 Hz call. A credit window lets a suspended tab catch up
@@ -98,8 +103,9 @@ public final class OnlineMatch {
         }
         if(!joined)return;
         allowance=Math.min(12,allowance+1);
-        int lag=tail-fleet.tick;
-        int steps=lag>40?20:lag>12?2:1;
+        advance(tail-fleet.tick>2*BATCH?2:1);
+    }
+    private void advance(int steps){
         try{
             while(steps-->0&&fleet.tick<tail){
                 if(current==null){

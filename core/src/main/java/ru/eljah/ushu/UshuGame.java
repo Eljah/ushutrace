@@ -985,7 +985,8 @@ public final class UshuGame extends ApplicationAdapter {
         buttons=0;
         p.begin(w,h);
         if(page==Page.RUN||page==Page.PAUSE||page==Page.FINISH){
-            view.draw(race.time,page==Page.RUN?dt:0);
+            if(!showBoard&&(online==null||online.ready()))
+                view.draw(race.time,page==Page.RUN?dt:0);
             if(page==Page.RUN&&!waiting&&audioUnlocked&&(online==null||online.ready()))
                 sounds.update(race,headset.play(audible,voice.active()),view);
             if(showBoard){
@@ -993,8 +994,8 @@ public final class UshuGame extends ApplicationAdapter {
                 board.draw(p,race.fleet,w,h);
                 button(BOARD,t("Назад"),w*.5+338,h*.5+238,143,48,false);
             }else if(page==Page.RUN){
-                hud();
-                if(online!=null&&!online.ready()){
+                if(online==null||online.ready())hud();
+                else{
                     buttons=0;
                     p.rect(0,0,w,h,INK,.67);
                     p.box(w*.5-270,h*.5-100,540,210,26,INK,.98);
