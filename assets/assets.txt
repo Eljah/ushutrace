@@ -6,7 +6,7 @@ b:assets/cel.frag:assets/cel-8549ad2e470488f19fa85ddc58f4cb0d.frag:3663:applicat
 i:assets/laysan-vest.png:assets/laysan-vest-4eaf1adc975c8585602928f0a4498996.png:1743620:image/png:1
 a:assets/squirrel.mp3:assets/squirrel-a999f579a71e156dea5bae00bad06c4f.mp3:15020:audio/mpeg:1
 i:assets/egor-head.png:assets/egor-head-4b719c7eff45e47b88a0648bd0cabfc2.png:1979051:image/png:1
-a:assets/paddle.mp3:assets/paddle-2e148d3b4a64c75735872db170695409.mp3:12112:audio/mpeg:1
+a:assets/paddle.mp3:assets/paddle-f5dff14594273a76d2faa23ebe5f222b.mp3:9552:audio/mpeg:1
 i:assets/may.jpg:assets/may-9e837c2e90254470b145594db94ca1b2.jpg:1053803:image/jpeg:1
 i:assets/ushut-title.png:assets/ushut-title-76b8142264aa5dacd54e6f87b916a2ef.png:201462:image/png:1
 t:assets/labels.txt:assets/labels-ff3c8c1775f155ac27ef04dcd77a303f.txt:53880:text/plain:1
