@@ -34,9 +34,21 @@ public final class MatchRecoveryTest {
         }
         if(time==1)f.stops[id].toggle(f,id);
         if(time==30){
-            assertTrue(f.stops[id].eating());
-            for(int j=0;j<3700&&f.ashore(id);j++)f.stops[id].waitAtBank(f,id);
-            assertTrue(f.stops[id].ate());
+            ShoreStop stop=f.stops[id];
+            assertTrue(stop.eating());
+            // Moving to day three preserves any damage from the real launch.
+            // Skip exactly the combined stay, including a possible repair.
+            int repair=r.boat.damage.repairSeconds();
+            assertEquals(repair>0,stop.repairing());
+            int remaining=60*(60+repair+(stop.drying()?90:0))-stop.elapsed();
+            assertTrue(remaining>0);
+            for(int j=1;j<remaining;j++)stop.waitAtBank(f,id);
+            assertFalse(stop.ate());
+            assertTrue(f.ashore(id));
+            stop.waitAtBank(f,id);
+            assertTrue(stop.ate());
+            assertFalse(f.ashore(id));
+            assertEquals(0,r.boat.damage.repairSeconds());
             assertEquals(3,f.tour.meals[id]);
             move(r,f.finish-40-id*12,0,0);
         }
