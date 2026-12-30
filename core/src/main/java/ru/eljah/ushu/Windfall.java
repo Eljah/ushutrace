@@ -5,6 +5,7 @@ import static java.lang.Math.*;
 /** Draw the actual portions of each trunk visible past the river banks. */
 final class Windfall {
     private final FallenArt art;
+    private final BrushArt brush;
     private final MayBanks banks;
     private final SceneWindow window;
     private final Sight sight=new Sight();
@@ -14,6 +15,7 @@ final class Windfall {
         this.banks=banks;
         window=v.window;
         art=new FallenArt(v,banks);
+        brush=new BrushArt(v,banks);
         use(v.race);
     }
     void use(Race next){race=next;}
@@ -91,7 +93,26 @@ final class Windfall {
         }
     }
 
+    private void hanging(){
+        if(race.fleet==null||!race.fleet.withEffort)return;
+        double origin=race.river.origin();
+        Brush.Zone zone=brush.zone;
+        for(int i=Brush.next(origin+window.first);i<Brush.AT.length;i++){
+            double station=abs(Brush.AT[i])-origin;
+            if(station>window.last||station>race.length())break;
+            zone.set(race.river,i);
+            expose(zone.e+zone.cs*zone.left,zone.n-zone.sn*zone.left,
+                    zone.e+zone.cs*zone.right,zone.n-zone.sn*zone.right,zone.s,zone.s);
+            for(int j=0;j<sight.count;j++){
+                double low=zone.left+(zone.right-zone.left)*sight.start[j];
+                double high=zone.left+(zone.right-zone.left)*sight.end[j];
+                brush.willow(-1,low,high);
+                brush.willow(1,low,high);
+            }
+        }
+    }
     void high(){
+        hanging();
         for(int i=race.gaps.length-1;i>=0;i--){
             TreeGap g=race.gaps[i];
             if(!g.overhead()||g.s<window.first||g.s>window.last)continue;

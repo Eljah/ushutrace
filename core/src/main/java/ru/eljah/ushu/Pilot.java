@@ -1,11 +1,13 @@
 package ru.eljah.ushu;
 
+import ru.eljah.ushu.sim.Snapshot;
 import ru.eljah.ushu.sim.Boat;
 import ru.eljah.ushu.sim.GeoRiver;
 import ru.eljah.ushu.sim.Flow;
 
 /** Demonstration helmsman. Uses the same side commands as the player. */
 final class Pilot {
+    final PassageBook book=new PassageBook();
     private double route(Race race,double target,double look,boolean limited){
         Flow f=race.river;
         double s=race.station;
@@ -15,6 +17,7 @@ final class Pilot {
             TreeGap gap=race.gaps[race.next];
             double dist=gap.s-s;
             double offset=race.centre(race.next)-f.center(gap.s);
+            if(limited)offset+=book.aim(race,race.next);
             // Pass under the high end with room for both the crew and the floats.
             if(gap.overhead()){
                 double slope=gap.clearance(1)-gap.height;
@@ -141,6 +144,7 @@ final class Pilot {
         double t=race.station+look;
         double target=limited?RiverSight.aim(race,look):race.aim(look);
         if(race.journey())target=route(race,target,look,limited);
+        else if(limited&&race.visible(race.next))target+=book.aim(race,race.next);
         double desired = Math.atan2(race.river.east(target,t) - b.x, race.river.north(target,t) - b.y);
         // Aim slightly upstream of the target. Approximate the sideways drift
         // over 1.6 s (roughly two strokes) at the 8 m sight distance.
@@ -161,6 +165,23 @@ final class Pilot {
             delta-=.2*b.yawRate()+.02*f.offset(b.x,b.y,race.station)
                     +.22*Math.sin(f.direction(race.station+8)-f.direction(race.station));
         }
+        if(limited&&Math.abs(delta)<.085&&race.journey()&&!race.fleet.stops[race.slot].approaching()){
+            // Spend less on the approach to a constriction. Leave the
+            // ordinary steering strokes available once alignment matters.
+            if(race.visible(race.next)){
+                double distance=race.gaps[race.next].s-race.station;
+                if(distance>24&&race.half(race.next)<2.5){
+                    race.voiceCommand(8,false,.90,1.0);
+                    return;
+                }
+            }else{
+                double distance=race.fleet.distance(race.slot);
+                if(distance>21&&distance<36&&race.fleet.goal(race)>=0){
+                    race.voiceCommand(8,false,CaptainStyle.forHelm(race.slot).sprint,1.55);
+                    return;
+                }
+            }
+        }
         row(race,delta,.13);
     }
 
@@ -173,6 +194,7 @@ final class Pilot {
         double s=race.gaps[i].s,course=f.direction(s),sn=Math.sin(course),cs=Math.cos(course);
         double x=f.east(race.centre(i),s)-b.x,y=f.north(race.centre(i),s)-b.y;
         double cross=x*cs-y*sn,forward=x*sn+y*cs,sideSpeed=b.vx*cs-b.vy*sn;
+        if(RiverSight.limited(race))cross+=book.aim(race,i);
         double aim=3.5*Math.atan2(cross-2.25*sideSpeed,Math.max(8,forward));
         double yaw=b.yaw-course;
         boolean delayed=RiverSight.limited(race);
@@ -192,5 +214,13 @@ final class Pilot {
         // Counter-row on the inside if a manual turn left the bow facing upstream.
         if (delta > 1.1) race.command(7, true);
         if (delta < -1.1) race.command(6, true);
+    }
+
+    void snapshot(Snapshot s,Flow river){
+        book.snapshot(s);
+        // Only the legacy Ilet navigator retains a planned track between calls.
+        if(s.b(reach!=null)){
+            reach=river;origin=s.d(origin);s.doubles(track);
+        }else reach=null;
     }
 }

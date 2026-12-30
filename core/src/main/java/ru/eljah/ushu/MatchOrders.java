@@ -1,12 +1,14 @@
 package ru.eljah.ushu;
 
+import ru.eljah.ushu.sim.Snapshot;
+
 import ru.eljah.ushu.sim.Boat;
 import ru.eljah.ushu.sim.StrokeLimits;
 
 /** Per-boat ingress, then one independent pending command per seat.
  * No positions, client clocks, fatigue values or microphone data cross this boundary. */
 final class MatchOrders {
-    static final int FORWARD=0,BACK=1,PLANT=2,RUDDER=3,PATH=4,RESCUE=5;
+    static final int FORWARD=0,BACK=1,PLANT=2,RUDDER=3,PATH=4,RESCUE=5,DUCK=8;
     private static final int CAPACITY=32;
     private static final class Order {
         int kind,target,count;
@@ -52,6 +54,7 @@ final class MatchOrders {
     private final CrewLife[] lives;
     private final int[] nextRow=new int[2],delays=new int[6];
     final CrewInitiative initiative;
+    final Brush brush;
     private int activeMask,objective,rollSeed;
     boolean enjoying,ashore;
     private static int moving(Boat boat){
@@ -64,12 +67,13 @@ final class MatchOrders {
     boolean self(int i){return initiative.acting(i);}
     double experience(int i){return initiative.memory(crew.seats[i]).experience;}
     void seed(int slot){rollSeed=0x4cc9b629^(slot+13)*1865489;}
-    private double roll(){
+    double roll(){
         rollSeed^=rollSeed<<13;
         rollSeed^=rollSeed>>>17;
         rollSeed^=rollSeed<<5;
         return (rollSeed>>>1)/2147483648.;
     }
+    void interrupt(int i){executing[i]=false;due[i]=Integer.MAX_VALUE;initiative.cancel();}
     void drift(Boat b){
         if(crew==null)return;
         enjoying=!enjoying;
@@ -83,6 +87,7 @@ final class MatchOrders {
     MatchOrders(Crew crew){
         this.crew=crew;
         lives=crew==null?null:new CrewLife[Crew.TEAM.length];
+        brush=crew==null?null:new Brush();
         initiative=crew==null?null:new CrewInitiative();
         seed(0);
         people=crew==null?null:new CrewEffort[Crew.TEAM.length];
@@ -108,14 +113,17 @@ final class MatchOrders {
         for(int i=0;i<6;i++)due[i]=Integer.MAX_VALUE;
     }
     void relaunched(){
-        clearPending();
+        if(brush!=null)brush.reset();
+        if(initiative!=null&&initiative.confirmed()){
+            for(int i=0;i<6;i++)due[i]=Integer.MAX_VALUE;
+        }else clearPending();
         for(int i=0;i<6;i++)executing[i]=false;
     }
     boolean add(int kind,int target){
         return offer(sequence+1,kind,target,null,null,0,0);
     }
     boolean offer(int seq,int kind,int target,double[] across,double[] along,int count,double seconds){
-        if(ashore||seq<=sequence||size==CAPACITY||kind<0||kind>RESCUE||target<0||target>8||
+        if(ashore||seq<=sequence||size==CAPACITY||kind<0||(kind>RESCUE&&(kind!=DUCK||brush==null||target!=0))||target<0||target>8||
                 kind>=PLANT&&target>5||kind==RUDDER&&target<4)return false;
         if(kind==PATH){
             if(!(seconds>0&&seconds<Double.POSITIVE_INFINITY)||count<2||count>StrokeGesture.SIZE||
@@ -134,7 +142,7 @@ final class MatchOrders {
         // gesture or tap can still be given during the previous stroke.
         if((automatic||o.target>=6)&&(boat.stroking(seat)||boat.push(seat).active()))return;
         CrewEffort p=effort(seat);
-        if(p.exhausted()||life(seat).busy())return;
+        if(p.exhausted()||life(seat).busy()||brush.holding(seat))return;
         initiative.command(seat,direction(o));
         if(waiting(seat)){
             // Repeating a key cannot delay the first stroke or enqueue a backlog.
@@ -151,19 +159,23 @@ final class MatchOrders {
     void drain(Race race,int now,boolean automatic){
         for(int i=0;i<size;i++){
             Order o=buffer[i];
+            if(o.kind==DUCK){brush.command();continue;}
             if(o.kind==RESCUE){
                 race.rescue();
                 break;
             }
+            if(crew!=null)initiative.heard(o.target,direction(o));
             if(crew==null)o.apply(race,false);
             else for(int seat=0;seat<6;seat++)if(Race.includes(o.target,seat))accept(race.boat,o,seat,now,automatic);
         }
         size=0;
         if(crew==null)return;
+        brush.before(race,this,now,automatic);
         Boat boat=race.boat;
         for(int seat=0;seat<6;seat++){
             CrewEffort p=effort(seat);
-            boolean away=life(seat).busy();
+            boolean away=life(seat).busy()||brush.holding(seat);
+            if(brush.holding(seat))executing[seat]=false;
             boat.workLimit(seat,away?0:p.availableWork());
             if(p.exhausted()||away){
                 due[seat]=Integer.MAX_VALUE;
@@ -184,14 +196,15 @@ final class MatchOrders {
         Boat b=r.boat;
         activeMask=moving(b);
         if(goal!=objective){initiative.cancel();objective=goal;}
-        if(!room||enjoying||b.grounded()||r.onWood()){
+        if(enjoying||b.grounded()||r.onWood()||!Maneuver.observe(initiative,r,now,goal,room)){
             initiative.cancel();return;
         }
         if(now%PaddlerMemory.PERIOD!=0&&initiative.pending()<0)return;
         int available=0;
         for(int i=0;i<6;i++){
-            if(b.planted(i)||b.push(i).active()){initiative.cancel();return;}
-            if(b.busy(i)||life(i).busy()||waiting(i)||effort(i).exhausted())continue;
+            if(b.push(i).active()){initiative.cancel();return;}
+            if(b.planted(i)){initiative.hold();return;}
+            if(b.busy(i)||life(i).busy()||brush.holding(i)||waiting(i)||effort(i).exhausted())continue;
             available|=1<<i;
             delays[i]=effort(i).delayTicks(life(i).mood());
         }
@@ -226,9 +239,9 @@ final class MatchOrders {
         Boat b=r.boat;
         int moving=moving(b);
         initiative.finish(now+1,crew,r.station,r.river.offset(b.x,b.y,r.station)-r.river.center(r.station),
-                moving,collided||r.onWood()||b.grounded()||r.done||goal!=objective);
+                moving,collided||r.onWood()||b.grounded()||(r.done||goal!=objective)&&!initiative.confirmed());
         double impact=b.damage.impactSpeed();
-        if(impact>1.2)for(int i=0;i<6;i++)if(((activeMask|moving)&(1<<i))==0){
+        if(impact>1.2)for(int i=0;i<6;i++)if(((activeMask|moving)&(1<<i))==0&&life(i).action()!=CrewLife.OVERBOARD){
             life(i).hit(impact,roll());
             if(life(i).action()==CrewLife.OVERBOARD){
                 due[i]=Integer.MAX_VALUE;
@@ -244,13 +257,42 @@ final class MatchOrders {
         for(int i=0;i<6;i++){
             CrewLife life=life(i);
             boolean busy=life.busy();
-            boolean start=!ashore&&(i==left||i==right)&&!boat.busy(i);
+            boolean start=!ashore&&!brush.holding(i)&&(i==left||i==right)&&!boat.busy(i);
             life.tick(effort(i),sky.weather(),sky.hot(),minutes,start,resting);
             if(busy&&!life.busy())nextRow[i&1]=(i/2+1)%3;
             if(!busy&&life.busy()){
                 due[i]=Integer.MAX_VALUE;
                 if(initiative.pending()==i)initiative.cancel();
             }
+        }
+    }
+
+    void snapshot(Snapshot s,Race r){
+        sequence=s.i(sequence); size=s.i(size); activeMask=s.i(activeMask); objective=s.i(objective);
+        rollSeed=s.i(rollSeed);
+        enjoying=s.b(enjoying); ashore=s.b(ashore);
+        if(size<0||size>CAPACITY)throw Snapshot.invalid();
+        s.ints(nextRow); s.ints(due); s.ints(delays); s.flags(executing);
+        for(int j=0;j<size;j++){
+            if(buffer[j]==null)buffer[j]=new Order();
+            sync(s,buffer[j]);
+        }
+        for(int j=0;j<6;j++)if(waiting(j))sync(s,pending[j]);
+        for(int j=0;j<lives.length;j++){
+            lives[j].snapshot(s);
+            people[j].snapshot(s);
+        }
+        brush.snapshot(s,r);
+        initiative.snapshot(s);
+    }
+    private static void sync(Snapshot s,Order o){
+        o.kind=s.i(o.kind);o.target=s.i(o.target);
+        if(o.kind!=PATH)return;
+        o.count=s.i(o.count);o.seconds=s.d(o.seconds);
+        if(o.count<2||o.count>StrokeGesture.SIZE)throw Snapshot.invalid();
+        if(o.across==null){o.across=new double[StrokeGesture.SIZE];o.along=new double[StrokeGesture.SIZE];}
+        for(int k=0;k<o.count;k++){
+            o.across[k]=s.d(o.across[k]);o.along[k]=s.d(o.along[k]);
         }
     }
 }

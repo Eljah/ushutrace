@@ -1,5 +1,6 @@
 package ru.eljah.ushu;
 
+import ru.eljah.ushu.sim.Snapshot;
 import ru.eljah.ushu.sim.Boat;
 import static java.lang.Math.*;
 
@@ -27,6 +28,7 @@ final class Skipper {
             castOff(r,fleet.launchAge(id));
             return;
         }
+        if(fleet.withEffort)pilot.book.observe(r);
         if(fleet.withEffort&&fleet.mode==Fleet.RIVER&&pause(fleet,r,elapsed))return;
         if(r.rescues>0&&r.time<retryTime){
             // Leave room for the turn at the end of the preceding opening.
@@ -165,5 +167,12 @@ final class Skipper {
             }
         }
         return true;
+    }
+
+    void snapshot(Snapshot s,Fleet fleet){
+        waiting=s.i(waiting);stuck=s.i(stuck);resumed=s.i(resumed);
+        rowing=s.i(rowing);lastHelm=s.i(lastHelm);coastUntil=s.i(coastUntil);
+        finishing=s.b(finishing);best=s.d(best);retryTime=s.d(retryTime);
+        passing.snapshot(s,fleet);pilot.snapshot(s,fleet.races[id].river);
     }
 }

@@ -8,6 +8,7 @@
   <artifactId>ushutrace-ios</artifactId>
   <properties><robovm.version>2.3.23</robovm.version></properties>
   <dependencies>
+    <dependency><groupId>ru.eljah</groupId><artifactId>ushutrace-mobile-transport</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>ru.eljah</groupId><artifactId>ushutrace-core</artifactId></dependency>
     <dependency>
       <groupId>com.badlogicgames.gdx</groupId><artifactId>gdx-backend-robovm</artifactId><version>${gdx.version}</version>

@@ -1,5 +1,7 @@
 package ru.eljah.ushu;
 
+import ru.eljah.ushu.sim.Snapshot;
+
 import ru.eljah.ushu.sim.Boat;
 import ru.eljah.ushu.sim.River;
 import ru.eljah.ushu.sim.Flow;
@@ -11,6 +13,14 @@ final class Race implements Boat.Obstacles {
     Fleet fleet;
     int slot;
     private MatchOrders input(){return fleet==null||fleet.applying?null:fleet.orders[slot];}
+
+    // Only UI commands go to the wire. Replayed server inputs and the
+    // simulated captains must never echo a command back to the server.
+    private boolean send(int kind,int target,double[] x,double[] y,int n,double dt){
+        if(fleet==null||fleet.stepping||fleet.online==null)return false;
+        if(slot==fleet.viewer)fleet.online.order(kind,target,x,y,n,dt);
+        return true;
+    }
 
     TreeGap[] gaps;
     WoodFlow wood;
@@ -234,6 +244,7 @@ final class Race implements Boat.Obstacles {
     void say(String s){ message=s; flash=1.6; }
     void rescue(){
         if(fleet!=null){
+            if(send(MatchOrders.RESCUE,0,null,null,0,0))return;
             if(input()!=null){input().add(MatchOrders.RESCUE,0);return;}
             if(fleet.relaunch(slot)){woodUntil=0;rescues++;say("Возврат на струю");}
             return;
@@ -342,6 +353,7 @@ final class Race implements Boat.Obstacles {
     void rudder(int seat){if(seat==4||seat==5)brace(seat,RUDDER);}
     private void brace(int seat,int mode){
         if(done||trip.camp)return;
+        if(send(mode==RUDDER?MatchOrders.RUDDER:MatchOrders.PLANT,seat,null,null,0,0))return;
         if(input()!=null){input().add(mode==RUDDER?MatchOrders.RUDDER:MatchOrders.PLANT,seat);return;}
         if(boat.planted(seat)&&boat.rudder(seat)==(mode==RUDDER))mode=LIFT;
         if(trip.active)trip.brace(this,seat,mode);
@@ -354,6 +366,7 @@ final class Race implements Boat.Obstacles {
     }
     void command(int target, boolean back){
         if(done)return;
+        if(send(back?MatchOrders.BACK:MatchOrders.FORWARD,target,null,null,0,0))return;
         if(input()!=null){input().add(back?MatchOrders.BACK:MatchOrders.FORWARD,target);return;}
         for(int i=0;i<6;i++)if(includes(target,i)){
             if(trip.active)trip.order(this,i,back,null,null,0,0,1);
@@ -387,6 +400,7 @@ final class Race implements Boat.Obstacles {
     void gesture(int seat,double[] outward,double[] along,int count,double seconds){
         if(done||trip.camp||count<2||count>StrokeGesture.SIZE||count>outward.length||count>along.length
                 ||!(seconds>0)||Double.isInfinite(seconds))return;
+        if(send(MatchOrders.PATH,seat,outward,along,count,seconds))return;
         if(input()!=null){
             input().offer(input().sequence+1,MatchOrders.PATH,seat,outward,along,count,seconds);
             return;
@@ -399,5 +413,23 @@ final class Race implements Boat.Obstacles {
         if(trip.active)trip.order(this,seat,false,outward,along,count,seconds,factor);
         else if(boat.stroke(seat,outward,along,count,seconds,factor)&&log!=null)
             log.stroke(seat,along[0]<along[count-1],time,time,station);
+    }
+
+    void snapshot(Snapshot s){
+        milestones=s.i(milestones); hits=s.i(hits); rescues=s.i(rescues);
+        treeContacts=s.i(treeContacts); firstGap=s.i(firstGap);
+        station=s.d(station); time=s.d(time); launch=s.d(launch); woodUntil=s.d(woodUntil);
+        snag=s.d(snag);
+        done=s.b(done); atlasStart=s.b(atlasStart);
+        if(route!=null){
+            route.snapshot(s);
+            if(s.reading)refreshWindow();
+        }else s.flags(fouled);
+        next=s.i(next);
+        Object[] supports=new Object[4+fleet.races.length+3*gaps.length];
+        int k=4;
+        for(Race r:fleet.races)supports[k++]=r.boat;
+        for(TreeGap g:gaps){supports[k++]=g;supports[k++]=g.port;supports[k++]=g.starboard;}
+        boat.snapshot(s,supports);
     }
 }

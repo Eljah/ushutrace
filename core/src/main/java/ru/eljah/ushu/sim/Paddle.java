@@ -269,4 +269,13 @@ final class Paddle {
             dx=dy=0;
         }else rest();
     }
+
+    void snapshot(Snapshot s){
+        time=s.d(time); duration=s.d(duration); approach=s.d(approach); fromX=s.d(fromX);
+        fromY=s.d(fromY); fromZ=s.d(fromZ); fromTurn=s.d(fromTurn); peakWet=s.d(peakWet);
+        drop=s.d(drop); x=s.d(x); y=s.d(y); z=s.d(z); dx=s.d(dx); dy=s.d(dy); turn=s.d(turn);
+        busy=s.b(busy); planted=s.b(planted); rudder=s.b(rudder); lifting=s.b(lifting);
+        lowering=s.b(lowering);
+        s.doubles(xs); s.doubles(ys); grip.snapshot(s);
+    }
 }

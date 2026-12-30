@@ -9,3 +9,7 @@ target/
 *.keystore
 *.jks
 local.properties
+
+# Local match journals contain private reconnect keys.
+*.race
+/matches/

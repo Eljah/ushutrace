@@ -9,6 +9,14 @@ final class Raft {
     private final Paint p;
     private Boat b;
     ru.eljah.ushu.sim.RaftDamage frame(){return b.damage;}
+    private final CrewArt activities;
+    private MatchOrders orders(){
+        return race.fleet!=null&&race.fleet.withEffort?race.fleet.orders[race.slot]:null;
+    }
+    private Outfit kit(int i){
+        Outfit base=cast.outfit(i);
+        return orders()==null?base:motion.clothing[i].worn(base,orders().life(i));
+    }
     private boolean missing(int seat){
         return race.fleet!=null&&race.fleet.withEffort&&
                 race.fleet.orders[race.slot].life(seat).action()==CrewLife.OVERBOARD;
@@ -29,7 +37,13 @@ final class Raft {
         final PaddleInk paddles=new PaddleInk(Raft.this,view,ink);
         double wake;
         boolean distant;
-        Motion(){for(int i=0;i<poses.length;i++)poses[i]=new RowPose();}
+        final CrewArt.Clothing[] clothing=new CrewArt.Clothing[6];
+        Motion(){
+            for(int i=0;i<poses.length;i++){
+                poses[i]=new RowPose();
+                clothing[i]=new CrewArt.Clothing(i);
+            }
+        }
         void reset(){
             for(RowPose pose:poses)pose.reset();
             paddles.reset();
@@ -80,7 +94,7 @@ final class Raft {
 
     Raft(RiverView view,Crew crew){
         this.view=view; this.crew=crew; p=view.p; b=view.b; ink=new DepthInk(p);
-        race=view.race; cast=crew;
+        race=view.race; cast=crew;activities=new CrewArt(this,view);
         motion=player=new Motion();
     }
     Boat boat(){return b;}
@@ -141,24 +155,26 @@ final class Raft {
             }
         }
     }
+    private boolean update(int i,RowPose pose){
+        MatchOrders q=orders();
+        if(q!=null&&(q.life(i).busy()||q.brush.holding(i))){
+            pose.activity(i,q.life(i).action(),q.brush.down(i),view.now);
+            return false;
+        }
+        if(motion.distant&&!b.push(i).active()&&!b.planted(i))pose.distant(b,i);
+        else pose.update(b,i,cast.seats[i],view.now);
+        if(race.trip.active&&race.trip.out(cast.seats[i])){
+            pose.recline(view.now);
+            return false;
+        }
+        return true;
+    }
     private void water(){
         ripples();
         for(int i=0;i<6;i++){
-            int id=cast.seats[i];
             RowPose pose=motion.poses[i];
-            pose.update(b,i,id,view.now);
-            boolean resting=race.trip.active&&race.trip.out(id)||race.fleet!=null&&race.fleet.withEffort&&
-                    race.fleet.orders[race.slot].life(i).busy();
-            if(missing(i)){
-                double edge=(i%2==0?-1:1)*1.65,fore=Boat.seatY(i)-.22;
-                double u=x(edge,fore,.08),v=y(edge,fore,.08),k=view.k(b.x,b.y,0);
-                p.oval(u,v-.04*k,.29*k,.10*k,0xbce9ed,.68);
-                p.oval(u,v,.21*k,.12*k,0xed8040,1);
-                p.oval(u,v+.09*k,.11*k,.11*k,cast.at(i).hat,1);
-                continue;
-            }
-            if(resting)pose.recline(view.now);
-            motion.paddles.trail(race,pose,i,!resting&&b.busy(i)&&!b.push(i).active());
+            boolean active=update(i,pose);
+            motion.paddles.trail(race,pose,i,active&&b.busy(i)&&!b.push(i).active());
         }
     }
     private void select(Race selected,Crew occupants,Motion state){
@@ -182,21 +198,21 @@ final class Raft {
     }
     void fleet(Fleet group){
         if(group==null){draw(false);return;}
-        int count=group.races.length;
-        if(active!=group){
+        int count=group.races.length,local=view.race.slot;
+        if(active!=group||fleetMotion[local]!=player){
             active=group;
-            fleetMotion=new Motion[count];fleetMotion[0]=player;
+            fleetMotion=new Motion[count];fleetMotion[local]=player;
             visible=new int[count];distances=new double[count];
         }
         int size=0;
         for(int i=0;i<count;i++){
             Race member=group.races[i];
-            if(i!=0&&((member.done&&!group.moored(i))||!inFrame(member)))continue;
+            if(i!=local&&((member.done&&!group.moored(i))||!inFrame(member)))continue;
             if(fleetMotion[i]==null)fleetMotion[i]=new Motion();
             Boat q=member.boat;
             Motion state=fleetMotion[i];
             double forward=view.forward(q.x,q.y);
-            boolean far=distant(i,state.distant,forward,view.k(q.x,q.y,.65));
+            boolean far=distant(i-local,state.distant,forward,view.k(q.x,q.y,.65));
             if(state.distant!=far){
                 state.distant=far;
                 // Keep the joint filters continuous, but never join a stale
@@ -220,8 +236,15 @@ final class Raft {
                 else distantBody(moored);
             }else if(pass==0){if(!moored)water();}
             else body(false,moored);
+            if(pass==1){
+                if(!moored&&orders()!=null)for(int seat=0;seat<6;seat++){
+                    if(missing(seat))activities.swimmer(seat,cast.seats[seat],orders().life(seat),motion.distant);
+                }
+                if(moored)view.camp.work(group,i,art);
+                activities.number(race);
+            }
         }
-        select(view.race,crew,player);
+        select(view.race,group.crews[local],player);
     }
     private void distantWater(boolean waiting){
         double k=view.k(b.x,b.y,0);
@@ -233,8 +256,7 @@ final class Raft {
         // remains at this distance, with no wake particles or trail simulation.
         for(int i=0;i<6;i++){
             RowPose pose=motion.poses[i];
-            pose.update(b,i,cast.seats[i],view.now);
-            if(waiting||!b.stroking(i))continue;
+            if(!update(i,pose)||waiting||!b.stroking(i))continue;
             RowPose.Point t=pose.blade;
             double height=b.worldZ(t.x,t.y,t.z);
             if(height>.06)continue;
@@ -243,12 +265,17 @@ final class Raft {
             if(view.waterOnScreen.covers(u,v))p.oval(u,v,.16*k,.055*k,0xfff8de,.56);
         }
     }
+    private boolean packed(boolean moored){
+        return !moored||CampArt.elapsed(race.fleet,race.slot)<2;
+    }
     private void distantBody(boolean moored){
         double angle=b.yaw-view.yaw;
         hull.draw(this,p,-1,0,angle,true);
         ink.begin();
-        for(int i=0;i<6;i++)hull.draw(this,p,3+i,LoadPlan.bag(i).y,angle,true);
-        for(int i=0;i<3;i++)hull.draw(this,p,i,LoadPlan.bayY(i),angle,true);
+        if(packed(moored)){
+            for(int i=0;i<6;i++)hull.draw(this,p,3+i,LoadPlan.bag(i).y,angle,true);
+            for(int i=0;i<3;i++)hull.draw(this,p,i,LoadPlan.bayY(i),angle,true);
+        }
         if(!moored){
             // The entire crew shares one solid-ink batch and one atlas batch.
             // Per-vertex depth still orders sleeves, blades, baggage and faces.
@@ -259,7 +286,7 @@ final class Raft {
                 RowPose pose=motion.poses[i];
                 RowPose.Point hip=pose.hip,neck=pose.neck,h=pose.head;
                 double a=(hip.x+neck.x)*.5,f=(hip.y+neck.y)*.5,z=(hip.z+neck.z)*.5;
-                art.distant(p,false,cast.outfit(i).jacket.torso,x(a,f,z),y(a,f,z),scale(a,f,z),
+                art.distant(p,false,kit(i).jacket.torso,x(a,f,z),y(a,f,z),scale(a,f,z),
                     angle+pose.twist,pose.roll-b.roll,depth(a,f,z)-.075,(depth(neck)-depth(hip))*.65);
                 art.distant(p,true,cast.seats[i],x(h.x,h.y,h.z),y(h.x,h.y,h.z),scale(h.x,h.y,h.z),
                     angle+pose.look,pose.roll-b.roll,depth(h)-.105,0);
@@ -273,13 +300,15 @@ final class Raft {
         0x873b70,0xe8a12a,0x265990,0x6f8541};
     private void distantLimbs(int i){
         RowPose pose=motion.poses[i];
-        Outfit kit=cast.outfit(i);
-        int cloth=COAT[kit.jacket.torso],edge=mix(OUTLINE,kit.jacket.trim,.25);
+        Outfit kit=kit(i);
+        boolean swim=orders()!=null&&orders().life(i).swimming();
+        int skin=COMPLEXION[cast.seats[i]];
+        int cloth=swim?skin:COAT[kit.jacket.torso],edge=mix(OUTLINE,kit.jacket.trim,.25);
         for(int sign=-1;sign<=1;sign+=2){
             leg.solve(i,sign,view.now+cast.seats[i]*4.17);
             leg.push(b,pose,i,sign);
             segment(leg.hip,leg.knee,.17,kit.pants.colour);
-            segment(leg.knee,leg.ankle,.14,kit.boots.colour);
+            segment(leg.knee,leg.ankle,.14,swim?skin:kit.boots.colour);
             RowPose.Arm arm=sign<0?pose.in:pose.out;
             sleeve(arm.root,arm.elbow,.086*kit.jacket.fit,cloth,edge);
             sleeve(arm.elbow,arm.hand,.070*kit.jacket.fit,cloth,edge);
@@ -322,7 +351,8 @@ final class Raft {
         // Coarse back-to-front order keeps translucent edges smooth. The depth
         // test resolves overlaps between different limbs and different paddlers.
         ink.begin();
-        for(int i=0;i<6;i++)hull.draw(this,p,3+i,LoadPlan.bag(i).y,angle);
+        boolean loaded=packed(moored);
+        if(loaded)for(int i=0;i<6;i++)hull.draw(this,p,3+i,LoadPlan.bag(i).y,angle);
         for(int i=0;i<order.length;i++){
             int j=i;
             while(j>0&&depth(order[j-1])<depth(i)){order[j]=order[j-1];j--;}
@@ -330,7 +360,7 @@ final class Raft {
         }
         for(int i:order) {
             if(i<6){if(!moored&&!missing(i))paddler(i);}
-            else hull.draw(this,p,i-6,LoadPlan.bayY(i-6),angle);
+            else if(loaded)hull.draw(this,p,i-6,LoadPlan.bayY(i-6),angle);
         }
         if(!solo&&!moored&&motion==player)view.wildlife.dog(this,studio);
         ink.end();
@@ -349,33 +379,44 @@ final class Raft {
         int id=occupants.seats[i];
         if(solo&&i!=focusSeat)return;
         int skin=COMPLEXION[id];
-        Outfit kit=occupants.outfit(i);
+        CrewLife life=underway&&orders()!=null?orders().life(i):null;
+        boolean swim=life!=null&&life.swimming();
+        Outfit kit=life==null?occupants.outfit(i):kit(i);
         boolean painted=drawn;
         if(painted&&painting==null)painting=new Illustration(this,p);
         RowPose r=motion.poses[i];
         if(!underway&&comparison==null)r.update(b,i,id,view.now);
         Expedition days=race.trip;
         boolean onTrip=underway&&days.active;
-        boolean resting=onTrip&&days.out(id)||underway&&race.fleet!=null&&race.fleet.withEffort&&
-                race.fleet.orders[race.slot].life(i).busy();
+        boolean resting=onTrip&&days.out(id)||life!=null&&(life.busy()||orders().brush.holding(i));
         if(!resting&&onTrip&&!b.push(i).active())r.expression(id,days.day,view.now,days.exhausted(id));
         double yaw=b.yaw-view.yaw,clock=comparison==null?view.now:studyTime;
-        if(painted)painting.select(id,resting,kit);
+        if(painted)painting.select(id,life==null?resting:life.wet(),kit);
         for(int sign=-1;sign<=1;sign+=2){
             leg.solve(i,sign,resting?4.8:clock+id*4.17);
             if(underway&&!resting)leg.push(b,r,i,sign);
-            if(painted)painting.legs.draw(leg,yaw,sign);
+            if(swim)activities.swimLeg(leg,kit.jacket.colour,skin);
+            else if(painted)painting.legs.draw(leg,yaw,sign);
             else sketchLeg(kit);
         }
         if(painted){
             motion.paddles.draw(r,i,underway);
-            paintedTorso(r,yaw);
+            if(swim)torso(r,id,yaw);
+            else paintedTorso(r,yaw);
         }else{
             torso(r,kit.jacket.torso,yaw);
             motion.paddles.draw(r,i,underway);
-            arm(r.in,kit.jacket,skin);
-            arm(r.out,kit.jacket,skin);
+            if(!swim){
+                arm(r.in,kit.jacket,skin);
+                arm(r.out,kit.jacket,skin);
+            }
         }
+
+        if(swim){
+            bareArm(r.in,skin);
+            bareArm(r.out,skin);
+        }
+        if(life!=null&&life.busy())activities.prop(r,life.action());
 
         RowPose.Point h=r.head;
         double scale=view.k(b.worldX(h.x,h.y,h.z),b.worldY(h.x,h.y,h.z),b.worldZ(h.x,h.y,h.z));
@@ -452,6 +493,12 @@ final class Raft {
         }
         art.draw(p,false,id,x(u,v,w),y(u,v,w),scale,yaw+r.twist,roll,stretch,
             depth(u,v,w)-.075,(depth(n)-depth(a))*.65);
+    }
+
+    private void bareArm(RowPose.Arm a,int skin){
+        sleeve(a.root,a.elbow,.061,skin,OUTLINE);
+        sleeve(a.elbow,a.hand,.051,mix(skin,0xffe8a2,.13),OUTLINE);
+        glove(a.hand,skin);
     }
 
     void arm(RowPose.Arm a,Outfit.Item jacket,int skin){

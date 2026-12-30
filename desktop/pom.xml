@@ -6,6 +6,7 @@
     <groupId>ru.eljah</groupId><artifactId>ushutrace</artifactId><version>0.1.0-SNAPSHOT</version>
   </parent>
   <artifactId>ushutrace-desktop</artifactId>
+  <properties><maven.compiler.release>17</maven.compiler.release></properties>
   <dependencies>
     <dependency><groupId>ru.eljah</groupId><artifactId>ushutrace-core</artifactId></dependency>
     <dependency>

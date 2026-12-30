@@ -16,7 +16,14 @@ public final class DesktopLauncher {
         cfg.setBackBufferConfig(8, 8, 8, 8, 16, 0, 4);
         cfg.setForegroundFPS(60);
         cfg.useVsync(true);
-        new Lwjgl3Application(new UshuGame(new DesktopMic()).phrases(new LocalPhraseEngine())
-                .history(new NativeJournal(new File(System.getProperty("java.io.tmpdir"), "ushutrace-"+Integer.toHexString(System.getProperty("user.home","").hashCode())))), cfg);
+        String url=System.getProperty("ushu.server");
+        UshuGame game=new UshuGame(new DesktopMic()).phrases(new LocalPhraseEngine())
+                .history(new NativeJournal(new File(System.getProperty("java.io.tmpdir"), "ushutrace-"+Integer.toHexString(System.getProperty("user.home","").hashCode()))));
+        game.network(DesktopSocket::new,url,System.getProperty("ushu.room"));
+        if(url!=null){
+            game.opponents(System.getProperty("ushu.bots"));
+            game.openView("fleet",System.getProperty("ushu.mode","jam"),null);
+        }
+        new Lwjgl3Application(game,cfg);
     }
 }

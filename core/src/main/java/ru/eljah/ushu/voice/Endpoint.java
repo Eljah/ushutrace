@@ -34,7 +34,7 @@ final class Endpoint {
     private int initial, history, limit;
     private int position, above, quiet, frames, voiced;
     private double floor = 40;
-    private int tailStart, tailWrite;
+    private int tailStart, tailWrite, templateStart;
     float level;
 
     Endpoint() { this(false); }
@@ -80,6 +80,7 @@ final class Endpoint {
                 // The networks normalize over the surrounding audio. Retain quiet context
                 // already heard, without inserting zeros at start or replaying the last call.
                 frames = neural ? history : lead;
+                templateStart = Math.max(0,frames-TEMPLATE_LEAD)*SAMPLES;
                 int oldest = (position + lead - frames) % lead;
                 for (int i = 0; i < frames; i++)
                     System.arraycopy(recent, (oldest+i)%lead*SAMPLES, speech, i*SAMPLES, SAMPLES);
@@ -129,6 +130,13 @@ final class Endpoint {
         position = history = 0;
         Arrays.fill(recent, (short)0);
         return result;
+    }
+
+    // Use the same speech window as a locally recorded template without
+    // modifying the model input or copying its longer context.
+    byte[] template(Features features,int length){
+        int end=neural?length-(TAIL-2)*SAMPLES:length;
+        return features.extract(speech,templateStart,end-templateStart);
     }
 
     private void measure() {

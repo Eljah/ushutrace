@@ -81,6 +81,64 @@ final class RowPose {
         out.bend(s,0);in.bend(-s,0);
     }
 
+    /** Fold towards the knees. For a snack or a change of clothes the
+     * shaft stays across the lap while the hands are free. */
+    void activity(int seat,int action,double down,double now){
+        double x=Boat.seatX(seat),y=Boat.seatY(seat),s=side=x>0?1:-1;
+        double phase=.5+.5*sin(now*3.5+seat),lift=phase*phase*(3-2*phase);
+        hip.set(x,y,LoadPlan.PELVIS);
+        power=lag=twist=0;
+        look=s*.20;roll=-s*(.06+.18*down);
+        neck.set(x,y+.04+.38*down,1.125-.255*down);
+        head.set(x,y+Brush.forward(down),Brush.height(down)-.23);
+        out.root.set(x+.203*s,neck.y,neck.z);
+        in.root.set(x-.203*s,neck.y,neck.z);
+        blade.set(x+1.175*s,y+.30,.727);
+        axis.set(-s,.025,.04);axis.unit();
+        in.hand.along(blade,axis,TOP);
+        out.hand.along(blade,axis,LOWER);
+        if(action==CrewLife.CHANGE||action==CrewLife.PACK){
+            double h=action==CrewLife.CHANGE?.57:.15;
+            out.hand.set(x+s*(.31+.16*phase),y+.19,.81+h*lift);
+            in.hand.set(x-s*(.29+.15*phase),y+.18,.81+h*lift);
+            look=.13*s*sin(now*3.5);
+        }else if(action==CrewLife.EAT||action==CrewLife.DRINK){
+            // Repeated spoon / bottle lifts. The wrist, mouth and prop
+            // share the same local coordinates in close and distant views.
+            in.hand.set(x-.30*s,y+.20,.96);
+            out.hand.set(x+s*(.38-.27*lift),y+.18+.01*lift,.96+.255*lift);
+            head.z-=.044*(1-lift);
+            look+=s*.53*(1-lift);
+            head.x+=.071*s;
+        }
+        out.bend(s,0);
+        in.bend(-s,0);
+        reset();
+    }
+
+    // Distant blades still follow the simulation. The upper grip and both
+    // elbows use a single approximation without the iterative wrist solve.
+    void distant(Boat boat,int seat){
+        double x=Boat.seatX(seat),y=Boat.seatY(seat),s=side=x>0?1:-1;
+        blade.set(boat.bladeX(seat),boat.bladeY(seat),boat.bladeZ(seat));
+        double lean=.17*(blade.y-y);
+        hip.set(x,y,LoadPlan.PELVIS);
+        neck.set(x+s*.06,y+lean,1.12);
+        head.set(neck.x,neck.y+.055,1.325);
+        power=lag=0;twist=-s*lean;look=twist*.3;roll=-s*.04;
+        out.root.set(neck.x+s*.2,neck.y,neck.z);
+        in.root.set(neck.x-s*.2,neck.y,neck.z);
+        axis.set(x-s*.22-blade.x,neck.y+.28-blade.y,1.19-blade.z);
+        axis.unit();
+        simpleArm(out,LOWER);simpleArm(in,TOP);
+        reset();
+    }
+    private void simpleArm(Arm arm,double grip){
+        arm.hand.along(blade,axis,grip);
+        arm.elbow.set((arm.hand.x+arm.root.x)*.5,(arm.hand.y+arm.root.y)*.5-.08,
+                (arm.hand.z+arm.root.z)*.5-.12);
+    }
+
     void expression(int id,int day,double now,boolean exhausted){
         // Move the head alone, leaving the computed paddle path unchanged.
         double fatigue=(id==2&&day==2)||exhausted?1:

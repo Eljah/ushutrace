@@ -360,6 +360,11 @@ final class MayBanks {
             alpha*=1-.38*across*(1-smooth(.06,.24,gap));
             if(animal!=null&&animal.tree==site)alpha=max(.66,alpha);
         }
+        Fleet fleet=v.race.fleet;
+        if(fleet!=null&&(fleet.ashore(v.race.slot)||fleet.moored(v.race.slot))&&depth<5){
+            double inland=v.lateral(e,n)*sin(v.b.yaw-v.yaw);
+            if(inland>-.45&&inland<12)alpha*=.12+.88*smooth(4,8,-depth);
+        }
         alpha*=smooth(-behind,3-behind,depth);
         if(alpha<.01)return;
         if(kind!=ROOTS){

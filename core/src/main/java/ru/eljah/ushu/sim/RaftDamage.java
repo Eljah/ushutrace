@@ -119,4 +119,27 @@ public final class RaftDamage {
             c.port=c.starboard=0;
         }
     }
+
+    void snapshot(Snapshot s,Object[] supports){
+        tick=s.i(tick);
+        speed=s.d(speed);
+        enabled=s.b(enabled);
+        s.doubles(loss);
+        if(s.reading){
+            count=0;
+            dirty=true;
+            apply();
+        }
+        int total=s.i(count);
+        if(total<0||total>2048)throw Snapshot.invalid();
+        for(int n=0;n<total;n++){
+            int index=-1;
+            if(!s.reading)for(int k=0;k<supports.length;k++)if(recent[n].key==supports[k]){index=k;break;}
+            index=s.i(index);
+            int first=s.i(s.reading?0:recent[n].first),last=s.i(s.reading?0:recent[n].last);
+            if(s.reading&&index>=0&&index<supports.length&&supports[index]!=null){
+                Contact c=find(supports[index]);c.first=first;c.last=last;
+            }
+        }
+    }
 }

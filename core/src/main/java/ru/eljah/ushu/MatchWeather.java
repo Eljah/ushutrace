@@ -1,5 +1,7 @@
 package ru.eljah.ushu;
 
+import ru.eljah.ushu.sim.Snapshot;
+
 /** Shared 60 Hz weather clock. Uses its own deterministic stream, independent of collisions. */
 final class MatchWeather {
     private static final int DWELL=12*60*60, RETRY=3*60*60;
@@ -54,5 +56,11 @@ final class MatchWeather {
         }else if(weather==Weather.FOG){
             weather=draw(2)==0?Weather.CLOUD:Weather.RAIN;
         }else weather=draw(2)==0?Weather.CLOUD:Weather.FOG;
+    }
+
+    void snapshot(Snapshot s){
+        state=s.i(state); remaining=s.i(remaining);
+        hot=s.b(hot);
+        weather=Weather.values()[s.i(weather.ordinal())];
     }
 }

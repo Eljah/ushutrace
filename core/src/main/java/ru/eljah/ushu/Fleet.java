@@ -1,5 +1,7 @@
 package ru.eljah.ushu;
 
+import ru.eljah.ushu.sim.Snapshot;
+
 import ru.eljah.ushu.sim.Boat;
 import ru.eljah.ushu.sim.GeoRiver;
 import ru.eljah.ushu.sim.HullContact;
@@ -20,37 +22,55 @@ final class Fleet {
     final MatchWeather sky;
     final ShoreStop[] stops;
     private final boolean[] bumped;
-    private final int[] day;
+    final int[] day;
     boolean applying;
-    private boolean wasAutomatic;
-    int seatState(int seat){return orders[0].state(seat);}
-    boolean waiting(int seat){return orders[0].waiting(seat);}
+    private int previousMask=-2;
+    int viewer;
+    OnlineMatch online;
+    boolean stepping;
+    ThreeDays tour;
+    private final byte[] mapBytes,iletBytes,driftBytes;
+    private final String timber,closures;
+    private int courseId;
+    int chart(){
+        if(courseId==0)courseId=OnlineMatch.chart(mapBytes,iletBytes,timber,driftBytes,closures);
+        return courseId;
+    }
+    void startTour(){
+        if(tick!=0||mode!=RIVER||!withEffort||tour!=null)throw new IllegalStateException("Tour requires fresh river fleet");
+        tour=new ThreeDays(this,day);
+    }
+    boolean night(int i){return tour!=null&&tour.night(i);}
+    int campOwner(int n){return owner[n]-1;}
+    void duck(int id){if(withEffort&&active(id))orders[id].add(MatchOrders.DUCK,0);}
+    int seatState(int seat){return orders[viewer].state(seat);}
+    boolean waiting(int seat){return orders[viewer].waiting(seat);}
     final Race[] races;
     private final Skipper[] skippers;
-    private final int[] contacts,place,pad,approach;
-    private final int[] owner=new int[RouteSites.PADS.length];
-    private final int[] waited,depart,nextCamp;
+    final int[] contacts,place,pad,approach;
+    final int[] owner=new int[RouteSites.PADS.length];
+    final int[] waited,depart,nextCamp;
     private final boolean[][] touching;
     private final HullContact[] patches;
-    private int finishers,nextRetry;
+    int finishers,nextRetry;
     int tick,collisions;
     final double start,finish;
     boolean landing(){return mode==BOB||mode==FEST;}
     boolean onBank(int i){return tick<depart[i];}
-    private boolean active(int i){return !onBank(i)&&!races[i].done&&!stops[i].ashore();}
+    private boolean active(int i){return !onBank(i)&&!races[i].done&&!stops[i].ashore()&&!night(i);}
     boolean ashore(int i){return stops[i].ashore();}
-    boolean moored(int i){return pad[i]>=0;}
+    boolean moored(int i){return pad[i]>=0||night(i);}
     boolean free(int n){return n>=first&&n<limit&&owner[n]==0;}
-    boolean target(int i,int n){return n>=nextCamp[i]&&free(n);}
+    boolean target(int i,int n){return n>=nextCamp[i]&&free(n)&&(tour==null||n<tour.limit(i));}
     private boolean present(int i){return !races[i].done||moored(i);}
     int rank(int i){
-        if(races[i].done)return place[i];
+        if(races[i].done)return tour!=null?tour.rank(i):place[i];
         int rank=finishers+1;
-        for(Race r:races)if((active(r.slot)||ashore(r.slot))&&(onBank(i)||r.station>races[i].station))rank++;
+        for(Race r:races)if((active(r.slot)||ashore(r.slot)||night(r.slot))&&(onBank(i)||r.station>races[i].station))rank++;
         return rank;
     }
     int goal(Race r){
-        for(int n=nextCamp[r.slot];n<limit;n++)
+        for(int n=nextCamp[r.slot];n<(tour==null?limit:tour.limit(r.slot));n++)
             if(free(n)&&RouteSites.at(n)+4>=r.station+r.river.origin())return n;
         return -1;
     }
@@ -69,6 +89,7 @@ final class Fleet {
     Fleet(int mode,int bots,Crew player,byte[] map,byte[] ilet,String wood,byte[] drift,String flood,
           boolean withEffort,Weather initial,int seed){
         this.withEffort=withEffort;
+        mapBytes=map;iletBytes=ilet;driftBytes=drift;timber=wood;closures=flood;
         sky=new MatchWeather(seed,initial);
         if(mode<0||mode>=KEYS.length||bots<1||bots>7)throw new IllegalArgumentException("Invalid match");
         this.mode=mode;
@@ -222,6 +243,15 @@ final class Fleet {
                 abs(dx*cos(b.yaw)-dy*sin(b.yaw))>clearance&&abs(sin(a.yaw-b.yaw))<.12;
     }
 
+    boolean retryApproach(int id,double s){
+        if(!launch(id,s,true))return false;
+        Race r=races[id];
+        stops[id].reset();orders[id].relaunched();
+        r.rescues++;
+        r.next=0;
+        while(r.next<r.gaps.length&&r.gaps[r.next].s+3.6<=r.station)r.next++;
+        return true;
+    }
     boolean leaveBank(int id){
         Race r=races[id];
         if(!launch(id,r.station,true))return false;
@@ -243,6 +273,9 @@ final class Fleet {
         if(mode!=RIVER||day[id]>=2)return;
         if(nextCamp[id]==(day[id]==0?0:RouteSites.FIRST_FEST)&&
                 races[id].station+GeoRiver.START<=RouteSites.at((day[id]==0?RouteSites.FIRST_FEST:limit)-1)+5)return;
+        nextDay(id);
+    }
+    void nextDay(int id){
         nextCamp[id]=day[id]==0?RouteSites.FIRST_FEST:limit;
         day[id]++;
         stops[id].newDay();
@@ -252,23 +285,30 @@ final class Fleet {
     /** Commands are submitted by the human or a policy before one fixed tick.
      * Collision passes include landed hulls as immovable shore obstacles. */
     void step(boolean automatic){
-        if(automatic!=wasAutomatic){
-            orders[0].clearPending();
-            if(automatic)orders[0].enjoying=false;
-            wasAutomatic=automatic;
+        stepMask(automatic?-1:-2);
+    }
+    void stepMask(int autoMask){
+        stepping=true;
+        for(int i=0;i<races.length;i++){
+            if(((autoMask^previousMask)&(1<<i))!=0){
+                orders[i].clearPending();
+                if((autoMask&(1<<i))!=0)orders[i].enjoying=false;
+            }
+            if(tour!=null)tour.clock(i);
         }
+        previousMask=autoMask;
         if(withEffort)sky.tick();
         for(int i=0;i<races.length;i++){
             Race r=races[i];
             bumped[i]=false;
             if(withEffort)r.boat.damage.beginTick();
             if(!active(i))continue;
-            boolean auto=i>0||automatic;
+            boolean auto=(autoMask&(1<<i))!=0;
             if(!(withEffort&&stops[i].steer(this,i,auto))&&auto)skippers[i].steer(this);
             contacts[i]=r.boat.contacts;
         }
         applying=true;
-        for(int i=0;i<races.length;i++)if(active(i))orders[i].drain(races[i],tick,i>0||automatic);
+        for(int i=0;i<races.length;i++)if(active(i))orders[i].drain(races[i],tick,(autoMask&(1<<i))!=0);
         applying=false;
         if(withEffort)for(int i=0;i<races.length;i++)if(active(i))
             orders[i].prepare(races[i],tick,goal(races[i]),open(races[i]));
@@ -286,11 +326,14 @@ final class Fleet {
                     touching[i][j]=hit;
                 }
             if(size>0)HullContact.solveAll(patches,size,DT/2);
-            for(Race r:races)if(active(r.slot))r.boat.endStep(DT/2);
+            for(Race r:races)if(active(r.slot)){
+                r.boat.endStep(DT/2);
+                if(withEffort)orders[r.slot].brush.substep(r,orders[r.slot],sub);
+            }
         }
         for(int i=0;i<races.length;i++){
             Race r=races[i];
-            if(onBank(i)||r.done)continue;
+            if(onBank(i)||r.done||night(i))continue;
             orders[i].finishTick(r.boat);
             if(ashore(i)){
                 r.time+=DT;
@@ -298,19 +341,24 @@ final class Fleet {
                 continue;
             }
             r.complete(DT,contacts[i]);
+            if(withEffort)Maneuver.checkExit(orders[i].initiative,r);
+            if(tour!=null)tour.check(i);
             if(landing()||mode==RIVER&&RouteSites.near(r.station+r.river.origin()))land(i);
             if(r.done&&(!landing()||moored(i)))place[i]=++finishers;
         }
         if(withEffort)for(int i=0;i<races.length;i++){
             if(ashore(i)){stops[i].waitAtBank(this,i);continue;}
+            if((races[i].done||night(i))&&orders[i].initiative.confirmed())
+                orders[i].after(races[i],tick,goal(races[i]),bumped[i]||contacts[i]!=races[i].boat.contacts||races[i].boat.damage.impactSpeed()>0);
             if(!active(i))continue;
             Race r=races[i];
             orders[i].after(r,tick,goal(r),bumped[i]||contacts[i]!=r.boat.contacts||r.boat.damage.impactSpeed()>0);
             orders[i].live(r.boat,sky,minutes(i),false);
             stops[i].check(this,i,minutes(i));
-            advanceDay(i);
+            if(tour==null)advanceDay(i);
         }
         tick++;
+        stepping=false;
     }
     // A short, slow contact inside the bay wins it. No remote reservations.
     private void land(int i){
@@ -325,7 +373,13 @@ final class Fleet {
         double x=r.river.east(edge,s)-b.x,y=r.river.north(edge,s)-b.y;
         if(x*x+y*y>3.25*3.25||b.vx*b.vx+b.vy*b.vy>6*6/12.96){waited[i]=0;return;}
         if(++waited[i]<24)return;
+        if(tour!=null){
+            if(!stops[i].ate())return;
+            for(int j=0;j<6;j++)if(orders[i].life(j).action()==CrewLife.OVERBOARD)return;
+        }
         owner[n]=i+1;
+        if(withEffort)orders[i].initiative.landed(n);
+        if(tour!=null){tour.moor(i,n,s,edge);return;}
         if(mode==RIVER){
             // Optional intermediate stop. A crew can take only one pitch per
             // campsite, then paddle on without a finish or a pose reset.
@@ -337,5 +391,21 @@ final class Fleet {
         b.beach(s,edge,RouteSites.side(n));
         r.station=s;
         r.done=true;
+    }
+
+    void snapshot(Snapshot s){
+        tick=s.i(tick); collisions=s.i(collisions); finishers=s.i(finishers);
+        nextRetry=s.i(nextRetry); previousMask=s.i(previousMask);
+        s.ints(day);s.ints(owner);s.ints(place);s.ints(pad);s.ints(approach);
+        s.ints(waited);s.ints(depart);s.ints(nextCamp);s.ints(contacts);
+        for(boolean[] row:touching)s.flags(row);
+        sky.snapshot(s);
+        if(tour!=null)tour.snapshot(s);
+        for(int j=0;j<races.length;j++){
+            races[j].snapshot(s);
+            orders[j].snapshot(s,races[j]);
+            stops[j].snapshot(s);
+            skippers[j].snapshot(s,this);
+        }
     }
 }

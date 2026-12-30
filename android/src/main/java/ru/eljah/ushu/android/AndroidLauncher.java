@@ -21,6 +21,7 @@ public final class AndroidLauncher extends AndroidApplication {
         cfg.numSamples = 4;
         mic = new AndroidMic(this);
         initialize(new UshuGame(mic).phrases(new LocalPhraseEngine())
+                .network(ru.eljah.ushu.mobile.MobileSocket::new,null,null)
                 .history(new NativeJournal(new File(getCacheDir(), "ushutrace"))), cfg);
     }
 

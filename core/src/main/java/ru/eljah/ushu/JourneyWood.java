@@ -1,5 +1,7 @@
 package ru.eljah.ushu;
 
+import ru.eljah.ushu.sim.Snapshot;
+
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import ru.eljah.ushu.sim.GeoRiver;
@@ -78,5 +80,9 @@ final class JourneyWood {
         if(!wood&&(Meadows.cover(metre,-1)>.1||Meadows.cover(metre,1)>.1||
                 river.floodplain(-1,s)+river.floodplain(1,s)>1))return null;
         return TreeGap.make(river,s,metre,wood,left,hanging);
+    }
+
+    void snapshot(Snapshot s){
+        s.bytes(state);
     }
 }

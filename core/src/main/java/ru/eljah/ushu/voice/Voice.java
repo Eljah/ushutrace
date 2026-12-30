@@ -8,10 +8,12 @@ import java.util.Arrays;
 
 /**
  * Offline phrase recognition with optional personal templates. Game-thread API.
- * Target = command / 2 (six seats, left, right, all); odd means back paddle.
+ * Stroke IDs 0..17 pair six seats and three groups with forward/back.
+ * The optional duck template is a distinct crew action, outside the neural classes.
  */
 public final class Voice {
-    private static final int COUNT = 18;
+    public static final int DUCK=18, COUNT=DUCK+1;
+    private static final String DUCK_KEY="Иелегез!";
     private final Features features = new Features();
     private final Microphone mic;
     private PhraseEngine engine;
@@ -115,8 +117,8 @@ public final class Voice {
     }
 
     private String action(int i) { return i%2==0?" алга":" табан"; }
-    public String label(int i) { return (i<12?spokenName(names[i/2]):names[i/2])+action(i); }
-    public String displayPhrase(int i) { return (i<12?t(names[i/2]):names[i/2])+action(i); }
+    public String label(int i) { return i==DUCK?DUCK_KEY:(i<12?spokenName(names[i/2]):names[i/2])+action(i); }
+    public String displayPhrase(int i) { return i==DUCK?t("Расчёска!"):(i<12?t(names[i/2]):names[i/2])+action(i); }
     public boolean trained(int i) { return templates[i] != null; }
     public int count() {
         int count = 0;
@@ -128,6 +130,7 @@ public final class Voice {
     public int training() { return training; }
     /** Labels also serve as persistent template keys, so keep them in Tatar. */
     public String meaning(int i) {
+        if(i==DUCK)return displayPhrase(i);
         int group=i/2;
         return t(group<6?names[group]:group==6?"Слева":group==7?"Справа":"Все гребцы")
                 +t(i%2==0?" вперёд":" назад");
@@ -139,6 +142,7 @@ public final class Voice {
                 if(status.equals("Скажите «"+label(i)+"»"))return t("Скажите «")+displayPhrase(i)+"»";
             }
         }
+        if(DUCK_KEY.equals(status))return meaning(DUCK);
         if(stream!=null&&training<0&&status.indexOf(' ')>0){
             for(int i=0;i<COUNT;i++)if(status.equals(label(i)))return meaning(i);
         }
@@ -284,7 +288,8 @@ public final class Voice {
     }
 
     /** Call once per frame. Returns -1 or one recognized command. */
-    public int update() {
+    public int update(){return update(false);}
+    public int update(boolean allowDuck) {
         if (stream == null) return -1;
         String failure = stream.error;
         if (mode != 0 && failure == null && (engine.failed() ||
@@ -328,11 +333,18 @@ public final class Voice {
             }
             int n = stream.vad.accept(block);
             if (n == 0 || n == Endpoint.SHORT_NOISE) continue;
+            boolean checkDuck=allowDuck&&trained(DUCK)&&training<0;
+            byte[] query=mode==0||checkDuck?stream.vad.template(features,n):null;
             if (mode != 0) {
+                if(checkDuck&&query!=null&&matchesDuck(query)){
+                    choice.clear();
+                    Arrays.fill(stream.vad.speech,(short)0);
+                    status=DUCK_KEY;
+                    return deliver(DUCK);
+                }
                 classify(stream, n);
                 return -1;
             }
-            byte[] query = features.extract(stream.vad.speech, n);
             if (query == null) continue;
             if (training >= 0) {
                 int i = training;
@@ -340,17 +352,29 @@ public final class Voice {
                 save(i, query);
                 return -1;
             }
-            int command = match(query);
-            status = label(command);
+            int command=checkDuck&&matchesDuck(query)?DUCK:match(query);
+            status=command<0?"Слушаю":label(command);
             return deliver(command);
         }
         return -1;
     }
 
+    // Ordinary strokes retain nearest-neighbour matching. A single duck
+    // template must not take every sound or a tie with an enrolled stroke.
+    private boolean matchesDuck(byte[] query){
+        byte[] reference=templates[DUCK];
+        if(query.length*2<reference.length||query.length>reference.length*2)return false;
+        double score=features.distance(query,reference);
+        if(score>4)return false;
+        for(int i=0;i<DUCK;i++)if(templates[i]!=null&&
+                score>=.80*features.distance(query,templates[i]))return false;
+        return true;
+    }
+
     private int match(byte[] query) {
         double best = Double.POSITIVE_INFINITY;
         int found = -1;
-        for (int i = 0; i < COUNT; i++) {
+        for (int i = 0; i < DUCK; i++) {
             if (templates[i] == null) continue;
             double d = features.distance(query, templates[i]);
             if (found < 0 || d < best) {

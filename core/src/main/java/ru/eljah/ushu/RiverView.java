@@ -19,6 +19,7 @@ final class RiverView {
     final Raft raft;
     final Wildlife wildlife;
     private final MayBanks banks;
+    final CampArt camp;
     private YushutBridge putInBridge;
     private final Windfall logs;
     ShaderProgram water;
@@ -73,6 +74,7 @@ final class RiverView {
         raft=new Raft(this,crew);
         wildlife=new Wildlife(this);
         banks=new MayBanks(this);
+        camp=new CampArt(this,banks);
         surveyWater(surveyed.length);
         logs=new Windfall(this,banks);
         water=new ShaderProgram(Gdx.files.internal("assets/water.vert"),Gdx.files.internal("assets/water.frag"));
@@ -223,7 +225,9 @@ final class RiverView {
         double dune=framing==0&&race.journey()?duneView(r.origin()+s):0;
         double aspect=p.w/p.h;
         survey+=(Math.min(.020,Math.max(.014,aspect/79))-survey)*dune;
+        boolean beached=race.fleet!=null&&(race.fleet.moored(race.slot)||race.fleet.ashore(race.slot));
         double ratio=close?.142:framing==1?.093:survey;
+        if(beached)ratio=Math.min(ratio,.072);
         double blend=zoomRatio<=0||dt==0?1:1-Math.exp(-9*dt);
         panorama+=(dune-panorama)*blend;
         if(panorama<.001)panorama=0;
@@ -242,6 +246,7 @@ final class RiverView {
         double c=r.center(s+5);
         double look=lateral(r.east(c,s+5),r.north(c,s+5));
         camera=.14*Math.max(-5,Math.min(5,look))+2*neckPan+panorama*.16*p.w/zoom;
+        if(beached)camera=2.6*Math.sin(b.yaw-yaw);
         banks.frame(sn,cs);
         int first=window.waterFirst,size=window.waterLast-first;
         for(int j=0;j<=size;j++)waterRow(strips[j],first+j);
@@ -250,7 +255,7 @@ final class RiverView {
         surface(first,size);
         motes(dt);
         banks.shoreline();
-        if(race.fleet!=null)landings(race.fleet);
+        if(race.fleet!=null){landings(race.fleet);camp.tents(race.fleet);}
         if(race.mill!=null)MillView.draw(this,race.mill,false);
         else logs.low();
         if(race.landmarks!=null)race.landmarks.draw(this,false);
@@ -271,7 +276,7 @@ final class RiverView {
     private void landings(Fleet fleet){
         for(int i=0;i<RouteSites.PADS.length;i++){
             double s=RouteSites.at(i)-r.origin();
-            if(s<window.waterFirst-2||s>window.waterLast+2||!fleet.target(0,i))continue;
+            if(s<window.waterFirst-2||s>window.waterLast+2||!fleet.target(race.slot,i))continue;
             int side=RouteSites.side(i);
             double lastX=0,lastY=0,lastFade=0;
             for(int j=-6;j<=6;j++){

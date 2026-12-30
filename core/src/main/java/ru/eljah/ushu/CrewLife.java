@@ -1,5 +1,7 @@
 package ru.eljah.ushu;
 
+import ru.eljah.ushu.sim.Snapshot;
+
 import static java.lang.Math.*;
 
 /** One person's supplies, discomfort and voluntary pauses. Times are in fixed ticks
@@ -31,6 +33,7 @@ final class CrewLife {
     private static double clamp(double f){return max(0,min(1,f));}
     boolean busy(){return action!=IDLE;}
     int action(){return action;}
+    int remaining(){return remaining;}
     double mood(){return mood;}
     double hunger(){return hunger;}
     double mealHunger(){return big;}
@@ -79,6 +82,14 @@ final class CrewLife {
         if(action==EAT||action==DRINK)interrupt();
     }
 
+    void sleep(){
+        action=IDLE;
+        remaining=weatherTicks=wetTicks=swimTicks=0;
+        damp[0]=damp[1]=0;
+        temperature=0;
+        wetAt=weatherAt=NEVER;
+        mood=clamp(mood+.18);
+    }
     void pack(){
         if(action!=OVERBOARD&&action!=PACK)start(PACK,5,profile.kTask);
     }
@@ -247,5 +258,16 @@ final class CrewLife {
             if(--remaining==0)change+=finish(effort);
         }else if(canStart)startRequest();
         mood=clamp(mood+change);
+    }
+
+    void snapshot(Snapshot s){
+        clock=s.i(clock); action=s.i(action); remaining=s.i(remaining); rest=s.i(rest);
+        bonuses=s.i(bonuses); weatherTicks=s.i(weatherTicks); wetTicks=s.i(wetTicks);
+        swimTicks=s.i(swimTicks); eatAt=s.i(eatAt); drinkAt=s.i(drinkAt); wetAt=s.i(wetAt);
+        weatherAt=s.i(weatherAt); snacks=s.i(snacks); daysLeft=s.i(daysLeft); worn=s.i(worn);
+        mood=s.d(mood); hunger=s.d(hunger); big=s.d(big); thirst=s.d(thirst); satiety=s.d(satiety);
+        temperature=s.d(temperature);
+        hadLunch=s.b(hadLunch); raincoat=s.b(raincoat); hot=s.b(hot); rain=s.b(rain);
+        s.ints(damp);
     }
 }

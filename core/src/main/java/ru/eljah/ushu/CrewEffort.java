@@ -1,5 +1,7 @@
 package ru.eljah.ushu;
 
+import ru.eljah.ushu.sim.Snapshot;
+
 import static java.lang.Math.*;
 
 /** One person's work and order practice in one crew. See docs/crew-effort.md. */
@@ -62,6 +64,13 @@ final class CrewEffort {
     }
 
     // Only completed meals supply fuel. Absorption happens over subsequent seconds.
+    void sleep(){
+        // Eight hours without work, dinner and breakfast at the overnight site.
+        fast=slow=work=fuelDeficit=food=0;
+        ticks=0;
+        load*=exp(-8*3600./7200);
+        limited=exhausted=false;
+    }
     void snack(){food+=15;}
     void lunch(){food+=60;}
 
@@ -74,5 +83,12 @@ final class CrewEffort {
         double f=fatigue();
         double penalty=.040*f*f+.10*clamp((.70-mood)/.70);
         return (int)ceil(60*(.12+.48*(1-response())+profile.kDrop*penalty));
+    }
+
+    void snapshot(Snapshot s){
+        ticks=s.i(ticks); orders=s.i(orders);
+        work=s.d(work); fast=s.d(fast); slow=s.d(slow); load=s.d(load); fuelDeficit=s.d(fuelDeficit);
+        food=s.d(food);
+        limited=s.b(limited); exhausted=s.b(exhausted);
     }
 }

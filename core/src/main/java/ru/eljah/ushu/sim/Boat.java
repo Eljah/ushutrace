@@ -212,6 +212,19 @@ public final class Boat {
         for(Paddle blade:paddles) blade.move(seconds);
     }
 
+    /** A single paddler lets go of the blade and any shore support. */
+    public void interrupt(int seat){
+        paddles[seat].rest();
+        feet[seat].reset();
+    }
+
+    /** At the end of a substep the cached centre still belongs to the
+     * velocity solve. Translate the sample back to that centre. */
+    public double normalSpeed(double e,double n,double h,double nx,double ny){
+        return pointSpeed(cx+e-worldX(body.cx,body.cy,body.cz),
+                cy+n-worldY(body.cx,body.cy,body.cz),cz+h-worldZ(body.cx,body.cy,body.cz),nx,ny);
+    }
+
     /** Rewind a preview without moving the hull or resetting the river. */
     public void restPaddles(){
         for(Paddle p:paddles) p.rest();
@@ -468,6 +481,23 @@ public final class Boat {
         river.locate(station);
         z = cz + dt * vz - (r20 * body.cx + r21 * body.cy + r22 * body.cz);
         for(Paddle p:paddles)if(p.grip.active())p.grip.follow(this,p);
+    }
+
+    /** Rigid-body keyframe at a completed tick, in world coordinates.
+     * Paddle phase, contacts and crew state advance through the ordered inputs. */
+    public static final int MOTION_SIZE=14;
+    public double[] motion(){
+        return new double[]{station,x,y,z,vx,vy,vz,qw,qx,qy,qz,lx,ly,lz};
+    }
+    public void restoreMotion(double[] values){
+        if(values.length!=MOTION_SIZE)throw new IllegalArgumentException("Invalid motion");
+        station=values[0];x=values[1];y=values[2];z=values[3];
+        vx=values[4];vy=values[5];vz=values[6];
+        qw=values[7];qx=values[8];qy=values[9];qz=values[10];
+        lx=values[11];ly=values[12];lz=values[13];
+        rotation();
+        centreAndOmega();
+        river.locate(station);
     }
 
     private void rotation() {
@@ -832,5 +862,26 @@ public final class Boat {
         scale*=effortFraction(seat,HOLD_SPEED*Math.min(force,limit)*dt);
         apply(px,py,pz,a*scale,b*scale,0);
         return force;
+    }
+
+    public void snapshot(Snapshot s,Object[] supports){
+        contacts=s.i(contacts);
+        station=s.d(station); x=s.d(x); y=s.d(y); z=s.d(z); vx=s.d(vx); vy=s.d(vy); vz=s.d(vz);
+        yaw=s.d(yaw); pitch=s.d(pitch); roll=s.d(roll); qw=s.d(qw); qx=s.d(qx); qy=s.d(qy);
+        qz=s.d(qz); r00=s.d(r00); r01=s.d(r01); r02=s.d(r02); r10=s.d(r10); r11=s.d(r11);
+        r12=s.d(r12); r20=s.d(r20); r21=s.d(r21); r22=s.d(r22); lx=s.d(lx); ly=s.d(ly); lz=s.d(lz);
+        wx=s.d(wx); wy=s.d(wy); wz=s.d(wz); cx=s.d(cx); cy=s.d(cy); cz=s.d(cz);
+        clearTime=s.d(clearTime); pushOff=s.d(pushOff);
+        touching=s.b(touching); grounded=s.b(grounded);
+        s.doubles(work); s.doubles(remaining);
+        for(int j=0;j<6;j++){paddles[j].snapshot(s);feet[j].snapshot(s);}
+        supports[0]=BED;supports[1]=TIMBER;supports[2]=LEFT;supports[3]=RIGHT;
+        damage.snapshot(s,supports);
+        if(s.reading){
+            // The next pontoon solve uses the cached horizontal axes before
+            // endStep has a chance to update the rotation again.
+            across=Math.cos(yaw);along=Math.sin(yaw);
+            river.locate(station);
+        }
     }
 }

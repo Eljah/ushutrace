@@ -1,5 +1,6 @@
 package ru.eljah.ushu;
 
+import ru.eljah.ushu.sim.Snapshot;
 import ru.eljah.ushu.sim.Boat;
 import ru.eljah.ushu.sim.Flow;
 import static java.lang.Math.*;
@@ -7,6 +8,7 @@ import static java.lang.Math.*;
 /** Choose a side before reaching the stern. Keep it until our own stern is clear. */
 final class Passing {
     private static final double MARGIN=Boat.BEAM/2+.36, SPACE=Boat.BEAM+1.13;
+    private final TrafficForecast forecast=new TrafficForecast();
     private Race leader;
     private int side;
     private double lane;
@@ -92,7 +94,14 @@ final class Passing {
             double port=quality(r,target,-1,here,there,left,right);
             double starboard=quality(r,target,1,here,there,left,right);
             if(max(port,starboard)==Double.NEGATIVE_INFINITY)return false;
-            side=starboard>port?1:-1;
+            if(RiverSight.limited(r)){
+                side=forecast.choose(r,target,here,lane(there,-1,left,right),lane(there,1,left,right),port,starboard);
+                if(side==0){
+                    // Hold station rather than committing to an unsafe side.
+                    if(lead<7&&b.vx*b.vx+b.vy*b.vy>2.5)r.command(8,true);
+                    return true;
+                }
+            }else side=starboard>port?1:-1;
             leader=target;
             lane=lane(there,side,left,right);
         }
@@ -113,8 +122,9 @@ final class Passing {
             pilot.row(r,turn,.03);
         }else if(abs(turn)<.34){
             // A quicker, longer legal paddle path, through the same queue as a swipe.
-            r.voiceCommand(6,false,1.26+min(.08,.52*turn),1.72);
-            r.voiceCommand(7,false,1.26+min(.08,-.52*turn),1.72);
+            double pace=RiverSight.limited(r)?CaptainStyle.forHelm(r.slot).sprint:1.26;
+            r.voiceCommand(6,false,pace+min(.08,.52*turn),1.72);
+            r.voiceCommand(7,false,pace+min(.08,-.52*turn),1.72);
         }else pilot.row(r,turn,.12);
         return true;
     }
@@ -154,5 +164,12 @@ final class Passing {
                    r.river.waterDepth(x+Boat.PONTOON_OFFSET,r.station+j))<.35)return false;
         }
         return true;
+    }
+
+    void snapshot(Snapshot s,Fleet fleet){
+        int id=s.i(leader==null?-1:leader.slot);
+        if(id< -1||id>=fleet.races.length)throw Snapshot.invalid();
+        leader=id<0?null:fleet.races[id];
+        side=s.i(side);lane=s.d(lane);
     }
 }

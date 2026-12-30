@@ -16,6 +16,8 @@
     <module>hydro</module>
     <module>core</module>
     <module>desktop</module>
+    <module>mobile-transport</module>
+    <module>multiplayer-server</module>
   </modules>
   <profiles>
     <profile><id>web</id><modules><module>web</module></modules></profile>

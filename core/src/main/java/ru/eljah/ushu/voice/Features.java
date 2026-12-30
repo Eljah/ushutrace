@@ -35,13 +35,14 @@ final class Features {
     }
 
     /** One frame = 13 quantized mel cepstra (without c0). 15 ms stride. */
-    byte[] extract(short[] pcm, int length) {
+    byte[] extract(short[] pcm,int length){return extract(pcm,0,length);}
+    byte[] extract(short[] pcm,int offset,int length) {
         int frames = 1 + (length - WINDOW)/STEP;
         if (frames < 12 || frames >= prev.length) return null;
         double[] mean = new double[COEFF];
         double[] features = new double[frames * COEFF];
         for (int f = 0; f < frames; f++) {
-            spectrum(pcm, f*STEP);
+            spectrum(pcm,offset,f*STEP);
             for (int j = 0; j < BANDS; j++) {
                 double sum = 0;
                 int a = edge[j], b = edge[j+1], c = edge[j+2];
@@ -65,12 +66,12 @@ final class Features {
         return out;
     }
 
-    private void spectrum(short[] pcm, int start) {
+    private void spectrum(short[] pcm,int offset,int start) {
         Arrays.fill(imag, 0);
         Arrays.fill(real, 0);
-        double previous = start == 0 ? 0 : pcm[start-1];
+        double previous = start == 0 ? 0 : pcm[offset+start-1];
         for (int i = 0; i < WINDOW; i++) {
-            int x = pcm[start+i];
+            int x = pcm[offset+start+i];
             real[reversed[i]] = (x - .97*previous)*window[i];
             previous = x;
         }

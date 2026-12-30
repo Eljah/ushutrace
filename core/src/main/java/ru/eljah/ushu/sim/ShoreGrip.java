@@ -154,4 +154,12 @@ public final class ShoreGrip {
         p.plant(false);
         notice=1.15;
     }
+
+    void snapshot(Snapshot s){
+        notice=s.d(notice); px=s.d(px); py=s.d(py); pz=s.d(pz); rootX=s.d(rootX); rootY=s.d(rootY);
+        rootZ=s.d(rootZ); score=s.d(score); restX=s.d(restX); restY=s.d(restY); restZ=s.d(restZ);
+        age=s.d(age); overload=s.d(overload); load=s.d(load); reach=s.d(reach); fromX=s.d(fromX);
+        fromY=s.d(fromY); fromZ=s.d(fromZ); fromTurn=s.d(fromTurn);
+        active=s.b(active); branch=s.b(branch); holding=s.b(holding);
+    }
 }

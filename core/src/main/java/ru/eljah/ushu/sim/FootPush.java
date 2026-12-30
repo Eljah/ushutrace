@@ -152,4 +152,13 @@ public final class FootPush {
         double scale=1/sqrt(1+steer*steer);
         impulse+=b.kick(seat,anchorX,anchorY,anchorZ,ex*scale,ey*scale,force*dt);
     }
+
+    void snapshot(Snapshot s){
+        age=s.d(age); held=s.d(held); missing=s.d(missing); nearest=s.d(nearest); x=s.d(x); y=s.d(y);
+        z=s.d(z); nx=s.d(nx); ny=s.d(ny); anchorX=s.d(anchorX); anchorY=s.d(anchorY);
+        anchorZ=s.d(anchorZ); normalX=s.d(normalX); normalY=s.d(normalY); steer=s.d(steer);
+        effort=s.d(effort); bearing=s.d(bearing); bladeX=s.d(bladeX); bladeY=s.d(bladeY);
+        bladeZ=s.d(bladeZ); impulse=s.d(impulse);
+        active=s.b(active); planted=s.b(planted);
+    }
 }

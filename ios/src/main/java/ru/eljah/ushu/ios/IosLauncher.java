@@ -16,6 +16,7 @@ public final class IosLauncher extends IOSApplication.Delegate {
         config.useAccelerometer = config.useCompass = false;
         config.hideHomeIndicator = true;
         return new IOSApplication(new UshuGame(new IosMic()).phrases(new LocalPhraseEngine())
+                .network(ru.eljah.ushu.mobile.MobileSocket::new,null,null)
                 .history(new NativeJournal(new File(System.getProperty("java.io.tmpdir"), "ushutrace"))), config);
     }
 
