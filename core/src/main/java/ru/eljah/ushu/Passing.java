@@ -18,9 +18,9 @@ final class Passing {
     boolean alongside(Race r,Pilot pilot){
         if(leader!=null)return false;
         double s=r.station;
-        if(r.next<r.gaps.length&&r.gaps[r.next].s-s<15)return false;
+        if(r.next<r.gaps.length&&r.gaps[r.next].s-s<15&&(!RiverSight.limited(r)||r.visible(r.next)))return false;
         for(Race other:r.fleet.races){
-            if(other==r||other.done||r.fleet.onBank(other.slot)||abs(other.station-s)>4.2)continue;
+            if(other==r||other.done||r.fleet.onBank(other.slot)||abs(other.station-s)>4.2||!RiverSight.sees(r,other))continue;
             double d=offset(r),diff=d-offset(other);
             if(abs(diff)<1.8||abs(diff)>4.8||abs(d)>3.1)continue;
             double t=s+8;
@@ -29,7 +29,7 @@ final class Passing {
             double drift=r.boat.vx*cos(course)-r.boat.vy*sin(course);
             double lane=max(f.left(t)+MARGIN,min(f.right(t)-MARGIN,
                     f.center(t)+signum(diff)*SPACE*.5-1.3*drift));
-            if(f.waterDepth(lane,t)<.5)return false;
+            if(RiverSight.limited(r)?!RiverSight.visible(r,lane,t):f.waterDepth(lane,t)<.5)return false;
             double angle=atan2(f.east(lane,t)-r.boat.x,f.north(lane,t)-r.boat.y)-r.boat.yaw;
             pilot.row(r,atan2(sin(angle),cos(angle))-.55*r.boat.yawRate(),.13);
             return true;
@@ -54,12 +54,12 @@ final class Passing {
     boolean steer(Race r,Pilot pilot){
         Fleet f=r.fleet;
         double s=r.station;
-        if(leader!=null&&(leader.done||leader.station<s-6||leader.station>s+18))reset();
+        if(leader!=null&&(leader.done||leader.station<s-6||leader.station>s+18||!RiverSight.sees(r,leader)))reset();
         Race target=leader;
         if(target==null){
             for(Race other:f.races){
                 double ahead=other.station-s;
-                if(other==r||other.done||f.onBank(other.slot)||ahead<.05||ahead>15)continue;
+                if(other==r||other.done||f.onBank(other.slot)||ahead<.05||ahead>15||!RiverSight.sees(r,other))continue;
                 if(ahead<3&&abs(offset(other)-offset(r))>SPACE)continue;
                 if(target==null||other.station<target.station)target=other;
             }
@@ -72,12 +72,15 @@ final class Passing {
         if(leader==null&&(abs(here-there)>6||!r.lineOfSight(there,target.station)))return false;
         double left=water.left(s)+MARGIN,right=water.right(s)-MARGIN;
         for(int j=3;j<=18;j+=3){
+            if(RiverSight.limited(r)&&j==18&&!r.lineOfSight(water.center(s+j),s+j))return false;
             left=max(left,water.left(s+j)+MARGIN);
             right=min(right,water.right(s+j)-MARGIN);
         }
         for(int i=r.next;i<r.gaps.length&&r.gaps[i].s<=s+15;i++){
             TreeGap g=r.gaps[i];
-            if(!r.visible(i)||g.overhead()||g.right-g.left<2*MARGIN+SPACE||lead< -2){
+            boolean seen=r.visible(i);
+            if(RiverSight.limited(r)&&!seen)continue;
+            if(!seen||g.overhead()||g.right-g.left<2*MARGIN+SPACE||lead< -2){
                 reset();
                 return false;
             }
@@ -126,20 +129,28 @@ final class Passing {
         double d=lane(there,side,left,right);
         if(side*(d-there)<Boat.BEAM+.22||side*(here-there)<-1.2||!open(r,target,here,d))
             return Double.NEGATIVE_INFINITY;
-        return r.river.speed(d,r.station+9)-.25*abs(here-d)+.2*min(d-left,right-d);
+        double speed;
+        if(RiverSight.limited(r)){
+            int foam=RiverSight.foam(r,d,r.station+9);
+            if(foam==RiverSight.UNKNOWN)return Double.NEGATIVE_INFINITY;
+            speed=.30+.35*foam;
+        }else speed=r.river.speed(d,r.station+9);
+        return speed-.25*abs(here-d)+.2*min(d-left,right-d);
     }
 
     private static boolean open(Race r,Race target,double here,double d){
         for(Race other:r.fleet.races){
             if(other==target||other==r||other.done&&!r.fleet.moored(other.slot))continue;
             double lead=other.station-r.station;
-            if(lead< -5||lead>max(7,target.station-r.station+5.5))continue;
+            if(lead< -5||lead>max(7,target.station-r.station+5.5)||!RiverSight.sees(r,other))continue;
             double x=offset(other);
             if(abs(d-x)<Boat.BEAM+.3||lead>0&&(d-x)*(here-x)<0)return false;
         }
         for(int j=3;j<=18;j+=3){
             double x=here+(d-here)*min(1,j/8.);
-            if(min(r.river.waterDepth(x-Boat.PONTOON_OFFSET,r.station+j),
+            if(RiverSight.limited(r)){
+                if((j==9||j==18)&&!RiverSight.visible(r,x,r.station+j))return false;
+            }else if(min(r.river.waterDepth(x-Boat.PONTOON_OFFSET,r.station+j),
                    r.river.waterDepth(x+Boat.PONTOON_OFFSET,r.station+j))<.35)return false;
         }
         return true;

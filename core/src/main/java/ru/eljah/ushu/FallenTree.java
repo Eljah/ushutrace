@@ -219,11 +219,13 @@ final class FallenTree {
     // Two tubes and the crossbars of the frame. Overlapping round sections
     // are at most 14 cm apart. Resolve only the deepest contact per member.
     boolean contact(Boat b,double side,double dt){
-        boolean hull=member(b,side*Boat.PONTOON_OFFSET,0,.14,Boat.PONTOON_RADIUS,0,2.09,15,dt);
-        return member(b,0,side*1.84,.25,.095,Boat.PONTOON_OFFSET,0,9,dt)||hull;
+        int tube=side<0?0:1;
+        boolean hull=member(b,b.damage.offset(tube,0),0,.14,Boat.PONTOON_RADIUS,
+                2.09*b.damage.sin(tube),2.09*b.damage.cos(tube),15,dt,tube);
+        return member(b,0,side*1.84,.25,.095,Boat.PONTOON_OFFSET,0,9,dt,-1)||hull;
     }
     private boolean member(Boat b,double lateral,double along,double z0,double r,
-                           double width,double span,int sections,double dt){
+                           double width,double span,int sections,double dt,int tube){
         double bx=b.worldX(lateral,along,z0),by=b.worldY(lateral,along,z0);
         double t0=max(0,min(1,((bx-rootX)*dx+(by-rootY)*dy)/(length*length)));
         double ex=bx-x(t0),ey=by-y(t0);
@@ -257,7 +259,8 @@ final class FallenTree {
             px=a-r*nx;py=c-r*ny;pz=h-r*rz/total;
         }
         if(deepest<=0)return false;
-        b.block(px,py,pz,nx,ny,deepest,dt);
+        double share=tube>=0?tube:max(0,min(1,.5+.5*b.localX(px,py,pz)/Boat.PONTOON_OFFSET));
+        b.block(px,py,pz,nx,ny,deepest,dt,this,share);
         b.woodContact(rootX,rootY,rootZ,radius,tipX,tipY,tipZ,rad(1),nx,ny);
         return true;
     }

@@ -6,11 +6,11 @@ import ru.eljah.ushu.sim.Flow;
 
 /** Demonstration helmsman. Uses the same side commands as the player. */
 final class Pilot {
-    private double route(Race race,double target){
+    private double route(Race race,double target,double look,boolean limited){
         Flow f=race.river;
         double s=race.station;
         if(Math.abs(f.origin()+s-MillTrial.CREST)<36)return target;
-        double centre=f.center(s+8);
+        double centre=f.center(s+look);
         if(race.next<race.gaps.length&&race.visible(race.next)){
             TreeGap gap=race.gaps[race.next];
             double dist=gap.s-s;
@@ -25,11 +25,12 @@ final class Pilot {
             }
             double fade=Math.min(1,(TreeGap.REACH-dist)/15)*Math.min(1,(dist+4)/6);
             double d=f.offset(race.boat.x,race.boat.y,s);
-            double drift=f.drift(d,s);
+            double drift=limited?RiverSight.cross(race):f.drift(d,s);
             double angle=f.direction(s);
             double side=race.boat.vx*Math.cos(angle)-race.boat.vy*Math.sin(angle);
             return centre+fade*(offset+.75*(offset-d)-4*drift-(gap.overhead()?2.5*side:0));
         }
+        if(limited)return RiverSight.channel(race,look);
         // Shoals can reach the centreline after the flood recedes. Seek
         // sufficient depth without steering all the way to the far bank.
         double position=f.offset(race.boat.x,race.boat.y,s);
@@ -119,7 +120,8 @@ final class Pilot {
     }
     void steer(Race race) {
         if (race.done) return;
-        if(race.journey()&&race.river.origin()+race.station>=GeoRiver.MOUTH&&race.landmarks.bridges.length>0){
+        boolean limited=RiverSight.limited(race);
+        if(!limited&&race.journey()&&race.river.origin()+race.station>=GeoRiver.MOUTH&&race.landmarks.bridges.length>0){
             ilet(race);
             return;
         }
@@ -133,24 +135,28 @@ final class Pilot {
                 return;
             }
         }
-        double t=race.station+8;
-        double target=race.aim(8);
-        if(race.journey())target=route(race,target);
+        // Race.aim and the long-range atlas planner use exact hydraulics.
+        // Neither supplies targets to a crew navigating by sight.
+        double look=limited?RiverSight.look(race):8;
+        double t=race.station+look;
+        double target=limited?RiverSight.aim(race,look):race.aim(look);
+        if(race.journey())target=route(race,target,look,limited);
         double desired = Math.atan2(race.river.east(target,t) - b.x, race.river.north(target,t) - b.y);
         // Aim slightly upstream of the target. Approximate the sideways drift
         // over 1.6 s (roughly two strokes) at the 8 m sight distance.
         double error=desired-b.yaw;
         if(race.river instanceof GeoRiver){
             double d=race.river.offset(b.x,b.y,race.station);
-            error-=race.river.drift(d,race.station)*1.6/8;
+            error-=(limited?RiverSight.cross(race):race.river.drift(d,race.station))*1.6/8;
             // The loaded stern keeps swinging after the bow starts to
             // turn. Lead the local curvature by up to three degrees.
-            error+=.055*Math.sin(race.river.direction(t+5)-race.river.direction(race.station));
+            if(!limited||race.lineOfSight(race.river.center(t+5),t+5))
+                error+=.055*Math.sin(race.river.direction(t+5)-race.river.direction(race.station));
         }
         double delta = Math.atan2(Math.sin(error), Math.cos(error));
         // In shallow bends a loaded stern keeps turning onto the bar even
         // after the bow points downstream. Ease off before the heading aligns.
-        if(race.journey()&&race.river.waterDepth(0,race.station)<1.5){
+        if(!limited&&race.journey()&&race.river.waterDepth(0,race.station)<1.5){
             Flow f=race.river;
             delta-=.2*b.yawRate()+.02*f.offset(b.x,b.y,race.station)
                     +.22*Math.sin(f.direction(race.station+8)-f.direction(race.station));
@@ -169,11 +175,11 @@ final class Pilot {
         double cross=x*cs-y*sn,forward=x*sn+y*cs,sideSpeed=b.vx*cs-b.vy*sn;
         double aim=3.5*Math.atan2(cross-2.25*sideSpeed,Math.max(8,forward));
         double yaw=b.yaw-course;
-        double drift=f.drift(f.offset(b.x,b.y,b.station),b.station);
-        boolean delayed=race.fleet!=null&&race.fleet.withEffort;
+        boolean delayed=RiverSight.limited(race);
+        double drift=delayed?RiverSight.cross(race):f.drift(f.offset(b.x,b.y,b.station),b.station);
         // With a delayed stroke, anticipate more of the current turn.
         // Counter-row early enough for the stern to clear the cut.
-        double error=aim-Math.atan2(Math.sin(yaw),Math.cos(yaw))-(delayed?1.25:.5)*b.yawRate()-1.3*drift;
+        double error=aim-Math.atan2(Math.sin(yaw),Math.cos(yaw))-(delayed?1.30:.5)*b.yawRate()-1.3*drift;
         if(delayed&&Math.abs(error)>.35){
             race.command(error>0?6:7,false);
             race.command(error>0?7:6,true);

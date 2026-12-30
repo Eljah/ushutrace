@@ -20,6 +20,7 @@ public final class Boat {
     private static final double DL = LENGTH / SLICES;
     private final Flow river;
     private final Inertia body = new Inertia();
+    public final RaftDamage damage = new RaftDamage(this);
     private final boolean touring;
     private final double[] kg = new double[6], strength = new double[6], technique = new double[6];
     private final double[] work = new double[6], remaining = new double[6];
@@ -52,7 +53,7 @@ public final class Boat {
             flows[i] = new BladeFlow();
             feet[i] = new FootPush(i);
         }
-        body.rebuild(kg,touring);
+        rebuildShells();
         reset();
     }
 
@@ -64,7 +65,7 @@ public final class Boat {
         kg[seat] = weightKg;
         strength[seat] = power;
         technique[seat] = skill;
-        body.rebuild(kg,touring);
+        rebuildShells();
     }
 
     /** Collect positive blade work plus equivalent hold and push costs in J.
@@ -91,6 +92,7 @@ public final class Boat {
         return paid < joules ? paid / joules : 1;
     }
 
+    void rebuildShells(){body.rebuild(kg,touring,damage);}
     public double mass() { return body.mass; }
     /** At least one slice is supported by the bed. This is independent of a bank hit. */
     public boolean grounded() { return grounded; }
@@ -102,6 +104,7 @@ public final class Boat {
     public static final class Water {
         public double depth,u,v;
         public boolean timber;
+        public Object timberSource;
         public double slopeX,slopeY;
     }
     private final Water water=new Water();
@@ -111,6 +114,7 @@ public final class Boat {
     public void surface(Surface value){surface=value;}
     private void sample(double px,double py,double s){
         water.timber=false;
+        water.timberSource=null;
         water.depth=river.depth(px,py);
         water.u=river.vx(px,py);
         water.v=river.vy(px,py);
@@ -123,9 +127,11 @@ public final class Boat {
     /** Display only, reused per float. Forces always use individual slice velocities. */
     public Sounding sounding(int side) {
         Sounding reading = side < 0 ? port : starboard;
-        double a = side * PONTOON_OFFSET, min = Double.MAX_VALUE, sum = 0;
+        double min = Double.MAX_VALUE, sum = 0;
+        int j=side<0?0:1;
         for (int i = 0; i < SLICES; i++) {
-            double b = (i - (SLICES - 1) * .5) * DL;
+            double s = (i - (SLICES - 1) * .5) * DL;
+            double a=damage.offset(j,s),b=damage.along(j,s);
             double px = worldX(a,b,.14), py = worldY(a,b,.14);
             sample(px,py,station);
             min = Math.min(min,water.depth);
@@ -351,8 +357,10 @@ public final class Boat {
         for (int side = -1; side <= 1; side += 2) {
             for (int i = 0; i < SLICES; i++) {
                 double b = (i - (SLICES - 1) * .5) * DL;
-                double px = x + cs * side * PONTOON_OFFSET + sn * b;
-                double py = y - sn * side * PONTOON_OFFSET + cs * b;
+                int j=side<0?0:1;
+                double a=damage.offset(j,b),f=damage.along(j,b);
+                double px = x + cs * a + sn * f;
+                double py = y - sn * a + cs * f;
                 double s = river.station(px,py,station), d = river.offset(px,py,s);
                 double radius = radius(b);
                 if (d < river.left(s) + radius || d > river.right(s) - radius) return -.17;
@@ -410,8 +418,10 @@ public final class Boat {
             pushOff=Math.max(0,pushOff-dt);
         }
         touching = grounded = false;
-        for (int side = -1; side <= 1; side += 2) {
-            for (int i = 0; i < SLICES; i++) pontoon(side * PONTOON_OFFSET, (i - (SLICES - 1) * .5) * DL);
+        for (int j=0;j<2;j++) {
+            double cs=across*damage.cos(j)-along*damage.sin(j);
+            double sn=along*damage.cos(j)+across*damage.sin(j);
+            for (int i=0;i<SLICES;i++) pontoon(j,(i-(SLICES-1)*.5)*DL,cs,sn,dt);
         }
         if (touching) {
             if (clearTime >= .45) contacts++;
@@ -436,6 +446,7 @@ public final class Boat {
         lz += dt * tz;
         omega();
         if (obstacles != null) obstacles.resolve(this,dt);
+        if(damage.enabled)damage.finishSupports();
         for(int i=0;i<6;i++)feet[i].step(this,dt,strength[i],kg[i]);
     }
     public void endStep(double dt){
@@ -449,6 +460,8 @@ public final class Boat {
         qy = c * scale;
         qz = d * scale;
         rotation();
+        // An internal shift moves the frame about the integrated centre of mass.
+        damage.apply();
         x = cx + dt * vx - (r00 * body.cx + r01 * body.cy + r02 * body.cz);
         y = cy + dt * vy - (r10 * body.cx + r11 * body.cy + r12 * body.cz);
         station = river.station(x,y,station);
@@ -491,9 +504,37 @@ public final class Boat {
     /** Unilateral contact with fixed wood. Only cancel motion into the surface.
      * Water and strokes can rotate the boat around the contact and pull it free. */
     public void block(double px,double py,double pz,double nx,double ny,double depth,double dt) {
+        block(px,py,pz,nx,ny,depth,dt,this);
+    }
+    public void block(double px,double py,double pz,double nx,double ny,double depth,double dt,Object key) {
+        double x=localX(px,py,pz);
+        double share=Math.max(0,Math.min(1,.5+.5*x/PONTOON_OFFSET));
+        block(px,py,pz,nx,ny,depth,dt,key,share);
+    }
+
+    /** The support identity separates first impacts from sustained rubbing.
+     * Share is one on a starboard float, zero on port, linear on a beam. */
+    public void block(double px,double py,double pz,double nx,double ny,double depth,double dt,
+                      Object support,double share) {
+        if(!(dt>0))return;
         double a=px-cx,b=py-cy,c=pz-cz;
         double bias=Math.min(.45,.16*Math.max(0,depth-.002)/dt);
+        double closing=damage.enabled?-pointSpeed(px,py,pz,nx,ny):0;
+        double slide=closing>0?pointSpeed(px,py,pz,-ny,nx):0;
         double normal=impulse(a,b,c,nx,ny,bias,0,Double.MAX_VALUE,-1);
+        if(damage.enabled){
+            damage.contact(support,closing);
+            if(closing>0&&normal>0){
+                // Remove the separation bias from both the normal impulse
+                // and its contribution to the tangential point velocity.
+                double fraction=closing/(closing+bias),load=normal*fraction;
+                double vt=slide+fraction*(pointSpeed(px,py,pz,-ny,nx)-slide);
+                double inverse=inverseMass(-c*nx,-c*ny,a*nx+b*ny);
+                double friction=Math.min(.42*load,Math.abs(vt)/inverse);
+                damage.hardContact(support,share);
+                damage.add(.5*closing*load+friction*(Math.abs(vt)-.5*inverse*friction),share);
+            }
+        }
         if(normal>0)impulse(a,b,c,-ny,nx,0,-.42*normal,.42*normal,-1);
     }
 
@@ -563,9 +604,10 @@ public final class Boat {
         return PONTOON_RADIUS * Math.sqrt(1 - taper * taper);
     }
 
-    private void pontoon(double a, double b) {
+    private void pontoon(int tube,double s,double cs,double sn,double dt) {
+        double a=damage.offset(tube,s),b=damage.along(tube,s);
         double px = worldX(a, b, .14), py = worldY(a, b, .14), pz = worldZ(a, b, .14);
-        double radius = radius(b);
+        double radius = radius(s);
         double u = vx + wy * (pz - cz) - wz * (py - cy);
         double v = vy + wz * (px - cx) - wx * (pz - cz);
         double w = vz + wx * (py - cy) - wy * (px - cx);
@@ -587,7 +629,7 @@ public final class Boat {
                 if(inset>gap){gap=inset;slope=0;}
             }
             double angle = river instanceof GeoRiver ? river.direction(stationHere) : 0;
-            wallClearance = bank(px, py, pz, gap, slope, port ? 1 : -1, radius, u, v, angle);
+            wallClearance = bank(tube, dt, px, py, pz, gap, slope, port ? 1 : -1, radius, u, v, angle);
         }
         // A dry Ilet island can support the tube above the water plane.
         // Do not feed negative water depths to the submerged segment formula.
@@ -596,7 +638,7 @@ public final class Boat {
             if(ground>0){
                 if(pz-radius<ground){
                     water.timber=false;
-                    bed(px,py,pz-radius,u-wy*radius,v+wx*radius,w,-ground);
+                    bed(tube,dt,px,py,pz-radius,u-wy*radius,v+wx*radius,w,-ground);
                 }
                 return;
             }
@@ -616,7 +658,7 @@ public final class Boat {
             area = Math.max(0, area - buried);
             wetHeight = bottom - level;
             halfChord *= wetHeight / (radius - level);
-            bed(px, py, pz - radius, u - wy * radius, v + wx * radius, w, depth);
+            bed(tube, dt, px, py, pz - radius, u - wy * radius, v + wx * radius, w, depth);
             if (wetHeight <= 0) return;
         }
         double buoyancy = RHO * G * area * DL;
@@ -624,8 +666,8 @@ public final class Boat {
 
         // Anisotropic water drag per slice, using local current and rigid point velocity.
         double du = water.u - u, dv = water.v - v;
-        double side = across * du - along * dv;
-        double bow = along * du + across * dv;
+        double side = cs * du - sn * dv;
+        double bow = sn * du + cs * dv;
         double lateral = RHO * wetHeight * DL * side * (.10 + .55 * Math.abs(side));
         double longitudinal = RHO * area * DL / 4.8 * bow * (.14 + .52 * Math.abs(bow));
         // Reduced bypass under the keel or beside the tube. Bounded local
@@ -634,13 +676,14 @@ public final class Boat {
         double free = Math.min(bottomClearance / wetHeight, wallClearance / radius);
         double confined = 1 - Math.max(0, Math.min(1, free));
         longitudinal *= 1 + 2 * confined * confined;
-        apply(px, py, pz, across * lateral + along * longitudinal,
-                across * longitudinal - along * lateral, vertical);
+        apply(px, py, pz, cs * lateral + sn * longitudinal,
+                cs * longitudinal - sn * lateral, vertical);
     }
 
     // Use the wood's own normal on a submerged beam. Else sample the
     // sand slope and bound it at the repose angle to avoid a second wall.
-    private void bed(double px, double py, double pz, double u, double v, double w, double depth) {
+    private static final Object BED=new Object(),TIMBER=new Object(),LEFT=new Object(),RIGHT=new Object();
+    private void bed(int tube,double dt,double px, double py, double pz, double u, double v, double w, double depth) {
         double dx = water.timber?water.slopeX:(bedDepth(px + .25, py) - bedDepth(px - .25, py)) * 2;
         double dy = water.timber?water.slopeY:(bedDepth(px, py + .25) - bedDepth(px, py - .25)) * 2;
         double scale = Math.max(1, Math.sqrt(dx*dx + dy*dy) / (water.timber?1.4:.65));
@@ -653,6 +696,15 @@ public final class Boat {
         grounded = true;
         double a = u - nx * speed, b = v - ny * speed, c = w - nz * speed;
         double friction = -.32 * support / (.06 + Math.sqrt(a*a + b*b + c*c));
+        if(damage.enabled&&dt>0){
+            double closing=Math.max(0,-speed);
+            double work=dt*(2500*DL*closing*closing-friction*(a*a+b*b+c*c));
+            if(water.timber)damage.timber(water.timberSource!=null?water.timberSource:TIMBER,tube,closing,work);
+            else{
+                damage.contact(BED,closing);
+                damage.add(work,tube);
+            }
+        }
         apply(px, py, pz, nx * support + a * friction,
                 ny * support + b * friction, nz * support + c * friction);
     }
@@ -663,7 +715,7 @@ public final class Boat {
         return river.depth(px,py);
     }
 
-    private double bank(double px, double py, double pz, double gap, double slope, int side,
+    private double bank(int tube,double dt,double px, double py, double pz, double gap, double slope, int side,
                         double radius, double u, double v, double angle) {
         double inv = 1 / Math.sqrt(1 + slope * slope);
         double penetration = radius - gap * inv;
@@ -676,6 +728,11 @@ public final class Boat {
         // the bank. Only the loaded side rubs, and it can break free.
         double sliding = nx * v - ny * u - wz * radius;
         double tangent = -.55 * normal * sliding / (.08 + Math.abs(sliding));
+        if(damage.enabled&&normal>0&&dt>0){
+            double closing=Math.max(0,-(nx*u+ny*v));
+            damage.contact(side>0?LEFT:RIGHT,closing);
+            damage.add(dt*(1500*closing*closing-tangent*sliding),tube);
+        }
         apply(px - nx * radius, py - ny * radius, pz,
                 nx * normal - ny * tangent, ny * normal + nx * tangent, 0);
         return 0;

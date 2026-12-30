@@ -18,7 +18,7 @@ final class BankProfile {
         this.side=side;station=s;
         double d=river.origin()+s;
         geo=river instanceof GeoRiver?(GeoRiver)river:null;
-        meadow=geo==null?0:Meadows.cover(d,side);
+        meadow=geo==null?0:max(Meadows.cover(d,side),ShoreSites.cover(d,side));
         flood=geo==null?0:geo.floodplain(side,s);
         seed=(int)d*7919+side*51427;
         double x=side<0?river.left(s):river.right(s),angle=river.direction(s);

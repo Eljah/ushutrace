@@ -17,6 +17,10 @@ final class Fleet {
     final Crew[] crews;
     final MatchOrders[] orders;
     final boolean withEffort;
+    final MatchWeather sky;
+    final ShoreStop[] stops;
+    private final boolean[] bumped;
+    private final int[] day;
     boolean applying;
     private boolean wasAutomatic;
     int seatState(int seat){return orders[0].state(seat);}
@@ -33,7 +37,8 @@ final class Fleet {
     final double start,finish;
     boolean landing(){return mode==BOB||mode==FEST;}
     boolean onBank(int i){return tick<depart[i];}
-    private boolean active(int i){return !onBank(i)&&!races[i].done;}
+    private boolean active(int i){return !onBank(i)&&!races[i].done&&!stops[i].ashore();}
+    boolean ashore(int i){return stops[i].ashore();}
     boolean moored(int i){return pad[i]>=0;}
     boolean free(int n){return n>=first&&n<limit&&owner[n]==0;}
     boolean target(int i,int n){return n>=nextCamp[i]&&free(n);}
@@ -41,7 +46,7 @@ final class Fleet {
     int rank(int i){
         if(races[i].done)return place[i];
         int rank=finishers+1;
-        for(Race r:races)if(active(r.slot)&&(onBank(i)||r.station>races[i].station))rank++;
+        for(Race r:races)if((active(r.slot)||ashore(r.slot))&&(onBank(i)||r.station>races[i].station))rank++;
         return rank;
     }
     int goal(Race r){
@@ -59,12 +64,18 @@ final class Fleet {
         this(mode,bots,player,map,ilet,wood,drift,flood,true);
     }
     Fleet(int mode,int bots,Crew player,byte[] map,byte[] ilet,String wood,byte[] drift,String flood,boolean withEffort){
+        this(mode,bots,player,map,ilet,wood,drift,flood,withEffort,Weather.SUN,0x52f6307);
+    }
+    Fleet(int mode,int bots,Crew player,byte[] map,byte[] ilet,String wood,byte[] drift,String flood,
+          boolean withEffort,Weather initial,int seed){
         this.withEffort=withEffort;
+        sky=new MatchWeather(seed,initial);
         if(mode<0||mode>=KEYS.length||bots<1||bots>7)throw new IllegalArgumentException("Invalid match");
         this.mode=mode;
         first=mode==FEST?RouteSites.FIRST_FEST:0;
         limit=mode==BOB?RouteSites.FIRST_FEST:mode==FEST||mode==RIVER?owner.length:0;
         int count=bots+1;
+        stops=new ShoreStop[count];bumped=new boolean[count];day=new int[count];
         patches=new HullContact[count*(count-1)/2];
         for(int i=0;i<patches.length;i++)patches[i]=new HullContact();
         orders=new MatchOrders[count];
@@ -83,6 +94,9 @@ final class Fleet {
                     new Race(new GeoRiver(map,BendCourse.ORIGIN),wood):
                     Race.journey(map,ilet,GeoRiver.START,wood,drift);
             r.fleet=this;r.slot=i;orders[i]=new MatchOrders(withEffort?crews[i]:null);
+            orders[i].seed(i);
+            stops[i]=new ShoreStop();
+            if(withEffort)r.boat.damage.enable();
         }
         Race r=races[0];
         start=mode==BOB?105655-GeoRiver.START:mode==FEST?122015-GeoRiver.START:
@@ -116,8 +130,10 @@ final class Fleet {
                 applying=true;
                 orders[i].drain(r,t-HEAD_START,true);
                 applying=false;
+                r.boat.damage.beginTick();
                 r.boat.step(DT,r);
                 orders[i].finishTick(r.boat);
+                orders[i].live(r.boat,sky,minutes(i),false);
                 r.station=r.boat.station;
             }
         }else if(i>0){
@@ -140,6 +156,7 @@ final class Fleet {
 
         double back=cut?start:max(landing()?start-48:start,s-19);
         if(!launch(id,back,true))return false;
+        stops[id].reset();
         orders[id].relaunched();
         if(cut)nextRetry=tick+10*60;
         r.next=0;
@@ -150,7 +167,7 @@ final class Fleet {
         Race r=races[id];
         // Probe on an independent hull so a failed search cannot move this boat.
         Boat probe=recovery?new Boat(r.river,true):r.boat;
-        if(recovery){crews[id].configure(probe);probe.surface(r.wood);}
+        if(recovery){crews[id].configure(probe);probe.damage.copyFrom(r.boat.damage);probe.surface(r.wood);}
         // Two staggered leaders, then a single file upstream of the player.
         // Pack the tail only as tightly as needed in the 48 m starting area.
         boolean campStart=landing()&&!recovery;
@@ -162,6 +179,18 @@ final class Fleet {
             }else{
                 double spacing=min(17.,34./max(1,races.length-3));
                 origin-=13+(id-2)*spacing;
+            }
+        }
+        // A widened hull can become too large to pass the mandatory cut.
+        // On recovery put it back upstream, within paddling reach of the
+        // previous clearing. The landing and repair still cost real race time.
+        if(recovery&&mode==JAM&&origin==start&&r.boat.damage.beam()>Boat.BEAM+.11){
+            int site=ShoreSites.next(r.river.origin()+origin);
+            double s=abs(site)-r.river.origin()-1;
+            double d=r.river.left(s)+2.75-r.river.center(s);
+            if(s<r.station&&probe.tryPlace(s,d)&&clear(id,probe,true)){
+                r.boat.reset(s,d);r.station=s;
+                return true;
             }
         }
         for(int row=0;row<12;row++){
@@ -188,8 +217,36 @@ final class Fleet {
     }
     private static boolean separated(Boat a,Boat b){
         double dx=a.x-b.x,dy=a.y-b.y;
-        return dx*dx+dy*dy>32||abs(dx*cos(a.yaw)-dy*sin(a.yaw))>Boat.BEAM+.48&&
-                abs(dx*cos(b.yaw)-dy*sin(b.yaw))>Boat.BEAM+.48&&abs(sin(a.yaw-b.yaw))<.12;
+        double clearance=max(a.damage.beam(),b.damage.beam())+.48;
+        return dx*dx+dy*dy>32||abs(dx*cos(a.yaw)-dy*sin(a.yaw))>clearance&&
+                abs(dx*cos(b.yaw)-dy*sin(b.yaw))>clearance&&abs(sin(a.yaw-b.yaw))<.12;
+    }
+
+    boolean leaveBank(int id){
+        Race r=races[id];
+        if(!launch(id,r.station,true))return false;
+        orders[id].ashore=false;
+        for(int i=0;i<6;i++)if(orders[id].life(i).action()==CrewLife.PACK)orders[id].life(i).interrupt();
+        orders[id].relaunched();
+        return true;
+    }
+    double minutes(int id){
+        if(mode!=RIVER)return 3./16360;
+        return 3./(day[id]==0?RouteSites.BOB-GeoRiver.START:
+                day[id]==1?RouteSites.FEST-RouteSites.BOB:GeoRiver.FINISH-RouteSites.FEST);
+    }
+    private boolean open(Race r){
+        return !stops[r.slot].approaching()&&distance(r.slot)>20&&
+                (r.next>=r.gaps.length||r.gaps[r.next].s-r.station>14||!r.visible(r.next));
+    }
+    private void advanceDay(int id){
+        if(mode!=RIVER||day[id]>=2)return;
+        if(nextCamp[id]==(day[id]==0?0:RouteSites.FIRST_FEST)&&
+                races[id].station+GeoRiver.START<=RouteSites.at((day[id]==0?RouteSites.FIRST_FEST:limit)-1)+5)return;
+        nextCamp[id]=day[id]==0?RouteSites.FIRST_FEST:limit;
+        day[id]++;
+        stops[id].newDay();
+        for(int i=0;i<6;i++)orders[id].life(i).newDay();
     }
 
     /** Commands are submitted by the human or a policy before one fixed tick.
@@ -197,15 +254,24 @@ final class Fleet {
     void step(boolean automatic){
         if(automatic!=wasAutomatic){
             orders[0].clearPending();
+            if(automatic)orders[0].enjoying=false;
             wasAutomatic=automatic;
         }
-        for(int i=0;i<races.length;i++)if(active(i)){
-            if(i>0||automatic)skippers[i].steer(this);
-            contacts[i]=races[i].boat.contacts;
+        if(withEffort)sky.tick();
+        for(int i=0;i<races.length;i++){
+            Race r=races[i];
+            bumped[i]=false;
+            if(withEffort)r.boat.damage.beginTick();
+            if(!active(i))continue;
+            boolean auto=i>0||automatic;
+            if(!(withEffort&&stops[i].steer(this,i,auto))&&auto)skippers[i].steer(this);
+            contacts[i]=r.boat.contacts;
         }
         applying=true;
         for(int i=0;i<races.length;i++)if(active(i))orders[i].drain(races[i],tick,i>0||automatic);
         applying=false;
+        if(withEffort)for(int i=0;i<races.length;i++)if(active(i))
+            orders[i].prepare(races[i],tick,goal(races[i]),open(races[i]));
         for(int sub=0;sub<2;sub++){
             for(Race r:races)if(active(r.slot))r.boat.beginStep(DT/2,r);
             int size=0;
@@ -214,6 +280,7 @@ final class Fleet {
                     boolean hit=patches[size].prepare(races[i].boat,races[j].boat,!active(i),!active(j));
                     if(hit){
                         size++;
+                        bumped[i]=bumped[j]=true;
                         if(!touching[i][j])collisions++;
                     }
                     touching[i][j]=hit;
@@ -221,12 +288,27 @@ final class Fleet {
             if(size>0)HullContact.solveAll(patches,size,DT/2);
             for(Race r:races)if(active(r.slot))r.boat.endStep(DT/2);
         }
-        for(int i=0;i<races.length;i++)if(active(i)){
+        for(int i=0;i<races.length;i++){
             Race r=races[i];
+            if(onBank(i)||r.done)continue;
             orders[i].finishTick(r.boat);
+            if(ashore(i)){
+                r.time+=DT;
+                orders[i].live(r.boat,sky,minutes(i),true);
+                continue;
+            }
             r.complete(DT,contacts[i]);
             if(landing()||mode==RIVER&&RouteSites.near(r.station+r.river.origin()))land(i);
             if(r.done&&(!landing()||moored(i)))place[i]=++finishers;
+        }
+        if(withEffort)for(int i=0;i<races.length;i++){
+            if(ashore(i)){stops[i].waitAtBank(this,i);continue;}
+            if(!active(i))continue;
+            Race r=races[i];
+            orders[i].after(r,tick,goal(r),bumped[i]||contacts[i]!=r.boat.contacts||r.boat.damage.impactSpeed()>0);
+            orders[i].live(r.boat,sky,minutes(i),false);
+            stops[i].check(this,i,minutes(i));
+            advanceDay(i);
         }
         tick++;
     }

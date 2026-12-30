@@ -94,20 +94,23 @@ final class ReachLandmarks {
         Post next;
         boolean blocks(Boat b){
             double dx=x-b.x,dy=y-b.y;
-            return abs(dx*cos(b.yaw)-dy*sin(b.yaw))<1.25+r&&abs(dx*sin(b.yaw)+dy*cos(b.yaw))<2.54+r;
+            double across=dx*cos(b.yaw)-dy*sin(b.yaw);
+            double edge=abs(b.damage.offset(across<0?0:1,2.09))+Boat.PONTOON_RADIUS+.05;
+            return abs(across)<edge+r&&abs(dx*sin(b.yaw)+dy*cos(b.yaw))<2.54+r;
         }
         Post(double s,double x,double y,double r){this.s=s;this.x=x;this.y=y;this.r=r;}
         void resolve(Boat b,double dt){
             if(abs(x-b.x)>3.5||abs(y-b.y)>3.5)return;
-            double u=b.worldX(0,1,0)-b.x,v=b.worldY(0,1,0)-b.y;
-            for(int side=-1;side<=1;side+=2){
-                double a=side*Boat.PONTOON_OFFSET;
+            for(int j=0;j<2;j++){
+                double u=b.worldX(b.damage.sin(j),b.damage.cos(j),0)-b.x;
+                double v=b.worldY(b.damage.sin(j),b.damage.cos(j),0)-b.y;
+                double a=b.damage.offset(j,0);
                 double dx=b.worldX(a,0,.14)-x,dy=b.worldY(a,0,.14)-y;
                 double t=max(-2.09,min(2.09,-(u*dx+v*dy)/max(1e-10,u*u+v*v)));
                 dx+=u*t;dy+=v*t;
                 double d=sqrt(dx*dx+dy*dy),depth=r+Boat.PONTOON_RADIUS-d;
                 if(depth<=0||d<1e-8)continue;
-                b.block(x+r*dx/d,y+r*dy/d,b.worldZ(a,t,.14),dx/d,dy/d,depth,dt);
+                b.block(x+r*dx/d,y+r*dy/d,b.worldZ(b.damage.offset(j,t),b.damage.along(j,t),.14),dx/d,dy/d,depth,dt,this,j);
             }
         }
     }

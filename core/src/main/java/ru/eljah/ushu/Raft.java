@@ -8,6 +8,11 @@ import static ru.eljah.ushu.Paint.mix;
 final class Raft {
     private final Paint p;
     private Boat b;
+    ru.eljah.ushu.sim.RaftDamage frame(){return b.damage;}
+    private boolean missing(int seat){
+        return race.fleet!=null&&race.fleet.withEffort&&
+                race.fleet.orders[race.slot].life(seat).action()==CrewLife.OVERBOARD;
+    }
     private final RiverView view;
     private final Crew crew;
     private Race race;
@@ -114,13 +119,15 @@ final class Raft {
         double slip=dx*Math.cos(b.yaw)-dy*Math.sin(b.yaw);
         double direction=(dx*Math.sin(b.yaw)+dy*Math.cos(b.yaw))<-.05?-1:1;
         for(int side=-1;side<=1;side+=2){
-            double a=side*.89;
+            int tube=side<0?0:1;
+            double a=b.damage.offset(tube,0);
             for(int j=0;j<24;j++){
                 double f=j*.20-2.4,g=f+.20;
                 double r=.40*Math.sqrt(Math.max(0,1-Math.pow(f/2.4,8)));
                 double q=.40*Math.sqrt(Math.max(0,1-Math.pow(g/2.4,8)));
-                p.quad(x(a-r,f,0),y(a-r,f,0),x(a+r,f,0),y(a+r,f,0),
-                    x(a+q,g,0),y(a+q,g,0),x(a-q,g,0),y(a-q,g,0),0x10272c,.46);
+                double start=b.damage.offset(tube,f),end=b.damage.offset(tube,g);
+                p.quad(x(start-r,f,0),y(start-r,f,0),x(start+r,f,0),y(start+r,f,0),
+                    x(end+q,g,0),y(end+q,g,0),x(end-q,g,0),y(end-q,g,0),0x10272c,.46);
             }
             for(int i=0;i<48;i+=pixels<12?4:1){
                 double t=(view.now*.48+i*.618033+1+side*.155)%1;
@@ -140,7 +147,16 @@ final class Raft {
             int id=cast.seats[i];
             RowPose pose=motion.poses[i];
             pose.update(b,i,id,view.now);
-            boolean resting=race.trip.active&&race.trip.out(id);
+            boolean resting=race.trip.active&&race.trip.out(id)||race.fleet!=null&&race.fleet.withEffort&&
+                    race.fleet.orders[race.slot].life(i).busy();
+            if(missing(i)){
+                double edge=(i%2==0?-1:1)*1.65,fore=Boat.seatY(i)-.22;
+                double u=x(edge,fore,.08),v=y(edge,fore,.08),k=view.k(b.x,b.y,0);
+                p.oval(u,v-.04*k,.29*k,.10*k,0xbce9ed,.68);
+                p.oval(u,v,.21*k,.12*k,0xed8040,1);
+                p.oval(u,v+.09*k,.11*k,.11*k,cast.at(i).hat,1);
+                continue;
+            }
             if(resting)pose.recline(view.now);
             motion.paddles.trail(race,pose,i,!resting&&b.busy(i)&&!b.push(i).active());
         }
@@ -198,7 +214,7 @@ final class Raft {
         for(int pass=0;pass<2;pass++)for(int j=0;j<size;j++){
             int i=visible[j];
             select(group.races[i],group.crews[i],fleetMotion[i]);
-            boolean moored=group.moored(i);
+            boolean moored=group.moored(i)||group.ashore(i);
             if(motion.distant){
                 if(pass==0){if(!moored)distantWater(group.onBank(i));}
                 else distantBody(moored);
@@ -210,8 +226,8 @@ final class Raft {
     private void distantWater(boolean waiting){
         double k=view.k(b.x,b.y,0);
         for(int side=-1;side<=1;side+=2){
-            double a=side*Boat.PONTOON_OFFSET;
-            p.line(x(a,-2.2,0),y(a,-2.2,0),x(a,2.2,0),y(a,2.2,0),.68*k,0x10272c,.42);
+            double a=b.damage.offset(side<0?0:1,-2.2),z=b.damage.offset(side<0?0:1,2.2);
+            p.line(x(a,-2.2,0),y(a,-2.2,0),x(z,2.2,0),y(z,2.2,0),.68*k,0x10272c,.42);
         }
         // Same blade and pose each frame. Only the little surface glint
         // remains at this distance, with no wake particles or trail simulation.
@@ -236,9 +252,10 @@ final class Raft {
         if(!moored){
             // The entire crew shares one solid-ink batch and one atlas batch.
             // Per-vertex depth still orders sleeves, blades, baggage and faces.
-            for(int i=0;i<6;i++)distantLimbs(i);
+            for(int i=0;i<6;i++)if(!missing(i))distantLimbs(i);
             art.beginDistant(p);
             for(int i=0;i<6;i++){
+                if(missing(i))continue;
                 RowPose pose=motion.poses[i];
                 RowPose.Point hip=pose.hip,neck=pose.neck,h=pose.head;
                 double a=(hip.x+neck.x)*.5,f=(hip.y+neck.y)*.5,z=(hip.z+neck.z)*.5;
@@ -293,7 +310,7 @@ final class Raft {
         if(!studio&&!moored&&(race.fleet==null||!race.fleet.onBank(race.slot))){
             double pixels=view.k(b.x,b.y,0);
             for(int side=-1;side<=1;side+=2){
-                double u=side*Boat.PONTOON_OFFSET;
+                double u=b.damage.offset(side<0?0:1,-2.29);
                 for(int i=0;i<10;i++){
                     double offset=(i-4.5)*.044;
                     double f=-2.29+.064*Math.cos(i+view.now*3)+.15*Math.abs(offset);
@@ -312,7 +329,7 @@ final class Raft {
             order[j]=i;
         }
         for(int i:order) {
-            if(i<6){if(!moored)paddler(i);}
+            if(i<6){if(!moored&&!missing(i))paddler(i);}
             else hull.draw(this,p,i-6,LoadPlan.bayY(i-6),angle);
         }
         if(!solo&&!moored&&motion==player)view.wildlife.dog(this,studio);
@@ -339,7 +356,8 @@ final class Raft {
         if(!underway&&comparison==null)r.update(b,i,id,view.now);
         Expedition days=race.trip;
         boolean onTrip=underway&&days.active;
-        boolean resting=onTrip&&days.out(id);
+        boolean resting=onTrip&&days.out(id)||underway&&race.fleet!=null&&race.fleet.withEffort&&
+                race.fleet.orders[race.slot].life(i).busy();
         if(!resting&&onTrip&&!b.push(i).active())r.expression(id,days.day,view.now,days.exhausted(id));
         double yaw=b.yaw-view.yaw,clock=comparison==null?view.now:studyTime;
         if(painted)painting.select(id,resting,kit);

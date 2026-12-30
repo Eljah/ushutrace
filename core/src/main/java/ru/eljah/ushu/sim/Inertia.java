@@ -7,13 +7,21 @@ final class Inertia {
     final double[] inverse = new double[9];
 
     void rebuild(double[] crew,boolean touring) {
+        rebuild(crew,touring,null);
+    }
+
+    void rebuild(double[] crew,boolean touring,RaftDamage shape) {
         mass = cx = cy = cz = 0;
         for (int j = 0; j < 9; j++) i[j] = 0;
-        // Two thin shells, axis along the boat.
+        // Rotate each 32 kg shell about its midpoint. The frame and cargo stay put.
         double r2 = Boat.PONTOON_RADIUS * Boat.PONTOON_RADIUS;
         double cross = 4.8 * 4.8 / 12 + .5 * r2;
-        for (int side = -1; side <= 1; side += 2) {
-            add(32, side * Boat.PONTOON_OFFSET, 0, .14, cross, r2, cross);
+        for (int j=0;j<2;j++) {
+            double x=shape==null?(2*j-1)*Boat.PONTOON_OFFSET:shape.offset(j,0);
+            double sn=shape==null?0:shape.sin(j),cs=shape==null?1:shape.cos(j);
+            double d=(cross-r2)*sn;
+            add(32,x,0,.14,cross-d*sn,r2+d*sn,cross);
+            i[1]-=32*d*cs;
         }
         box(52, 0, 0, .28, 1.9, 3.6, .2);
         if(touring)for(int k=0;k<LoadPlan.count();k++){

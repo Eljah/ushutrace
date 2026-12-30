@@ -168,12 +168,13 @@ public final class RaftDamageStudy {
         return before-energy(b);
     }
 
-    // Proposed game settings. The loss budget is a severity scale, not material data.
+    // Retain the original study for comparison. --game follows the active calibration.
+    private static double limit=2000;
     private static final class Damage {
         double left,right;
         void add(double joules,double rightFraction){
-            left=min(1,left+joules*(1-rightFraction)/2000);
-            right=min(1,right+joules*rightFraction/2000);
+            left=min(1,left+joules*(1-rightFraction)/limit);
+            right=min(1,right+joules*rightFraction/limit);
         }
         int repairSeconds(){return left+right==0?0:50+(int)ceil(90*(left+right));}
         void straightened(){left=right=0;}
@@ -191,6 +192,9 @@ public final class RaftDamageStudy {
     }
     public static void main(String[] args){
         Locale.setDefault(Locale.ROOT);
+        if(args.length==1&&"--game".equals(args[0]))limit=RaftDamage.LIMIT;
+        else if(args.length!=0)throw new IllegalArgumentException("Expected --game or no arguments");
+        System.out.printf("Loss per float at saturation: %.0f J%n",limit);
         Hull straight=new Hull(true,0,0,0,0,0);
         thrust=-straight.water(0,SPEED,0).y;
         verify(straight);
@@ -221,12 +225,12 @@ public final class RaftDamageStudy {
         check("fixed wood",timber(3),4*timber(1.5),1e-6);
         damage.straightened();
         check("repair",show("repaired",damage.hull(),damage.efficiency()).x,0,1e-9);
-        damage.add(4000,.5);
+        damage.add(2*limit,.5);
         check("saturation",damage.left+damage.right,2,0);
         System.out.printf("maximum breadth %.4f m%n",damage.hull().breadth());
         for(int pct=1;pct<=100;pct++){
             Damage d=new Damage();
-            d.add(40*pct,.5);
+            d.add(2*limit*pct/100,.5);
             if(d.hull().breadth()>2.64){
                 System.out.printf("broader than 2.64 m at %d%% on both sides%n",pct);
                 break;

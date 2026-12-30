@@ -65,9 +65,19 @@ final class HullArt {
             double f=(row*2./ny-1)*l.b;
             for(int col=0;col<=nx;col++){
                 double x=(col*2./nx-1)*l.a;
-                verts[n++]=(float)boat.x(x+right,f+station,l.z);
-                verts[n++]=(float)boat.y(x+right,f+station,l.z);
-                verts[n++]=blended?DepthInk.packed(boat.depth(x+right,f+station,l.z)-(bare?0:seat?-.048:packLift(x,f,sn,cs))):
+                // Only the two float regions move. Keep atlas coordinates, cargo
+                // and seats in frame space, and blend the web between bindings.
+                double u=x+right,v=f+station;
+                if(bare){
+                    int side=x<0?0:1;
+                    double weight=Math.min(1,Math.abs(x)/.70);
+                    double rel=x-(side==0?-1:1)*ru.eljah.ushu.sim.Boat.PONTOON_OFFSET;
+                    u+=weight*(boat.frame().offset(side,f)+rel*boat.frame().cos(side)-x);
+                    v+=weight*(boat.frame().along(side,f)-rel*boat.frame().sin(side)-f);
+                }
+                verts[n++]=(float)boat.x(u,v,l.z);
+                verts[n++]=(float)boat.y(u,v,l.z);
+                verts[n++]=blended?DepthInk.packed(boat.depth(u,v,l.z)-(bare?0:seat?-.048:packLift(x,f,sn,cs))):
                         com.badlogic.gdx.graphics.Color.WHITE_FLOAT_BITS;
                 if(blended){
                     verts[n++]=(float)x;

@@ -241,6 +241,7 @@ final class WoodFlow implements Boat.Surface {
             if(depth>=w.depth)return;
             w.depth=depth;
             w.timber=true;
+            w.timberSource=t;
             w.slopeX=((l-a)*ux+cross*nx)/dz;
             w.slopeY=((l-a)*uy+cross*ny)/dz;
         }

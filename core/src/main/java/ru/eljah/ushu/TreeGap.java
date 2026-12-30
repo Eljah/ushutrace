@@ -83,7 +83,7 @@ final class TreeGap {
             if(abs(along)>=reach)continue;
             hit=true;
             double sign=along<0?-1:1;
-            if(dt>0)b.block(px,py,pz,-uy*sign,ux*sign,reach-abs(along),dt);
+            if(dt>0)b.block(px,py,pz,-uy*sign,ux*sign,reach-abs(along),dt,this);
         }
         return hit;
     }

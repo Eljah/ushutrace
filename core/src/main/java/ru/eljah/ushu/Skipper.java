@@ -9,6 +9,8 @@ final class Skipper {
     private final Passing passing=new Passing();
     private final int id;
     private int waiting,stuck,resumed;
+    private int rowing,lastHelm,coastUntil;
+    private boolean finishing;
     private double best=-1,retryTime;
     Skipper(int id){this.id=id;}
     void castOff(Race r,int ticks){
@@ -25,6 +27,7 @@ final class Skipper {
             castOff(r,fleet.launchAge(id));
             return;
         }
+        if(fleet.withEffort&&fleet.mode==Fleet.RIVER&&pause(fleet,r,elapsed))return;
         if(r.rescues>0&&r.time<retryTime){
             // Leave room for the turn at the end of the preceding opening.
             pilot.steer(r);
@@ -60,6 +63,14 @@ final class Skipper {
                 if(b.vx*b.vx+b.vy*b.vy>2.6)r.command(8,true);
                 return;
             }
+            if(fleet.withEffort){
+                double distance=Math.sqrt(x*x+y*y);
+                double closing=(x*b.vx+y*b.vy)/distance;
+                if(distance<8&&closing>1.55){
+                    r.command(8,true);
+                    return;
+                }
+            }
             double turn=atan2(x-b.vx*.9,y-b.vy*.9)-b.yaw;
             pilot.row(r,atan2(sin(turn),cos(turn))-.5*b.yawRate(),.16);
             return;
@@ -73,7 +84,7 @@ final class Skipper {
         boolean blocked=false;
         for(Race other:fleet.races)if(!other.done&&other!=r&&!fleet.onBank(other.slot)){
             double lead=other.station-r.station;
-            if(lead<=.05||lead>10)continue;
+            if(lead<=.05||lead>10||!RiverSight.sees(r,other))continue;
             double x=other.boat.x-b.x,y=other.boat.y-b.y;
             if(x*x+y*y>108)continue;
             if(squeeze||lead<6.5&&abs(x*cos(b.yaw)-y*sin(b.yaw))<(r.flood==null?2.65:2.55)){
@@ -89,11 +100,63 @@ final class Skipper {
         pilot.steer(r);
     }
 
+    // Count observed strokes, not the crew's hidden reserve. Silence on a
+    // clear straight leaves room for initiative, unlike an explicit rest order.
+    private boolean pause(Fleet fleet,Race r,int elapsed){
+        if(fleet.tick-lastHelm>elapsed)coastUntil=0;
+        lastHelm=fleet.tick;
+        boolean drifting=fleet.tick<coastUntil;
+        Boat b=r.boat;
+        boolean working=false;
+        for(int i=0;i<6;i++)if(b.stroking(i)){working=true;break;}
+        if(!drifting){
+            if(working)rowing+=elapsed;
+            if(rowing<120*60)return false;
+        }
+        if(!clearToDrift(fleet,r,drifting)){
+            coastUntil=0;
+            return false;
+        }
+        if(!drifting){
+            rowing=waiting=stuck=0;
+            passing.reset();
+            finishing=true;
+        }
+        if(finishing){
+            // Let the last drive finish, then check excess way once before
+            // leaving the helm quiet. The backstroke uses normal crew orders.
+            coastUntil=fleet.tick+16*60;
+            if(!working){
+                finishing=false;
+                if(b.vx*b.vx+b.vy*b.vy>1.5*1.5)r.command(8,true);
+            }
+        }
+        return true;
+    }
+
+    private boolean clearToDrift(Fleet fleet,Race r,boolean drifting){
+        Boat b=r.boat;
+        if(fleet.stops[id].approaching()||fleet.distance(id)<TreeGap.REACH||
+                !Passing.clearReach(r)||b.grounded()||r.onWood())return false;
+        double s=r.station;
+        if(r.visible(r.next)&&(!drifting||r.gaps[r.next].s-s<24))return false;
+        for(Race other:fleet.races)if(other!=r&&(!other.done||fleet.moored(other.slot))&&
+                abs(other.station-s)<=TreeGap.REACH&&RiverSight.sees(r,other))return false;
+        double d=r.river.offset(b.x,b.y,s),heading=r.river.direction(s);
+        double lateral=b.vx*cos(heading)-b.vy*sin(heading);
+        if(cos(b.yaw-heading)<(drifting?.91:.99)||abs(b.yawRate())>(drifting?.25:.05)||
+                abs(lateral)>(drifting?.32:.16))return false;
+        double ahead=s+12;
+        return min(d-r.river.left(s),r.river.right(s)-d)>3.5&&
+                r.lineOfSight(r.river.center(ahead),ahead)&&
+                cos(r.river.direction(ahead)-heading)>.99;
+    }
+
     // Avoid turning across the stern of a crew already hauling out. They
     // still have to earn the site, so recheck on every steering decision.
     private boolean approachClear(Fleet fleet,Race r,int n){
         for(Race other:fleet.races){
-            if(other==r||fleet.onBank(other.slot))continue;
+            if(other==r||fleet.onBank(other.slot)||!RiverSight.sees(r,other))continue;
             double lead=other.station-r.station;
             if(fleet.moored(other.slot)){
                 if(lead>=-1&&lead<8)return false;

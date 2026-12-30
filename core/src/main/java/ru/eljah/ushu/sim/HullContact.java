@@ -12,19 +12,21 @@ public final class HullContact {
 
     private static final class Point {
         double x,y,z,nx,ny,depth,target,normal,tangent;
+        double vn,vt,rightA,rightB,weight;
     }
     // Eight float tips, each against two opposing floats and the nearest beam.
     private final Point[] points=new Point[24];
     private int count;
     private Boat a,b;
     private boolean fixedA,fixedB;
+    private HullContact group;
+    private double loss,weight;
 
     /** Convenience for one isolated pair. The match uses prepare and solveAll. */
     public static boolean solve(Boat a,Boat b,boolean fixedA,boolean fixedB,double dt){
         HullContact pair=new HullContact();
         if(!pair.prepare(a,b,fixedA,fixedB))return false;
-        for(int pass=0;pass<PASSES;pass++)if(pair.iterate()<.0001)break;
-        pair.separate(dt);
+        solveAll(new HullContact[]{pair},1,dt);
         return true;
     }
     public boolean prepare(Boat a,Boat b,boolean fixedA,boolean fixedB){
@@ -40,26 +42,30 @@ public final class HullContact {
     private void ends(Boat tip,Boat hull,int sign){
         double tx=hull.worldX(0,1,0)-hull.x,ty=hull.worldY(0,1,0)-hull.y;
         double ux=hull.worldX(1,0,0)-hull.x,uy=hull.worldY(1,0,0)-hull.y;
-        double invT=1/Math.max(.01,tx*tx+ty*ty),invU=1/Math.max(.01,ux*ux+uy*uy);
-        for(int side=-1;side<=1;side+=2)for(int end=-1;end<=1;end+=2){
-            double u=side*Boat.PONTOON_OFFSET,f=end*HALF;
+        double invU=1/Math.max(.01,ux*ux+uy*uy);
+        for(int side=0;side<2;side++)for(int end=-1;end<=1;end+=2){
+            double u=tip.damage.offset(side,end*HALF),f=tip.damage.along(side,end*HALF);
             double x=tip.worldX(u,f,.14),y=tip.worldY(u,f,.14),z=tip.worldZ(u,f,.14);
-            for(int j=-1;j<=1;j+=2){
-                double v=j*Boat.PONTOON_OFFSET;
+            for(int j=0;j<2;j++){
+                double v=hull.damage.offset(j,0);
+                double ax=tx*hull.damage.cos(j)+ux*hull.damage.sin(j);
+                double ay=ty*hull.damage.cos(j)+uy*hull.damage.sin(j);
+                double invT=1/Math.max(.01,ax*ax+ay*ay);
                 double dx=x-hull.worldX(v,0,.14),dy=y-hull.worldY(v,0,.14);
-                double s=Math.max(-HALF,Math.min(HALF,(dx*tx+dy*ty)*invT));
-                contact(sign,x,y,z,dx-s*tx,dy-s*ty,hull.worldZ(v,s,.14),R,ty,-tx);
+                double s=Math.max(-HALF,Math.min(HALF,(dx*ax+dy*ay)*invT));
+                double height=hull.worldZ(hull.damage.offset(j,s),hull.damage.along(j,s),.14);
+                contact(sign,x,y,z,dx-s*ax,dy-s*ay,height,R,ay,-ax,side,j);
             }
             double s=(x-hull.x)*tx+(y-hull.y)*ty>=0?FRAME:-FRAME;
             double dx=x-hull.worldX(0,s,FRAME_Z),dy=y-hull.worldY(0,s,FRAME_Z);
             double v=(dx*ux+dy*uy)*invU;
             if(Math.abs(v)<=Boat.PONTOON_OFFSET)
                 contact(sign,x,y,z,dx-v*ux,dy-v*uy,hull.worldZ(v,s,FRAME_Z),FRAME_R,
-                        Math.signum(s)*tx,Math.signum(s)*ty);
+                        Math.signum(s)*tx,Math.signum(s)*ty,side,.5+.5*v/Boat.PONTOON_OFFSET);
         }
     }
     private void contact(int sign,double x,double y,double z,double dx,double dy,double height,
-                         double radius,double fallbackX,double fallbackY){
+                         double radius,double fallbackX,double fallbackY,double tipRight,double hullRight){
         double d2=dx*dx+dy*dy,reach=R+radius;
         if(d2>=reach*reach)return;
         double d=Math.sqrt(d2),depth=reach-d;
@@ -83,12 +89,19 @@ public final class HullContact {
         p.normal=p.tangent=0;
         // Sample once, before any impulses. Soft recovery is a model setting,
         // not a function of the overlap or the number of solver iterations.
-        double closing=-speed(p);
-        p.target=closing>MIN_IMPACT?RESTITUTION*closing:0;
+        p.vn=speed(p);
+        p.vt=tangentSpeed(p);
+        p.target=-p.vn>MIN_IMPACT?-RESTITUTION*p.vn:0;
+        p.rightA=sign>0?tipRight:hullRight;
+        p.rightB=sign>0?hullRight:tipRight;
     }
     private double speed(Point p){
         return (fixedA?0:a.pointSpeed(p.x,p.y,p.z,p.nx,p.ny))
               -(fixedB?0:b.pointSpeed(p.x,p.y,p.z,p.nx,p.ny));
+    }
+    private double tangentSpeed(Point p){
+        return (fixedA?0:a.pointSpeed(p.x,p.y,p.z,-p.ny,p.nx))
+              -(fixedB?0:b.pointSpeed(p.x,p.y,p.z,-p.ny,p.nx));
     }
     private double iterate(){
         double change=0;
@@ -132,12 +145,66 @@ public final class HullContact {
         if(!fixedA)a.translate(nx*move*share,ny*move*share);
         if(!fixedB)b.translate(-nx*move*(1-share),-ny*move*(1-share));
     }
+    private HullContact root(){
+        HullContact p=this;
+        while(p.group!=p)p=p.group;
+        return p;
+    }
+
+    // At fixed pose, ΔK = Σ J · (v_before + v_after)/2. Point speeds
+    // contain both linear and angular motion. Sum signed work over the
+    // connected group, then distribute its loss by dissipative work only.
+    private static void damage(HullContact[] pairs,int size){
+        for(int i=0;i<size;i++){
+            HullContact p=pairs[i];
+            p.group=p;
+            p.loss=p.weight=0;
+            for(int j=0;j<i;j++){
+                HullContact q=pairs[j];
+                if(!p.fixedA&&(p.a==q.a||p.a==q.b)||!p.fixedB&&(p.b==q.a||p.b==q.b))
+                    q.root().group=p;
+            }
+        }
+        for(int i=0;i<size;i++){
+            HullContact p=pairs[i],g=p.root();
+            for(int j=0;j<p.count;j++){
+                Point hit=p.points[j];
+                double energy=-.5*(hit.normal*(hit.vn+p.speed(hit))
+                        +hit.tangent*(hit.vt+p.tangentSpeed(hit)));
+                g.loss+=energy;
+                hit.weight=Math.max(0,energy);
+                g.weight+=hit.weight;
+                p.a.damage.contact(p.b,-hit.vn);
+                p.b.damage.contact(p.a,-hit.vn);
+            }
+        }
+        for(int i=0;i<size;i++){
+            HullContact p=pairs[i],g=p.root();
+            if(g.loss<=0||g.weight<=0)continue;
+            double scale=.5*g.loss/g.weight;
+            for(int j=0;j<p.count;j++){
+                Point hit=p.points[j];
+                p.a.damage.add(scale*hit.weight,hit.rightA);
+                p.b.damage.add(scale*hit.weight,hit.rightB);
+            }
+        }
+    }
     public static void solveAll(HullContact[] pairs,int size,double dt){
         for(int pass=0;pass<PASSES;pass++){
             double change=0;
             for(int i=0;i<size;i++)change=Math.max(change,pairs[i].iterate());
             if(change<.0001)break;
         }
-        for(int i=0;i<size;i++)pairs[i].separate(dt);
+        for(int i=0;i<size;i++)if(pairs[i].a.damage.enabled||pairs[i].b.damage.enabled){
+            damage(pairs,size);
+            break;
+        }
+        for(int i=0;i<size;i++){
+            HullContact p=pairs[i];
+            p.separate(dt);
+            // A moored boat has no endStep to commit the new geometry.
+            if(p.fixedA)p.a.damage.apply();
+            if(p.fixedB)p.b.damage.apply();
+        }
     }
 }

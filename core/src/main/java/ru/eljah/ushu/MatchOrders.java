@@ -49,14 +49,48 @@ final class MatchOrders {
     private final boolean[] executing=new boolean[6];
     private final CrewEffort[] people;
     private final Crew crew;
+    private final CrewLife[] lives;
+    private final int[] nextRow=new int[2],delays=new int[6];
+    final CrewInitiative initiative;
+    private int activeMask,objective,rollSeed;
+    boolean enjoying,ashore;
+    private static int moving(Boat boat){
+        int mask=0;
+        for(int i=0;i<6;i++)if(boat.stroking(i)||boat.push(i).active())mask|=1<<i;
+        return mask;
+    }
+    CrewLife life(int seat){return lives[crew.seats[seat]];}
+    boolean pendingSelf(int i){return initiative.pending()==i;}
+    boolean self(int i){return initiative.acting(i);}
+    double experience(int i){return initiative.memory(crew.seats[i]).experience;}
+    void seed(int slot){rollSeed=0x4cc9b629^(slot+13)*1865489;}
+    private double roll(){
+        rollSeed^=rollSeed<<13;
+        rollSeed^=rollSeed>>>17;
+        rollSeed^=rollSeed<<5;
+        return (rollSeed>>>1)/2147483648.;
+    }
+    void drift(Boat b){
+        if(crew==null)return;
+        enjoying=!enjoying;
+        size=0;
+        clearPending();
+        for(int i=0;i<6;i++)if(b.planted(i))b.plant(i,false);
+    }
     private int size;
     int sequence;
 
     MatchOrders(Crew crew){
         this.crew=crew;
+        lives=crew==null?null:new CrewLife[Crew.TEAM.length];
+        initiative=crew==null?null:new CrewInitiative();
+        seed(0);
         people=crew==null?null:new CrewEffort[Crew.TEAM.length];
         if(crew!=null){
-            for(int i=0;i<people.length;i++)people[i]=new CrewEffort(i);
+            for(int i=0;i<people.length;i++){
+                people[i]=new CrewEffort(i);
+                lives[i]=new CrewLife(i);
+            }
             for(int i=0;i<6;i++)pending[i]=new Order();
             clearPending();
         }
@@ -70,6 +104,7 @@ final class MatchOrders {
     }
     // Switching helms keeps physical strokes, work and practice.
     void clearPending(){
+        if(initiative!=null)initiative.cancel();
         for(int i=0;i<6;i++)due[i]=Integer.MAX_VALUE;
     }
     void relaunched(){
@@ -80,7 +115,7 @@ final class MatchOrders {
         return offer(sequence+1,kind,target,null,null,0,0);
     }
     boolean offer(int seq,int kind,int target,double[] across,double[] along,int count,double seconds){
-        if(seq<=sequence||size==CAPACITY||kind<0||kind>RESCUE||target<0||target>8||
+        if(ashore||seq<=sequence||size==CAPACITY||kind<0||kind>RESCUE||target<0||target>8||
                 kind>=PLANT&&target>5||kind==RUDDER&&target<4)return false;
         if(kind==PATH){
             if(!(seconds>0&&seconds<Double.POSITIVE_INFINITY)||count<2||count>StrokeGesture.SIZE||
@@ -91,6 +126,7 @@ final class MatchOrders {
         if(buffer[size]==null)buffer[size]=new Order();
         buffer[size++].set(kind,target,across,along,count,seconds);
         sequence=seq;
+        enjoying=false;
         return true;
     }
     private void accept(Boat boat,Order o,int seat,int now,boolean automatic){
@@ -98,14 +134,19 @@ final class MatchOrders {
         // gesture or tap can still be given during the previous stroke.
         if((automatic||o.target>=6)&&(boat.stroking(seat)||boat.push(seat).active()))return;
         CrewEffort p=effort(seat);
-        if(p.exhausted())return;
+        if(p.exhausted()||life(seat).busy())return;
+        initiative.command(seat,direction(o));
         if(waiting(seat)){
             // Repeating a key cannot delay the first stroke or enqueue a backlog.
             // Explicit blade placement takes priority over a pending drive.
             if(o.kind!=PLANT&&o.kind!=RUDDER||o.kind==pending[seat].kind)return;
         }
         pending[seat].set(o.kind,seat,o.across,o.along,o.count,o.seconds);
-        due[seat]=now+p.delayTicks();
+        due[seat]=now+p.delayTicks(life(seat).mood());
+    }
+    private static int direction(Order o){
+        if(o.kind==PATH)return (int)Math.signum(o.along[0]-o.along[o.count-1]);
+        return o.kind==FORWARD?1:o.kind==BACK?-1:0;
     }
     void drain(Race race,int now,boolean automatic){
         for(int i=0;i<size;i++){
@@ -122,16 +163,50 @@ final class MatchOrders {
         Boat boat=race.boat;
         for(int seat=0;seat<6;seat++){
             CrewEffort p=effort(seat);
-            boat.workLimit(seat,p.availableWork());
-            if(p.exhausted()){
+            boolean away=life(seat).busy();
+            boat.workLimit(seat,away?0:p.availableWork());
+            if(p.exhausted()||away){
                 due[seat]=Integer.MAX_VALUE;
                 if(boat.planted(seat))boat.plant(seat,false);
                 continue;
             }
             if(now<due[seat]||boat.stroking(seat)||boat.push(seat).active())continue;
             pending[seat].apply(race,p.limited());
+            initiative.stroke(seat,direction(pending[seat]));
             due[seat]=Integer.MAX_VALUE;
             executing[seat]=boat.stroking(seat)||boat.push(seat).active();
+        }
+    }
+    // Take the observation at fixed tick boundaries. Only the visible surface
+    // and velocity relative to land are used. No flow, depth or damage values.
+    void prepare(Race r,int now,int goal,boolean room){
+        if(crew==null)return;
+        Boat b=r.boat;
+        activeMask=moving(b);
+        if(goal!=objective){initiative.cancel();objective=goal;}
+        if(!room||enjoying||b.grounded()||r.onWood()){
+            initiative.cancel();return;
+        }
+        if(now%PaddlerMemory.PERIOD!=0&&initiative.pending()<0)return;
+        int available=0;
+        for(int i=0;i<6;i++){
+            if(b.planted(i)||b.push(i).active()){initiative.cancel();return;}
+            if(b.busy(i)||life(i).busy()||waiting(i)||effort(i).exhausted())continue;
+            available|=1<<i;
+            delays[i]=effort(i).delayTicks(life(i).mood());
+        }
+        double s=r.station,c=r.river.direction(s),angle=b.yaw-c;
+        double x=r.river.offset(b.x,b.y,s),drift=b.vx*Math.cos(c)-b.vy*Math.sin(c);
+        double speed=b.vx*Math.sin(c)+b.vy*Math.cos(c);
+        double heading=Math.atan2(Math.sin(angle),Math.cos(angle));
+        boolean safe=Math.abs(heading)<.60&&Math.abs(b.yawRate())<.30&&
+                Math.min(x-r.river.left(s),r.river.right(s)-x)>2.6;
+        int id=initiative.choose(now,crew,available,safe,speed,drift,heading,
+                r.river.width(s),s,x-r.river.center(s),delays);
+        if(id>=0){
+            boolean ok=b.stroke(id,initiative.reverse());
+            initiative.launched(ok,life(id).mood());
+            if(ok)activeMask|=1<<id;
         }
     }
     void finishTick(Boat boat){
@@ -142,6 +217,39 @@ final class MatchOrders {
             if(executing[i]&&!boat.stroking(i)&&!boat.push(i).active()){
                 executing[i]=false;
                 p.completedOrder();
+            }
+        }
+    }
+
+    void after(Race r,int now,int goal,boolean collided){
+        if(crew==null)return;
+        Boat b=r.boat;
+        int moving=moving(b);
+        initiative.finish(now+1,crew,r.station,r.river.offset(b.x,b.y,r.station)-r.river.center(r.station),
+                moving,collided||r.onWood()||b.grounded()||r.done||goal!=objective);
+        double impact=b.damage.impactSpeed();
+        if(impact>1.2)for(int i=0;i<6;i++)if(((activeMask|moving)&(1<<i))==0){
+            life(i).hit(impact,roll());
+            if(life(i).action()==CrewLife.OVERBOARD){
+                due[i]=Integer.MAX_VALUE;
+                if(b.planted(i))b.plant(i,false);
+            }
+        }
+    }
+    void live(Boat boat,MatchWeather sky,double minutes,boolean ashore){
+        if(crew==null)return;
+        int left=CrewLife.next(lives,crew.seats,0,nextRow[0]);
+        int right=CrewLife.next(lives,crew.seats,1,nextRow[1]);
+        boolean resting=enjoying&&moving(boat)==0;
+        for(int i=0;i<6;i++){
+            CrewLife life=life(i);
+            boolean busy=life.busy();
+            boolean start=!ashore&&(i==left||i==right)&&!boat.busy(i);
+            life.tick(effort(i),sky.weather(),sky.hot(),minutes,start,resting);
+            if(busy&&!life.busy())nextRow[i&1]=(i/2+1)%3;
+            if(!busy&&life.busy()){
+                due[i]=Integer.MAX_VALUE;
+                if(initiative.pending()==i)initiative.cancel();
             }
         }
     }
