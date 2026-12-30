@@ -1,6 +1,6 @@
 # Юшут · Шесть вёсел на лесной реке
 
-[Дорожная карта мультиплеера и ботов](docs/multiplayer-roadmap.md) · [Гонки с ботами](docs/fleet.md) · [Играть с тремя соперниками](https://eljah.github.io/ushutrace/?view=fleet&mode=bob&bots=3&lang=ru)
+[Дорожная карта мультиплеера и ботов](docs/multiplayer-roadmap.md) · [Гонки с ботами](docs/fleet.md) · [Играть с тремя соперниками](https://eljah.github.io/ushutrace/?view=fleet&mode=bob&bots=3&lang=ru) · [Развитие экипажа и ремонт](docs/crew-roadmap.md)
 
 [![ÜšütRace · ӰшӱтРейс](web/src/main/site/brand/logo.svg)](https://eljah.github.io/ushutrace/brand/)
 
