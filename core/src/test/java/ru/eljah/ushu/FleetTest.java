@@ -98,7 +98,9 @@ public class FleetTest {
         assertTrue(pitch>=0&&chaser.station<player.station-3);
         boolean alongside=false;
         for(int t=0;t<60*(effort?21:16)&&chaser.station<player.station+3;t++){
-            f.step(true);
+            // Give the pursuer a chance to pass a drifting human, then
+            // let both novice captains compete under their own power.
+            f.step(t>8*60);
             assertEquals(pitch,f.goal(chaser));
             assertEquals(pitch,f.goal(player));
             if(Math.abs(chaser.station-player.station)<.25){
@@ -116,7 +118,8 @@ public class FleetTest {
         for(int i=0;i<6;i++)spent|=f.orders[1].effort(i).limited();
         assertTrue(spent);
         if(mode==Fleet.BOB){
-            while(f.tick<60*26&&player.station<chaser.station+3)f.step(true);
+            // Swap the resting boat. An exhausted pursuer can be overtaken.
+            while(f.tick<60*32&&player.station<chaser.station+3)f.stepMask(1);
             assertTrue(player.station>=chaser.station+3);
             assertEquals(0,chaser.rescues+player.rescues);
             assertTrue(f.free(pitch));
@@ -135,8 +138,14 @@ public class FleetTest {
         assertTrue(f.onBank(late.slot));
         boolean behind=false,passed=false;
         for(int t=0;t<60*80&&!passed;t++){
-            // Start under autopilot. In the new mode give the paddlers a break at 30 s.
-            f.step(!effort||t<60*30);
+            // A human backs away from the bank, turns, rows, then takes
+            // a break after 30 s. The competitor has to catch up from behind.
+            if(effort&&t<60*30){
+                if(t<135)player.command(8,true);
+                else if(t<400){player.command(6,false);player.command(7,true);}
+                else player.command(8,false);
+            }
+            f.step(!effort);
             if(f.onBank(late.slot))continue;
             double lead=late.station-player.station;
             if(lead< -5)behind=true;

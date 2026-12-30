@@ -45,8 +45,8 @@ public final class EqualCrewStudy {
             if(manual&&!f.castingOff)f.races[0].command(8,false);
             f.step(!manual);
         }
-        System.out.printf(Locale.ROOT,"launch %s %s at 30 s: %.2f, %.2f m; first rival at 17 s: %.2f m%n",
-            equal?"equal":"mixed",manual?"W":"auto",f.races[0].station,f.races[1].station,headStart);
+        System.out.printf(Locale.ROOT,"launch %s %s at 30 s: %.2f, %.2f m; first rival at %.2f s: %.2f m%n",
+            equal?"equal":"mixed",manual?"W":"auto",f.races[0].station,f.races[1].station,-f.depart[1]/60.,headStart);
     }
     public static void main(String[] args)throws Exception{
         EqualCrewStudy demo=new EqualCrewStudy();

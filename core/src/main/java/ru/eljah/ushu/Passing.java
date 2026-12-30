@@ -98,7 +98,7 @@ final class Passing {
                 side=forecast.choose(r,target,here,lane(there,-1,left,right),lane(there,1,left,right),port,starboard);
                 if(side==0){
                     // Hold station rather than committing to an unsafe side.
-                    if(lead<7&&b.vx*b.vx+b.vy*b.vy>2.5)r.command(8,true);
+                    if(lead<7&&b.vx*b.vx+b.vy*b.vy>2.5)pilot.slow(r);
                     return true;
                 }
             }else side=starboard>port?1:-1;
@@ -123,8 +123,7 @@ final class Passing {
         }else if(abs(turn)<.34){
             // A quicker, longer legal paddle path, through the same queue as a swipe.
             double pace=RiverSight.limited(r)?CaptainStyle.forRace(r).sprint:1.26;
-            r.voiceCommand(6,false,pace+min(.08,.52*turn),1.72);
-            r.voiceCommand(7,false,pace+min(.08,-.52*turn),1.72);
+            pilot.pace(r,turn,pace,1.72);
         }else pilot.row(r,turn,.12);
         return true;
     }

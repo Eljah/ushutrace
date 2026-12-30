@@ -87,7 +87,11 @@ final class ThreeDays {
     }
     private void retry(int i,int at){
         // Only move upstream, retaining all accumulated damage and time.
-        if(f.retryApproach(i,at-13-f.races[i].river.origin())){
+        double station=at-f.races[i].river.origin();
+        // A wide crossing needs more upstream room. On repeated misses
+        // vary the run-up so the boat does not replay the same failed path.
+        double runway=min(ShoreStop.APPROACH,max(13+4.*missed[i],.45*f.races[i].river.width(station)));
+        if(f.retryApproach(i,station-runway)){
             missed[i]++;
             f.races[i].say("Повторный заход");
         }

@@ -5,7 +5,8 @@ import ru.eljah.ushu.sim.Snapshot;
 
 /** Game state is stored locally. The player can keep a campaign while training. */
 final class FleetSave {
-    private static final int FORMAT=0x55530801, MATCHED=0x55530802;
+    private static final int OLD=0x55530801, OLD_MATCHED=0x55530802;
+    private static final int FORMAT=0x55530803, MATCHED=0x55530804;
     static final String KEY="fleet.tour.1";
     private FleetSave(){}
     static String encode(Fleet f,boolean auto){
@@ -23,8 +24,9 @@ final class FleetSave {
         Saved(String text,Crew crew,byte[] map,byte[] ilet,String wood,byte[] drift){
             Snapshot s=new Snapshot(text);
             int format=s.i(0);
-            boolean matched=format==MATCHED;
-            if((!matched&&format!=FORMAT)||s.i(0)!=OnlineMatch.chart(map,ilet,wood,drift,null))throw Snapshot.invalid();
+            boolean matched=format==MATCHED||format==OLD_MATCHED;
+            boolean legacy=format==OLD||format==OLD_MATCHED;
+            if((!legacy&&!matched&&format!=FORMAT)||s.i(0)!=OnlineMatch.chart(map,ilet,wood,drift,null))throw Snapshot.invalid();
             int n=s.i(0);
             if(n<2||n>8)throw Snapshot.invalid();
             automatic=s.b(false);
@@ -34,7 +36,7 @@ final class FleetSave {
             fleet=new Fleet(Fleet.RIVER,n-1,crew,map,ilet,wood,drift,null,true,Weather.SUN,1,matched,false,null);
             fleet.startTour();
             fleet.castingOff=matched&&s.b(false);
-            fleet.snapshot(s);
+            fleet.snapshot(s,!legacy);
             if(fleet.castingOff&&(automatic||fleet.tick>=Fleet.CAST_OFF_TICKS))throw Snapshot.invalid();
             s.end();
         }

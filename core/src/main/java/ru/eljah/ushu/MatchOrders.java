@@ -45,6 +45,9 @@ final class MatchOrders {
         }
     }
 
+    private static final double[] OUT={StrokeLimits.OUTBOARD,StrokeLimits.OUTBOARD};
+    private static final double[] DRIVE={StrokeLimits.CENTRE_LENGTH/2,-StrokeLimits.CENTRE_LENGTH/2};
+    private static final double[] BACKWATER={DRIVE[1],DRIVE[0]};
     private final Order[] buffer=new Order[CAPACITY];
     private final Order[] pending=new Order[6];
     private final int[] due=new int[6];
@@ -101,7 +104,12 @@ final class MatchOrders {
         }
     }
     CrewEffort effort(int seat){return people[crew.seats[seat]];}
+    void shiftClock(int offset){
+        for(int i=0;i<6;i++)if(waiting(i))due[i]+=offset;
+    }
     boolean waiting(int seat){return crew!=null&&due[seat]!=Integer.MAX_VALUE;}
+    // A ready order can still be waiting for the previous stroke to finish.
+    int remainingTicks(int seat,int now){return waiting(seat)?Math.max(0,due[seat]-now):0;}
     int state(int seat){
         if(crew==null)return 0;
         CrewEffort p=effort(seat);
@@ -217,7 +225,11 @@ final class MatchOrders {
         int id=initiative.choose(now,crew,available,safe,speed,drift,heading,
                 r.river.width(s),s,x-r.river.center(s),delays);
         if(id>=0){
-            boolean ok=b.stroke(id,initiative.reverse());
+            // A volunteered stroke uses the same full, legal blade path
+            // as a gesture, after the paddler's own response delay.
+            double strength=effort(id).limited()?1:1.04;
+            double duration=StrokeLimits.CENTRE_LENGTH/StrokeLimits.voicePace(StrokeLimits.CENTRE_LENGTH,strength);
+            boolean ok=b.stroke(id,OUT,initiative.reverse()?BACKWATER:DRIVE,2,duration,strength);
             initiative.launched(ok,life(id).mood());
             if(ok)activeMask|=1<<id;
         }

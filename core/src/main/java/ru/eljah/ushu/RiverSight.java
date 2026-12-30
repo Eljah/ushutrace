@@ -8,7 +8,7 @@ import static java.lang.Math.*;
 final class RiverSight {
     private RiverSight(){}
     static final int UNKNOWN=-1,SLOW=0,MEDIUM=1,FAST=2;
-    static boolean limited(Race r){return r.fleet!=null&&r.fleet.withEffort;}
+    static boolean limited(Race r){return r.fleet!=null;}
 
     // Banks can hide the current even within the range of the mini-map.
     // Probe only after the ray is clear. No depth, even for the near field.

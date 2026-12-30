@@ -67,7 +67,7 @@ public class MatchOrdersTest {
                 if(q.effort(i).completedOrders()>0&&end[i]<0)end[i]=t;
             }
         }
-        assertEquals(13,start[1]);
+        assertEquals(14,start[1]);
         assertTrue(start[0]>start[1]);
         assertTrue(end[1]>start[1]);
         assertTrue(end[0]-start[0]>end[1]-start[1]+20);
@@ -107,11 +107,51 @@ public class MatchOrdersTest {
     @Test public void rudderSupersedesDriveAndLiftsAfterOneMoreOrder(){
         q.add(MatchOrders.FORWARD,8);
         q.add(MatchOrders.RUDDER,4);
-        for(int i=0;i<14;i++)step(false);
+        int delay=q.effort(4).delayTicks();
+        for(int i=0;i<delay;i++)step(false);
+        assertFalse(r.boat.rudder(4));
+        step(false);
         assertTrue(r.boat.rudder(4));
         assertTrue(r.boat.stroking(5));
         q.add(MatchOrders.RUDDER,4);
-        for(int i=0;i<14;i++)step(false);
+        for(int i=0;i<delay;i++)step(false);
+        assertTrue(r.boat.rudder(4));
+        step(false);
         assertFalse(r.boat.planted(4));
+    }
+
+    @Test public void holdingForwardAndRepeatingSingleCallsMoveRealBladesAtDifferentTimes(){
+        for(boolean captain:new boolean[]{false,true}){
+            Race race=new Race();
+            MatchOrders orders=new MatchOrders(crew);
+            int[] delay={13,14,22,15,20,11};
+            int[][] starts=new int[3][6];
+            double slow=race.boat.bladeY(2),fast=race.boat.bladeY(5);
+            boolean[] rowing=new boolean[6];
+            int[] count=new int[6];
+            for(int t=0;t<200;t++){
+                if(!captain)assertTrue(orders.add(MatchOrders.FORWARD,8));
+                else if(t%12==0)for(int i=0;i<6;i++)assertTrue(orders.add(MatchOrders.FORWARD,i));
+                orders.drain(race,t,captain);
+                race.boat.step(Fleet.DT);
+                orders.finishTick(race.boat);
+                if(t==delay[2]-1){
+                    // Both the detailed and distant poses read these blade positions.
+                    assertEquals(slow,race.boat.bladeY(2),0);
+                    assertTrue(fast-race.boat.bladeY(5)>.30);
+                }
+                for(int i=0;i<6;i++){
+                    if(t<=delay[i]){
+                        assertEquals(delay[i]-t,orders.remainingTicks(i,t));
+                        assertEquals(t<delay[i],orders.waiting(i));
+                    }
+                    if(!rowing[i]&&race.boat.stroking(i))starts[count[i]++][i]=t;
+                    rowing[i]=race.boat.stroking(i);
+                }
+            }
+            assertArrayEquals(delay,starts[0]);
+            for(int i=0;i<6;i++)assertEquals(3,count[i]);
+            for(int[] row:starts)assertTrue(row[2]-row[5]>=10);
+        }
     }
 }

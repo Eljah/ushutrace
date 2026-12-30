@@ -69,7 +69,7 @@ public class RiverSightTest {
         assertEquals(.1,RiverSight.cross(r),0);
     }
 
-    @Test public void sameVisibleCuesGiveTheSameOrdersForBothHelms()throws Exception{
+    @Test public void sameVisibleCuesGiveTheSameBearingButNeverFireAPaddle()throws Exception{
         byte[] map=Files.readAllBytes(Paths.get("src/main/resources/assets/yushut.bin"));
         Fleet f=new Fleet(Fleet.BENDS,1,new Crew(0),map,null,null,null,null,true);
         Channel[] water={new Channel(),new Channel()};
@@ -83,8 +83,10 @@ public class RiverSightTest {
             r.gaps=new TreeGap[]{new TreeGap(w,16,1,7,0,false,true)};
             w.guard=true;
             new Pilot().steer(r);
-            assertTrue(r.boat.stroking(0));
-            assertFalse(r.boat.stroking(1));
+            assertTrue(f.helm(i).bearing()>0);
+            assertEquals(f.helm(0).bearing(),f.helm(i).bearing(),0);
+            assertEquals(0,f.orders[i].sequence);
+            for(int j=0;j<6;j++)assertFalse(r.boat.stroking(j));
             assertEquals(1,w.samples);
         }
     }

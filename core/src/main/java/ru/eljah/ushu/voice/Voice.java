@@ -19,12 +19,14 @@ public final class Voice {
     private PhraseEngine engine;
     private final PhraseChoice choice = new PhraseChoice();
     private int mode;
-    private boolean busy;
+    private PhraseEngine.Callback pending;
     private double[] result;
     private double strokeSpeed = 1, phraseSeconds, phraseDbfs;
     private long deadline;
     private static final String LOAD_ERROR = "Не удалось загрузить модель";
+    private static final String LOADING = "Загружаю модель…";
     private static final String DECODING = "Распознаю…";
+    private static final String AUDIO_GAP = "Звук прервался. Повтори команду";
 
     public void useEngine(PhraseEngine engine, int savedMode) {
         dispose();
@@ -61,7 +63,7 @@ public final class Voice {
     private final short[] block = new short[Endpoint.SAMPLES];
     private final Preferences prefs;
     private Stream stream;
-    private int training = -1, ticks;
+    private int training = -1, ticks, clearGapAt;
     private String status = "Микрофон выключен";
 
     public Voice(Microphone microphone) {
@@ -186,7 +188,7 @@ public final class Voice {
             return;
         }
         training = target;
-        ticks = 0;
+        ticks = clearGapAt = 0;
         stream = new Stream(mode != 0);
         status = "Включаю микрофон…";
         try {
@@ -223,7 +225,7 @@ public final class Voice {
         strokeSpeed = 1;
         phraseSeconds = phraseDbfs = 0;
         deadline = 0;
-        busy = false;
+        pending = null;
         choice.clear();
         training = -1;
         status = "Микрофон выключен";
@@ -264,22 +266,22 @@ public final class Voice {
     }
 
     private void classify(final Stream session, int length) {
-        busy = true;
         choice.clear();
         deadline = com.badlogic.gdx.utils.TimeUtils.millis() + 5000;
         status = DECODING;
         try {
-            engine.submit(session.vad.speech, length, new PhraseEngine.Callback() {
+            pending = new PhraseEngine.Callback() {
                 public void scores(double[] values) {
-                    if (stream == session && busy) {
+                    if (pending == this) {
                         if (values == null) failed();
                         else result = values;
                     }
                 }
                 public void failed() {
-                    if (stream == session) session.error = LOAD_ERROR;
+                    if (pending == this) session.error = LOAD_ERROR;
                 }
-            });
+            };
+            engine.submit(session.vad.speech, length, pending);
         } catch (RuntimeException e) {
             session.error = LOAD_ERROR;
         } finally {
@@ -292,25 +294,32 @@ public final class Voice {
     public int update(boolean allowDuck) {
         if (stream == null) return -1;
         String failure = stream.error;
-        if (mode != 0 && failure == null && (engine.failed() ||
-                (deadline != 0 && com.badlogic.gdx.utils.TimeUtils.millis() > deadline && result == null)))
-            failure = LOAD_ERROR;
+        if (mode != 0 && failure == null) {
+            boolean timeout = deadline != 0 && com.badlogic.gdx.utils.TimeUtils.millis() > deadline && result == null;
+            // A delayed answer is discarded with the interrupted input below.
+            if (engine.failed() || (timeout && !(stream.overrun && pending != null))) failure = LOAD_ERROR;
+        }
         if (failure != null) {
             stop();
             if (engine != null && LOAD_ERROR.equals(failure)) engine.stop();
             status = failure;
             return -1;
         }
+        if (stream.overrun) {
+            recoverInput();
+            return -1;
+        }
         if (mode != 0) {
             if (!engine.ready()) {
                 // Keep the first utterance if the player beat the background load.
-                status = "Загружаю модель…";
+                status = LOADING;
                 return -1;
             }
-            if (busy) {
+            if (ticks >= 8 && LOADING.equals(status)) status = prompt();
+            if (pending != null) {
                 if (result == null) return -1;
                 int command = choice.choose(result, mode);
-                busy = false;
+                pending = null;
                 result = null;
                 deadline = 0;
                 if (command < 0) {
@@ -325,12 +334,8 @@ public final class Voice {
             deadline = 0;
         }
         while (stream.poll(block)) {
-            if (++ticks == 8) status = training < 0 ? "Слушаю" : "Скажите «" + label(training) + "»";
-            if (training >= 0 && ticks > 800) {
-                stop();
-                status = "Нет фразы. Попробуйте ещё раз";
-                return -1;
-            }
+            if (++ticks == 8 || (AUDIO_GAP.equals(status) && ticks >= clearGapAt)) status = prompt();
+            if (trainingExpired()) return -1;
             int n = stream.vad.accept(block);
             if (n == 0 || n == Endpoint.SHORT_NOISE) continue;
             boolean checkDuck=allowDuck&&trained(DUCK)&&training<0;
@@ -357,6 +362,42 @@ public final class Voice {
             return deliver(command);
         }
         return -1;
+    }
+
+    private void recoverInput() {
+        // Do not steer from stale audio, even if recognition completed while
+        // rendering was stalled. Keep the input device and the model open.
+        boolean lost = pending != null;
+        if (lost) {
+            pending = null;
+            result = null;
+            deadline = 0;
+            engine.cancel();
+        }
+        choice.clear();
+        // Scan the backlog once on the game thread, without classifying it.
+        // Four seconds of quiet should not prompt a player to repeat a call.
+        while (stream.poll(block)) {
+            ticks++;
+            if (!lost && stream.vad.accept(block) > 0) lost = true;
+        }
+        if (stream.vad.interrupted()) lost = true;
+        stream.resume();
+        if (trainingExpired()) return;
+        clearGapAt = lost ? ticks + 180 : 0;
+        status = mode != 0 && !engine.ready() ? LOADING : prompt();
+    }
+
+    private boolean trainingExpired() {
+        if (training < 0 || ticks <= 800) return false;
+        stop();
+        status = "Нет фразы. Попробуйте ещё раз";
+        return true;
+    }
+
+    private String prompt() {
+        if (ticks < clearGapAt) return AUDIO_GAP;
+        return training < 0 ? "Слушаю" : "Скажите «" + label(training) + "»";
     }
 
     // Ordinary strokes retain nearest-neighbour matching. A single duck
@@ -392,19 +433,26 @@ public final class Voice {
         private final short[] queue = new short[64000];
         private int write, read, size;
         private volatile String error;
+        private volatile boolean overrun;
         private boolean closed;
 
         @Override public synchronized void samples(short[] data, int n) {
-            if (closed || error != null) return;
+            if (closed || error != null || overrun) return;
             if (queue.length-size < n) {
-                error = "Микрофон не успевает. Повторите";
-                return;
+                overrun = true;
+                n = queue.length-size;
             }
             int first = Math.min(queue.length-write, n);
             System.arraycopy(data, 0, queue, write, first);
             System.arraycopy(data, first, queue, 0, n-first);
             write = (write+n)%queue.length;
             size += n;
+        }
+
+        synchronized void resume() {
+            Arrays.fill(queue, (short)0);
+            read = write = size = 0;
+            overrun = false;
         }
 
         synchronized boolean poll(short[] dst) {

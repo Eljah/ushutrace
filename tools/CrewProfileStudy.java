@@ -29,12 +29,19 @@ public final class CrewProfileStudy {
             double low=Math.min(1,Math.max(0,(.70-mood)/.70));
             return .12+.48*(1-response)+drop/100.*(.040*fatigue*fatigue+.10*low);
         }
-        void report(){
-            System.out.printf(Locale.ROOT,"%s %.4f %.1f %d %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f%n",name,
-                    learn(.25,1),1000*latency(.8,.8,.35),(int)Math.ceil(60*latency(.8,.8,.35)),
+        void report(int skill){
+            double start=response(skill,0),trained=response(skill,400);
+            double tired=latency(start,.8,.35);
+            System.out.printf(Locale.ROOT,"%s %.4f %d %d %.1f %d %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f%n",name,
+                    learn(.25,1),(int)Math.ceil(60*latency(start,0,.7)),(int)Math.ceil(60*latency(trained,0,.7)),
+                    1000*tired,(int)Math.ceil(60*tired),
                     firstSnack(),seconds(30,weather),seconds(12,wet),seconds(60,satiety),
                     seconds(4,eat),seconds(3,drink),seconds(6,change),seconds(5,task));
         }
+    }
+    static double response(int skill,int orders){
+        double lag=Math.min(1,Math.max(0,(132-skill)/100.));
+        return 1-lag*(.5+.5*Math.exp(-orders/400.));
     }
     static void check(boolean ok,String message){if(!ok)throw new AssertionError(message);}
     public static void main(String[] args) throws Exception {
@@ -42,17 +49,20 @@ public final class CrewProfileStudy {
         check(HEADER.equals(rows.get(0)),"profile schema");
         List<Traits> crew=rows.stream().skip(1).map(Traits::read).toList();
         var source=Files.readString(Path.of("core/src/main/java/ru/eljah/ushu/Crew.java"));
-        var friends=Pattern.compile("new Friend\\(\"([^\"]+)\"").matcher(source);
+        var friends=Pattern.compile("new Friend\\(\"([^\"]+)\",\\s*\"[^\"]*\",\\s*\"[^\"]*\",(?:\\s*\\d+,){4}\\s*(\\d+),").matcher(source);
         check(crew.size()==9,"expected nine profiles");
-        System.out.println("name E latency_ms ticks H_min weather_s wet_s satiety_s eat_s drink_s change_s task_s");
+        System.out.println("name E fresh_ticks practiced_ticks tired_ms tired_ticks H_min weather_s wet_s satiety_s eat_s drink_s change_s task_s");
         for(int id=0;id<crew.size();id++){
             var p=crew.get(id);
             check(friends.find()&&p.id==id&&p.name.equals(friends.group(1)),"Crew.TEAM row "+id);
             check(p.learn(.25,1)>p.learn(.25,0)&&p.learn(1,1)==1,"learning");
-            check(p.latency(.8,.8,.7)>p.latency(.8,0,.7),"fatigue");
+            int skill=Integer.parseInt(friends.group(2));
+            double start=response(skill,0);
+            check(p.latency(start,.8,.7)>p.latency(start,0,.7),"fatigue");
+            check(response(skill,400)>start,"practice");
             check(p.firstSnack()>0&&p.firstSnack()<90,"hunger");
             check(p.ticks(4,p.eat)>0&&p.ticks(3,p.drink)>0&&p.ticks(6,p.change)>0&&p.ticks(5,p.task)>0,"durations");
-            p.report();
+            p.report(skill);
         }
         check(!friends.find(),"unmapped friends");
         var a=crew.get(0);

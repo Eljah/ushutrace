@@ -21,6 +21,11 @@ public class PhraseVoiceTest {
             for(int i=160*50;i<160*(50+frames);i++) data[i]=(short)((i&1)==0?rms:-rms);
             sink.samples(data,data.length);
         }
+        void packets(int count,int rms) {
+            short[] pcm=new short[320]; // One 20 ms AudioWorklet message.
+            for(int i=0;i<pcm.length;i++)pcm[i]=(short)((i&1)==0?rms:-rms);
+            for(int i=0;i<count;i++)sink.samples(pcm,pcm.length);
+        }
     }
     private static final class Engine implements PhraseEngine {
         Callback callback;
@@ -110,6 +115,67 @@ public class PhraseVoiceTest {
         voice.dispose();
         assertFalse(engine.running);
         assertNull(mic.sink);
+    }
+
+    @Test public void stalledFramesDuringSilenceKeepListeningWithoutAWarning() {
+        voice.useEngine(engine,6);
+        voice.listen();
+        Microphone.Listener open=mic.sink;
+        mic.packets(201,0);
+        assertEquals(-1,voice.update());
+        assertSame(open,mic.sink);
+        assertEquals("Слушаю",voice.status());
+        assertEquals(12,replay(scores(18)));
+    }
+
+    @Test public void delayedModelWarmupLeavesTheLoadingMessageAfterAQueueReset() {
+        voice.useEngine(engine,6);
+        engine.warming=true;
+        voice.listen();
+        mic.packets(201,0);
+        assertEquals(-1,voice.update());
+        assertEquals("Загружаю модель…",voice.status());
+        engine.warming=false;
+        assertEquals(-1,voice.update());
+        assertEquals("Слушаю",voice.status());
+        assertEquals(12,replay(scores(18)));
+    }
+
+    @Test public void overrunDropsOldAudioAndClippedTailThenAcceptsTheNextPhrase() {
+        voice.useEngine(engine,6);
+        voice.listen();
+        mic.say();
+        mic.packets(150,3000);
+        assertEquals(-1,voice.update());
+        assertTrue(voice.listening());
+        assertNull(engine.callback);
+        assertEquals("Звук прервался. Повтори команду",voice.status());
+        mic.packets(22,3000); // Suffix of the interrupted command.
+        mic.packets(70,0);
+        assertEquals(-1,voice.update());
+        assertNull(engine.callback);
+        assertEquals("Слушаю",voice.status());
+        assertEquals(14,replay(scores(20)));
+    }
+
+    @Test public void overrunCancelsTheOldAnswerEvenIfItArrivesDuringANewCall() {
+        voice.useEngine(engine,6);
+        voice.listen();
+        mic.say();
+        assertEquals(-1,voice.update());
+        PhraseEngine.Callback stale=engine.callback;
+        mic.packets(215,0);
+        stale.scores(scores(18));
+        assertEquals(-1,voice.update());
+        assertTrue(voice.listening());
+        mic.say();
+        assertEquals(-1,voice.update());
+        assertNotSame(stale,engine.callback);
+        stale.scores(scores(18));
+        stale.failed();
+        assertEquals(-1,voice.update());
+        engine.callback.scores(scores(20));
+        assertEquals(14,voice.update());
     }
 
     @Test public void useOnlySeatedCrew() {

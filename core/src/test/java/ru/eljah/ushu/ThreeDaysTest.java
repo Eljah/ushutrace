@@ -126,7 +126,8 @@ public class ThreeDaysTest {
     }
     @Test public void elapsedTimeBreaksFinishOrderAndCannotRewardSkippedFood()throws Exception{
         Fleet f=start();
-        assertEquals(17*60,f.tour.elapsed[1]);
+        assertTrue(f.launchAge(1)>=17*60);
+        assertEquals(f.launchAge(1),f.tour.elapsed[1]);
         f.tour.elapsed[0]=19200;f.tour.elapsed[1]=19100;
         f.races[0].done=f.races[1].done=true;
         assertEquals(2,f.rank(0));assertEquals(1,f.rank(1));

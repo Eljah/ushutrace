@@ -20,7 +20,7 @@ final class Fleet {
     final Crew[] crews;
     final MatchOrders[] orders;
     final boolean withEffort,equalCrews;
-    // Local launch assistance uses the same helm and strokes as the rivals.
+    // Local launch assistance is cancelled by the first manual change of course.
     boolean castingOff;
     void castOff(){
         castingOff=equalCrews&&mode==RIVER&&tick==0;
@@ -36,6 +36,9 @@ final class Fleet {
     boolean applying;
     private int previousMask=-2;
     int viewer;
+    HelmPractice helm(int i){return skippers[i].helm;}
+    int helmSkill(int i){return helm(i).skill();}
+    boolean autoHelm(int i){return (previousMask&(1<<i))!=0;}
     OnlineMatch online;
     boolean stepping;
     ThreeDays tour;
@@ -135,12 +138,14 @@ final class Fleet {
             // rotate through the same nine people, with separate per-crew histories.
             if(equalCrews&&i>0)System.arraycopy(player.seats,0,crews[i].seats,0,6);
             else if(withEffort&&i>1)for(int j=0;j<6;j++)crews[i].choose(j,(i-1+j)%Crew.TEAM.length);
-            skippers[i]=new Skipper(i);
+            // In a paired heat swap the streams with the lanes as well.
+            int lane=equalCrews&&count==2&&swapLanes?1-i:i;
+            skippers[i]=new Skipper(i,seed^((lane+11)*0x73f6511));
             Race r=races[i]=mode==JAM?Race.flood(map,wood,flood):mode==BENDS?
                     new Race(new GeoRiver(map,BendCourse.ORIGIN),wood):
                     Race.journey(map,ilet,GeoRiver.START,wood,drift);
             r.fleet=this;r.slot=i;orders[i]=new MatchOrders(withEffort?crews[i]:null);
-            orders[i].seed(i);
+            orders[i].seed(lane);
             // Set the initial skills before the first early boat leaves shore.
             if(experience!=null)for(int j=0;j<Crew.TEAM.length;j++)
                 orders[i].initiative.memory(j).experience=experience[equalCrews?0:i][j];
@@ -169,29 +174,56 @@ final class Fleet {
         int early=bots>=6?2:1;
         boolean ahead=i>0&&i<=early;
         double s=ahead?(i-1)*7.5:i==0?0:7.5+(i-early-1)*4.85;
+        // Place waiting boats only where the preceding beginners left room.
+        // Their planned mooring can still be occupied after a bad turn.
+        if(!ahead){
+            while(!atBank(i,s)){
+                if(s>80)throw new IllegalStateException("Blocked put-in "+s);
+                s+=1;
+            }
+            if(i>0)depart[i]=90+225*(bots-i+(i==early+1?1:0));
+            return;
+        }
         r.boat.reset(s,0);
         if(!r.boat.moorLeft())throw new IllegalStateException("Blocked put-in "+s);
         r.station=s;
-        if(ahead){
-            depart[i]=-HEAD_START;
-            for(int t=0;t<HEAD_START;t++){
-                int interval=equalCrews?Skipper.interval(t<CAST_OFF_TICKS):6;
-                if(t%interval==0)skippers[i].castOff(r,t);
-                applying=true;
-                orders[i].drain(r,t-HEAD_START,true);
-                applying=false;
-                r.boat.damage.beginTick();
-                r.boat.step(DT,r);
-                orders[i].finishTick(r.boat);
-                orders[i].live(r.boat,sky,minutes(i),false);
-                r.station=r.boat.station;
-            }
-        }else if(i>0){
-            // Clear the downstream end first so that each crew can turn.
-            // The closest crew also needs to let the player swing out.
-            depart[i]=90+225*(bots-i+(i==early+1?1:0));
+        // Keep simulating the launch until the ramp is clear. Charge every
+        // extra tick including fatigue and preserve commands still in flight.
+        int age=0;
+        int interval;
+        do{
+            interval=equalCrews?Skipper.interval(age<CAST_OFF_TICKS):6;
+            helm(i).watch(r,age);
+            if(age%interval==0)skippers[i].castOff(r);
+            helm(i).speak(r,age);
+            applying=true;
+            orders[i].drain(r,age,true);
+            applying=false;
+            r.boat.damage.beginTick();
+            r.boat.step(DT,r);
+            orders[i].finishTick(r.boat);
+            orders[i].live(r.boat,sky,minutes(i),false);
+            r.station=r.boat.station;
+            age++;
+        }while(age<HEAD_START||age<40*60&&(r.station<s+6||!clear(i,r.boat,false)));
+        depart[i]=-age;
+        orders[i].shiftClock(-age);
+        helm(i).shiftClock(-age);
+        if(!clear(i,r.boat,false)){
+            // A stranded team re-launches from the first vacant berth.
+            // Do not move a waiting boat through another hull.
+            orders[i].relaunched();
+            helm(i).release();
+            r.rescues++;
+            for(double next=0;next<=80;next+=1)if(atBank(i,next))return;
+            throw new IllegalStateException("No free launch berth");
         }
-        if(!clear(i,r.boat,false))throw new IllegalStateException("Occupied put-in "+s);
+    }
+    private boolean atBank(int i,double s){
+        Race r=races[i];
+        r.boat.reset(s,0);
+        r.station=s;
+        return r.boat.moorLeft()&&clear(i,r.boat,false);
     }
 
     int launchAge(int i){return tick-depart[i];}
@@ -324,11 +356,31 @@ final class Fleet {
         stepMask(automatic||castingOff?-1:-2);
         if(castingOff&&tick>=CAST_OFF_TICKS)takeHelm();
     }
+    // The local player's Start button is a short departure drill. The other
+    // captains and a player explicitly choosing autopilot never use it.
+    private void assistLaunch(Race r){
+        if(tick%4!=0)return;
+        Boat b=r.boat;
+        double t=r.station+8;
+        double error=atan2(r.river.east(r.river.center(t),t)-b.x,
+                r.river.north(r.river.center(t),t)-b.y)-b.yaw;
+        error=atan2(sin(error),cos(error))-.7*b.yawRate();
+        for(int j=0;j<6;j++){
+            int i=(tick/4+j)%6;
+            if(orders[0].waiting(i)||b.stroking(i)||b.push(i).active())continue;
+            double turn=(i%2==0?1:-1)*error;
+            if(tick>=135&&turn<-.13&&turn>-.8)continue;
+            r.voiceCommand(i,tick<135||turn<-.8,1,1.4);
+            return;
+        }
+    }
+
     void stepMask(int autoMask){
         stepping=true;
         for(int i=0;i<races.length;i++){
             if(((autoMask^previousMask)&(1<<i))!=0){
                 orders[i].clearPending();
+                helm(i).release();
                 if((autoMask&(1<<i))!=0)orders[i].enjoying=false;
             }
             if(tour!=null)tour.clock(i);
@@ -341,7 +393,12 @@ final class Fleet {
             if(withEffort)r.boat.damage.beginTick();
             if(!active(i))continue;
             boolean auto=(autoMask&(1<<i))!=0;
-            if(!(withEffort&&stops[i].steer(this,i,auto))&&auto)skippers[i].steer(this);
+            if(i==0&&castingOff)assistLaunch(r);
+            else{
+                if(auto)helm(i).watch(r,tick);
+                if(!(withEffort&&stops[i].steer(this,i,auto))&&auto)skippers[i].steer(this);
+                if(auto)helm(i).speak(r,tick);
+            }
             contacts[i]=r.boat.contacts;
         }
         applying=true;
@@ -430,7 +487,8 @@ final class Fleet {
         r.done=true;
     }
 
-    void snapshot(Snapshot s){
+    void snapshot(Snapshot s){snapshot(s,true);}
+    void snapshot(Snapshot s,boolean includeHelms){
         tick=s.i(tick); collisions=s.i(collisions); finishers=s.i(finishers);
         nextRetry=s.i(nextRetry); previousMask=s.i(previousMask);
         s.ints(day);s.ints(owner);s.ints(place);s.ints(pad);s.ints(approach);
@@ -442,7 +500,11 @@ final class Fleet {
             races[j].snapshot(s);
             orders[j].snapshot(s,races[j]);
             stops[j].snapshot(s);
+            // Old saves have no observations. Never inherit a provisional
+            // launch simulated by the constructor with a different seed.
+            if(s.reading&&!includeHelms)skippers[j]=new Skipper(j,chart()^((j+11)*0x73f6511));
             skippers[j].snapshot(s,this);
         }
+        if(includeHelms)for(Skipper skipper:skippers)skipper.helm.snapshot(s);
     }
 }

@@ -101,21 +101,35 @@ public class CrewEffortTest {
 
     @Test public void ordersTrainResponsePerPersonAndDropOnlyAffectsAddedDelay(){
         CrewEffort zilya=new CrewEffort(5),ildar=new CrewEffort(4),otherCrew=new CrewEffort(5);
-        assertEquals(13,zilya.delayTicks());
-        assertEquals(13,ildar.delayTicks());
+        assertEquals(11,zilya.delayTicks());
+        assertEquals(20,ildar.delayTicks());
         run(zilya,1865,1);
         run(ildar,1865,1);
         assertEquals(zilya.fatigue(),ildar.fatigue(),0);
-        assertEquals(17,zilya.delayTicks(.35));
-        assertEquals(20,ildar.delayTicks(.35));
+        assertEquals(15,zilya.delayTicks(.35));
+        assertEquals(26,ildar.delayTicks(.35));
         assertEquals(zilya.delayTicks(),zilya.delayTicks(1));
         assertEquals(0,zilya.completedOrders());
         for(int i=0;i<400;i++)zilya.completedOrder();
         assertEquals(400,zilya.completedOrders());
-        assertEquals(1-.2/Math.E,zilya.response(),1e-12);
-        assertTrue(zilya.delayTicks(.35)<17);
+        assertEquals(1-.06*(1+1/Math.E),zilya.response(),1e-12);
+        assertTrue(zilya.delayTicks(.35)<15);
         assertEquals(0,otherCrew.completedOrders());
-        assertEquals(.8,otherCrew.response(),0);
+        assertEquals(.88,otherCrew.response(),0);
         assertEquals(1,otherCrew.reserve(),0);
+    }
+
+    @Test public void practiceSpeedsUpEveryoneWithoutErasingIndividualTiming(){
+        int[] fresh={13,14,22,15,20,11,21,13,15};
+        int fastest=Integer.MAX_VALUE,slowest=0;
+        for(int i=0;i<Crew.TEAM.length;i++){
+            CrewEffort p=new CrewEffort(i);
+            assertEquals(Crew.TEAM[i].name,fresh[i],p.delayTicks());
+            for(int n=0;n<8000;n++)p.completedOrder();
+            assertTrue(p.delayTicks()<fresh[i]);
+            fastest=Math.min(fastest,p.delayTicks());
+            slowest=Math.max(slowest,p.delayTicks());
+        }
+        assertTrue(slowest-fastest>=5);
     }
 }

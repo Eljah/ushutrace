@@ -5,7 +5,7 @@ import ru.eljah.ushu.sim.Boat;
 import ru.eljah.ushu.sim.GeoRiver;
 import ru.eljah.ushu.sim.Flow;
 
-/** Demonstration helmsman. Uses the same side commands as the player. */
+/** Navigation by sight. In a race only the captain turns bearings into orders. */
 final class Pilot {
     final PassageBook book=new PassageBook();
     private double route(Race race,double target,double look,boolean limited){
@@ -239,13 +239,13 @@ final class Pilot {
             if(race.visible(race.next)){
                 double distance=race.gaps[race.next].s-race.station;
                 if(distance>24&&race.half(race.next)<2.5){
-                    race.voiceCommand(8,false,.90,1.0);
+                    pace(race,delta,.90,1.0);
                     return;
                 }
             }else{
                 double distance=race.fleet.distance(race.slot);
                 if(distance>21&&distance<36&&race.fleet.goal(race)>=0){
-                    race.voiceCommand(8,false,CaptainStyle.forRace(race).sprint,1.55);
+                    pace(race,delta,CaptainStyle.forRace(race).sprint,1.55);
                     return;
                 }
             }
@@ -270,13 +270,22 @@ final class Pilot {
         // With a delayed stroke, anticipate more of the current turn.
         // Counter-row early enough for the stern to clear the cut.
         double error=aim-Math.atan2(Math.sin(yaw),Math.cos(yaw))-(delayed?1.30:.5)*b.yawRate()-1.3*drift;
-        if(delayed&&Math.abs(error)>.35){
-            race.command(error>0?6:7,false);
-            race.command(error>0?7:6,true);
-        }else row(race,error,delayed?.10:.14);
+        if(delayed)race.fleet.helm(race.slot).aim(error,1,1.35,true);
+        else row(race,error,.14);
     }
 
+    void pace(Race race,double angle,double factor,double reach){
+        race.fleet.helm(race.slot).aim(angle,factor,reach,false);
+    }
+    void slow(Race race){
+        race.fleet.helm(race.slot).check();
+    }
     void row(Race race,double delta,double tolerance){
+        if(race.fleet!=null){
+            race.fleet.helm(race.slot).aim(delta,1,1.35,tolerance<.12);
+            return;
+        }
+        // Solo demonstration, outside the competing fleet.
         if (delta > -tolerance) race.command(6, false);
         if (delta < tolerance) race.command(7, false);
         // Counter-row on the inside if a manual turn left the bow facing upstream.

@@ -111,7 +111,14 @@ final class PaddlerMemory {
     boolean predict(View v,int seat,boolean accrue){
         choice=0;gain=0;
         if(find(v,seat,0)<3)return false;
-        control=max(nearest[0].speed,max(nearest[1].speed,nearest[2].speed));
+        // Compare speed gains on the same reach. Otherwise the first,
+        // fastest seconds after a captain stops rowing make later unassisted
+        // strokes look useless even when the boat accelerates.
+        control=Integer.MIN_VALUE;
+        for(Sample sample:nearest){
+            int entry=v.task==Maneuver.REACH?(int)round(1000*(v.speed-sample.start.speed)):0;
+            control=max(control,sample.speed+entry);
+        }
         int base=median();
         double background=averageDrift(),b=bias();
         // A turn should straighten the hull. On an approach the expected

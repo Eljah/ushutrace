@@ -67,7 +67,8 @@ public class LocalFleetTest {
         Fleet next=start(Fleet.RIVER,1,true,true);
         assertEquals(.42f,next.orders[1].experience(0),0);
         assertTrue(next.orders[1].effort(0).fatigue()>0);
-        assertEquals(17*60,next.tour.score(1));
+        assertTrue(next.launchAge(1)>=17*60);
+        assertEquals(next.launchAge(1),next.tour.score(1));
         assertEquals(0,next.tour.score(0));
     }
     @Test public void saveDuringLaunchKeepsDifferentLearningAndHelpUntilHandover()throws Exception{

@@ -53,7 +53,9 @@ public class BrushTest {
         assertTrue(r.boat.stroke(0,false));
         q.life(1).pack();
         int delay=q.effort(0).delayTicks(q.life(0).mood());
-        for(int i=0;i<delay+18;i++){
+        int latest=delay;
+        for(int seat=1;seat<6;seat++)latest=Math.max(latest,q.effort(seat).delayTicks());
+        for(int i=0;i<latest+18;i++){
             assertTrue(q.add(MatchOrders.DUCK,0));
             q.drain(r,i,false);
             assertEquals(11,q.brush.distance(),1e-6);
@@ -82,7 +84,10 @@ public class BrushTest {
         q.drain(r,0,false);
         assertEquals(63,q.brush.tried);
         q.initiative.memory(crew.seats[0]).experience=1;
-        for(int i=1;i<21;i++)q.drain(r,i,false);
+        int delay=q.effort(2).delayTicks();
+        for(int i=1;i<delay;i++)q.drain(r,i,false);
+        assertFalse(q.brush.holding(2));
+        q.drain(r,delay,false);
         assertTrue(q.brush.holding(2));
         assertFalse(q.brush.holding(0));
         Snapshot s=new Snapshot();
@@ -94,8 +99,8 @@ public class BrushTest {
         assertEquals(q.brush.tried,other.tried);
         assertArrayEquals(q.brush.due,other.due);
         assertArrayEquals(q.brush.bend,other.bend);
-        other.before(r,q,21,false);
-        q.brush.before(r,q,21,false);
+        other.before(r,q,delay+1,false);
+        q.brush.before(r,q,delay+1,false);
         assertArrayEquals(q.brush.bend,other.bend);
         assertEquals(q.brush.distance(),other.distance(),0);
     }

@@ -148,6 +148,47 @@ public class ShoreStopTest {
         assertTrue(q.life(0).hunger()>0);
     }
 
+    @Test public void aStalledApproachEventuallyReturnsControlToTheRoutePilot()throws Exception{
+        Fleet f=race();
+        Race r=f.races[0];
+        ShoreStop stop=f.stops[0];
+        stop.check(f,0,36);
+        double s=-SITE-r.river.origin()-5;
+        r.boat.reset(r.station=s,0);
+        r.boat.vx=r.boat.vy=0;
+        assertTrue(stop.steer(f,0,true));
+        f.tick=60*10;
+        assertFalse(stop.steer(f,0,true));
+        assertFalse(stop.approaching());
+    }
+
+    @Test public void twoLineupsCanReachTheLastLunchAcrossTheWideIlet()throws Exception{
+        for(int shift:new int[]{0,3}){
+            Crew crew=new Crew(0);
+            for(int seat=0;seat<6;seat++)crew.choose(seat,seat+shift);
+            Fleet f=new Fleet(Fleet.RIVER,1,crew,asset("yushut.bin"),asset("ilet.bin"),
+                    new String(asset("wood.json"),"UTF-8"),asset("ilet-drift.bin"),null,
+                    true,Weather.SUN,51+shift*7919,true,false,null);
+            f.startTour();
+            f.races[1].done=true;
+            f.nextDay(0);
+            f.nextDay(0);
+            Race r=f.races[0];
+            double shore=ThreeDays.LAST_MEAL[2]-r.river.origin();
+            assertTrue(r.river.width(shore)>80);
+            // First crew starts upstream. The second has just missed lunch.
+            r.startAt(crew,shore+(shift==0?-50:5));
+            f.step(true);
+            if(shift!=0){
+                assertEquals(1,f.tour.missed[0]);
+                assertTrue(r.station<=shore-30);
+            }
+            while(f.tick<180*60&&!f.ashore(0))f.step(true);
+            assertTrue("lineup "+shift,f.ashore(0)&&f.stops[0].eating());
+            assertEquals(shore,r.station,0);
+        }
+    }
+
     @Test public void twoWetSetsCanBeDriedUnderShelterInRain()throws Exception{
         Fleet f=race();
         f.sky.set(Weather.RAIN);

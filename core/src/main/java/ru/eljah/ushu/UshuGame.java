@@ -37,7 +37,8 @@ public final class UshuGame extends ApplicationAdapter {
     private Crew crew;
     private static final int MULTI=-300, HEAT=-320, BOTS=-340, EFFORT=-341;
     private int bots=3,heat=-1;
-    private boolean withEffort=true,showCrew,showTraits;
+    private boolean withEffort=true,showTraits;
+    private final CrewHud crewPanel=new CrewHud();
     private static final int DRIFT=-342,SHORE=-343,REPORT_CREW=-344,TRAITS=-345;
     private static final int LINEUP=-356,SPRINT=-357;
     private Boolean matched;
@@ -52,7 +53,7 @@ public final class UshuGame extends ApplicationAdapter {
     private static final int TOUR=-350,LOAD=-351,DUCK=-352,BOARD=-353,JOIN=-354,SCORE=-355;
     private static final int TOUR_MODE=99;
     private final FleetBoard board=new FleetBoard();
-    private boolean showBoard,saveError;
+    private boolean showBoard,boardVoice,saveError;
     private int savedAt,lastNight;
     private double netTime,lastPaint,drawAfter;
     public interface Sockets {OnlineMatch.Socket create(String address);}
@@ -237,6 +238,10 @@ public final class UshuGame extends ApplicationAdapter {
                 if(page==Page.RUN&&race.fleet!=null){
                     if(key==TAB){act(BOARD);return true;}
                     if(key==X&&showEffort()){act(DUCK);return true;}
+                    if(showEffort()&&key==I){act(REPORT_CREW);return true;}
+                    if(showEffort()&&(key==ESCAPE||key==BACK)&&crewPanel.detail()){
+                        act(CrewHud.LIST);return true;
+                    }
                 }
                 if(key==P&&page!=Page.LOG&&page!=Page.RUN&&page!=Page.PAUSE)return true;
                 if(key==ESCAPE||key==BACK||key==P){
@@ -353,7 +358,7 @@ public final class UshuGame extends ApplicationAdapter {
     private static double clock(){ return TimeUtils.millis()*.001; }
     private static boolean held(int key){ return Gdx.input.isKeyPressed(key); }
     private void to(Page next){
-        languageOpen=showBoard=false;
+        languageOpen=showBoard=boardVoice=false;
         if(page==Page.RUN&&(next==Page.PAUSE||next==Page.FINISH||next==Page.HELP||next==Page.VOICE))saveRace();
         if(next==Page.TITLE){
             closeConnection();
@@ -402,7 +407,8 @@ public final class UshuGame extends ApplicationAdapter {
         beginMatch(match,false,true);
     }
     private void beginMatch(Fleet match,boolean auto,boolean atStart){
-        showBoard=showCrew=saveError=false;
+        showBoard=saveError=false;
+        crewPanel.reset();
         use(match.races[0]);
         savedAt=match.tick;
         lastNight=match.day[0];
@@ -587,6 +593,15 @@ public final class UshuGame extends ApplicationAdapter {
     private void act(int id) {
         if(id==BOARD){
             showBoard=!showBoard;
+            // The chart suspends speech recognition. Do not keep buffering the
+            // microphone or replay orders spoken before returning to the river.
+            if(showBoard){
+                boardVoice=page==Page.RUN&&voice.listening();
+                if(boardVoice)voice.stop();
+            }else{
+                if(boardVoice&&page==Page.RUN&&(online==null||online.ready())&&voice.available())voice.listen();
+                boardVoice=false;
+            }
             buttons=0;
             for(StrokeGesture g:touch)g.target=-1;
             return;
@@ -600,7 +615,8 @@ public final class UshuGame extends ApplicationAdapter {
         }
         if(id==TRAITS){showTraits=!showTraits;return;}
         if(page==Page.RUN&&showEffort()){
-            if(id==REPORT_CREW){showCrew=!showCrew;return;}
+            if(id==REPORT_CREW){crewPanel.toggle();return;}
+            if(crewPanel.act(id))return;
             if(id==DRIFT){
                 if(!race.fleet.ashore(race.slot)){
                     waiting=false;
@@ -1484,13 +1500,13 @@ public final class UshuGame extends ApplicationAdapter {
         int m=t/60%60;
         return (t>=3600?t/3600+":"+(m<10?"0":""):"")+m+":"+(s<10?"0":"")+s;
     }
-    private static String hundredths(double metres){
+    static String hundredths(double metres){
         int v=(int)Math.round(100*Math.abs(metres));
         return (metres<0&&v!=0?"-":"")+v/100+Language.decimal()+(v%100<10?"0":"")+v%100;
     }
     // The central sightline stays open even at the minimum 1080-unit width.
     // Stack readouts and the active microphone control beneath the right-hand controls.
-    private void instruments(Boat b,double x,double top){
+    private double instruments(Boat b,double x,double top){
         double d=Math.max(0,race.river.distance(race.station)),total=race.river.distance(race.length());
         String progress=race.countedGaps()==0?t("Без завалов"):t("Чисто ")+race.hits+" / "+race.countedGaps();
         if(race.mill!=null)progress=race.mill.cleared?t("Выровняй курс"):race.station<race.mill.s?
@@ -1559,7 +1575,9 @@ public final class UshuGame extends ApplicationAdapter {
         if(b.grounded()){
             p.box(x+119,bottom-43,166,36,12,INK,.9);
             p.midFit(t("Задели дно"),x+202,bottom-25,19,GOLD,154);
+            bottom-=43;
         }
+        return bottom;
     }
     private void rudderPad(boolean port){
         // Stay beside the corresponding side pad even when the projecting stern
@@ -1583,7 +1601,7 @@ public final class UshuGame extends ApplicationAdapter {
         int kph=(int)Math.round(Math.sqrt(b.vx*b.vx+b.vy*b.vy)*36);
         p.textFit(time(race.fleet!=null&&race.fleet.tour!=null?race.fleet.tour.score(race.slot)/60.:race.time),43,top+28,24,IVORY,103);
         p.textFit(kph/10+Language.decimal()+kph%10+t(" км/ч"),153,top+28,21,MINT,118);
-        instruments(b,w-306,top-8);
+        double instrumentsBottom=instruments(b,w-306,top-8);
         helmBar(mid-225,top,288);
         languagePicker(mid+73,top,152,55);
         button(LISTEN,voice.listening()?t("Выкл."):t("Голос"),w-306,top,102,55,voice.listening());
@@ -1672,7 +1690,10 @@ public final class UshuGame extends ApplicationAdapter {
         Atmosphere.icon(p,view.weather,47,wy+22,29);
         boolean effort=showEffort();
         p.midFit(t(effort&&race.fleet.sky.hot()?"Жара":view.weather.label),116,wy+22,17,IVORY,102);
-        if(effort)crewHud(race.fleet);
+        if(effort){
+            crewHud(race.fleet);
+            crewPanel.draw(this,p,race,instrumentsBottom-8);
+        }
         for(int group=6;group<=(demo||waiting?7:8);group++){
             double a=group==8?mid:group==6?139:w-139;
             p.box(a-115,18,230,64,18,INK,.87);
@@ -1707,31 +1728,10 @@ public final class UshuGame extends ApplicationAdapter {
             p.box(label-79,ly-19,158,38,13,INK,.94);p.midFit(who,label,ly,19,GOLD,150);
         }
     }
-    private static String occupation(MatchOrders q,int i){
-        CrewLife life=q.life(i);
-        if(q.brush.holding(i))return "Пригнулся";
-        switch(life.action()){
-            case CrewLife.EAT:return "Перекус";
-            case CrewLife.DRINK:return "Питьё";
-            case CrewLife.CHANGE:return "Переодевается";
-            case CrewLife.PACK:return "Укладка";
-            case CrewLife.OVERBOARD:return "За бортом";
-        }
-        if(q.self(i)||q.pendingSelf(i))return "Своя инициатива";
-        if(life.needsDrying())return "Сушка";
-        if(life.wet())return "Сырость";
-        if(life.hungry())return "Голод";
-        if(q.effort(i).exhausted())return "Выдохся";
-        if(q.effort(i).limited())return "Сбавил темп";
-        if(q.waiting(i))return "Команда в очереди";
-        if(life.raincoat())return "Дождевик";
-        if(life.swimming())return "Купальный костюм";
-        return "Готов";
-    }
     private void crewHud(Fleet f){
         MatchOrders q=f.orders[race.slot];
         ShoreStop stop=f.stops[race.slot];
-        button(REPORT_CREW,t("Экипаж"),22,h-476,152,42,showCrew);
+        button(REPORT_CREW,t("Экипаж"),22,h-476,152,42,crewPanel.open());
         if(!waiting&&!stop.ashore()&&!f.night(race.slot)){
             button(DRIFT,t(q.enjoying?"Продолжить":"Дрейф"),22,h-528,152,42,q.enjoying);
             if(q.enjoying){
@@ -1773,28 +1773,6 @@ public final class UshuGame extends ApplicationAdapter {
             button(DUCK,t("Расчёска!")+"   "+side+"   "+Math.max(0,(int)Math.ceil(brush.distance()))+t(" м")+"   X",w*.5-179,h-180,358,53,true);
         }else if(saveError)p.midFit(t("Сохранение недоступно"),w*.5,h-160,17,GOLD,338);
         else if(f.tour!=null&&f.tour.lastMeal(race))p.midFit(t("Последняя поляна для обеда"),w*.5,h-153,18,GOLD,390);
-        int active=-1;
-        for(int i=0;i<6;i++)if(q.self(i)||q.life(i).busy()||q.life(i).bigHunger()){
-            active=i;if(q.self(i)||q.life(i).action()==CrewLife.OVERBOARD)break;
-        }
-        if(!showCrew&&active<0)return;
-        double x=w-308,y=h-220;
-        int n=showCrew?6:1;
-        p.box(x,y-41*(n-1)-22,286,41*n+6,12,INK,.91);
-        for(int row=0;row<n;row++){
-            int i=showCrew?row:active;
-            CrewLife life=q.life(i);
-            double cy=y-41*row;
-            p.image(p.heads[viewing().seats[i]],x+7,cy-15,32,32,0xffffff,1);
-            p.textFit(t(viewing().at(i).name),x+44,cy+3,17,IVORY,84);
-            p.rect(x+44,cy-12,78,3,0x446166,1);
-            if(q.experience(i)>0)p.rect(x+44,cy-12,78*q.experience(i),3,MINT,1);
-            p.textFit(t(occupation(q,i)),x+134,cy+2,16,life.busy()?GOLD:MINT,119);
-            if(life.bigHunger()){
-                p.box(x+258,cy-6,16,12,3,GOLD,1);
-                p.line(x+256,cy+8,x+276,cy+8,2,GOLD,1);
-            }
-        }
     }
     private final double[] miniX=new double[90],miniY=new double[90];
     private final double[] miniSand=new double[WaterFootprint.BANDS+1];

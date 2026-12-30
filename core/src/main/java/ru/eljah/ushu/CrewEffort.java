@@ -11,11 +11,17 @@ final class CrewEffort {
     // Splitting a debt of .70 can leave .3000000000000001 after subtraction.
     private static final double LIMIT=.30, EPS=1e-12;
     private final CrewProfile profile;
+    private final double initialLag;
     private int ticks,orders;
     private double work,fast,slow,load,fuelDeficit,food;
     private boolean limited,exhausted;
 
-    CrewEffort(int personId){profile=CrewProfile.of(personId);}
+    CrewEffort(int personId){
+        profile=CrewProfile.of(personId);
+        // One technique point shifts the initial response by one percentage
+        // point. The previous 0.80 response is the reference at technique 112.
+        initialLag=clamp((132-Crew.TEAM[personId].skill)/100.);
+    }
 
     private static double clamp(double x){return max(0,min(1,x));}
 
@@ -77,7 +83,9 @@ final class CrewEffort {
     // Executed orders improve response independently of self-directed experience.
     void completedOrder(){orders++;}
     int completedOrders(){return orders;}
-    double response(){return 1-.2*exp(-orders/400.);}
+    // Rehearsing the cue removes half the initial lag. Even after a long
+    // stage each person keeps their own tempo. No random draws per frame.
+    double response(){return 1-initialLag*(.5+.5*exp(-orders/400.));}
     int delayTicks(){return delayTicks(.70);}
     int delayTicks(double mood){
         double f=fatigue();

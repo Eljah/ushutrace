@@ -19,7 +19,7 @@ final class Endpoint {
 
     static final int SAMPLES = 160; // 10 ms
     static final int SHORT_NOISE = -1;
-    private static final int TEMPLATE_LEAD = 7, NETWORK_LEAD = 40, TAIL = 20;
+    private static final int TEMPLATE_LEAD = 7, NETWORK_LEAD = 40, TAIL = 20, MIN_VOICED = 18;
     private static final int TEMPLATE_CAPACITY = 300;
     final short[] speech;
     private final short[] recent;
@@ -33,6 +33,7 @@ final class Endpoint {
     double strokeSpeed = 1, phraseSeconds, phraseDbfs;
     private int initial, history, limit;
     private int position, above, quiet, frames, voiced;
+    private boolean waitForQuiet;
     private double floor = 40;
     private int tailStart, tailWrite, templateStart;
     float level;
@@ -63,6 +64,15 @@ final class Endpoint {
             if (initial == warmup.length) {
                 Arrays.sort(warmup);
                 floor = warmup[2];
+            }
+            return 0;
+        }
+        if (waitForQuiet) {
+            // A clipped action without its addressee must not move the boat.
+            if (rms >= Math.max(110, 3.3*floor)) quiet = 0;
+            else if (++quiet == TAIL) {
+                waitForQuiet = false;
+                quiet = 0;
             }
             return 0;
         }
@@ -114,7 +124,7 @@ final class Endpoint {
         }
         if (quiet < TAIL) return 0;
         int length = neural ? frames : frames - TAIL + 2;
-        int result = voiced < 18 ? SHORT_NOISE : length*SAMPLES;
+        int result = voiced < MIN_VOICED ? SHORT_NOISE : length*SAMPLES;
         if (result > 0) {
             if (tailWrite != tailStart) {
                 int newer = (tailWrite - tailStart)*SAMPLES;
@@ -148,6 +158,16 @@ final class Endpoint {
         // Preserve the raw measurement even when the pace control saturates.
         strokeSpeed = paceFactor(phraseDbfs);
         phraseSeconds = span * .01;
+    }
+
+    /** Abandon the partial utterance but keep the measured noise floor. */
+    boolean interrupted() {
+        boolean speaking = frames != 0 && voiced >= MIN_VOICED;
+        erase();
+        position = history = above = quiet = frames = voiced = 0;
+        level = 0;
+        waitForQuiet = true;
+        return speaking;
     }
 
     void erase() {

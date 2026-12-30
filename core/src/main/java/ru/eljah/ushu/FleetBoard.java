@@ -48,9 +48,9 @@ final class FleetBoard {
             int k=j*(x.length-1);
             p.oval(mx+(x[k]-cx)*scale,b+(y[k]-cy)*scale,6,6,j==0?MINT:GOLD,1);
         }
-        String[] heads={"Место","Лодка","В пути","Состояние","Время"};
-        int[] col={463,548,656,784,919};
-        for(int j=0;j<5;j++)p.midFit(t(heads[j]),a+col[j],b+207,17,MINT,j<2?78:111);
+        String[] heads={"Место","Лодка","В пути","Состояние","Повороты","Время"};
+        int[] col={456,526,611,717,824,922};
+        for(int j=0;j<heads.length;j++)p.midFit(t(heads[j]),a+col[j],b+207,17,MINT,j<2?65:94);
         for(int n=0;n<f.races.length;n++){
             int i=(n+f.viewer+1)%f.races.length;
             Race r=f.races[i];Boat q=r.boat;
@@ -68,10 +68,11 @@ final class FleetBoard {
             p.oval(a+col[1]-19,v,8,8,color,1);
             p.mid("#"+(i+1),a+col[1]+10,v,20,IVORY);
             double d=max(0,r.station-f.start);
-            p.midFit(d<1000?(int)d+t(" м"):StageBrief.km(d)+t(" км"),a+col[2],v,17,IVORY,100);
-            p.midFit(t(state(f,i)),a+col[3],v,17,MINT,136);
+            p.midFit(d<1000?(int)d+t(" м"):StageBrief.km(d)+t(" км"),a+col[2],v,17,IVORY,91);
+            p.midFit(t(state(f,i)),a+col[3],v,17,MINT,112);
+            p.mid(f.autoHelm(i)?f.helmSkill(i)+"%":"–",a+col[4],v,18,IVORY);
             double secs=f.tour==null?r.time:f.tour.score(i)/60.;
-            p.midFit(UshuGame.time(secs),a+col[4],v,18,IVORY,104);
+            p.midFit(UshuGame.time(secs),a+col[5],v,18,IVORY,95);
         }
         if(f.tour!=null){
             int id=f.viewer;

@@ -6,16 +6,22 @@ import static java.lang.Math.*;
 
 /** Bot driver. Never writes poses or velocities. All manoeuvres use Race orders. */
 final class Skipper {
-    private final Pilot pilot=new Pilot();
+    final HelmPractice helm;
+    private final Pilot pilot;
     private final Passing passing=new Passing();
     private final int id;
     private int waiting,stuck,resumed;
     private int rowing,lastHelm,coastUntil;
     private boolean finishing;
     private double best=-1,retryTime;
-    Skipper(int id){this.id=id;}
-    void castOff(Race r,int ticks){
-        if(ticks<135)r.command(8,true);
+    Skipper(int id,int seed){
+        this.id=id;
+        helm=new HelmPractice(seed);
+        pilot=new Pilot();
+    }
+    void castOff(Race r){
+        double fromBank=r.river.offset(r.boat.x,r.boat.y,r.station)-r.river.left(r.station);
+        if(fromBank<4.6&&sin(r.boat.yaw-r.river.direction(r.station))<-.7)helm.check();
         else pilot.steer(r);
     }
     static int interval(boolean closeQuarters){return closeQuarters?6:12;}
@@ -28,9 +34,10 @@ final class Skipper {
         int elapsed=fleet.equalCrews?interval(launch||r.flood!=null):
                 r.rescues>0&&r.flood!=null?5:5+id%4;
         if((fleet.tick-resumed)%elapsed!=0)return;
+        helm.quiet();
         Boat b=r.boat;
         if(launch&&r.station<35){
-            castOff(r,fleet.launchAge(id));
+            castOff(r);
             return;
         }
         if(fleet.withEffort)pilot.book.observe(r);
@@ -52,14 +59,14 @@ final class Skipper {
             return;
         }
         if(stuck>60*7&&stuck%390<115){
-            r.command(8,true);
+            helm.check();
             return;
         }
         int n=fleet.goal(r);
         if(n>=0&&fleet.distance(id)<19){
             passing.reset();
             if(!approachClear(fleet,r,n)){
-                if(b.vx*b.vx+b.vy*b.vy>2.8&&fleet.distance(id)<13)r.command(8,true);
+                if(b.vx*b.vx+b.vy*b.vy>2.8&&fleet.distance(id)<13)helm.check();
                 else pilot.steer(r);
                 return;
             }
@@ -67,20 +74,24 @@ final class Skipper {
             double edge=RouteSites.edge(r.river,n);
             double x=r.river.east(edge,s)-b.x,y=r.river.north(edge,s)-b.y;
             if(x*x+y*y<10){
-                for(int seat=0;seat<6;seat++)if(!b.busy(seat))r.plant(seat);
-                if(b.vx*b.vx+b.vy*b.vy>2.6)r.command(8,true);
+                if(b.vx*b.vx+b.vy*b.vy>2.6)helm.check();
+                else helm.brace();
                 return;
             }
             if(fleet.withEffort){
                 double distance=Math.sqrt(x*x+y*y);
                 double closing=(x*b.vx+y*b.vy)/distance;
                 if(distance<8&&closing>1.55){
-                    r.command(8,true);
+                    helm.check();
                     return;
                 }
             }
-            double turn=atan2(x-b.vx*.9,y-b.vy*.9)-b.yaw;
-            pilot.row(r,atan2(sin(turn),cos(turn))-.5*b.yawRate(),.16);
+            double axis=r.river.direction(s);
+            double sideways=abs(x*cos(axis)-y*sin(axis));
+            // Leave room for downstream drift while crossing the reach.
+            double lead=min(8,.75*max(0,sideways-2.5));
+            double turn=atan2(x-b.vx*.8-lead*sin(axis),y-b.vy*.8-lead*cos(axis))-b.yaw;
+            pilot.row(r,atan2(sin(turn),cos(turn))-.45*b.yawRate(),.16);
             return;
         }
         if(!pilot.detour(r)&&Passing.clearReach(r)&&((id>0||fleet.withEffort)&&passing.steer(r,pilot)||passing.alongside(r,pilot))){
@@ -101,7 +112,7 @@ final class Skipper {
         }
         if(blocked&&waiting<320){
             waiting+=elapsed;
-            if(b.vx*b.vx+b.vy*b.vy>(r.flood==null?3.7:.64))r.command(8,true);
+            if(b.vx*b.vx+b.vy*b.vy>(r.flood==null?3.7:.64))helm.check();
             return;
         }
         if(!blocked)waiting=0;
@@ -133,10 +144,10 @@ final class Skipper {
         if(finishing){
             // Let the last drive finish, then check excess way once before
             // leaving the helm quiet. The backstroke uses normal crew orders.
-            coastUntil=fleet.tick+16*60;
+            coastUntil=fleet.tick+27*60;
             if(!working){
                 finishing=false;
-                if(b.vx*b.vx+b.vy*b.vy>1.5*1.5)r.command(8,true);
+                if(b.vx*b.vx+b.vy*b.vy>1.5*1.5)helm.check();
             }
         }
         return true;
