@@ -47,14 +47,17 @@ const server=http.createServer((req,res)=>{
       s=qa.targets.get(s);
      }
      qa.seen[n]=(qa.seen[n]||0)+1;
-     if(qa.tracks[n])return;
+     // A slow WebGL frame can occupy the main thread for the entire clip.
+     // If the analyser missed every sample, observe the next actual stroke.
+     const prior=qa.tracks[n];
+     if(prior&&(!prior.ended||prior.peak>.0001||!['paddle','rival'].includes(n)))return;
      const trace=qa.tracks[n]={start:performance.now(),duration:node.buffer?.duration,gain:gain?.value,pan:pan?.value,peak:0,panMin:1,panMax:-1,maxGain:0,state:node.context.state,matched:!!gain};
      const analyzer=node.context.createAnalyser();
      analyzer.fftSize=1024; conn.call(node,analyzer);
      const samples=new Float32Array(1024);
      const timer=setInterval(()=>{
        if(media){trace.paused=media.paused;trace.elapsed=media.currentTime;trace.loop=media.loop;}
-       if(!media&&performance.now()-trace.start>node.buffer?.duration*970){clearInterval(timer);try{node.disconnect(analyzer)}catch{}return;}
+       if(!media&&performance.now()-trace.start>node.buffer?.duration*970){trace.ended=true;clearInterval(timer);try{node.disconnect(analyzer)}catch{}return;}
        if(pan){trace.panMin=Math.min(trace.panMin,pan.value);trace.panMax=Math.max(trace.panMax,pan.value);}
        if(gain){trace.lastGain=gain.value;trace.maxGain=Math.max(trace.maxGain,gain.value);}
        analyzer.getFloatTimeDomainData(samples);
