@@ -21,7 +21,7 @@ final class FleetBoard {
             west=min(west,x[j]);east=max(east,x[j]);south=min(south,y[j]);north=max(north,y[j]);
         }
         cx=(west+east)*.5;cy=(south+north)*.5;
-        scale=min(344/max(1,east-west),375/max(1,north-south));
+        scale=min(264/max(1,east-west),375/max(1,north-south));
     }
     private static String state(Fleet f,int i){
         if(f.night(i))return "Ночёвка";
@@ -36,21 +36,21 @@ final class FleetBoard {
     }
     void draw(Paint p,Fleet f,double w,double h){
         if(match!=f)chart(f);
-        double a=w*.5-490,b=h*.5,mx=a+202;
+        double a=w*.5-490,b=h*.5,mx=a+157;
         p.rect(0,0,w,h,0x041615,.69);
         p.box(a-18,b-309,1016,618,25,INK,.99);
         p.textFit(t("Карта гонки")+"  ·  "+t(f.tour==null?Fleet.TITLES[f.mode]:"Три дня на Юшуте")+
                 (f.equalCrews?"  ·  "+t("Равные экипажи"):""),a+10,b+262,29,IVORY,760);
-        p.box(a,b-209,407,423,20,0x123d42,1);
+        p.box(a,b-209,314,423,20,0x123d42,1);
         for(int j=1;j<x.length;j++)p.line(mx+(x[j-1]-cx)*scale,b+(y[j-1]-cy)*scale,
                 mx+(x[j]-cx)*scale,b+(y[j]-cy)*scale,4,0x63bebe,.88);
         for(int j=0;j<2;j++){
             int k=j*(x.length-1);
             p.oval(mx+(x[k]-cx)*scale,b+(y[k]-cy)*scale,6,6,j==0?MINT:GOLD,1);
         }
-        String[] heads={"Место","Лодка","В пути","Состояние","Повороты","Время"};
-        int[] col={456,526,611,717,824,922};
-        for(int j=0;j<heads.length;j++)p.midFit(t(heads[j]),a+col[j],b+207,17,MINT,j<2?65:94);
+        String[] heads={"Место","Лодка","В пути","Состояние","Повороты","Темп","Ритм","Время"};
+        int[] col={356,420,499,607,718,795,856,938};
+        for(int j=0;j<heads.length;j++)p.midFit(t(heads[j]),a+col[j],b+207,17,MINT,j<2||j==5||j==6?59:90);
         for(int n=0;n<f.races.length;n++){
             int i=(n+f.viewer+1)%f.races.length;
             Race r=f.races[i];Boat q=r.boat;
@@ -62,7 +62,7 @@ final class FleetBoard {
             p.oval(px,py,8,8,INK,1);
             p.mid(""+(i+1),px,py,14,IVORY);
             double v=b+159-i*48;
-            if(i==f.viewer)p.box(a+423,v-20,550,41,9,0x30554e,1);
+            if(i==f.viewer)p.box(a+325,v-20,660,41,9,0x30554e,1);
             int rank=f.rank(i);
             p.mid(rank==0?"–":""+rank,a+col[0],v,20,GOLD);
             p.oval(a+col[1]-19,v,8,8,color,1);
@@ -70,9 +70,13 @@ final class FleetBoard {
             double d=max(0,r.station-f.start);
             p.midFit(d<1000?(int)d+t(" м"):StageBrief.km(d)+t(" км"),a+col[2],v,17,IVORY,91);
             p.midFit(t(state(f,i)),a+col[3],v,17,MINT,112);
-            p.mid(f.autoHelm(i)?f.helmSkill(i)+"%":"–",a+col[4],v,18,IVORY);
+            boolean auto=f.autoHelm(i)&&!f.onBank(i);
+            PacePractice log=f.helm(i).notebook;
+            p.mid(auto?f.helmSkill(i)+"%":"–",a+col[4],v,18,IVORY);
+            p.mid(auto?log.paceSkill()+"%":"–",a+col[5],v,18,IVORY);
+            p.mid(auto?log.rhythmSkill()+"%":"–",a+col[6],v,18,IVORY);
             double secs=f.tour==null?r.time:f.tour.score(i)/60.;
-            p.midFit(UshuGame.time(secs),a+col[5],v,18,IVORY,95);
+            p.midFit(UshuGame.time(secs),a+col[7],v,18,IVORY,93);
         }
         if(f.tour!=null){
             int id=f.viewer;

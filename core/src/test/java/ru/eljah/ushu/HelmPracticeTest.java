@@ -85,18 +85,21 @@ public class HelmPracticeTest {
     @Test public void previousTourFormatsCanResumeWithoutInventingCaptainSkills()throws Exception{
         byte[] map=asset("yushut.bin"),ilet=asset("ilet.bin"),drift=asset("ilet-drift.bin");
         String wood=new String(asset("wood.json"),StandardCharsets.UTF_8);
-        for(boolean equal:new boolean[]{true,false}){
+        for(int version=1;version<=5;version++){
+            boolean equal=(version&1)==0;
             Fleet f=new Fleet(Fleet.RIVER,1,new Crew(0),map,ilet,wood,drift,null,true,Weather.SUN,51,equal,false,null);
             f.startTour();
             for(int i=0;i<30;i++)f.step(false);
             Snapshot old=new Snapshot();
-            old.i(equal?0x55530802:0x55530801);old.i(f.chart());old.i(2);old.b(false);
+            old.i(0x55530800+version);old.i(f.chart());old.i(2);old.b(false);
             old.ints(f.crews[0].seats);
-            if(equal)old.b(false);
-            f.snapshot(old,false);
+            if(equal||version==5)old.b(false);
+            f.snapshot(old,version>=3,false);
             Fleet restored=new FleetSave.Saved(old.encode(),new Crew(0),map,ilet,wood,drift).fleet;
             assertEquals(equal,restored.equalCrews);
-            assertEquals(0,restored.helmSkill(1));
+            assertEquals(version>=3?f.helmSkill(1):0,restored.helmSkill(1));
+            assertEquals(0,restored.helm(1).notebook.paceSkill());
+            assertEquals(0,restored.helm(1).notebook.rhythmSkill());
             assertEquals(f.races[1].station,restored.races[1].station,0);
             String again=FleetSave.encode(restored,false);
             Fleet copy=new FleetSave.Saved(again,new Crew(0),map,ilet,wood,drift).fleet;

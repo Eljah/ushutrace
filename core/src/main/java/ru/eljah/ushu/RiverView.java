@@ -63,11 +63,7 @@ final class RiverView {
         }
         return indices;
     }
-    private final double[] moteX=new double[400],moteY=new double[400];
-    // The visible flecks are passive tracers. Between two nearby samples
-    // project their short segment in world space with the current camera.
-    private final double[] me=new double[400],mn=new double[400],mu=new double[400],mv=new double[400],
-        de=new double[400],dn=new double[400],until=new double[400];
+    private final SurfaceMote[] motes=new SurfaceMote[SurfaceMote.COUNT];
 
     RiverView(Paint p,Race race,Crew crew){
         this.p=p; this.race=race; r=race.river; b=race.boat;
@@ -81,6 +77,7 @@ final class RiverView {
         if(!water.isCompiled()){
             Gdx.app.error("Water",water.getLog()); water.dispose(); water=null;
         }
+        for(int i=0;i<motes.length;i++)motes[i]=new SurfaceMote();
         reset();
     }
 
@@ -105,12 +102,7 @@ final class RiverView {
         wildlife.life.reset();
         raft.clearTrails();
         yaw=course(r,race.station);
-        for(int i=0;i<moteX.length;i++) resetMote(i,race.station-9+noise(i*883+7)*49);
-    }
-    void resetMote(int i,double y){
-        moteX[i]=r.left(y)+(.035+noise(i+157)*.93)*r.width(y);
-        moteY[i]=y;
-        until[i]=0;
+        for(int i=0;i<motes.length;i++)motes[i].reset(r,i,race.station);
     }
     // GWT's double-precision product can lose low bits of the planting seed.
     // Both half-word products are exact on JS and preserve Java's low 32 bits.
@@ -465,42 +457,43 @@ final class RiverView {
         }
         if(water!=null) p.batch.setShader(null);
     }
+    // A two-pixel glint needs only two triangles at survey zoom.
+    private void fleck(double x,double y,double radius,int colour,double alpha){
+        if(radius>=2)p.oval(x,y,radius,.78*radius,colour,alpha);
+        else p.quad(x-radius,y,x,y+.87*radius,x+radius,y,x,y-.87*radius,colour,alpha);
+    }
     private void motes(double dt){
         double glow=weather==Weather.SUN?1:weather==Weather.CLOUD?.61:weather==Weather.RAIN?.44:.31;
-        for(int i=0;i<moteX.length;i++){
-            double yy=moteY[i],xx=moteX[i];
-            if(yy<race.station-9||yy>race.station+40){
-                double d=(yy-race.station+9)%49;
-                resetMote(i,race.station-9+(d<0?d+49:d));
-                continue;
-            }
-            if(until[i]<=0){
-                if(xx<r.left(yy)||xx>r.right(yy)){resetMote(i,yy);continue;}
-                Boat.Water local=race.wood.at(xx,yy);
-                if(local.depth<.01){resetMote(i,race.station-9);continue;}
-                mu[i]=local.u;mv[i]=local.v;
-                me[i]=r.east(xx,yy);mn[i]=r.north(xx,yy);
-                double endX=xx+mu[i]*.37,endY=yy+mv[i]*.37;
-                de[i]=r.east(endX,endY)-me[i];
-                dn[i]=r.north(endX,endY)-mn[i];
-                // Refresh each frame over timber or flats. Stagger the
-                // rest and guard faster jets by distance as well as time.
-                double speed=Math.sqrt(mu[i]*mu[i]+mv[i]*mv[i]);
-                until[i]=local.timber||local.depth<.22?0:
-                    Math.min(.10/(speed+.001),.072+.007*(i%11));
-            }
-            double e=me[i],n=mn[i];
-            moteX[i]+=mu[i]*dt;moteY[i]+=mv[i]*dt;
-            me[i]+=de[i]*(dt/.37);mn[i]+=dn[i]*(dt/.37);until[i]-=dt;
-            double a=x(e,n,0),s=y(e,n,0),h=k(e,n,0);
-            if(a<-10||a>p.w+10||s<0||s>p.h) continue;
-            if(i%7==0){
-                int colour=i%2==0?0xd6a862:0xbc8045;
-                p.oval(a,s-1,h*.054,h*.025,0x342523,.36);
-                p.oval(a,s,h*.049,h*.021,colour,.5+glow*.28);
-            }else {
-                double u=e+de[i],v=n+dn[i],f=.5+.5*Math.sin(i*43+now*2.3);
-                p.line(a,s,x(u,v,0),y(u,v,0),h*.022,0xfffae9,(.07+.34*f)*glow);
+        for(int i=0;i<motes.length;i++){
+            SurfaceMote m=motes[i];
+            if(!m.step(r,race.wood,race.station,dt))continue;
+            double e=m.east,n=m.north,h=k(e,n,0);
+            double a=x(e,n,0),s=y(e,n,0);
+            if(a< -10||a>p.w+10||s<0||s>p.h)continue;
+            // Keep a speck visible at survey zoom, then fade it into distant water.
+            double fade=Math.min(1,h/19);
+            double size=Math.max(1.15,.037*h);
+            int kind=i%8;
+            if(kind==0){
+                // A curled leaf, one pointed quad with a darker underside.
+                double l=2.1*size,t=(i%16==0?.72:-.54)*size;
+                float edge=pack(0x492d1b,.62*fade),face=pack(i%24==0?0xb6aa60:0xe3aa55,(.46+.36*glow)*fade);
+                p.gradient(a-l,s-t,a-.22*l,s+size,a+l,s+t,a+.18*l,s-size,face,face,face,edge);
+            }else if(kind==1){
+                fleck(a,s,size,0xf1c788,(.32+.23*glow)*fade);
+            }else{
+                // The distance between the flecks represents the same time
+                // everywhere. Both endpoints follow the world-space current.
+                double u=e-.29*m.ve,v=n-.29*m.vn;
+                double tx=x(u,v,0),ty=y(u,v,0);
+                double glint=.5+.5*Math.sin(i*43+now*2.3);
+                double light=fade*(.35+.65*glow)*(.76+.24*glint);
+                if(kind<4){
+                    fleck(a,s,size,0xfffae9,.53*light);
+                    if(m.speed>.28)fleck(tx,ty,.68*size,0xfffae9,.33*light);
+                }else{
+                    p.line(a,s,tx,ty,Math.max(.84,h*.022),0xfffae9,(.11+.15*glint)*light);
+                }
             }
         }
     }

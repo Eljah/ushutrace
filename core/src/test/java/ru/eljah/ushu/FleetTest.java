@@ -131,8 +131,9 @@ public class FleetTest {
         for(int i=0;i<6;i++)fatigue+=f.orders[1].effort(i).fatigue();
         assertTrue(fatigue/6>.05);
         if(mode==Fleet.BOB){
-            // Swap the resting boat and allow the new captain a full approach.
-            while(f.tick<60*55&&player.station<chaser.station+3)f.stepMask(1);
+            // After swapping control, allow up to a minute from the start for
+            // a novice to complete the return pass (including a missed approach).
+            while(f.tick<60*60&&player.station<chaser.station+3)f.stepMask(1);
             assertTrue(player.station>=chaser.station+3);
             assertEquals(0,chaser.rescues+player.rescues);
             assertTrue(f.free(pitch));

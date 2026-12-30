@@ -130,7 +130,7 @@ final class Skipper {
         for(int i=0;i<6;i++)if(b.stroking(i)){working=true;break;}
         if(!drifting){
             if(working)rowing+=elapsed;
-            if(rowing<120*60)return false;
+            if(rowing<helm.notebook.workTicks())return false;
         }
         if(!clearToDrift(fleet,r,drifting)){
             coastUntil=0;
@@ -144,9 +144,10 @@ final class Skipper {
         if(finishing){
             // Let the last drive finish, then check excess way once before
             // leaving the helm quiet. The backstroke uses normal crew orders.
-            coastUntil=fleet.tick+27*60;
+            coastUntil=fleet.tick+helm.notebook.restTicks();
             if(!working){
                 finishing=false;
+                helm.notebook.planRest();
                 if(b.vx*b.vx+b.vy*b.vy>1.5*1.5)helm.check();
             }
         }
@@ -160,7 +161,7 @@ final class Skipper {
         double s=r.station;
         if(r.visible(r.next)&&(!drifting||r.gaps[r.next].s-s<24))return false;
         for(Race other:fleet.races)if(other!=r&&(!other.done||fleet.moored(other.slot))&&
-                abs(other.station-s)<=TreeGap.REACH&&RiverSight.sees(r,other))return false;
+                abs(other.station-s)<=14&&RiverSight.sees(r,other))return false;
         double d=r.river.offset(b.x,b.y,s),heading=r.river.direction(s);
         double lateral=b.vx*cos(heading)-b.vy*sin(heading);
         if(cos(b.yaw-heading)<(drifting?.91:.99)||abs(b.yawRate())>(drifting?.25:.05)||

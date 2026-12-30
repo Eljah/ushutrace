@@ -498,8 +498,8 @@ final class Fleet {
         r.done=true;
     }
 
-    void snapshot(Snapshot s){snapshot(s,true);}
-    void snapshot(Snapshot s,boolean includeHelms){
+    void snapshot(Snapshot s){snapshot(s,true,true);}
+    void snapshot(Snapshot s,boolean includeHelms,boolean includePace){
         tick=s.i(tick); collisions=s.i(collisions); finishers=s.i(finishers);
         nextRetry=s.i(nextRetry); previousMask=s.i(previousMask);
         s.ints(day);s.ints(owner);s.ints(place);s.ints(pad);s.ints(approach);
@@ -513,9 +513,10 @@ final class Fleet {
             stops[j].snapshot(s);
             // Old saves have no observations. Never inherit a provisional
             // launch simulated by the constructor with a different seed.
-            if(s.reading&&!includeHelms)skippers[j]=new Skipper(j,chart()^((j+11)*0x73f6511));
+            if(s.reading&&!includePace)skippers[j]=new Skipper(j,chart()^((j+11)*0x73f6511));
             skippers[j].snapshot(s,this);
         }
         if(includeHelms)for(Skipper skipper:skippers)skipper.helm.snapshot(s);
+        if(includePace)for(Skipper skipper:skippers)skipper.helm.snapshotPace(s);
     }
 }

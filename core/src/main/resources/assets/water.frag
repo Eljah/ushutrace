@@ -56,6 +56,9 @@ void main(){
     float t=clock;
     float edge=min(info.r,1.-info.r);
     float distanceLook=smoothstep(-4.,17.,sight.y);
+    // The floodplain already has slower surveyed flow. Shelter from the trees
+    // softens the moving facets without changing the speed of advection.
+    float exposure=1.-.46*flood;
     // Capillary waves lie across the flow, while foam stretches downstream.
     vec2 broad=vec2(.84,3.75);
     float swell=advect(plane*broad,v*broad*3.,t/3.);
@@ -64,8 +67,8 @@ void main(){
     float fine=valueNoise(plane*vec2(4.9,21.)+vec2(-t*.25,1.8*ripples-1.4*t));
     fine=mix(fine,.5,.76*distanceLook);
     float wind=1.+.27*rain-.32*fog;
-    float shift=wind*(.49*(swell-.5)+.35*(ripples-.5)+.16*(fine-.5));
-    float line=smoothstep(.53,.64,.66*ripples+.24*fine+.1*swell);
+    float shift=exposure*wind*(.49*(swell-.5)+.35*(ripples-.5)+.16*(fine-.5));
+    float line=exposure*smoothstep(.53,.64,.66*ripples+.24*fine+.1*swell);
     float stream=advect(plane*vec2(6.4,1.7)+vec2(.92,.7)*ripples,v*vec2(25.6,6.8),t*.25);
 
     // Broken reflection of the wooded banks. Tree heights, trunk spacing and
@@ -94,9 +97,12 @@ void main(){
     // only at a slant or on upward-facing facets of the little waves.
     vec3 amber=mix(vec3(.29,.237,.187),vec3(.38,.244,.157),sun);
     vec3 shallows=mix(vec3(.557,.483,.375),vec3(.788,.559,.315),sun);
-    float sand=1.-smoothstep(.09,.8,info.y+.09*(swell-.5));
+    // Flooded woodland has the same water as the main channel. Its shallow
+    // litter-covered floor doesn't show through as a bright sand bar.
+    float depth=mix(info.y,max(.86,info.y),flood*smoothstep(0.,.015,info.y));
+    float sand=1.-smoothstep(.09,.8,depth+.09*(swell-.5));
     vec3 body=mix(amber,shallows,sand);
-    body*=1.-.16*smoothstep(.8,2.4,info.y);
+    body*=1.-.16*smoothstep(.8,2.4,depth);
     body*=1.-.46*wood;
     body*=1.-.31*rain;
     float shine=clamp(.062+.55*distanceLook+.56*shift+.107*line+.12*rain+.16*fog,.02,.965);
@@ -111,7 +117,7 @@ void main(){
         float x=sight.x/(12.+sight.y*.8)+.30*sight.z+.37*shift;
         float track=(1.-smoothstep(.02,.24,abs(x)))*(.28+.72*distanceLook)*(1.-.81*wood);
         c=mix(c,vec3(1.,.788,.48),track*(.19+.47*line));
-        float flash=smoothstep(.725,.835,ripples*.64+fine*.36);
+        float flash=exposure*smoothstep(.725,.835,ripples*.64+fine*.36);
         c+=vec3(1.,.878,.596)*flash*(.14+1.26*track);
     }
     if(rain>.5){
@@ -120,7 +126,7 @@ void main(){
     }
     // Static sand ripples show through thin water. On exposed bars they
     // replace moving reflections, foam and rain rings entirely.
-    if(info.y<.48){
+    if(depth<.48){
         float grain=valueNoise(plane*vec2(3.6,10.5));
         float drift=valueNoise(plane*vec2(1.4,.61));
         float bedform=sin(plane.x*23.+plane.y*6.7+drift*9.);
@@ -145,16 +151,7 @@ void main(){
         // Dark, irregular saturation line on the wet side of a sand tongue.
         float rim=smoothstep(.001,.014,info.y)*(1.-smoothstep(.014,.056,info.y));
         beach-=vec3(.115,.109,.085)*rim*(.4+.6*drift);
-        c=mix(beach,c,wet*mix(.66,1.,smoothstep(.07,.48,info.y)));
-    }
-    if(flood>0.){
-        // Tea-coloured water over last autumn's litter, with patches
-        // of silver sky broken up by the emergent alders and slow current.
-        vec3 pool=mix(vec3(.138,.105,.068),forest,.22);
-        pool+=vec3(.073,.047,.018)*(swell-.35);
-        pool=mix(pool,sky,.10+.24*distanceLook+.17*line+.12*stream);
-        pool+=vec3(.45,.52,.49)*smoothstep(.73,.88,ripples+.14*stream);
-        c=mix(c,pool,.78*flood);
+        c=mix(beach,c,wet*mix(.66,1.,smoothstep(.07,.48,depth)));
     }
     c=mix(c,vec3(.794,.807,.777),fog*(.075+.25*distanceLook));
     gl_FragColor=vec4(c,smoothstep(0.,1.,opacity))*texture2D(u_texture,vec2(.5,.5));
