@@ -121,9 +121,11 @@ final class RiverView {
     // Rotate the world about the raft. Forward is depth in the camera plane.
     double forward(double e,double n){return (e-b.x)*sn+(n-b.y)*cs;}
     double lateral(double e,double n){return (e-b.x)*cs-(n-b.y)*sn;}
-    double k(double e,double n,double z){ return zoom/Math.max(.33,1+forward(e,n)*lens-z*.053); }
+    // Prevent a 15–20 m escarpment from crossing the near plane of the low camera.
+    private double projectedHeight(double z){return z<=3?z:3+(z-3)/(1+.145*(z-3));}
+    double k(double e,double n,double z){ return zoom/Math.max(.33,1+forward(e,n)*lens-projectedHeight(z)*.053); }
     double x(double e,double n,double z){ return p.w*.5+offsetX+(lateral(e,n)-camera)*k(e,n,z); }
-    double y(double e,double n,double z){ return base+(forward(e,n)*pitch+z*lift)*k(e,n,z); }
+    double y(double e,double n,double z){ return base+(forward(e,n)*pitch+projectedHeight(z)*lift)*k(e,n,z); }
 
     // Free orbit in the outfitting screen. Race starts with fresh momentum and camera.
     void orbit(double t,double angle){
@@ -192,7 +194,11 @@ final class RiverView {
         if(race.landmarks!=null)for(YushutBridge bridge:race.landmarks.crossings){
             double ahead=bridge.s-s;
             double blend=BankProfile.smooth(-19,0,ahead)*(1-BankProfile.smooth(24,55,ahead));
-            survey+=(.042-survey)*blend;
+            if(bridge.site==YushutBridge.Site.RAIL){
+                // Show the floodplain as well as the central fairway.
+                double flood=1-BankProfile.smooth(46,113,Math.abs(ahead-9));
+                survey+=(.030-survey)*flood;
+            }else survey+=(.042-survey)*blend;
         }
         // Look down past the downstream parapet at the put-in. Relax to
         // the normal angle over the next few metres, not at the first stroke.
@@ -220,11 +226,12 @@ final class RiverView {
         surface(first,size);
         motes(dt);
         banks.shoreline();
+        if(race.fleet!=null)landings(race.fleet);
         if(race.mill!=null)MillView.draw(this,race.mill,false);
         else logs.low();
         if(race.landmarks!=null)race.landmarks.draw(this,false);
         if(putInBridge!=null)putInBridge.draw(this,false);
-        raft.draw(false);
+        raft.fleet(race.fleet);
         if(race.mill!=null)MillView.draw(this,race.mill,true);
         else logs.high();
         if(race.landmarks!=null)race.landmarks.draw(this,true);
@@ -235,11 +242,42 @@ final class RiverView {
         Atmosphere.draw(p,weather,now);
     }
 
+    // Trace a short stretch of the actual waterline. Its reflection stays
+    // below logs, hulls and trees, and disappears as soon as the crew lands.
+    private void landings(Fleet fleet){
+        for(int i=0;i<RouteSites.PADS.length;i++){
+            double s=RouteSites.at(i)-r.origin();
+            if(s<window.waterFirst-2||s>window.waterLast+2||!fleet.free(i))continue;
+            int side=RouteSites.side(i);
+            double lastX=0,lastY=0,lastFade=0;
+            for(int j=-6;j<=6;j++){
+                double t=s+j*.30;
+                double d=(j==0?RouteSites.edge(r,i):side<0?r.left(t):r.right(t))-.18*side;
+                double e=r.east(d,t),n=r.north(d,t),x=x(e,n,.01),y=y(e,n,.01);
+                double fade=(1-j*j/36.)*(.8+.16*Math.sin(now*3+j*.34));
+                if(j> -6){
+                    double k=k(e,n,0),a=.5*(fade+lastFade);
+                    p.line(lastX,lastY,x,y,Math.max(6,.42*k),GOLD,.45*a);
+                    p.line(lastX,lastY,x,y,Math.max(2,.12*k),0xffed9b,a);
+                }
+                lastX=x;lastY=y;lastFade=fade;
+            }
+        }
+    }
+
     // The hydraulic grid is cell-centred. Include both actual banks and all 17 centres.
     static final int AHEAD=120;
     final SceneWindow window=new SceneWindow();
     private static final int BANDS=WaterFootprint.BANDS, LAST=(BANDS+1)*5;
     private final float[][] strips=new float[END-START+1][LAST+5];
+    // Only the former railway reach needs more vertices. Preserve the
+    // 17 surveyed centres, adding two forest samples and the old margin
+    // either side, within the same flat footprint. No per-frame arrays.
+    private static final int EXTRA=3, EXTENDED=LAST+5+2*EXTRA*5;
+    private final float[] floodVertices=new float[2*EXTENDED];
+    private final short[] floodFaces=faces(BANDS+1+2*EXTRA);
+    private final double[][] floodRows=new double[2*GeoRiver.FOREST_RADIUS+3][2*EXTRA*5];
+    private final float[] floodRow=new float[2*EXTRA*5];
     final WaterFootprint waterOnScreen=new WaterFootprint(END-START);
     private static int waterByte(double v){return (int)Math.max(0,Math.min(255,v+.5));}
     // Flow is immutable for a reach. Store the surveyed east, north,
@@ -258,10 +296,19 @@ final class RiverView {
     }
     private void sample(double[] v,int station){
         double left=r.left(station),width=r.width(station);
-        for(int i=0;i<=BANDS+1;i++){
-            int offset=i*5;
-            // Bank retreat widens only the two outer strips, not the whole cross-section.
-            double wx=WaterFootprint.column(r,i,station);
+        boolean forest=floodIndex(station)>=0;
+        double[] extended=forest?floodRows[floodIndex(station)]:null;
+        for(int i=0;i<=BANDS+1+(forest?2*EXTRA:0);i++){
+            boolean extra=i>BANDS+1;
+            int j=extra?i-BANDS-2:i,offset=j*5;
+            double[] target=extra?extended:v;
+            double wx;
+            if(extra){
+                GeoRiver river=(GeoRiver)r;
+                int side=j<EXTRA?-1:1;
+                double distance=(side<0?j+1:2*EXTRA-j)*river.floodplain(side,station)/EXTRA;
+                wx=(side<0?left:r.right(station))-side*distance;
+            }else wx=WaterFootprint.column(r,i,station);
             double u=(wx-left)/width;
             double e=r.east(wx,station),n=r.north(wx,station);
             double depth=r.waterDepth(wx,station);
@@ -269,9 +316,9 @@ final class RiverView {
                 depth<=.0001?PointBar.bed(r,wx,station):0;
             // Subtract the boat's long-distance coordinates in double
             // precision before converting projected positions to pixels.
-            v[offset]=e;
-            v[offset+1]=n;
-            v[offset+2]=(float)z;
+            target[offset]=e;
+            target[offset+1]=n;
+            target[offset+2]=(float)z;
             // SpriteBatch uses an ABGR float with its low alpha bit cleared.
             // Code 80 is the waterline. Preserve the sign through the mesh so
             // that the dry contour cuts across a face, not along a strip.
@@ -281,10 +328,33 @@ final class RiverView {
             // field and hull clearance, not the colour of the river bottom.
             Boat.Water local=race.wood.at(wx,station);
             int across=2*waterByte(64+local.u*100);
-            v[offset+3]=Color.toFloatBits(waterByte(u*255),bed,
+            target[offset+3]=Color.toFloatBits(waterByte(u*255),bed,
                 waterByte(local.v*100),Math.min(254,across));
-            v[offset+4]=(float)wx;
+            target[offset+4]=(float)wx;
         }
+    }
+    // Include the first dry row above and below the flooded mesh.
+    private int floodIndex(int station){
+        if(race.landmarks==null)return -1;
+        int j=station-(int)Math.floor(race.landmarks.rail)+GeoRiver.FOREST_RADIUS+1;
+        return j>=0&&j<floodRows.length?j:-1;
+    }
+    private void floodRow(int dst,float[] row,int station){
+        double[] q=floodRows[floodIndex(station)];
+        for(int i=0;i<floodRow.length;i+=5){
+            floodRow[i]=(float)x(q[i],q[i+1],0);
+            floodRow[i+1]=(float)y(q[i],q[i+1],0);
+            floodRow[i+2]=(float)q[i+3];
+            floodRow[i+3]=(float)q[i+4];
+            floodRow[i+4]=station+.5f;
+        }
+        System.arraycopy(row,0,floodVertices,dst,5);
+        System.arraycopy(floodRow,0,floodVertices,dst+5,5*EXTRA);
+        System.arraycopy(row,5,floodVertices,dst+5*(1+EXTRA),5*BANDS);
+        System.arraycopy(floodRow,5*EXTRA,floodVertices,dst+5*(1+EXTRA+BANDS),5*EXTRA);
+        System.arraycopy(row,LAST,floodVertices,dst+EXTENDED-5,5);
+        floodVertices[dst+4]+=.5f;
+        floodVertices[dst+EXTENDED-1]+=.5f;
     }
     private void waterRow(float[] v,int station){
         double[] q=cached(station);
@@ -352,6 +422,12 @@ final class RiverView {
                 int c=weather==Weather.SUN?0x70543c:weather==Weather.FOG?0x858986:
                     weather==Weather.RAIN?0x424e54:0x605950;
                 p.quad(a[0],a[1],a[LAST],a[LAST+1],b[LAST],b[LAST+1],b[0],b[1],c,1);
+                continue;
+            }
+            if(floodIndex(first+j)>=0&&floodIndex(first+j+1)>=0){
+                floodRow(0,a,first+j);
+                floodRow(EXTENDED,b,first+j+1);
+                p.batch.draw(p.white,floodVertices,0,floodVertices.length,floodFaces,0,floodFaces.length);
                 continue;
             }
             System.arraycopy(a,0,waterVertices,0,a.length);

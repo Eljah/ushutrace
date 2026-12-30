@@ -6,11 +6,12 @@
   <meta name="theme-color" content="#123e3d">
   <title>Юшут и Илеть · Атлас русла</title>
   <link rel="icon" type="image/svg+xml" href="../ushut.svg?v=meander">
-  <link rel="stylesheet" href="style.css?v=route2">
+  <link rel="stylesheet" href="style.css?v=sites1">
   <script src="../lang.js?v=3"></script>
-  <script src="lang-atlas.js?v=route2"></script>
-  <script defer src="route-layer.js?v=route2"></script>
-  <script defer src="atlas.js?v=route2"></script>
+  <script src="lang-atlas.js?v=sites1"></script>
+  <script defer src="journey-sites.js?v=sites1"></script>
+  <script defer src="route-layer.js?v=sites1"></script>
+  <script defer src="atlas.js?v=sites1"></script>
 </head>
 <body>
 <header>
@@ -34,6 +35,9 @@
         <span><i class="shoal"></i><span>Мель</span> &lt; <span id="sandLimit"></span></span>
         <span><i class="bar"></i><span>Коса</span></span>
         <span><i class="clearing"></i><span>Поляна</span></span>
+        <button data-stop="flood" title="Затопленный лес у бывшего железнодорожного моста"><i class="flood"></i>Разлив</button>
+        <button data-stop="camp" title="Следующая чалка"><i class="camp"></i>Чалка</button>
+        <button data-stop="cliff" title="Следующий песчаный обрыв"><i class="cliff"></i>Обрыв</button>
       </div>
       <div class="zoom card">
         <button id="fit" title="Показать всю реку">Вся река</button>
@@ -81,12 +85,15 @@
         <div class="arrows"><button id="prev" title="Выше по течению" aria-label="Предыдущее сечение">←</button><button id="next" title="Ниже по течению" aria-label="Следующее сечение">→</button></div>
       </div>
       <select id="structure" aria-label="Выбрать место на маршруте">
-        <option value="" disabled>Излучины, мосты, косы и поляны</option>
+        <option value="" disabled>Мосты, излучины, чалки и обрывы</option>
       </select>
       <small id="obstacle" hidden></small>
       <div id="gameBanks" hidden>
         <small id="gameReading"></small>
         <a id="putIn" hidden><span>Стапель · Мочалище</span> ↗</a>
+        <a id="bobSite" href="https://www.openstreetmap.org/node/7060860293" target="_blank" rel="noopener" hidden><span>Бобровая поляна</span> · OSM ↗</a>
+        <a id="approach" hidden><span>Начать за 50 м до места</span> →</a>
+        <a id="campRace" hidden><span>Гонка с тремя ботами</span> →</a>
       </div>
       <a class="launch" id="launch">Стапель здесь <span id="launchCell">→</span></a>
       <small id="gameLevel" hidden>На Илети игра всегда начинается при среднем уровне воды из последнего среза.</small>

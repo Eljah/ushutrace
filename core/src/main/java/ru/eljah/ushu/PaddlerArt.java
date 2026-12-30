@@ -10,7 +10,6 @@ import com.badlogic.gdx.utils.Disposable;
 final class PaddlerArt implements Disposable {
     static final int COUNT=Turn.COUNT;
     static final double STEP=2*Math.PI/COUNT;
-    final RowPose[] poses=new RowPose[6];
     private final Texture atlas=Paint.texture("paddlers.png");
     private final ShaderProgram shader=new ShaderProgram(Gdx.files.internal("assets/turn.vert"),
                                                        Gdx.files.internal("assets/turn.frag"));
@@ -18,7 +17,6 @@ final class PaddlerArt implements Disposable {
     private final short[] indices={0,1,2,2,3,0};
 
     PaddlerArt(){
-        for(int i=0;i<poses.length;i++)poses[i]=new RowPose();
         if(!shader.isCompiled())Gdx.app.error("PaddlerArt",shader.getLog());
     }
     static int index(double yaw){

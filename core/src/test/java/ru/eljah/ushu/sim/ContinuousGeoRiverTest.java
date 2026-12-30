@@ -74,14 +74,23 @@ public class ContinuousGeoRiverTest {
         double s=99970-r.origin();
         assertEquals(0,training.stageRise(0),0);
         assertEquals(0,training.floodplain(-1,0),0);
-        assertEquals(4.8,r.floodplain(-1,s),.001);
-        assertEquals(2.6,r.floodplain(1,s),.001);
-        assertEquals(training.width(0)+7.4,r.width(s),.001);
+        assertEquals(36,r.floodplain(-1,s),.001);
+        assertEquals(22,r.floodplain(1,s),.001);
+        assertEquals(training.width(0)+58,r.width(s),.001);
         for(int side:new int[]{-1,1}){
             double edge=side<0?r.left(s):r.right(s),d=edge-side*r.floodplain(side,s)*.5;
             assertEquals(0,r.waterDepth(edge,s),1e-8);
             assertEquals(.5*r.stageRise(s),r.waterDepth(d,s),1e-8);
-            assertTrue(r.speed(d,s)>0&&r.speed(d,s)<r.speed(0,s)*.1);
+            assertTrue(r.speed(d,s)>.025&&r.speed(d,s)<r.speed(0,s)*.1);
+            assertEquals(0,r.speed(edge,s),1e-8);
+            assertEquals(0,r.floodplain(side,s+GeoRiver.FOREST_RADIUS),1e-8);
+            double oldEdge=edge-side*r.floodplain(side,s);
+            assertEquals(r.stageRise(s),r.waterDepth(oldEdge,s),1e-7);
+            for(int j=0;j<17;j++){
+                double x=r.stripCenter(j,s);
+                assertEquals(training.stripCenter(j,0),x,1e-8);
+                assertEquals(training.speed(x,0),r.speed(x,s),1e-7);
+            }
             r.locate(s);
             assertEquals(r.waterDepth(d,s),r.depth(r.east(d,s),r.north(d,s)),1e-7);
         }

@@ -46,6 +46,11 @@ final class SceneWindow {
             int r=outside(bx,by,sn,cs,camera,half,lens,near,far);
             int left=l&outside(ax+a.de*a.dist[outer],ay+a.dn*a.dist[outer],sn,cs,camera,half,lens,near,far);
             int right=r&outside(bx+b.de*b.dist[outer],by+b.dn*b.dist[outer],sn,cs,camera,half,lens,near,far);
+            // A flooded strip has standing trees between the old waterline
+            // and the outer edge. A visible trunk can lie tens of metres
+            // closer to the camera than both ends of the dry bank mesh.
+            if(a.flood>0)left&=outside(ax-a.de*a.flood,ay-a.dn*a.flood,sn,cs,camera,half,lens,near,far);
+            if(b.flood>0)right&=outside(bx-b.de*b.flood,by-b.dn*b.flood,sn,cs,camera,half,lens,near,far);
             // Adjacent sections can straddle a corner even when neither
             // has an endpoint on screen. Reject only on a common plane.
             if(s>start){

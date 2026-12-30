@@ -194,6 +194,12 @@ final class MayBanks {
         ramp[8]=mix(0x564434,leaf,.39);
         ramp[9]=mix(0x4b4134,0x384034,a.wood);
         ramp[10]=0x66513d;
+        if(a.cliff>0){
+            double exposed=smooth(1,5,a.cliff);
+            int dune=mix(0x986141,0xffdaa2,light);
+            for(int i=2;i<9;i++)
+                ramp[i]=mix(ramp[i],mix(dune,0x8f512e,i==5?.37:i==3?.25:.08),exposed);
+        }
         if(a.meadow>0){
             int dryGrass=mix(0x91805a,0xd2b674,light);
             for(int i=5;i<=10;i++)

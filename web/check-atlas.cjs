@@ -9,7 +9,7 @@ const read = (path, size) => {
   if (size!==undefined) assert.equal(buf.length,size,path);
   return buf;
 };
-const {n,across:m,step,epochs,snapshots,start:launch}=JSON.parse(read('data/meta.json'));
+const {n,across:m,step,epochs,snapshots,start:launch,structures}=JSON.parse(read('data/meta.json'));
 assert.equal(n,28052);
 assert.equal(m,17);
 assert.deepEqual(snapshots,[0,1,6,48,96,144]);
@@ -205,6 +205,25 @@ assert.deepEqual(coverAt(launch),[1000,0]);
 assert.deepEqual(coverAt(98725),[0,0]);
 assert.deepEqual(coverAt(114310),[0,1000]);
 assert.deepEqual(coverAt(120010),[1000,1000]);
+// The hydraulic cross section stops at the normal banks. The atlas adds
+// the flooded forest only from the game shoreline, including both margins.
+const rail=structures.find(s=>s.osm===760696351).i;
+for(const [bank,flood] of [36,22].entries()){
+  for(const [i,expected] of [[rail,flood],[rail-30,0],[rail+30,0]]){
+    const normal=at(i,2)/2+highZ.readFloatLE(i*12+4+4*bank);
+    assert.ok(Math.abs(game(i,17+bank)/100-normal-expected)<.01,'Flood extent '+i+' '+bank);
+  }
+}
+const sites={};
+require('node:vm').runInNewContext(read('journey-sites.js').toString(),{window:sites});
+const {camps,cliffs}=sites.USHU_SITES;
+const mill=structures.find(s=>s.type==='mill').s;
+assert.ok(camps.some(([s,b])=>b===-1&&Math.abs(s-105738)<15));
+assert.ok(camps.some(([s])=>Math.abs(s-mill-1000)<25));
+assert.ok(cliffs.some(([a,b,side,h])=>a<=121695&&b>=121695&&side===1&&h>=18));
+for(const [s,side] of camps)assert.ok(s>=launch&&s<ilet.mouth&&s%step===0&&Math.abs(side)===1);
+for(const [lo,hi,side,h,s] of cliffs)
+  assert.ok(launch<=lo&&lo<=s&&s<=hi&&hi<ilet.mouth&&s%step===0&&Math.abs(side)===1&&h>0);
 assert.ok(game(140500/step,26)>game(140500/step,18)); // right bar crosses the axis
 assert.ok(game(141705/step,25)>3000&&game(141705/step,26)===0);
 console.log({launch,rows,shoals,sand,permanent,meadows});

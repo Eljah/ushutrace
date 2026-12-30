@@ -11,7 +11,7 @@ final class YushutBridge {
         UPPER(20360,.20,.80,.32,.268,4.4,3.55),
         WOOD(36060,.25,.75,.30,.344,1.95,2.39),
         MOCHALISHCHE(98684.8,.23,.77,.85,-.013,4.35,4.1),
-        RAIL(GeoRiver.RAIL,.21,.78,.65,.26,1.76,3.85),
+        RAIL(GeoRiver.RAIL,.21,.78,.65,.26,1.76,2.26),
         PAMASHTUR(119355,.20,.80,.55,-.018,5.15,4.55),
         PONTOON(132675,0,0,0,.311,.88,.36);
 
@@ -30,10 +30,14 @@ final class YushutBridge {
         return false;
     }
 
+    // The low crossing predates the flood. Do not stretch its beams
+    // as the wet edge migrates out into the alder woods on either side.
+    static final double RAIL_BEAM=.56;
     final Site site;
     final double s,lo,hi;
     private final GeoRiver f;
-    private final double e,n,de,dn,sn,cs,l,r,z,h;
+    final double l,r;
+    private final double e,n,de,dn,sn,cs,z,h;
 
     YushutBridge(GeoRiver river,Site site){
         f=river;this.site=site;s=site.at-f.origin();z=site.z;h=site.half;
@@ -42,7 +46,7 @@ final class YushutBridge {
         e=f.east(0,s);n=f.north(0,s);
         double a=f.left(s)+f.floodplain(-1,s),b=f.right(s)-f.floodplain(1,s);
         lo=a+site.left*(b-a);hi=a+site.right*(b-a);
-        l=f.left(s)-10;r=f.right(s)+10;
+        l=a-10;r=b+10;
     }
     double east(double d){return e+d*de;}
     double north(double d){return n+d*dn;}
@@ -65,7 +69,7 @@ final class YushutBridge {
         double k=scale(v,d,0,0),w=site.radius;
         int shadow=site==Site.WOOD?0x412b21:0x514c48;
         int light=site==Site.WOOD?0x996c47:site==Site.PAMASHTUR?0xe5dfce:0xaea28d;
-        double top=z-(site==Site.RAIL?.99:site==Site.WOOD?.42:.76);
+        double top=z-(site==Site.RAIL?RAIL_BEAM:site==Site.WOOD?.42:.76);
         v.p.oval(x(v,d,0,0),y(v,d,0,0),k*(w+.21),k*(w+.1)*.54,0x231f1b,.56*alpha);
         v.p.oval(x(v,d,-w,0),y(v,d,-w,0),k*(w+.09),.08*k,0xffefcf,.68*alpha);
         face(v,0,d-w,d+w,0,top,shadow,alpha);
@@ -75,7 +79,7 @@ final class YushutBridge {
         double cap=w+.48;
         face(v,0,d-cap,d+cap,top-.31,top,shadow,alpha);
         face(v,0,d-cap,d+cap,top-.25,top-.04,light,alpha);
-        if(site==Site.RAIL||site==Site.WOOD){
+        if(site==Site.WOOD){
             beam(v,0,d-w,top-.84,d-cap,top-.13,.13,shadow,alpha);
             beam(v,0,d+w,top-.84,d+cap,top-.13,.13,shadow,alpha);
         }
@@ -121,14 +125,11 @@ final class YushutBridge {
     }
 
     private void timber(RiverView v,double alpha){
-        boolean rail=site==Site.RAIL;
-        // Dismantled line. Deep plate girders, flange strips, riveted ribs,
-        // uneven transverse timbers and a worn track where rails once ran.
         for(int side=1;side>=-1;side-=2){
             double a=h*side*.76;
             if(side<0){
                 plane(v,l,r,-h,h,z-.09,0x40332a,alpha);
-                double pitch=rail?.48:.27;
+                double pitch=.27;
                 for(double d=l;d<r;d+=pitch){
                     double q=RiverView.noise((int)(d*91));
                     double extent=h+.09*(q-.5);
@@ -136,25 +137,62 @@ final class YushutBridge {
                             Paint.mix(0x6d5139,0xad8861,q),alpha);
                     face(v,-extent,d,d+pitch*.94,z-.14,z,0x4a3024,alpha);
                 }
-                plane(v,l,r,-h,h,z+.01,rail?0xc5bea9:0xc09b73,(rail?.91:.51)*alpha);
+                plane(v,l,r,-h,h,z+.01,0xc09b73,.51*alpha);
                 for(int j=-1;j<=1;j+=2)plane(v,l,r,j*.55,j*.99,z+.02,0x594936,.29*alpha);
             }
-            if(rail){
-                face(v,a,l,r,z-.99,z-.16,0x482f26,alpha);
-                face(v,a,l,r,z-.87,z-.27,0x874d34,alpha);
-                beam(v,a,l,z-.95,r,z-.95,.085,0xc18757,alpha);
-                for(double d=l;d<r;d+=1.18){
-                    beam(v,a,d,z-.93,d,z-.18,.115,0x3d2b26,alpha);
-                    beam(v,a,d-.045,z-.88,d-.045,z-.24,.043,0xc18b65,alpha);
-                    for(double q=.31;q<=.83;q+=.24)
-                        beam(v,a,d,z-q,d+.05,z-q,.049,0xcc966a,alpha);
-                }
-            }else{
-                beam(v,a,l,z-.28,r,z-.28,.31,0x513627,alpha);
-                for(double d=l;d<r;d+=2.3)beam(v,a,d,z,d,z+.72,.10,0x815d42,alpha);
-                beam(v,a,l,z+.71,r,z+.71,.13,0xb78c5b,alpha);
-            }
+            beam(v,a,l,z-.28,r,z-.28,.31,0x513627,alpha);
+            for(double d=l;d<r;d+=2.3)beam(v,a,d,z,d,z+.72,.10,0x815d42,alpha);
+            beam(v,a,l,z+.71,r,z+.71,.13,0xb78c5b,alpha);
         }
+    }
+
+    // Three bare precast spans. The slab joints are above the supports.
+    // Darken the recessed web, light the overhang and weather the concrete.
+    private void concreteSpan(RiverView v,double left,double right,int seed,double alpha){
+        double a=left+.025,b=right-.025;
+        double foot=z-RAIL_BEAM;
+        face(v,-h+.24,a,b,foot,z-.13,0x5c5b52,alpha);
+        face(v,-h+.24,a+.05,b-.05,foot+.045,z-.25,0x979383,alpha);
+        face(v,-h+.14,a,b,foot,foot+.095,0x767464,alpha);
+        face(v,-h,a,b,z-.24,z,0xb0ab9e,alpha);
+        beam(v,-h,a,z-.225,b,z-.225,.035,0x56534c,.75*alpha);
+        for(int k=0;k<18;k++){
+            int id=seed+97*k;
+            double u=a+.18+(b-a-.4)*RiverView.noise(id);
+            double t=RiverView.noise(id+5);
+            face(v,-h,u,u+.024+.14*t,z-.025-.17*t,z,0x494432,.29*alpha);
+        }
+        for(int k=0;k<4;k++){
+            double off=h*(.5*k-1);
+            int stone=Paint.mix(0xaaa699,0xd7d0ba,RiverView.noise(seed+903*k));
+            plane(v,a,b,off,off+h*.5,z,stone,alpha);
+            beam(v,off,a,z,b,z,.028,0x59594c,.66*alpha);
+        }
+        for(int k=0;k<34;k++){
+            int id=seed+277*k;
+            double u=a+.1+(b-a-.6)*RiverView.noise(id);
+            double t=2*(h-.17)*(RiverView.noise(id+4)-.5);
+            plane(v,u,u+.05+.42*RiverView.noise(id+7),t,t+.025+.12*RiverView.noise(id+9),
+                    z+.004,0x756e58,.28*alpha);
+        }
+        beam(v,-h,a,z,b,z,.055,0xf0e4c8,.92*alpha);
+        beam(v,h,a,z,b,z,.045,0xe8dcc0,.83*alpha);
+    }
+
+    private void concrete(RiverView v,double alpha){
+        // Gravel approaches continue through the flooded woods. A narrow
+        // sloping apron meets each end, not another row of floating spans.
+        for(int side=-1;side<=1;side+=2){
+            double a=side<0?l:r;
+            double b=(side<0?f.left(s):f.right(s))+side*11;
+            face(v,-h,a,b,0,z,0x675e4f,alpha);
+            face(v,-h,a,b,.41,z,0x998266,alpha);
+            plane(v,a,b,-h,h,z,0xa7987e,alpha);
+            face(v,-h,a-side*.16,a+side*.3,0,z,0x777469,alpha);
+        }
+        concreteSpan(v,l,lo,113,alpha);
+        concreteSpan(v,lo,hi,379,alpha);
+        concreteSpan(v,hi,r,717,alpha);
     }
 
     // Open for the spring run. No fictional stationary piles in the water.
@@ -190,7 +228,8 @@ final class YushutBridge {
         double alpha=fade*(.19+.81*BankProfile.smooth(h+.6,h+6.6,abs(ahead)));
         plane(v,f.left(s),f.right(s),-h,h,0,0x211d20,.32*fade);
         pier(v,lo,fade);pier(v,hi,fade);
-        if(site==Site.RAIL||site==Site.WOOD)timber(v,alpha);
+        if(site==Site.RAIL)concrete(v,alpha);
+        else if(site==Site.WOOD)timber(v,alpha);
         else road(v,alpha);
     }
 }

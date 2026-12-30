@@ -1,6 +1,7 @@
 package ru.eljah.ushu;
 
 import ru.eljah.ushu.sim.Boat;
+import ru.eljah.ushu.sim.ShoreGrip;
 import static java.lang.Math.*;
 import static ru.eljah.ushu.Paint.mix;
 
@@ -31,21 +32,23 @@ final class PaddleInk {
 
     private double waterline(RowPose r){
         RowPose.Point a=r.blade,d=r.axis;
-        double z=v.b.worldZ(a.x,a.y,a.z);
-        double rise=v.b.worldZ(a.x+d.x,a.y+d.y,a.z+d.z)-z;
+        Boat b=raft.boat();
+        double z=b.worldZ(a.x,a.y,a.z);
+        double rise=b.worldZ(a.x+d.x,a.y+d.y,a.z+d.z)-z;
         return max(LENGTH[0],min(LENGTH[LENGTH.length-1],-z/max(.04,rise)));
     }
-    void trail(RowPose pose,int seat,boolean active){
-        Boat.BladeFlow f=at[seat]=active?v.b.bladeFlow(seat):null;
+    void trail(Race race,RowPose pose,int seat,boolean active){
+        Boat b=race.boat;
+        Boat.BladeFlow f=at[seat]=active?b.bladeFlow(seat):null;
         double x=0,y=0;
         if(active){
             double u=waterline(pose);
             RowPose.Point a=pose.blade,d=pose.axis;
-            x=v.b.worldX(a.x+u*d.x,a.y+u*d.y,a.z+u*d.z);
-            y=v.b.worldY(a.x+u*d.x,a.y+u*d.y,a.z+u*d.z);
+            x=b.worldX(a.x+u*d.x,a.y+u*d.y,a.z+u*d.z);
+            y=b.worldY(a.x+u*d.x,a.y+u*d.y,a.z+u*d.z);
         }
         BladeTrail path=trails[seat];
-        path.advance(v.now,f,x,y,v.r,v.race.wood,v.race.station);
+        path.advance(v.now,f,x,y,race.river,race.wood,race.station);
         if(path.count==0&&path.tip.energy==0)return;
         // Draw each side of the diverging trail at its actual position in the river.
         for(int side=-1;side<=1;side+=2){
@@ -75,16 +78,16 @@ final class PaddleInk {
         if(m.energy==0)return;
         double k=v.k(x,y,0);
         // The displaced water piles up on the upstream lip of the cut.
-        double a=x-.034*m.dx,b=y-.034*m.dy;
+        double east=x-.034*m.dx,north=y-.034*m.dy;
         double prevX=0,prevY=0;
         for(int j=-4;j<=4;j++){
             double turn=j*.39,c=.14*sin(turn),q=.083*cos(turn);
-            double e=a-m.dy*c-m.dx*q,n=b+m.dx*c-m.dy*q;
+            double e=east-m.dy*c-m.dx*q,n=north+m.dx*c-m.dy*q;
             double sx=v.x(e,n,.014),sy=v.y(e,n,.014);
             if(j> -4)p.line(prevX,prevY,sx,sy,max(1,k*.035),0xfff5ce,sqrt(m.energy));
             prevX=sx;prevY=sy;
         }
-        if(v.b.stroking(seat))for(int j=0;j<6;j++){
+        if(b.stroking(seat))for(int j=0;j<6;j++){
             double t=(v.now*3.85+seat*.372+j*.167)%1;
             double d=t*(.21+.036*j),w=(j%2==0?1:-1)*(.055+.135*t);
             double e=x+m.dx*d-m.dy*w,n=y+m.dy*d+m.dx*w,z=.025+.66*t*(1-t)*m.energy;
@@ -95,20 +98,42 @@ final class PaddleInk {
     private double sx,sy,sz;
     private void section(RowPose r,double along,double w,double[] ring){
         RowPose.Point a=r.blade,d=r.axis;
+        Boat b=raft.boat();
         for(int j=0;j<EDGE.length;j++){
             double off=w*EDGE[j];
             double x=a.x+along*d.x+off*sx,y=a.y+along*d.y+off*sy,z=a.z+along*d.z+off*sz;
-            double e=v.b.worldX(x,y,z),n=v.b.worldY(x,y,z),h=v.b.worldZ(x,y,z);
+            double e=b.worldX(x,y,z),n=b.worldY(x,y,z),h=b.worldZ(x,y,z);
             // Refraction makes the submerged portion look a little shallower.
             ring[j*3]=v.x(e,n,h<0?h*.73:h);
             ring[j*3+1]=v.y(e,n,h<0?h*.73:h);
-            ring[j*3+2]=DepthInk.distance(v.forward(e,n),h)-.032;
+            ring[j*3+2]=raft.worldDepth(e,n,h)-.032;
+        }
+    }
+
+    // The bank sprites are billboards. Give the held stem a real 3D fork
+    // through the knuckles, rooted at that same willow or alder.
+    private void branch(Boat b,ShoreGrip g){
+        double x=g.localX(b),y=g.localY(b),z=g.localZ(b);
+        double e=g.rootX(),n=g.rootY(),h=g.rootZ();
+        double a=b.localX(e,n,h),f=b.localY(e,n,h),u=b.localZ(e,n,h);
+        double sign=x>0?1:-1;
+        double dx=(a+x)*.5+sign*(.048-.039*g.load()),dy=(f+y)*.5-.037,dz=(u+z)*.5;
+        raft.bar(a,f,u,dx,dy,dz,.054,0x503729);
+        raft.bar(a,f,u,dx,dy,dz,.026,0xbe995e);
+        raft.bar(dx,dy,dz,x,y,z,.043,0x503729);
+        raft.bar(dx,dy,dz,x,y,z,.021,0xbe995e);
+        for(int fork=-1;fork<=1;fork+=2){
+            double ex=x+.12*fork,ey=y+.08*sign,ez=z+.16+.048*fork;
+            raft.bar(x,y,z,ex,ey,ez,.026,0x5e4730);
+            raft.bead(ex,ey,ez,.023,.035,0xb9b35d);
         }
     }
 
     void draw(RowPose r,int seat,boolean afloat){
         RowPose.Point a=r.blade,d=r.axis;
-        Boat b=v.b;
+        Boat b=raft.boat();
+        ShoreGrip g=b.grip(seat);
+        if(afloat&&g.branch()&&g.reach()>0)branch(b,g);
         Boat.BladeFlow f=afloat?at[seat]:null;
         double turn=b.rudderTurn(seat)*PI*.5,nx=sin(turn),ny=cos(turn);
         if(f!=null&&b.stroking(seat)&&f.wet>0){

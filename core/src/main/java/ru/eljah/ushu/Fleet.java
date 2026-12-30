@@ -1,0 +1,185 @@
+package ru.eljah.ushu;
+
+import ru.eljah.ushu.sim.Boat;
+import ru.eljah.ushu.sim.GeoRiver;
+import ru.eljah.ushu.sim.HullContact;
+import static java.lang.Math.*;
+
+/** One authoritative match. No graphics, wall clock, accounts or network.
+ * An in-process client reads the same state a future snapshot writer would sample. */
+final class Fleet {
+    static final int JAM=0, BENDS=1, BOB=2, FEST=3, BUS=4, RIVER=5;
+    static final String[] KEYS={"jam","bends","bob","mill","bus","river"};
+    static final String[] TITLES={"Очередь в пропил","Крутые излучины","Бобровая поляна","Фестиваль за Мельницей","Места в автобусе","Весь сплав до А-295"};
+    static final double DT=1./60;
+    final int mode,first,limit;
+    final Crew[] crews;
+    final MatchOrders[] orders;
+    boolean applying;
+    final Race[] races;
+    private final Skipper[] skippers;
+    private final int[] contacts,place,pad,approach;
+    private final int[] owner=new int[RouteSites.PADS.length];
+    private final int[] waited;
+    private final boolean[][] touching;
+    private int finishers,nextRetry;
+    int tick,collisions;
+    final double start,finish;
+    boolean landing(){return limit>first;}
+    boolean moored(int i){return pad[i]>=0;}
+    boolean free(int n){return n>=first&&n<limit&&owner[n]==0;}
+    private boolean present(int i){return !races[i].done||moored(i);}
+    int rank(int i){
+        if(races[i].done)return place[i];
+        int rank=finishers+1;
+        for(Race r:races)if(!r.done&&r.station>races[i].station)rank++;
+        return rank;
+    }
+    int goal(Race r){
+        for(int n=first;n<limit;n++)
+            if(free(n)&&RouteSites.at(n)+4>=r.station+r.river.origin())return n;
+        return -1;
+    }
+    double distance(int i){
+        Race r=races[i];
+        int n=goal(r);
+        return max(0,(n<0?finish:RouteSites.at(n)-r.river.origin())-r.station);
+    }
+
+    Fleet(int mode,int bots,Crew player,byte[] map,byte[] ilet,String wood,byte[] drift,String flood){
+        if(mode<0||mode>=KEYS.length||bots<1||bots>7)throw new IllegalArgumentException("Invalid match");
+        this.mode=mode;
+        first=mode==FEST?RouteSites.FIRST_FEST:0;
+        limit=mode==BOB?RouteSites.FIRST_FEST:mode==FEST?owner.length:0;
+        int count=bots+1;
+        orders=new MatchOrders[count];
+        crews=new Crew[count];races=new Race[count];skippers=new Skipper[count];
+        contacts=new int[count];place=new int[count];pad=new int[count];
+        waited=new int[count];approach=new int[count];touching=new boolean[count][count];
+        for(int i=0;i<count;i++){
+            pad[i]=approach[i]=-1;
+            crews[i]=i==0?player:new Crew((i+2)%Outfit.JACKETS.length);
+            skippers[i]=new Skipper(i);
+            Race r=races[i]=mode==JAM?Race.flood(map,wood,flood):mode==BENDS?
+                    new Race(new GeoRiver(map,BendCourse.ORIGIN),wood):
+                    Race.journey(map,ilet,GeoRiver.START,wood,drift);
+            r.fleet=this;r.slot=i;orders[i]=new MatchOrders();
+        }
+        Race r=races[0];
+        start=mode==BOB?105655-GeoRiver.START:mode==FEST?122015-GeoRiver.START:
+                mode==BUS?149195-GeoRiver.START:mode==JAM&&r.flood.closures.length>0?
+                max(0,r.gaps[r.flood.closures[0].index].s-51):0;
+        finish=landing()?RouteSites.at(limit-1)+6-r.river.origin():r.length();
+        for(int i=0;i<count;i++){
+            Race a=races[i];
+            a.startAt(crews[i],a.journey()?start:0);
+            if(!launch(i,start,false))throw new IllegalStateException("No start grid "+mode+"/"+i);
+            a.next=0;
+            while(a.next<a.gaps.length&&a.gaps[a.next].s+3.6<=a.station)a.next++;
+        }
+    }
+
+    /** Staggered start. Reserve room for the entire pair of pontoons even on bends. */
+    boolean canRetry(Race r){
+        return mode!=JAM||r.station>=start+56||tick>=nextRetry;
+    }
+    boolean relaunch(int id){
+        Race r=races[id];
+        double s=r.station;
+        boolean cut=mode==JAM&&s<start+56;
+
+        double back=cut?start:max(start,s-19);
+        if(!launch(id,back,true))return false;
+        if(cut)nextRetry=tick+10*60;
+        r.next=0;
+        while(r.next<r.gaps.length&&r.gaps[r.next].s+3.6<=r.station)r.next++;
+        return true;
+    }
+    private boolean launch(int id,double origin,boolean recovery){
+        Race r=races[id];
+        // Probe on an independent hull so a failed search cannot move this boat.
+        Boat probe=recovery?new Boat(r.river,true):r.boat;
+        if(recovery){crews[id].configure(probe);probe.surface(r.wood);}
+        for(int row=0;row<12;row++){
+            double s=origin+(recovery?-1:1)*row*5.95;
+            if(s<max(0,start-48))break;
+            for(int k=0;k<=24;k++){
+                if(recovery&&mode==JAM&&k>0)break;
+                double d=(k%2==1?-1:1)*((k+1)/2)*.75;
+                if(!probe.tryPlace(s,d)||!clear(id,probe,recovery))continue;
+                if(recovery)r.boat.reset(s,d);
+                r.station=s;
+                return true;
+            }
+        }
+        return false;
+    }
+    private boolean clear(int id,Boat b,boolean recovery){
+        Race r=races[id];
+        if(r.landmarks!=null&&!r.landmarks.clear(b))return false;
+        if(r.islandWood!=null&&r.islandWood.resolve(b,0))return false;
+        for(TreeGap g:r.gaps)if(g.first-5<=b.station&&g.last+5>=b.station&&g.touches(b))return false;
+        for(int j=0;j<(recovery?races.length:id);j++)if(id!=j&&present(j)&&!separated(b,races[j].boat))return false;
+        return true;
+    }
+    private static boolean separated(Boat a,Boat b){
+        double dx=a.x-b.x,dy=a.y-b.y;
+        return dx*dx+dy*dy>32||abs(dx*cos(a.yaw)-dy*sin(a.yaw))>Boat.BEAM+.48&&
+                abs(dx*cos(b.yaw)-dy*sin(b.yaw))>Boat.BEAM+.48&&abs(sin(a.yaw-b.yaw))<.12;
+    }
+
+    /** Commands are submitted by the human or a policy before one fixed tick.
+     * Collision passes include landed hulls as immovable shore obstacles. */
+    void step(boolean automatic){
+        for(int i=0;i<races.length;i++)if(!races[i].done){
+            if(i>0||automatic)skippers[i].steer(this);
+            contacts[i]=races[i].boat.contacts;
+        }
+        applying=true;
+        for(int i=0;i<races.length;i++)if(!races[i].done)orders[i].drain(races[i]);
+        applying=false;
+        for(int sub=0;sub<2;sub++){
+            for(Race r:races)if(!r.done)r.boat.beginStep(DT/2,r);
+            for(int pass=0;pass<3;pass++){
+                boolean any=false;
+                for(int i=0;i<races.length;i++)if(present(i))
+                    for(int j=i+1;j<races.length;j++)if(present(j)){
+                        boolean hit=HullContact.solve(races[i].boat,races[j].boat,moored(i),moored(j),DT/2);
+                        if(pass==0){
+                            if(hit&&!touching[i][j])collisions++;
+                            touching[i][j]=hit;
+                        }
+                        any|=hit;
+                    }
+                if(!any)break;
+            }
+            for(Race r:races)if(!r.done)r.boat.endStep(DT/2);
+        }
+        for(int i=0;i<races.length;i++)if(!races[i].done){
+            Race r=races[i];
+            r.complete(DT,contacts[i]);
+            if(landing())land(i);
+            if(r.done&&(!landing()||moored(i)))place[i]=++finishers;
+        }
+        tick++;
+    }
+    // A short, slow contact inside the bay wins it. No remote reservations.
+    private void land(int i){
+        Race r=races[i];
+        if(r.station>=finish){r.done=true;return;}
+        Boat b=r.boat;
+        int n=goal(r);
+        if(n!=approach[i]){waited[i]=0;approach[i]=n;}
+        if(n<0)return;
+        double s=RouteSites.at(n)-r.river.origin(),edge=RouteSites.edge(r.river,n);
+        if(abs(s-r.station)>4){waited[i]=0;return;}
+        double x=r.river.east(edge,s)-b.x,y=r.river.north(edge,s)-b.y;
+        if(x*x+y*y>3.25*3.25||b.vx*b.vx+b.vy*b.vy>6*6/12.96){waited[i]=0;return;}
+        if(++waited[i]<24)return;
+        owner[n]=i+1;
+        pad[i]=n;
+        b.beach(s,edge,RouteSites.side(n));
+        r.station=s;
+        r.done=true;
+    }
+}

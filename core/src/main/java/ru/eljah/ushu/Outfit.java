@@ -47,6 +47,11 @@ final class Outfit {
     };
     Item jacket,pants,boots;
 
+    Outfit(int uniform,int seat){
+        jacket=JACKETS[uniform];
+        pants=PANTS[INITIAL[seat][1]];
+        boots=BOOTS[INITIAL[seat][2]];
+    }
     Outfit(Preferences prefs,int seat){
         int[] kit=INITIAL[seat];
         jacket=read(prefs,"jacket"+seat,JACKETS,kit[0]);

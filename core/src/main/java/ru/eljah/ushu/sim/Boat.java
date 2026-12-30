@@ -77,6 +77,8 @@ public final class Boat {
     }
     private final Water water=new Water();
     private Surface surface;
+    private ShoreGrip.Branches branches;
+    public void branches(ShoreGrip.Branches source){branches=source;}
     public void surface(Surface value){surface=value;}
     private void sample(double px,double py,double s){
         water.timber=false;
@@ -117,16 +119,23 @@ public final class Boat {
     public double worldX(double a, double b, double c) { return x + r00 * a + r01 * b + r02 * c; }
     public double worldY(double a, double b, double c) { return y + r10 * a + r11 * b + r12 * c; }
     public double worldZ(double a, double b, double c) { return z + r20 * a + r21 * b + r22 * c; }
-    double localX(double a,double b,double c){return r00*(a-x)+r10*(b-y)+r20*(c-z);}
-    double localY(double a,double b,double c){return r01*(a-x)+r11*(b-y)+r21*(c-z);}
-    double localZ(double a,double b,double c){return r02*(a-x)+r12*(b-y)+r22*(c-z);}
+    public double localX(double a,double b,double c){return r00*(a-x)+r10*(b-y)+r20*(c-z);}
+    public double localY(double a,double b,double c){return r01*(a-x)+r11*(b-y)+r21*(c-z);}
+    public double localZ(double a,double b,double c){return r02*(a-x)+r12*(b-y)+r22*(c-z);}
     public FootPush push(int seat){return feet[seat];}
     public double bladeX(int i) { return paddles[i].x; }
     public double bladeY(int i) { return paddles[i].y; }
     public double bladeZ(int i) { return paddles[i].z; }
     public boolean busy(int i) { return paddles[i].busy || feet[i].active(); }
     public boolean planted(int i) { return paddles[i].planted; }
-    public void plant(int i,boolean down) { if(!feet[i].active())paddles[i].plant(down); }
+    public ShoreGrip grip(int i){return paddles[i].grip;}
+    public void plant(int i,boolean down) {
+        if(feet[i].active())return;
+        Paddle p=paddles[i];
+        boolean seek=down&&(!p.planted||p.rudder);
+        p.plant(down);
+        if(seek)p.grip.seek(this,p,river,branches);
+    }
     public boolean rudder(int i) { return paddles[i].rudder; }
     /** Quarter turns of the face, zero for a brace, one for a stern rudder. */
     public double rudderTurn(int i) { return paddles[i].turn; }
@@ -217,6 +226,15 @@ public final class Boat {
         vy = water.v;
     }
 
+    /** Inactive raft with the bow hauled up over the waterline. */
+    public void beach(double s,double edge,int side){
+        station=s;
+        orient(river.direction(s)+side*Math.PI/2);
+        x=river.east(edge,s);
+        y=river.north(edge,s);
+        z=.10;
+        centreAndOmega();
+    }
     private void orient(double heading) {
         river.locate(station);
         pushOff = 0;
@@ -340,6 +358,11 @@ public final class Boat {
     }
 
     private void integrate(double dt, Obstacles obstacles) {
+        beginStep(dt,obstacles);
+        endStep(dt);
+    }
+    /** Split at the velocity solve so all boats share the same contact instant. */
+    public void beginStep(double dt,Obstacles obstacles){
         centreAndOmega();
         fx = fy = tx = ty = tz = 0;
         fz = -G * body.mass;
@@ -363,6 +386,7 @@ public final class Boat {
         }
         for (int i = 0; i < 6; i++) {
             Paddle p = paddles[i];
+            p.grip.tick(dt);
             if (!p.busy) continue;
             p.move(.5 * dt);
             blade(i, p, dt);
@@ -378,6 +402,8 @@ public final class Boat {
         omega();
         if (obstacles != null) obstacles.resolve(this,dt);
         for(int i=0;i<6;i++)feet[i].step(this,dt,strength[i],kg[i]);
+    }
+    public void endStep(double dt){
         double a = qw - .5 * dt * (wx * qx + wy * qy + wz * qz);
         double b = qx + .5 * dt * (wx * qw + wy * qz - wz * qy);
         double c = qy + .5 * dt * (wy * qw + wz * qx - wx * qz);
@@ -393,6 +419,7 @@ public final class Boat {
         station = river.station(x,y,station);
         river.locate(station);
         z = cz + dt * vz - (r20 * body.cx + r21 * body.cy + r22 * body.cz);
+        for(Paddle p:paddles)if(p.grip.active())p.grip.follow(this,p);
     }
 
     private void rotation() {
@@ -450,16 +477,31 @@ public final class Boat {
                            double target,double lo,double hi) {
         double u=-c*ny,v=c*nx,w=a*ny-b*nx;
         double speed=nx*vx+ny*vy+u*wx+v*wy+w*wz;
+        double inv=inverseMass(u,v,w);
+        double load=Math.min(hi,Math.max(lo,(target-speed)/inv));
+        if(load!=0)transmitImpulse(nx,ny,u,v,w,load);
+        return load;
+    }
+    private double inverseMass(double u,double v,double w){
         double i=r00*u+r10*v+r20*w,j=r01*u+r11*v+r21*w,k=r02*u+r12*v+r22*w;
         double[] m=body.inverse;
-        double inv=1/body.mass+i*(m[0]*i+m[1]*j+m[2]*k)
+        return 1/body.mass+i*(m[0]*i+m[1]*j+m[2]*k)
                 +j*(m[3]*i+m[4]*j+m[5]*k)+k*(m[6]*i+m[7]*j+m[8]*k);
+    }
+    private void transmitImpulse(double nx,double ny,double u,double v,double w,double load){
+        vx+=load*nx/body.mass; vy+=load*ny/body.mass;
+        lx+=load*u; ly+=load*v; lz+=load*w;
+        omega();
+    }
+    double pairImpulse(Boat other,boolean fixed,boolean fixedOther,
+                       double px,double py,double pz,double nx,double ny,double target,double lo,double hi){
+        double u=-(pz-cz)*ny,v=(pz-cz)*nx,w=(px-cx)*ny-(py-cy)*nx;
+        double i=-(pz-other.cz)*ny,j=(pz-other.cz)*nx,k=(px-other.cx)*ny-(py-other.cy)*nx;
+        double speed=nx*(vx-other.vx)+ny*(vy-other.vy)+u*wx+v*wy+w*wz-i*other.wx-j*other.wy-k*other.wz;
+        double inv=(fixed?0:inverseMass(u,v,w))+(fixedOther?0:other.inverseMass(i,j,k));
         double load=Math.min(hi,Math.max(lo,(target-speed)/inv));
-        if(load!=0){
-            vx+=load*nx/body.mass; vy+=load*ny/body.mass;
-            lx+=load*u; ly+=load*v; lz+=load*w;
-            omega();
-        }
+        if(!fixed)transmitImpulse(nx,ny,u,v,w,load);
+        if(!fixedOther)other.transmitImpulse(nx,ny,i,j,k,-load);
         return load;
     }
 
@@ -629,10 +671,18 @@ public final class Boat {
         // Only the intersection of the 22 cm blade and the water column grips water.
         double wet=Math.min(1,(.11-f.z)/.22)-Math.max(0,.11-f.z-water.depth)/.22;
         f.wet=p.bracing()||f.driveSpeed>=1e-8?Math.max(0,wet):0;
+        if(p.grip.active()){
+            if(p.grip.branch())f.wet=0;
+            if(p.grip.holding()){f.slipX=f.u;f.slipY=f.v;}
+        }
         return f;
     }
 
     private void blade(int i, Paddle p, double dt) {
+        if(p.grip.active()){
+            p.grip.step(this,p,dt,strength[i]);
+            return;
+        }
         if (!p.bracing() && p.dx == 0 && p.dy == 0) return;
         BladeFlow f=bladeFlow(p,flows[i]);
         double wet=f.wet;
@@ -658,5 +708,22 @@ public final class Boat {
         double limit = 335 * strength[i] * wet;
         double force = Math.max(-limit, Math.min(limit, effort));
         apply(f.x, f.y, f.z, f.nx * force, f.ny * force, 0);
+    }
+
+    boolean timberAt(double px,double py,double s){
+        if(surface==null)return false;
+        sample(px,py,s);
+        return water.timber;
+    }
+
+    // Elastic grip of a fixed support. The arm damper senses the velocity
+    // of the point on the moving frame, including heel and yaw.
+    double gripForce(double px,double py,double pz,double sx,double sy,double sz,double limit){
+        double u=vx+wy*(sz-cz)-wz*(sy-cy),v=vy+wz*(sx-cx)-wx*(sz-cz);
+        double a=1550*(px-sx)-630*u,b=1550*(py-sy)-630*v;
+        double force=Math.sqrt(a*a+b*b);
+        double scale=force>limit?limit/force:1;
+        apply(px,py,pz,a*scale,b*scale,0);
+        return force;
     }
 }

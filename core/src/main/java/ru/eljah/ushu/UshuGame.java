@@ -19,7 +19,7 @@ import static com.badlogic.gdx.Input.Keys.*;
 
 /** All screens share the same controls on touch devices, mouse and keyboard. */
 public final class UshuGame extends ApplicationAdapter {
-    private enum Page { TITLE, CREW, HELP, VOICE, RUN, PAUSE, FINISH, ORBIT, STUDY, PLAN, LOG, SCOUT, REPORT, KIT, DIARY }
+    private enum Page { TITLE, CREW, HELP, VOICE, RUN, PAUSE, FINISH, ORBIT, STUDY, PLAN, LOG, SCOUT, REPORT, KIT, DIARY, FLEET }
     private Page page=Page.TITLE,back=Page.TITLE;
     private final Microphone mic;
     private final Pilot pilot=new Pilot();
@@ -35,6 +35,11 @@ public final class UshuGame extends ApplicationAdapter {
     private boolean demo,assisted;
     private Paint p;
     private Crew crew;
+    private static final int MULTI=-300, HEAT=-320, BOTS=-340;
+    private int bots=3,heat=-1;
+    public void opponents(String count){
+        if("1".equals(count)||"3".equals(count)||"7".equals(count))bots=Integer.parseInt(count);
+    }
     private Race race,local,finalCamp,bends,floodRace;
     private byte[] mapData,iletData,driftData;
     private String inventory;
@@ -123,6 +128,10 @@ public final class UshuGame extends ApplicationAdapter {
         return openView(pageName,mode,hero,null);
     }
     public UshuGame openView(String pageName,String mode,String hero,String bend){
+        if("fleet".equals(pageName)){
+            heat=Fleet.JAM;
+            for(int i=0;i<Fleet.KEYS.length;i++)if(Fleet.KEYS[i].equals(mode))heat=i;
+        }
         riverOnLoad="river".equals(pageName);
         voiceOnLoad="voice".equals(pageName);
         kitOnLoad="kit".equals(pageName);
@@ -270,7 +279,8 @@ public final class UshuGame extends ApplicationAdapter {
             }
         });
         view.raft.drawn=!sketchOnLoad;
-        if(riverOnLoad){
+        if(heat>=0)raceFleet(heat);
+        else if(riverOnLoad){
             start(false);
             waiting=true;
         }else if(voiceOnLoad)act(MIC);
@@ -334,6 +344,16 @@ public final class UshuGame extends ApplicationAdapter {
         buttons=0;
         for(StrokeGesture g:touch) g.target=-1;
         page=next;
+    }
+    private void raceFleet(int mode){
+        Fleet match=new Fleet(mode,bots,crew,mapData,iletData,inventory,driftData,
+                mode==Fleet.JAM?Gdx.files.internal("assets/flood.json").readString("UTF-8"):null);
+        use(match.races[0]);
+        tripVoice=demo=guided=assisted=false;
+        accumulator=0;
+        to(Page.RUN);
+        waiting=true;
+        view.reset();
     }
     private void start(boolean automatic){
         tripVoice=false;
@@ -423,6 +443,11 @@ public final class UshuGame extends ApplicationAdapter {
     private boolean languageOpen;
     private double menuRight,menuTop,menuScale=1;
     private void act(int id) {
+        if(id==MULTI){back=Page.TITLE;use(local);to(Page.FLEET);return;}
+        if(page==Page.FLEET){
+            if(id>=HEAT&&id<HEAT+Fleet.KEYS.length){raceFleet(id-HEAT);return;}
+            if(id==BOTS+1||id==BOTS+3||id==BOTS+7){bots=id-BOTS;return;}
+        }
         if(id==PROFILE&&page==Page.TITLE){
             if(profile!=null)profile.show();
             else if(history!=null){historyStart=0;back=Page.TITLE;to(Page.DIARY);}
@@ -585,6 +610,7 @@ public final class UshuGame extends ApplicationAdapter {
             case AUDIO: audible=!audible; prefs.putBoolean("audio",audible); prefs.flush(); break;
             case EDIT: back=Page.TITLE; to(Page.CREW); break;
             case PLAY: case RESET:
+                if(race.fleet!=null){raceFleet(race.fleet.mode);break;}
                 if(race.mill!=null)retryMill();
                 else if(race.trip.active&&(page==Page.FINISH||page==Page.PAUSE))plan(race.stage==0?0:1);
                 else {
@@ -712,15 +738,20 @@ public final class UshuGame extends ApplicationAdapter {
         afterTicks();
     }
     private void tick(boolean f,boolean rev){
-        if(demo)pilot.steer(race);
+        if(demo&&race.fleet==null)pilot.steer(race);
         if(held(Q)||held(LEFT))race.command(6,true);
         if(held(E)||held(RIGHT))race.command(7,true);
         if(held(A)||held(RIGHT))race.command(6,false);
         if(held(D)||held(LEFT))race.command(7,false);
         if(f||rev)race.command(8,rev);
-        race.step(1./60);
+        if(race.fleet!=null)race.fleet.step(demo);
+        else race.step(1./60);
     }
     private void afterTicks(){
+        if(race.fleet!=null){
+            if(race.done)to(Page.FINISH);
+            return;
+        }
         if(!guided)logbook.milestone(race);
         logbook.landing(race,assisted);
         if(race.trip.camp){
@@ -776,6 +807,7 @@ public final class UshuGame extends ApplicationAdapter {
             else {
                 p.rect(0,0,w,h,0x082627,.82);
                 if(page==Page.CREW) team();
+                if(page==Page.FLEET) fleetMenu();
                 if(page==Page.SCOUT){
                     if(race==floodRace)brief.bends(this,p,race,(float)logbook.best(Flood.RECORD));
                     else if(race==bends)brief.bends(this,p,race,(float)logbook.best(BendCourse.RECORD));
@@ -804,6 +836,27 @@ public final class UshuGame extends ApplicationAdapter {
         p.box(x,y,width,height,15,bright?(hover?0xffd282:GOLD):(hover?0x336059:0x204547),.99);
         p.midFit(text,x+width*.5,y+height*.51,Math.min(height*.46,Math.min(height>85?37:26,width*1.48/text.length())),bright?INK:IVORY,width-14);
     }
+    private void fleetMenu(){
+        heading(t("С ботами"));
+        double x=w*.5,y=h*.5;
+        p.text(t("Соперники"),x-490,y+218,25,MINT);
+        for(int i=0;i<3;i++){
+            int n=(2<<i)-1;
+            button(BOTS+n,""+n,x-266+100*i,y+190,88,56,bots==n);
+        }
+        languageBar(x+68,y+190);
+        String[] hints={"Пропусти лодку впереди и пройди за ней.","Обойди завалы на поворотах.",
+            "Займи первую свободную стоянку.","Причаль под деревьями за порогом.",
+            "Финишируй первым у моста.","Мочалище · Юшут · Илеть"};
+        for(int i=0;i<Fleet.KEYS.length;i++){
+            double u=x-490+501*(i%2),v=y+88-111*(i/2);
+            button(HEAT+i,t(Fleet.TITLES[i]),u,v,477,63,i==0);
+            p.midFit(t(hints[i]),u+238,v-22,19,MINT,470);
+        }
+        p.midFit(t("У чалки замедлись до 6 км/ч и подойди к золотой отметке."),x,y-214,22,GOLD,976);
+        p.midFit(t("Коснись гребца у берега, чтобы зацепиться. Ещё раз — отпустить."),x,y-253,21,IVORY,976);
+        p.midFit(t("Локальная гонка · без записи в дневник"),x,y-305,18,MINT,970);
+    }
     private void title(){
         float dark=pack(0x0c2328,.64),clear=pack(0x0c2328,0);
         p.gradient(0,0,w*.56,0,w*.56,h,0,h,dark,clear,clear,dark);
@@ -831,6 +884,7 @@ public final class UshuGame extends ApplicationAdapter {
         skySelector();
         languageBar(w-448,h-176);
         if(profile!=null||history!=null)button(PROFILE,t(profile!=null&&profile.signedIn()?"Мой дневник":"Дневник сплава"),w-310,h-241,284,51,false);
+        button(MULTI,t("С ботами"),w-310,h-368,284,52,true);
         int marker=logbook.available();
         if(marker>0)button(CONTINUE_ROUTE,t("От вехи")+"  "+StageBrief.km(marker)+t(" км"),w-310,h-305,284,52,true);
         float best=(float)logbook.best(recordKey);
@@ -1141,14 +1195,21 @@ public final class UshuGame extends ApplicationAdapter {
         if(race.mill!=null)progress=race.mill.cleared?t("Выровняй курс"):race.station<race.mill.s?
             t("Гряда · ")+(int)Math.ceil(race.mill.s-race.station)+t(" м"):t("Проведи корму");
         p.box(x,top-72,285,72,14,INK,.80);
-        if(race.journey()){
+        Fleet fleet=race.fleet;
+        if(fleet!=null){
+            int n=fleet.goal(race);
+            String target=n<0?"":t(RouteSites.side(n)<0?"Л ":"П ");
+            p.textFit(target+(int)Math.ceil(fleet.distance(0))+t(" м"),x+13,top-18,19,IVORY,111);
+            progress=t("Место")+" "+fleet.rank(0)+" / "+fleet.races.length;
+        }else if(race.journey()){
             p.textFit(StageBrief.km(d)+t(" км"),x+13,top-18,19,IVORY,111);
             progress=t("Вехи ")+race.milestones+" / "+race.totalMilestones();
         }else p.text((int)d+" / "+(int)total+t(" м"),x+13,top-18,19,IVORY);
         p.midFit(progress,x+202,top-18,18,GOLD,150);
         p.rect(x+13,top-38,259,4,0x476057,1);
         double fraction=d/total;
-        if(race.journey()){
+        if(fleet!=null)fraction=Math.max(0,(race.station-fleet.start)/(fleet.finish-fleet.start));
+        else if(race.journey()){
             double marker=race.milestones*River.LENGTH;
             fraction=Math.max(0,d-marker)/Math.max(.01,Math.min(River.LENGTH,total-marker));
         }
@@ -1161,7 +1222,11 @@ public final class UshuGame extends ApplicationAdapter {
             p.mid(hundredths(s.meanSpeed)+t(" м/с"),centre+34,top-55,16,MINT);
         }
         double bottom=top-72;
-        if(race.journey()){
+        if(fleet!=null){
+            bottom-=34;
+            p.box(x,bottom,285,30,11,INK,.78);
+            p.midFit(t(Fleet.TITLES[fleet.mode]),x+142,bottom+15,16,MINT,264);
+        }else if(race.journey()){
             GeoRiver river=(GeoRiver)race.river;
             bottom-=34;
             p.box(x,bottom,285,30,11,INK,.78);
@@ -1235,10 +1300,14 @@ public final class UshuGame extends ApplicationAdapter {
         int tenth=(int)Math.round(Math.abs(rate)*10);
         String turn=tenth==0?t("Прямо"):(rate>0?t("Вправо "):t("Влево "))+tenth/10+Language.decimal()+tenth%10+t(" град/с");
         p.box(22,top-45,260,38,12,INK,.90);
-        p.midFit(turn,race.penalty()>0?111:152,top-26,17,IVORY,176);
-        if(race.penalty()>0)p.mid("+"+race.penalty()+t(" с"),238,top-26,17,GOLD);
+        p.midFit(turn,race.fleet==null&&race.penalty()>0?111:152,top-26,17,IVORY,176);
+        if(race.fleet==null&&race.penalty()>0)p.mid("+"+race.penalty()+t(" с"),238,top-26,17,GOLD);
         if(waiting){
-            if(atlas!=null){
+            if(race.fleet!=null){
+                p.box(mid-290,94,580,38,12,INK,.91);
+                p.midFit(t(race.fleet.landing()?"У чалки замедлись до 6 км/ч и подойди к золотой отметке.":
+                        "Коснись гребца у берега, чтобы зацепиться. Ещё раз — отпустить."),mid,113,18,IVORY,560);
+            }else if(atlas!=null){
                 GeoRiver f=(GeoRiver)race.river;
                 double at=f.origin()+race.station;
                 boolean moved=Math.abs(atlas.at-at)>.01||f.atlasStrip(f.offset(b.x,b.y,race.station),race.station)!=atlas.band+1;
@@ -1248,23 +1317,35 @@ public final class UshuGame extends ApplicationAdapter {
                 p.box(mid-170,94,340,38,12,INK,.91);
                 p.midFit(t("Мочалище · левый берег"),mid,113,19,IVORY,320);
             }
-            button(CAST_OFF,t("Стапель"),mid-115,18,230,64,true);
+            button(CAST_OFF,t(race.fleet==null?"Стапель":"Старт"),mid-115,18,230,64,true);
         }else if(race.time<9&&!demo&&!view.close&&race.flash<=0&&!race.onWood()) {
             p.box(mid-263,96,526,39,12,INK,.85);
             p.midFit(t(race.time<4?"Касание гребца — опустить или поднять весло":
                 "Коснись воды за кормовым, чтобы поставить весло на руль или поднять его."),mid,116,20,IVORY,506);
         }
         map();
-        for(int i=0;i<6;i++)if(b.planted(i)){
+        int grip=-1;
+        for(int i=0;i<6;i++){
+            if(b.grip(i).holding()||grip<0&&b.grip(i).slipped())grip=i;
+            if(!b.planted(i))continue;
             double px=view.raft.headX[i],py=view.raft.headY[i]+view.zoom*.25+7;
             p.oval(px,py,10,10,INK,1);
-            if(b.rudder(i)){
+            if(b.grip(i).holding()){
+                p.oval(px,py,8,8,0x8fe3a5,1);
+                p.oval(px,py,4,4,INK,1);
+            }else if(b.rudder(i)){
                 p.oval(px,py,8,8,GOLD,1);
                 p.line(px,py-5,px,py+5,3,INK,1);
             }else{
                 p.oval(px,py,8,8,0x5ddaff,1);
                 p.line(px-4,py,px+4,py,3,INK,1);
             }
+        }
+        if(grip>=0){
+            double base=h-(race.trip.active?532:473);
+            p.box(22,base,229,39,12,INK,.9);
+            p.midFit(t(b.grip(grip).slipped()?"Зацеп сорвался":b.grip(grip).branch()?"Зацеп за ветку":"Упор в дно")
+                    +" · "+t(crew.at(grip).name),136,base+20,17,GOLD,215);
         }
         button(STYLE,view.raft.drawn?t("Рисунок"):t("Эскиз"),22,h-424,152,44,view.raft.drawn);
         if(race.trip.active){
@@ -1375,6 +1456,24 @@ public final class UshuGame extends ApplicationAdapter {
             p.line(x+scale*(a*cs-c*sn),y+scale*(a*sn+c*cs),x+scale*(u*cs-v*sn),y+scale*(u*sn+v*cs),
                 3,m.saw?GOLD:0x59372b,1);
         }
+        Fleet fleet=race.fleet;
+        if(fleet!=null){
+            for(int i=1;i<fleet.races.length;i++){
+                Race other=fleet.races[i];
+                if(other.done&&!fleet.moored(i))continue;
+                double dx=other.boat.x-b.x,dy=other.boat.y-b.y;
+                double a=x+scale*(dx*cs-dy*sn),c=y+scale*(dx*sn+dy*cs);
+                if(a<29||a>167||c<h-305||c>h-155)continue;
+                p.oval(a,c,5,5,INK,1);
+                p.oval(a,c,3.7,3.7,fleet.moored(i)?0x99856c:fleet.crews[i].outfit(0).jacket.colour,1);
+            }
+            for(int i=fleet.first;i<fleet.limit;i++)if(fleet.free(i)){
+                int row=(int)Math.round(RouteSites.at(i)-f.origin()-race.station);
+                if(row<0||row>42)continue;
+                int j=row*2+(RouteSites.side(i)>0?1:0);
+                p.oval(miniX[j],miniY[j],4,4,GOLD,1);
+            }
+        }
         p.line(x,y,x+13*Math.sin(b.yaw-angle),y+13*Math.cos(b.yaw-angle),4,IVORY,1);
         p.oval(x,y,5,5,IVORY,1);
     }
@@ -1389,11 +1488,24 @@ public final class UshuGame extends ApplicationAdapter {
             button(RESUME,t("Продолжить"),x-211,y+61,422,66,true);
             button(HELP,t("Как грести"),x-211,y-11,204,58,false);
             button(MIC,t("Голос"),x+7,y-11,204,58,false);
-            button(RESCUE,race.mill!=null?t("Завершить попытку"):t("Вернуться на струю   +20 с"),x-211,y-83,422,58,false);
+            button(RESCUE,race.fleet!=null?t("Возврат на струю"):race.mill!=null?t("Завершить попытку"):t("Вернуться на струю   +20 с"),x-211,y-83,422,58,false);
             button(RESET,race.mill!=null?t("Повторить со стоянки"):t("Начать заново"),x-211,y-155,422,58,false);
             button(HOME,t("В меню"),x-211,y-227,204,58,false);
             button(AUDIO,audible?t("Звук вкл."):t("Звук выкл."),x+7,y-227,204,58,false);
             button(ATLAS,t("Атлас здесь   ·   ")+StageBrief.km(race.river.origin()+race.station)+t(" км"),x-211,y-289,422,45,false);
+        } else if(race.fleet!=null){
+            Fleet f=race.fleet;
+            int rank=f.rank(0);
+            p.box(x-287,y-286,574,572,32,INK,.97);
+            p.midFit(t(Fleet.TITLES[f.mode]),x,y+216,38,IVORY,535);
+            p.midFit(rank==0?t("Все стоянки позади"):t("Место")+"  "+rank+" / "+f.races.length,x,y+130,49,GOLD,523);
+            String result=f.landing()?(rank==0?"Попробуй ещё раз":"Зачалились"):f.mode==Fleet.BUS||f.mode==Fleet.RIVER?
+                    (rank==1?"Первый ряд в автобусе":"Ряд в автобусе"):"Антистапель";
+            p.midFit(t(result)+((f.mode==Fleet.BUS||f.mode==Fleet.RIVER)&&rank>1?"  "+rank:""),x,y+57,26,MINT,520);
+            p.mid(time(race.time),x,y+9,25,IVORY);
+            button(PLAY,t("Ещё раз"),x-211,y-99,422,60,true);
+            button(MULTI,t("С ботами"),x-211,y-172,422,56,false);
+            button(HOME,t("В меню"),x-211,y-243,422,56,false);
         } else {
             p.box(x-287,y-286,574,572,32,INK,.97);
             p.midFit(race.trip.active?t("Антистапель · три дня сплава"):race.journey()?t("Антистапель · мост А-295"):t("Антистапель"),x,y+210,44,IVORY,544);

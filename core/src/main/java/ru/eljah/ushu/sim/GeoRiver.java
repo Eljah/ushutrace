@@ -237,13 +237,16 @@ public final class GeoRiver implements Flow {
         double t=(origin+s-FALL)/RECESSION;
         return t<=0?PEAK:t>=1?LOW:PEAK+(LOW-PEAK)*t;
     }
-    // Smooth flood fringe on the straight at the former railway bridge.
-    // The lower left bank has more room for inundation. Positive means
-    // distance into the woods from the original bank, not from the axis.
+    // May high-water scenario on the straight reach. The left floodplain
+    // is lower in the DEM. Run-out is measured from the old waterline, so
+    // widening it cannot displace the 17 cells, bridge or navigation axis.
+    public static final int FOREST_RADIUS=130;
     public double floodplain(int side,double s){
         if(!journey)return 0;
-        double t=1-abs(origin+s-RAIL)/130;
-        return t<=0?0:t*t*(3-2*t)*(side<0?4.8:2.6);
+        double d=abs(origin+s-RAIL);
+        if(d>=FOREST_RADIUS)return 0;
+        double a=min(1,(FOREST_RADIUS-d)/(FOREST_RADIUS-14));
+        return a*a*(3-2*a)*(side<0?36:22);
     }
 
     private static int i16(byte[] a,int k){return (a[k]&255)|(a[k+1]<<8);}
@@ -506,8 +509,9 @@ public final class GeoRiver implements Flow {
         double above=(a+(t-i)*(b-a))*max(0,1-2*abs(c-x));
         return u*depth/(depth+above);
     }
-    // A very small fraction of the nearby current reaches the rough
-    // forest floor and falls to zero at the new shoreline.
+    // Shallow sheet flow on the wooded terrace, attenuated by stems and litter.
+    // A streamline follows the opening/closing of the floodplain at constant
+    // fractional offset. Interpolate across the original outer half-cell.
     private double velocity(double c,double t,int component,double s,double d,double depth){
         if(depth<=0)return 0;
         if(!journey)return channel(c,t,component);
@@ -517,9 +521,16 @@ public final class GeoRiver implements Flow {
             double fringe=floodplain(side,s);
             if(fringe>0){
                 double shore=side<0?d-left(s):right(s)-d;
-                double a=min(1,max(0,shore/fringe))*.075*min(1,fringe/.60);
+                double a=min(1,max(0,shore/fringe));
+                double wet=a*.34*min(1,fringe/.60);
                 double f=max(0,c<0?1+2*c:1-2*(c-(M-1)));
-                return channel(side<0?0:M-1,t,component)*(a+(1-a)*f);
+                int edge=side<0?0:M-1;
+                double speed=channel(edge,t,component)*(wet+(1-wet)*f);
+                if(component==2&&a<1){
+                    double slope=.5*(floodplain(side,s+1)-floodplain(side,s-1));
+                    speed+=side*(1-a)*slope*wet*channel(edge,t,1);
+                }
+                return speed;
             }
         }
         return channel(c,t,component)*min(1,depth/.20);

@@ -12,6 +12,7 @@ final class Paddle {
     private final double[] xs=new double[N+1],ys=new double[N+1];
     private double[] pathX=new double[16],pathY=new double[16];
     private final double side,seatX,seatY,end,maxLength;
+    final ShoreGrip grip;
     private int points;
     private double time,duration,approach,fromX,fromY,fromZ,fromTurn,peakWet,drop;
     double x,y,z,dx,dy,turn;
@@ -24,10 +25,16 @@ final class Paddle {
         seatY=Boat.seatY(seat);
         end=signum(seatY);
         maxLength=StrokeLimits.maxLength(seat);
+        grip=new ShoreGrip(seat);
         rest();
     }
 
     void rest(){
+        grip.release();
+        settle();
+    }
+    private void settle(){
+        grip.rest();
         busy=planted=lifting=lowering=rudder=false;
         turn=0;
         x=seatX+side*.58;
@@ -43,6 +50,7 @@ final class Paddle {
     void plant(boolean down,boolean steer){
         if(steer&&end>=0)return;
         if(down==planted&&(!down||rudder==steer))return;
+        grip.release();
         fromX=x;fromY=y;fromZ=z;
         fromTurn=turn;
         dx=dy=time=0;
@@ -158,6 +166,7 @@ final class Paddle {
         // hull frame is .02 / .15 / .18 m. The water column further clips it.
         double effort=max(-1,min(1,(intensity-1)/StrokeLimits.INTENSITY_SPAN));
         drop=.21+effort*(effort<0?.13:.03);
+        grip.release();
         busy=true;
         fromX=x;fromY=y;fromZ=z;
         fromTurn=turn;
@@ -209,11 +218,13 @@ final class Paddle {
         lowering=planted&&drop>0&&drop<1;
         z=lift>0&&time<lift?fromZ+(.17-fromZ)*smooth(time/lift):
             .17+.025*max(0,4*t*(1-t))-(planted?.28*smooth(drop):0);
-        if(lifting&&t>=1)rest();
+        if(lifting&&t>=1)settle();
     }
 
     void move(double dt){
         if(!busy)return;
+        if(grip.active())return;
+        grip.recover(dt);
         time+=dt;
         if(bracing()){
             if(rudder||fromTurn>0){
@@ -230,7 +241,7 @@ final class Paddle {
             transfer(fromX,fromY,seatX+side*(planted?.67:.58),seatY+(planted?.08:.82),slide);
             if(redirect)z=fromZ+(.17-fromZ)*smooth(t/.3)-.28*smooth((t-.7)/.3);
             else z=fromZ+((planted?-.11:.17)-fromZ)*smooth(planted?(t-.45)/.55:t/.55);
-            if(lifting&&t>=1)rest();
+            if(lifting&&t>=1)settle();
             return;
         }
         if(time<0){

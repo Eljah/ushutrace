@@ -9,6 +9,7 @@ varying vec4 info;       // fraction from left, depth, flow across and along in 
 varying vec2 plane;      // transverse and downstream coordinates, metres
 varying vec3 sight;      // camera-space position and direction of sunlight
 varying float opacity;
+varying float flood;
 uniform float clock;
 uniform float weather;   // Weather.SUN, CLOUD, RAIN, FOG
 uniform sampler2D u_texture;
@@ -145,6 +146,15 @@ void main(){
         float rim=smoothstep(.001,.014,info.y)*(1.-smoothstep(.014,.056,info.y));
         beach-=vec3(.115,.109,.085)*rim*(.4+.6*drift);
         c=mix(beach,c,wet*mix(.66,1.,smoothstep(.07,.48,info.y)));
+    }
+    if(flood>0.){
+        // Tea-coloured water over last autumn's litter, with patches
+        // of silver sky broken up by the emergent alders and slow current.
+        vec3 pool=mix(vec3(.138,.105,.068),forest,.22);
+        pool+=vec3(.073,.047,.018)*(swell-.35);
+        pool=mix(pool,sky,.10+.24*distanceLook+.17*line+.12*stream);
+        pool+=vec3(.45,.52,.49)*smoothstep(.73,.88,ripples+.14*stream);
+        c=mix(c,pool,.78*flood);
     }
     c=mix(c,vec3(.794,.807,.777),fog*(.075+.25*distanceLook));
     gl_FragColor=vec4(c,smoothstep(0.,1.,opacity))*texture2D(u_texture,vec2(.5,.5));

@@ -8,7 +8,7 @@ import static ru.eljah.ushu.RiverView.noise;
 /** An illustrated bank section at one metre of OSM chainage. No physics or collision bodies. */
 final class BankProfile {
     final int side,seed,station;
-    final double meadow,flood;
+    final double meadow,flood,cliff,crest;
     final GeoRiver geo;
     final double east,north,de,dn;
     final double steep,marsh,ledge,rise,slope,wood,light,bar,toe;
@@ -25,6 +25,8 @@ final class BankProfile {
         east=river.east(x,s); north=river.north(x,s);
         de=side*cos(angle); dn=-side*sin(angle);
         double hill=river.relief(side,s);
+        cliff=geo!=null&&geo.isJourney()?RouteSites.hill(d,side,0):0;
+        crest=geo!=null&&geo.isJourney()?RouteSites.hill(d,side,1):0;
         // Positive turn = right bend = cut bank on the left. Avoid discontinuities near south.
         double outer=clampSigned(-side*sin(river.direction(s+10)-river.direction(s-10))*2.1);
         double patch=patch(d,23,side*765);
@@ -36,24 +38,34 @@ final class BankProfile {
         double ilet=geo!=null&&geo.hasIlet()?smooth(GeoRiver.MOUTH-20,GeoRiver.MOUTH,d):0;
         double face=smooth(.02,.96,.16+.114*hill+.53*outer+.18*(patch-.5));
         if(ilet>0)face+=ilet*(cutBank(river,s,side)-face);
-        steep=(1-bar)*face;
+        steep=max(smooth(1,5,cliff),(1-bar)*face);
         marsh=(1-bar)*(1-steep)*smooth(.01,.84,patch(d,14,side*11)-.06*hill+.26*outer+.084);
         double beach=(.54+.91*patch+.75*max(0,-outer)+.36*patch(d,3,54*side))*(1-.84*marsh);
         // Most of the emerging Ilet bar is already inside the hydraulic
         // mesh. Add only a short backshore before last year's vegetation.
         ledge=.09+(beach+ilet*.85)*(1-steep)+.41*steep+.12*noise(seed+408)
                 +bar*min(6.2-4*ilet,.34*river.width(s));
-        rise=max(toe+.05,.065+.046*ledge+steep*(.79+.96*patch(d,11,side*612)+.13*noise(seed+411)
+        rise=max(max(toe+.05,.52*cliff),.065+.046*ledge+steep*(.79+.96*patch(d,11,side*612)+.13*noise(seed+411)
                 +ilet*.45*smooth(0,10,hill)));
         slope=max(.015,min(.29,hill/(42+40*ilet)+.038+.044*steep));
         wood=smooth(0,1,.11+.42*steep+.55*patch(d,35,side*241)+.20*patch-.28*marsh);
         light=patch(d,4.2,side*19)*.42+patch*.39+.19*noise(seed+31);
         dist=new double[]{0,.145*ledge,.29*ledge,.82*ledge,ledge,ledge+.09,ledge+.42,ledge+1.2,ledge+4,ledge+11,ledge+21};
+        if(crest>0){
+            double t=smooth(0,4,cliff);
+            dist[9]+=(10-dist[9])*t;
+            dist[10]+=(30-dist[10])*t;
+        }
         height=new double[dist.length];
         for(int i=0;i<dist.length;i++) height[i]=elevation(dist[i]);
     }
     double elevation(double distance){
-        return distance>=ledge?rise+(distance-ledge)*slope:toe+(rise-toe)*distance/ledge;
+        if(distance<ledge)return toe+(rise-toe)*distance/ledge;
+        double ordinary=rise+(distance-ledge)*slope;
+        if(crest==0)return ordinary;
+        double section=distance<=10?rise+(cliff-rise)*(distance-ledge)/(10-ledge)
+                :cliff+(crest-cliff)*min(1,(distance-10)/20);
+        return ordinary+(section-ordinary)*smooth(0,4,cliff);
     }
     // Fraction of the backshore painted as bare sand in MayBanks and the atlas.
     double sandCover(){return smooth(.08,.78,bar);}

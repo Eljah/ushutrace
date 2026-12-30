@@ -3,6 +3,7 @@ package ru.eljah.ushu;
 import ru.eljah.ushu.sim.Boat;
 import ru.eljah.ushu.sim.LoadPlan;
 import ru.eljah.ushu.sim.FootPush;
+import ru.eljah.ushu.sim.ShoreGrip;
 import static java.lang.Math.*;
 
 /** Articulated character in boat coordinates. The simulation drives the blade,
@@ -96,6 +97,9 @@ final class RowPose {
         FootPush push=boat.push(seat);
         if(!push.active()){
             solve(seat,id,now,boat.bladeX(seat),boat.bladeY(seat),boat.bladeZ(seat));
+            ShoreGrip grip=boat.grip(seat);
+            if(grip.branch()&&grip.reach()>0)reachBranch(boat,grip);
+            else if(grip.holding())braceBed(boat,grip);
             return;
         }
         double lift=push.stow(),initial=1-lift;
@@ -107,6 +111,54 @@ final class RowPose {
         }
         solve(seat,id,now,u,v,z,now,1-lift);
         pushOff(boat,seat,push);
+    }
+
+    // Pivot the shaft about the embedded end rather than the blade centre.
+    // The wrists can follow the boat while the toe stays fixed in the sand.
+    private void braceBed(Boat boat,ShoreGrip grip){
+        double toe=ShoreGrip.TOE;
+        blade.set(grip.localX(boat),grip.localY(boat),grip.localZ(boat));
+        for(int i=0;i<6;i++){
+            boolean changed=constrain(out.root,LOWER+toe);
+            if(!constrain(in.root,TOP+toe)&&!changed)break;
+        }
+        blade.along(blade,axis,toe);
+        in.hand.along(blade,axis,TOP);
+        out.hand.along(blade,axis,LOWER);
+        in.bend(-side,power);
+        out.bend(side,power);
+    }
+
+    // Keep the paddle in the inboard hand and reach for the chosen twig
+    // with the other. The contact is specified in world space, so neither
+    // a turn of the hull nor a turn of the camera moves the wrist off it.
+    private void reachBranch(Boat boat,ShoreGrip grip){
+        double t=grip.reach(),mix=t*t*(3-2*t);
+        double x=grip.localX(boat),y=grip.localY(boat),z=grip.localZ(boat);
+        double yaw=atan2(x-hip.x,y-hip.y);
+        look+=(yaw-look)*mix;
+        twist+=(.48*yaw-twist)*mix;
+        double dx=.31*(x-hip.x),dy=.31*(y-hip.y);
+        double h=hip.z+sqrt(max(.02,.49*.49-dx*dx-dy*dy));
+        neck.set(neck.x+(hip.x+dx-neck.x)*mix,neck.y+(hip.y+dy-neck.y)*mix,neck.z+(h-neck.z)*mix);
+        head.set(head.x+(neck.x+.08*sin(yaw)-head.x)*mix,head.y+(neck.y+.08*cos(yaw)-head.y)*mix,
+            head.z+(neck.z+.175-head.z)*mix);
+        double rx=side*.203*cos(twist),ry=-side*.203*sin(twist);
+        out.root.set(neck.x+rx,neck.y+ry,neck.z-.04*mix);
+        in.root.set(neck.x-rx,neck.y-ry,neck.z);
+        // Across the knees, with the blade clear of the surface.
+        axis.set(axis.x+(-side-axis.x)*mix,axis.y+(-.09-axis.y)*mix,axis.z+(.15-axis.z)*mix);
+        axis.unit();
+        constrain(in.root,TOP);
+        in.hand.along(blade,axis,TOP);
+        in.bend(-side,power,twist,mix);
+        out.hand.along(blade,axis,LOWER);
+        out.hand.set(out.hand.x+(x-out.hand.x)*t,out.hand.y+(y-out.hand.y)*t,
+            out.hand.z+(z-out.hand.z)*t+.28*t*(1-t));
+        double a=out.hand.x-out.root.x,b=out.hand.y-out.root.y,c=out.hand.z-out.root.z;
+        double limit=(UPPER_ARM+FOREARM-.005)/sqrt(max(1e-9,a*a+b*b+c*c));
+        if(limit<1)out.hand.set(out.root.x+a*limit,out.root.y+b*limit,out.root.z+c*limit);
+        out.bend(side,grip.load(),twist,mix);
     }
 
     // The hips slide along the saddle towards the catch, the palms brace on

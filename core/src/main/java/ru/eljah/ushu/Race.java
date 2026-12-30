@@ -8,6 +8,10 @@ import ru.eljah.ushu.sim.StrokeLimits;
 
 /** One continuous reach. A portage starts a fresh local frame and carries the crew and clock. */
 final class Race implements Boat.Obstacles {
+    Fleet fleet;
+    int slot;
+    private MatchOrders input(){return fleet==null||fleet.applying?null:fleet.orders[slot];}
+
     TreeGap[] gaps;
     WoodFlow wood;
     IslandWood islandWood;
@@ -67,6 +71,7 @@ final class Race implements Boat.Obstacles {
         practice=stage==4&&camp==null;
         river=flow;
         boat=new Boat(flow,true);
+        boat.branches(new BankBranches(flow));
         mill=stage==4?new MillTrial(flow):null;
         log=mill!=null?new MillLog():null;
         route=flow instanceof GeoRiver&&((GeoRiver)flow).isJourney()?new JourneyWood((GeoRiver)flow,inventory):null;
@@ -228,6 +233,11 @@ final class Race implements Boat.Obstacles {
     int penalty(){return previousPenalty+treeContacts*10+boat.contacts*5+rescues*20;}
     void say(String s){ message=s; flash=1.6; }
     void rescue(){
+        if(fleet!=null){
+            if(input()!=null){input().add(MatchOrders.RESCUE,0);return;}
+            if(fleet.relaunch(slot)){woodUntil=0;rescues++;say("Возврат на струю");}
+            return;
+        }
         trip.clearOrders();
         if(mill!=null){
             mill.fail("Возврат на струю");
@@ -269,7 +279,7 @@ final class Race implements Boat.Obstacles {
                     if(i>=firstGap&&i<next)hits--;
                 }
                 treeContacts++;
-                say("Упёрлись в бревно   +10 с");
+                say(fleet==null?"Упёрлись в бревно   +10 с":"Упёрлись в бревно");
             }
         }
     }
@@ -282,11 +292,14 @@ final class Race implements Boat.Obstacles {
         if(trip.active)trip.beforeStep(this);
         int contacts=boat.contacts;
         boat.step(dt,gaps.length==0&&!journey()?null:this);
+        complete(dt,contacts);
+    }
+    void complete(double dt,int contacts){
         station=boat.station;
         time+=dt;
         if(trip.active)trip.afterStep(this);
         flash=Math.max(0,flash-dt);
-        if(contacts!=boat.contacts) say("Касание берега   +5 с");
+        if(contacts!=boat.contacts) say(fleet==null?"Касание берега   +5 с":"Касание берега");
         if(station < -14){ rescue(); return; }
         if(mill!=null){
             mill.update(boat,station);
@@ -329,6 +342,7 @@ final class Race implements Boat.Obstacles {
     void rudder(int seat){if(seat==4||seat==5)brace(seat,RUDDER);}
     private void brace(int seat,int mode){
         if(done||trip.camp)return;
+        if(input()!=null){input().add(mode==RUDDER?MatchOrders.RUDDER:MatchOrders.PLANT,seat);return;}
         if(boat.planted(seat)&&boat.rudder(seat)==(mode==RUDDER))mode=LIFT;
         if(trip.active)trip.brace(this,seat,mode);
         else if(!boat.push(seat).active())applyBrace(seat,mode,time);
@@ -340,6 +354,7 @@ final class Race implements Boat.Obstacles {
     }
     void command(int target, boolean back){
         if(done)return;
+        if(input()!=null){input().add(back?MatchOrders.BACK:MatchOrders.FORWARD,target);return;}
         for(int i=0;i<6;i++)if(includes(target,i)){
             if(trip.active)trip.order(this,i,back,null,null,0,0,1);
             else if(boat.stroke(i,back)&&log!=null)log.stroke(i,back,time,time,station);
@@ -372,6 +387,10 @@ final class Race implements Boat.Obstacles {
     void gesture(int seat,double[] outward,double[] along,int count,double seconds){
         if(done||trip.camp||count<2||count>StrokeGesture.SIZE||count>outward.length||count>along.length
                 ||!(seconds>0)||Double.isInfinite(seconds))return;
+        if(input()!=null){
+            input().offer(input().sequence+1,MatchOrders.PATH,seat,outward,along,count,seconds);
+            return;
+        }
         double length=boat.gestureLength(seat,outward,along,count);
         if(!(length>StrokeLimits.DEAD_ZONE))return;
         stroke(seat,outward,along,count,seconds,StrokeLimits.intensity(length,seconds));

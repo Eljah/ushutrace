@@ -83,12 +83,14 @@ final class BankPlanting {
         }
         // Keep standing alder and birch in the flooded strip, outside the ordinary channel.
         double flood=min(a.flood,b.flood);
-        if(flood>1.4)for(int j=0;j*2.8<flood-1.4;j++){
+        // Strata start at the old bank. Sparser clumps leave visible
+        // stretches of open moving water between groups of trunks.
+        if(flood>1.4)for(int j=0;j*3.6<flood-1.4;j++){
             int seed=id+84231+j*578;
-            if(noise(seed+8)>.38)continue;
-            double inset=.55+j*2.8+2.4*noise(seed);
-            if(inset<flood-.65)put(water,a,b,seed,noise(seed+11)<.7?ALDER:BIRCH,
-                    -inset,4.5+4.6*noise(seed+12));
+            if(noise(seed+8)>.15+.15*noise((id/7919/8)*513+j*29))continue;
+            double inland=.85+j*3.6+3*noise(seed);
+            if(inland<flood-.44)put(water,a,b,seed,noise(seed+11)<.7?ALDER:BIRCH,
+                    inland-flood,4.5+4.6*noise(seed+12));
         }
         // Undercut face. Long roots hang below the lip, with a pine above some of them.
         if(a.steep>.48&&noise(id+8)<a.steep*.25&&noise(id-7919+8)>.31){
@@ -147,7 +149,7 @@ final class BankPlanting {
             if(abs(metre-IletBridge.RAIL)<3.8||abs(metre-ru.eljah.ushu.sim.GeoRiver.FINISH)<6)return;
         }
         if(a.geo!=null&&a.geo.isJourney()&&YushutBridge.onApproach(
-                a.geo.origin()+a.station+f,a.side*(dist+a.geo.width(a.station)*.5)))return;
+                a.geo.origin()+a.station+f,a.side*dist+(a.side<0?a.geo.left(a.station+f):a.geo.right(a.station+f))))return;
         if(kind!=SEDGE&&noise(seed+551)<a.meadow+(b.meadow-a.meadow)*f)return;
         // Bare beach below the wrack line. Only last year's grass reaches
         // down the upper slope. Keep the willow fringe and trees above it.
@@ -159,6 +161,9 @@ final class BankPlanting {
         }
         double e=a.east+(b.east-a.east)*f+dist*(a.de+(b.de-a.de)*f);
         double n=a.north+(b.north-a.north)*f+dist*(a.dn+(b.dn-a.dn)*f);
+        if(a.geo!=null&&a.geo.isJourney()&&
+                (RouteSites.clear(a.geo,a.geo.origin()+a.station+f,a.side,e,n)
+                    ||dist>=0&&dist<9*BankProfile.smooth(1,5,a.cliff+(b.cliff-a.cliff)*f)))return;
         if(dist<0){
             double s=a.geo.station(e,n,a.station+f);
             double edge=a.side<0?a.geo.left(s):a.geo.right(s);

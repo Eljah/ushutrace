@@ -174,7 +174,7 @@ final class Pilot {
         row(race,error,.14);
     }
 
-    private void row(Race race,double delta,double tolerance){
+    void row(Race race,double delta,double tolerance){
         if (delta > -tolerance) race.command(6, false);
         if (delta < tolerance) race.command(7, false);
         // Counter-row on the inside if a manual turn left the bow facing upstream.

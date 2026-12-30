@@ -57,6 +57,7 @@ public final class WebLauncher extends GwtApplication {
         game.profile(new BrowserLogbook());
         game.language(language(),WebLauncher::changeLanguage);
         bindLauncher(game);
+        game.opponents(Window.Location.getParameter("bots"));
         game.riverOffset(Window.Location.getParameter("from"));
         game.atlasLaunch(Window.Location.getParameter("at"),Window.Location.getParameter("j"));
         return game.openView(Window.Location.getParameter("view"),Window.Location.getParameter("mode"),

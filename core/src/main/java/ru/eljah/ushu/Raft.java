@@ -10,12 +10,33 @@ final class Raft {
     private Boat b;
     private final RiverView view;
     private final Crew crew;
+    private Race race;
+    private Crew cast;
     private final PaddlerArt art=new PaddlerArt();
     private final LegPose leg=new LegPose();
-    private final PaddleInk paddles;
     private final HullArt hull=new HullArt();
     private final DepthInk ink;
     private Illustration painting;
+    // Only the temporally filtered joints and wake belong to an individual
+    // craft. All textures, shaders and scratch geometry belong to this view.
+    private final class Motion {
+        final RowPose[] poses=new RowPose[6];
+        final PaddleInk paddles=new PaddleInk(Raft.this,view,ink);
+        double wake;
+        Motion(){for(int i=0;i<poses.length;i++)poses[i]=new RowPose();}
+        void reset(){
+            for(RowPose pose:poses)pose.reset();
+            paddles.reset();
+            wake=0;
+        }
+    }
+    private final Motion player;
+    private Motion motion;
+    private Fleet active;
+    private Motion[] fleetMotion;
+    private int[] visible;
+    private double[] distances;
+    private double origin;
     double studyTime;
     boolean drawn=true,solo;
     int focusSeat;
@@ -23,17 +44,22 @@ final class Raft {
     Crew comparison;
     final StudyStroke stroke=new StudyStroke();
     double pose(double phase,boolean reverse){
-        return stroke.seek(b,comparison,art.poses,reverse,phase);
+        return stroke.seek(b,comparison,player.poses,reverse,phase);
     }
     void use(Boat boat){
         b=boat;
-        wake=0;
+        race=view.race;
+        clearTrails();
         leaveStudy();
     }
-    void clearTrails(){paddles.reset();}
+    void clearTrails(){
+        player.reset();
+        active=null;
+        fleetMotion=null;
+    }
     void leaveStudy(){
         comparison=null;solo=false;
-        for(RowPose pose:art.poses)pose.reset();
+        for(RowPose pose:player.poses)pose.reset();
     }
     void dispose(){
         art.dispose();hull.dispose();ink.dispose();
@@ -48,8 +74,10 @@ final class Raft {
 
     Raft(RiverView view,Crew crew){
         this.view=view; this.crew=crew; p=view.p; b=view.b; ink=new DepthInk(p);
-        paddles=new PaddleInk(this,view,ink);
+        race=view.race; cast=crew;
+        motion=player=new Motion();
     }
+    Boat boat(){return b;}
     double x(double a,double f,double z){
         return view.x(b.worldX(a,f,z),b.worldY(a,f,z),b.worldZ(a,f,z));
     }
@@ -57,8 +85,11 @@ final class Raft {
         return view.y(b.worldX(a,f,z),b.worldY(a,f,z),b.worldZ(a,f,z));
     }
     double depth(double a,double f,double z){
-        return DepthInk.distance(view.forward(b.worldX(a,f,z),b.worldY(a,f,z)),b.worldZ(a,f,z));
+        return worldDepth(b.worldX(a,f,z),b.worldY(a,f,z),b.worldZ(a,f,z));
     }
+    // The local depth buffer spans only +/-8 m. World positions are still
+    // projected about the camera boat, but each hull has its own depth zero.
+    double worldDepth(double e,double n,double h){return DepthInk.distance(view.forward(e,n)-origin,h);}
     double depth(RowPose.Point q){return depth(q.x,q.y,q.z);}
     void bar(double a,double f,double z,double u,double v,double w,double width,int c) {
         bar(a,f,z,u,v,w,width,c,c==OUTLINE?0:.012);
@@ -73,13 +104,12 @@ final class Raft {
         double k=view.k(b.worldX(a,f,z),b.worldY(a,f,z),b.worldZ(a,f,z));
         ink.oval(x(a,f,z),y(a,f,z),depth(a,f,z)-(c==OUTLINE?.074:.093),w*k,h*k,c);
     }
-    private double wake;
     private void ripples(){
         // Contact strip follows the two curved waterlines. Its strength follows
         // velocity relative to the current, so a drifting boat leaves no foam.
-        double dx=b.vx-view.r.vx(b.x,b.y),dy=b.vy-view.r.vy(b.x,b.y);
+        double dx=b.vx-race.river.vx(b.x,b.y),dy=b.vy-race.river.vy(b.x,b.y);
         double speed=Math.sqrt(dx*dx+dy*dy);
-        wake=Math.min(1,speed*.8);
+        double wake=motion.wake=Math.min(1,speed*.8),pixels=view.k(b.x,b.y,0);
         double slip=dx*Math.cos(b.yaw)-dy*Math.sin(b.yaw);
         double direction=(dx*Math.sin(b.yaw)+dy*Math.cos(b.yaw))<-.05?-1:1;
         for(int side=-1;side<=1;side+=2){
@@ -91,11 +121,11 @@ final class Raft {
                 p.quad(x(a-r,f,0),y(a-r,f,0),x(a+r,f,0),y(a+r,f,0),
                     x(a+q,g,0),y(a+q,g,0),x(a-q,g,0),y(a-q,g,0),0x10272c,.46);
             }
-            for(int i=0;i<48;i++){
+            for(int i=0;i<48;i+=pixels<12?4:1){
                 double t=(view.now*.48+i*.618033+1+side*.155)%1;
                 double d=RiverView.noise(17*i+side*593);
                 double s=a+side*(.30+t*t*(.4+.58*d)+.033*Math.sin(i*13+view.now*7))-slip*t*t*.41;
-                double v=direction*(2.05-6.9*t),scale=view.zoom*(.013+.021*d);
+                double v=direction*(2.05-6.9*t),scale=pixels*(.013+.021*d);
                 double fade=(1-t)*(.18+.8*d)*wake;
                 p.line(x(s,v,0),y(s,v,0),x(s+.07*t*side,v-direction*(.06+d*.14),0),
                     y(s+.07*t*side,v-direction*(.06+d*.14),0),scale,0xfff8de,fade);
@@ -103,29 +133,78 @@ final class Raft {
             }
         }
     }
-    void draw(boolean studio){
-        underway=!studio;
-        if(!studio){
-            ripples();
-            for(int i=0;i<6;i++){
-                int id=crew.seats[i];
-                RowPose pose=art.poses[i];
-                pose.update(b,i,id,view.now);
-                boolean resting=view.race.trip.active&&view.race.trip.out(id);
-                if(resting)pose.recline(view.now);
-                paddles.trail(pose,i,!resting&&b.busy(i)&&!b.push(i).active());
-            }
+    private void water(){
+        ripples();
+        for(int i=0;i<6;i++){
+            int id=cast.seats[i];
+            RowPose pose=motion.poses[i];
+            pose.update(b,i,id,view.now);
+            boolean resting=race.trip.active&&race.trip.out(id);
+            if(resting)pose.recline(view.now);
+            motion.paddles.trail(race,pose,i,!resting&&b.busy(i)&&!b.push(i).active());
         }
+    }
+    private void select(Race selected,Crew occupants,Motion state){
+        race=selected;b=selected.boat;cast=occupants;motion=state;
+        origin=view.forward(b.x,b.y);
+    }
+    private boolean inFrame(Race other){
+        // Compare actual projected positions even on adjacent meanders.
+        if(other.station<view.window.first-5||other.station>view.window.last+5)return false;
+        Boat q=other.boat;
+        double x=view.x(q.x,q.y,.65),y=view.y(q.x,q.y,.65);
+        double pad=5*view.k(q.x,q.y,2);
+        return x>=-pad&&x<=p.w+pad&&y>=-pad&&y<=p.h+pad;
+    }
+    void fleet(Fleet group){
+        if(group==null){draw(false);return;}
+        int count=group.races.length;
+        if(active!=group){
+            active=group;
+            fleetMotion=new Motion[count];fleetMotion[0]=player;
+            visible=new int[count];distances=new double[count];
+        }
+        int size=0;
+        for(int i=0;i<count;i++){
+            Race member=group.races[i];
+            if(i!=0&&((member.done&&!group.moored(i))||!inFrame(member)))continue;
+            if(fleetMotion[i]==null)fleetMotion[i]=new Motion();
+            Boat q=member.boat;
+            double depth=distances[i]=DepthInk.distance(view.forward(q.x,q.y),q.z);
+            int j=size++;
+            while(j>0&&distances[visible[j-1]]<depth){visible[j]=visible[j-1];j--;}
+            visible[j]=i;
+        }
+        // All paddle trails belong below every hull. Draw all hulls back to
+        // front, then restore the camera crew for input picking and the HUD.
+        underway=true;
+        for(int pass=0;pass<2;pass++)for(int j=0;j<size;j++){
+            int i=visible[j];
+            select(group.races[i],group.crews[i],fleetMotion[i]);
+            boolean moored=group.moored(i);
+            if(pass==0){if(!moored)water();}
+            else body(false,moored);
+        }
+        select(view.race,crew,player);
+    }
+    void draw(boolean studio){
+        select(view.race,crew,player);
+        underway=!studio;
+        if(!studio)water();
+        body(studio,false);
+    }
+    private void body(boolean studio,boolean moored){
         double angle=b.yaw-view.yaw;
         hull.draw(this,p,-1,0,angle);
-        if(!studio){
+        if(!studio&&!moored){
+            double pixels=view.k(b.x,b.y,0);
             for(int side=-1;side<=1;side+=2){
                 double u=side*Boat.PONTOON_OFFSET;
                 for(int i=0;i<10;i++){
                     double offset=(i-4.5)*.044;
                     double f=-2.29+.064*Math.cos(i+view.now*3)+.15*Math.abs(offset);
-                    p.oval(x(u+offset,f,0),y(u+offset,f,0),view.zoom*.05,view.zoom*.023,
-                        0xf5edca,(.12+.42*wake)*(.6+.4*Math.cos(i*31+view.now*5)));
+                    p.oval(x(u+offset,f,0),y(u+offset,f,0),pixels*.05,pixels*.023,
+                        0xf5edca,(.12+.42*motion.wake)*(.6+.4*Math.cos(i*31+view.now*5)));
                 }
             }
         }
@@ -139,10 +218,10 @@ final class Raft {
             order[j]=i;
         }
         for(int i:order) {
-            if(i<6)paddler(i);
+            if(i<6){if(!moored)paddler(i);}
             else hull.draw(this,p,i-6,LoadPlan.bayY(i-6),angle);
         }
-        if(!solo)view.wildlife.dog(this,studio);
+        if(!solo&&!moored&&motion==player)view.wildlife.dog(this,studio);
         ink.end();
     }
     double depth(int i){
@@ -155,16 +234,16 @@ final class Raft {
     };
 
     void paddler(int i){
-        Crew cast=comparison==null?crew:comparison;
-        int id=cast.seats[i];
+        Crew occupants=comparison==null?cast:comparison;
+        int id=occupants.seats[i];
         if(solo&&i!=focusSeat)return;
         int skin=COMPLEXION[id];
-        Outfit kit=cast.outfit(i);
+        Outfit kit=occupants.outfit(i);
         boolean painted=drawn;
         if(painted&&painting==null)painting=new Illustration(this,p);
-        RowPose r=art.poses[i];
+        RowPose r=motion.poses[i];
         if(!underway&&comparison==null)r.update(b,i,id,view.now);
-        Expedition days=view.race.trip;
+        Expedition days=race.trip;
         boolean onTrip=underway&&days.active;
         boolean resting=onTrip&&days.out(id);
         if(!resting&&onTrip&&!b.push(i).active())r.expression(id,days.day,view.now,days.exhausted(id));
@@ -177,11 +256,11 @@ final class Raft {
             else sketchLeg(kit);
         }
         if(painted){
-            paddles.draw(r,i,underway);
+            motion.paddles.draw(r,i,underway);
             paintedTorso(r,yaw);
         }else{
             torso(r,kit.jacket.torso,yaw);
-            paddles.draw(r,i,underway);
+            motion.paddles.draw(r,i,underway);
             arm(r.in,kit.jacket,skin);
             arm(r.out,kit.jacket,skin);
         }
@@ -189,13 +268,14 @@ final class Raft {
         RowPose.Point h=r.head;
         double scale=view.k(b.worldX(h.x,h.y,h.z),b.worldY(h.x,h.y,h.z),b.worldZ(h.x,h.y,h.z));
         double angle=yaw+r.look;
-        headX[i]=x(h.x,h.y,h.z);headY[i]=y(h.x,h.y,h.z);
+        double hx=x(h.x,h.y,h.z),hy=y(h.x,h.y,h.z);
+        if(motion==player){headX[i]=hx;headY[i]=hy;}
         if(painted){
-            painting.head(headX[i],headY[i],scale,angle,r.roll-b.roll,depth(h)-.105);
+            painting.head(hx,hy,scale,angle,r.roll-b.roll,depth(h)-.105);
             return;
         }
         if(Math.cos(angle)<0)hair(id,r);
-        art.draw(p,true,id,headX[i],headY[i],scale,angle,r.roll-b.roll,1,depth(h)-.105,0);
+        art.draw(p,true,id,hx,hy,scale,angle,r.roll-b.roll,1,depth(h)-.105,0);
         if(Math.cos(angle)>=0)hair(id,r);
     }
 

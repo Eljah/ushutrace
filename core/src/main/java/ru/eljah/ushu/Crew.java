@@ -33,6 +33,10 @@ final class Crew {
     final Preferences prefs;
     private final Outfit[] outfits=new Outfit[6];
     Outfit outfit(int seat){return outfits[seat];}
+    Crew(int jacket){
+        prefs=null;
+        for(int i=0;i<6;i++)outfits[i]=new Outfit(jacket,i);
+    }
     Crew(Preferences prefs) {
         this.prefs=prefs;
         for(int i=0;i<6;i++){

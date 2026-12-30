@@ -1,5 +1,7 @@
 # Юшут · Шесть вёсел на лесной реке
 
+[Гонки с ботами](docs/fleet.md) · [Играть с тремя соперниками](https://eljah.github.io/ushutrace/?view=fleet&mode=bob&bots=3&lang=ru)
+
 [![ÜšütRace · ӰшӱтРейс](web/src/main/site/brand/logo.svg)](https://eljah.github.io/ushutrace/brand/)
 
 [Логотип и значки игры](https://eljah.github.io/ushutrace/brand/) · [Исходники и варианты](docs/brand/README.md)
