@@ -7,7 +7,8 @@ import ru.eljah.ushu.sim.Snapshot;
 final class FleetSave {
     private static final int OLD=0x55530801, OLD_MATCHED=0x55530802;
     private static final int MATCHED_V4=0x55530804;
-    private static final int PACE=0x55530806, MATCHED=0x55530808, FORMAT=0x55530809;
+    private static final int PACE=0x55530806, BALANCE=0x55530808;
+    private static final int MATCHED=0x5553080a, FORMAT=0x5553080b;
     static final String KEY="fleet.tour.1";
     private FleetSave(){}
     static String encode(Fleet f,boolean auto){
@@ -37,7 +38,7 @@ final class FleetSave {
             fleet=new Fleet(Fleet.RIVER,n-1,crew,map,ilet,wood,drift,null,true,Weather.SUN,1,matched,false,null);
             fleet.startTour();
             fleet.castingOff=(matched||format>=MATCHED_V4)&&s.b(false);
-            fleet.snapshot(s,!legacy,format>=PACE,format>=MATCHED);
+            fleet.snapshot(s,!legacy,format>=PACE,format>=BALANCE,format>=MATCHED);
             if(fleet.castingOff&&(automatic||fleet.tick>=Fleet.CAST_OFF_TICKS))throw Snapshot.invalid();
             s.end();
         }

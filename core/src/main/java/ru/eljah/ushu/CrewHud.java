@@ -27,13 +27,15 @@ final class CrewHud {
     private static String ms(int ticks){return (ticks*1000+30)/60+t(" мс");}
     private static String occupation(Race race,MatchOrders q,int i){
         CrewLife life=q.life(i);
+        if(life.action()==CrewLife.OVERBOARD)return "За бортом";
         if(q.brush.holding(i))return "Пригнулся";
+        if(q.brush.snagged(i)&&abs(q.brush.extension(i))>.10)return "Тянет за борт";
+        if(q.brush.blocked(i))return "Задело веткой";
         switch(life.action()){
             case CrewLife.EAT:return "Перекус";
             case CrewLife.DRINK:return "Питьё";
             case CrewLife.CHANGE:return "Переодевается";
             case CrewLife.PACK:return "Укладка";
-            case CrewLife.OVERBOARD:return "За бортом";
         }
         if(race.boat.push(i).active())return race.boat.push(i).impulse()>0?"Толчок":"Упор";
         if(q.effort(i).exhausted())return "Выдохся";
@@ -60,7 +62,7 @@ final class CrewHud {
         int urgent=-1;
         for(int i=0;i<6;i++){
             if(q.life(i).action()==CrewLife.OVERBOARD)return i;
-            if(q.life(i).busy()||q.effort(i).exhausted())urgent=i;
+            if(q.life(i).busy()||q.effort(i).exhausted()||q.brush.remaining(i)>0)urgent=i;
             else if(urgent<0&&(q.self(i)||q.life(i).bigHunger()))urgent=i;
         }
         return urgent;
@@ -134,11 +136,11 @@ final class CrewHud {
             CrewLife l=q.life(i);
             CrewEffort e=q.effort(i);
             double cy=y-step*(i+.5),name=x+14+d;
-            int accent=l.busy()||e.exhausted()?ALERT:q.waiting(i)||l.bigHunger()?GOLD:
+            int accent=l.busy()||e.exhausted()||q.brush.remaining(i)>0?ALERT:q.waiting(i)||l.bigHunger()?GOLD:
                     race.boat.stroking(i)?BLUE:MINT;
             p.textFit(t(crew.at(i).name),name,cy+(two?8:0),19,IVORY,118-(name-x));
             if(two)p.textFit(t(occupation(race,q,i)),name,cy-10,15,accent,125-(name-x));
-            if(!two&&(l.busy()||l.bigHunger()||e.exhausted()))
+            if(!two&&(l.busy()||l.bigHunger()||e.exhausted()||q.brush.blocked(i)))
                 p.midFit(t(occupation(race,q,i)),x+158,cy,16,accent,85);
             else p.midFit(pct(e.fatigue()),x+158,cy+(two?5:0),19,e.limited()||e.exhausted()?ALERT:IVORY,66);
             p.midFit(ms(e.delayTicks(l.mood())),x+240,cy,19,accent,75);
@@ -162,6 +164,7 @@ final class CrewHud {
                 x+dim+15,top-head*.31,21,IVORY,w-dim-107);
         String detail=t(occupation(race,q,i));
         if(l.busy())detail+="  "+((l.remaining()+59)/60)+t(" с");
+        else if(q.brush.remaining(i)>0&&!q.brush.snagged(i))detail+="  "+((q.brush.remaining(i)+59)/60)+t(" с");
         else if(q.remainingTicks(i,race.fleet.tick)>0)
             detail=t("Задержка")+"  "+ms(q.remainingTicks(i,race.fleet.tick));
         if(traits)detail=t("Сила")+" "+c.power+"% · "+t("Техника")+" "+c.skill+"%";

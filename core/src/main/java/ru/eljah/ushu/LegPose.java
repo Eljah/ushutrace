@@ -22,6 +22,9 @@ final class LegPose {
     }
 
     void solve(int seat,int sign,double seconds){
+        solve(seat,sign,seconds,null);
+    }
+    void solve(int seat,int sign,double seconds,RowPose rider){
         turn=0;
         double a=Boat.seatX(seat),f=Boat.seatY(seat);
         boolean outside=sign*a>0;
@@ -38,6 +41,16 @@ final class LegPose {
         double az=outside?.344+.033*lift:.516+.024*lift;
         hip.set(a+sign*hx,f,FootPush.HIP);
         ankle.set(a+sign*ax,f+ay,az);
+        // A caught rider slips along the saddle. The dangling leg follows
+        // almost freely, while the inside boot pushes against the tube.
+        if(rider!=null&&rider.resting){
+            double dx=sign*(rider.hip.x-a),dy=rider.hip.y-f;
+            double slip=outside?.86:.26;
+            hx+=dx;kx+=dx*(1+slip)*.5;ax+=dx*slip;
+            hip.set(a+sign*hx,rider.hip.y,rider.hip.z+.021);
+            ankle.set(a+sign*ax,f+ay+dy*slip,az);
+            ay=ankle.y-hip.y;
+        }
         toeYaw=sign*(outside?.19-.13*reach:.038+.032*reach);
 
         // The knee stays in its own sagittal plane. Intersect the two circles
@@ -47,7 +60,7 @@ final class LegPose {
         double dz=az-hip.z,d2=ay*ay+dz*dz;
         double along=(d2+thigh2-shin2)/(2*d2);
         double across=sqrt(max(0,thigh2/d2-along*along));
-        knee.set(a+sign*kx,f+ay*along-dz*across,hip.z+dz*along+ay*across);
+        knee.set(a+sign*kx,hip.y+ay*along-dz*across,hip.z+dz*along+ay*across);
     }
 
     /** Lift both feet clear of the tube, swing with the pelvis, then hold

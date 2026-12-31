@@ -174,7 +174,8 @@ final class Comparison {
             g.button(FRAMING,focus?t("Весь катамаран"):t("Крупный план"),c+95,top-1,217,53,false);
             g.button(UshuGame.RETURN,t("Назад"),w-166,top-1,142,53,false);
         }
-        double H=h-bottom-(tall?276:92);
+        if(tall)g.layers(pad,h-364,w-2*pad,92);
+        double H=h-bottom-(tall?384:92);
         if(layout==BOTH){
             double W=stacked?w-2*pad:c-pad-4,L=stacked?(H-8)*.5:H;
             pane(p,v,pad,stacked?bottom+L+8:bottom,W,L,false);
@@ -192,10 +193,10 @@ final class Comparison {
             g.button(FLIP,t("Угол ")+deg+"  +180",363,16,321,91,false);
             g.button(SEAT,seat==1?t("Сесть слева"):t("Сесть справа"),699,16,w-721,91,false);
         }else{
-            g.button(FLIP,t("Разворот"),w-174,89,150,43,false);
-            p.text(t("Угол ")+deg+" / 360",w-339,110,19,MINT);
+            g.button(FLIP,t("Угол ")+deg+"  +180",w-218,89,194,43,false);
+            g.layers(w-714,89,480,43);
             p.text(t("Фаза ")+(int)Math.round(phase*100)+" %",pad+5,110,21,IVORY);
-            left=171;right=w-370;sliderY=110;
+            left=171;right=w-744;sliderY=110;
             double x=c-515;
             g.button(PLAY,playing?t("Пауза"):t("Пуск"),x,19,127,55,true);
             g.button(FORWARD,t("Гребок"),x+137,19,127,55,!reverse);

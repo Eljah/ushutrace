@@ -64,6 +64,83 @@ public class SoundsTest {
                 Files.readAllBytes(Paths.get("src/main/resources/assets/yushut.bin")),
                 null,TreeGapTest.inventory(),null,null);
     }
+
+    @Test public void brushesOnlySoundOnFreshContactAndNeverRepeatWhilePinned()throws Exception{
+        Fleet f=fleet(1);
+        Race r=f.races[0];
+        Brush brush=f.orders[0].brush;
+        Track branches=new Track(),shore=new Track();
+        Sounds mixer=new Sounds(null,null,shore.clip,null,branches.clip);
+        mixer.update(r,true);
+        brush.site=0;
+        r.time=.2;
+        mixer.update(r,true);
+        assertEquals(0,branches.starts);
+        brush.hit=1;
+        r.time=.5;
+        mixer.update(r,true);
+        assertEquals(1,branches.starts);
+        assertTrue(branches.pan<0);
+        brush.hit|=2;
+        for(int i=0;i<240;i++){
+            r.time+=1./60;
+            mixer.update(r,true);
+        }
+        assertEquals(1,branches.starts);
+        brush.hit|=8;
+        mixer.update(r,true);
+        assertEquals(2,branches.starts);
+        assertTrue(branches.pan>0);
+        mixer.update(r,false);
+        assertEquals(1,branches.stops);
+        brush.hit=63;
+        r.time+=3;
+        mixer.update(r,true);
+        mixer.update(r,true);
+        assertEquals(2,branches.starts);
+        // Slow frame: all six are already in the next curtain.
+        brush.site=1;
+        r.time+=30;
+        mixer.update(r,true);
+        assertEquals(3,branches.starts);
+        assertEquals(0,branches.pan,1e-6);
+        assertEquals(0,shore.starts);
+        mixer.dispose();
+    }
+
+    @Test public void nearbyBranchHitsFadeAndStayBoundedInAFullFleet()throws Exception{
+        Fleet f=fleet(7);
+        Race r=f.races[0];
+        Boat b=f.races[1].boat;
+        Track branches=new Track();
+        Sounds mixer=new Sounds(null,null,null,null,branches.clip);
+        mixer.update(r,true);
+        for(int i=0;i<3;i++){
+            double d=new double[]{-6,18,26}[i];
+            b.x=r.boat.x+d*Math.cos(r.boat.yaw);
+            b.y=r.boat.y-d*Math.sin(r.boat.yaw);
+            f.orders[1].brush.site=0;
+            f.orders[1].brush.hit|=1<<i;
+            r.time+=.5;
+            mixer.update(r,true);
+            if(i<2){
+                assertEquals(.44*.37*(1-Math.abs(d)/24),branches.gain,.0001);
+                assertEquals(.86*Math.signum(d),branches.pan,.0001);
+            }
+        }
+        assertEquals(2,branches.starts);
+        for(Race crew:f.races){
+            crew.boat.x=r.boat.x;
+            crew.boat.y=r.boat.y;
+            f.orders[crew.slot].brush.site=1;
+            f.orders[crew.slot].brush.hit=63;
+        }
+        r.time+=.5;
+        mixer.update(r,true);
+        assertEquals(4,branches.starts);
+        assertEquals(.22,branches.gain,.0001);
+        mixer.dispose();
+    }
     // Fixed, deep water lets us vary only the distance and bearing of an actual drive.
     private static void dip(Boat listener,Boat b,double side){
         b.x=listener.x+side*Math.cos(listener.yaw);

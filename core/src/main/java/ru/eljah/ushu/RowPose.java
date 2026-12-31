@@ -117,6 +117,38 @@ final class RowPose {
         reset();
     }
 
+    // The upper body yields first. Only a sustained load drags the pelvis
+    // aft and over the outer edge of the bag. One hand shields the face, the
+    // other keeps the shaft across the knees until the bough slips clear.
+    void recoil(int seat,double pull){
+        double s=side=(seat&1)==0?-1:1;
+        double slide=BankProfile.smooth(.38,1,pull);
+        double guard=BankProfile.smooth(0,.48,pull);
+        double x=Boat.seatX(seat),y=Boat.seatY(seat);
+        hip.set(x+s*.17*slide,y-.165*slide,LoadPlan.PELVIS-.05*slide);
+        double pitch=.97*pull-.08,bank=.36*slide;
+        double reach=.49*cos(bank);
+        neck.set(hip.x+s*.49*sin(bank),hip.y-reach*sin(pitch),hip.z+reach*cos(pitch));
+        head.set(neck.x+s*.21*sin(bank),neck.y-.21*cos(bank)*sin(pitch-.14),neck.z+.21*cos(bank)*cos(pitch-.14));
+        power=lag=0;
+        twist=-s*.32*pull;
+        look=-s*.64*pull;
+        roll=-s*(.16*guard+bank);
+        double rx=s*.203*cos(twist),ry=-s*.203*sin(twist);
+        out.root.set(neck.x+rx,neck.y+ry,neck.z);
+        in.root.set(neck.x-rx,neck.y-ry,neck.z);
+        axis.set(-s,.025-.24*pull,.04-.07*pull);axis.unit();
+        in.hand.set(x-s*.30+.14*s*slide,y+.335-.31*pull-.11*slide,.79+.104*guard);
+        blade.along(in.hand,axis,-TOP);
+        out.hand.along(blade,axis,LOWER);
+        out.hand.set(out.hand.x+guard*(head.x+s*.145-out.hand.x),
+            out.hand.y+guard*(head.y+.19-out.hand.y),
+            out.hand.z+guard*(head.z+.14-out.hand.z));
+        out.bend(s,0);
+        in.bend(-s,0,twist,0);
+        reset();
+    }
+
     // Distant blades still follow the simulation. The upper grip and both
     // elbows use a single approximation without the iterative wrist solve.
     void distant(Boat boat,int seat){
@@ -156,9 +188,13 @@ final class RowPose {
     // hand prop. Return whether this paddle can leave a wake.
     boolean updateAboard(Boat boat,int seat,int id,double now,boolean distant,MatchOrders orders,boolean outOfAction){
         boolean pushing=boat.push(seat).active();
-        boolean busy=orders!=null&&(orders.life(seat).busy()||orders.brush.holding(seat));
+        boolean busy=orders!=null&&(orders.life(seat).busy()||orders.brush.blocked(seat));
         resting=!pushing&&(busy||outOfAction);
-        if(resting&&busy)activity(seat,orders.life(seat).action(),orders.brush.down(seat),now);
+        if(resting&&busy){
+            double pull=orders.brush.pull(seat);
+            if(pull>0)recoil(seat,pull);
+            else activity(seat,orders.life(seat).action(),orders.brush.down(seat),now);
+        }
         else{
             if(distant&&!pushing&&!boat.planted(seat))distant(boat,seat);
             else update(boat,seat,id,now);

@@ -20,6 +20,38 @@ public class OutfitTest {
             return self;
         });
 
+    @Test public void previewMatchesWeatherWithoutChangingAnySavedOutfit(){
+        assertSame(CrewArt.Layer.DAY,CrewArt.Layer.read(null));
+        assertSame(CrewArt.Layer.DAY,CrewArt.Layer.read("unknown"));
+        Crew crew=new Crew(prefs);
+        for(int id=0;id<Crew.TEAM.length;id++){
+            int seat=id%6;
+            crew.choose(seat,id);
+            Outfit base=crew.outfit(seat);
+            Outfit.Item coat=base.jacket,pants=base.pants,boots=base.boots;
+            CrewArt.Clothing layer=new CrewArt.Clothing(seat);
+            CrewLife life=new CrewLife(id);
+            CrewEffort effort=new CrewEffort(id);
+            for(String weather:new String[]{"rain","swim"}){
+                boolean hot=weather.equals("swim");
+                CrewArt.Layer preview=CrewArt.Layer.read(weather);
+                Outfit outfit=layer.worn(base,preview,false);
+                assertEquals(hot?"Купальный костюм":"Дождевик",outfit.jacket.name);
+                assertSame(hot?outfit.jacket:pants,outfit.pants);
+                assertSame(hot?Outfit.BOOTS[Outfit.SNEAKERS]:boots,outfit.boots);
+                assertNotEquals(0,outfit.jacket.vest);
+                assertTrue(outfit.jacket.torso>=0);
+                for(int i=0;i<3600;i++)life.tick(effort,hot?Weather.SUN:Weather.RAIN,hot,0,true,false);
+                assertSame(preview,CrewArt.Layer.current(life));
+                assertSame(base,layer.worn(base,CrewArt.Layer.DAY,false));
+                assertSame(coat,base.jacket);
+                assertSame(pants,base.pants);
+                assertSame(boots,base.boots);
+            }
+        }
+        assertTrue(values.isEmpty());
+    }
+
     @Test public void allClothesCanBeReassignedAndRestoredWithoutChangingTheCrew(){
         Crew crew=new Crew(prefs);
         Outfit kit=crew.outfit(0);

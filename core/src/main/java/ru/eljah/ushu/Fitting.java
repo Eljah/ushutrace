@@ -10,6 +10,7 @@ import static ru.eljah.ushu.Paint.*;
 final class Fitting {
     static final int OPEN=-250;
     private static final int JACKET=-260,PANTS=-270,BOOTS=-280,SEAT=-290;
+    boolean article(int id){return id>=BOOTS&&id<OPEN;}
 
     int choose(int id,int seat,Crew crew){
         if(id>=SEAT&&id<SEAT+6)return id-SEAT;
@@ -68,7 +69,10 @@ final class Fitting {
         choices(game,p,u,y,panel,z,"Куртка",Outfit.JACKETS,kit.jacket,JACKET,2);
         choices(game,p,u,y-204*z,panel,z,"Брюки",Outfit.PANTS,kit.pants,PANTS,2);
         choices(game,p,u,y-355*z,panel,z,"Обувь",Outfit.BOOTS,kit.boots,BOOTS,3);
-        double b=tall?y+36*z:bottom+86,sw=tall?width:width-panel-24,sh=top-73*z-b;
+        double b=tall?y+36*z:bottom+86,sw=tall?width:width-panel-24;
+        game.layers(x,b,sw,48*z);
+        b+=58*z;
+        double sh=top-73*z-b;
         float low=pack(0x133638,1),high=pack(0x376364,1);
         p.gradient(x,b,x+sw,b,x+sw,b+sh,x,b+sh,low,low,high,high);
         p.batch.flush();

@@ -155,7 +155,7 @@ final class Race implements Boat.Obstacles {
                 if(!boat.push(i).active())continue;
             }else{
                 if(!boat.push(i).touching()||boat.busy(i))continue;
-                if(q!=null&&(q.ashore||q.effort(i).exhausted()||q.life(i).busy()||q.brush.holding(i)))continue;
+                if(q!=null&&(q.ashore||q.effort(i).exhausted()||q.life(i).busy()||q.brush.blocked(i)))continue;
                 if(trip.absent(i))continue;
             }
             mask|=1<<i;

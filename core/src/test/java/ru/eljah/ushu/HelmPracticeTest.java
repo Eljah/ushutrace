@@ -85,7 +85,7 @@ public class HelmPracticeTest {
     @Test public void previousTourFormatsCanResumeWithoutInventingCaptainSkills()throws Exception{
         byte[] map=asset("yushut.bin"),ilet=asset("ilet.bin"),drift=asset("ilet-drift.bin");
         String wood=new String(asset("wood.json"),StandardCharsets.UTF_8);
-        for(int version=1;version<=7;version++){
+        for(int version=1;version<=9;version++){
             boolean equal=(version&1)==0;
             Fleet f=new Fleet(Fleet.RIVER,1,new Crew(0),map,ilet,wood,drift,null,true,Weather.SUN,51,equal,false,null);
             f.startTour();
@@ -94,7 +94,7 @@ public class HelmPracticeTest {
             old.i(0x55530800+version);old.i(f.chart());old.i(2);old.b(false);
             old.ints(f.crews[0].seats);
             if(equal||version>=5)old.b(false);
-            f.snapshot(old,version>=3,version>=6);
+            f.snapshot(old,version>=3,version>=6,version>=8);
             Fleet restored=new FleetSave.Saved(old.encode(),new Crew(0),map,ilet,wood,drift).fleet;
             assertEquals(equal,restored.equalCrews);
             assertEquals(version>=3?f.helmSkill(1):0,restored.helmSkill(1));

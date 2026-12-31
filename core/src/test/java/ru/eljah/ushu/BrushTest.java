@@ -141,4 +141,40 @@ public class BrushTest {
         q.brush.substep(r,q,1);
         assertEquals(0,b.damage.impactSpeed(),0);
     }
+    @Test public void aGrazingHitCancelsStrokeAndPendingOrdersEvenWhenTheTwigSlips(){
+        Race r=reach(BendCourse.ORIGIN);
+        MatchOrders q=new MatchOrders(new Crew(0));
+        place(r,163.25,0);
+        Boat b=r.boat;
+        b.vy=.6;
+        assertTrue(b.stroke(0,false));
+        q.add(MatchOrders.FORWARD,1);
+        q.drain(r,0,false);
+        assertTrue(q.waiting(1));
+        b.y+=.01;
+        q.brush.substep(r,q,0);
+        assertEquals(3,q.brush.hit);
+        assertFalse(b.busy(0));
+        assertFalse(q.waiting(1));
+        assertTrue(q.brush.blocked(0));
+        assertFalse(q.brush.blocked(2));
+        assertEquals(.65,q.life(0).mood(),1e-12);
+        int duration=q.brush.remaining(0);
+        assertTrue(duration>=60&&duration<=240);
+        b.vy=0;
+        for(int i=1;i<=duration;i++){
+            q.add(MatchOrders.FORWARD,0);
+            q.drain(r,i,false);
+            q.brush.substep(r,q,0);
+            q.brush.substep(r,q,1);
+            assertFalse(b.stroking(0));
+            assertFalse(q.waiting(0));
+            assertFalse(q.life(0).wet());
+        }
+        assertEquals(.65,q.life(0).mood(),1e-12);
+        assertFalse(q.brush.blocked(0));
+        q.add(MatchOrders.FORWARD,0);
+        q.drain(r,duration+1,false);
+        assertTrue(q.waiting(0));
+    }
 }

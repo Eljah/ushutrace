@@ -240,6 +240,19 @@ public final class Boat {
                 cy+n-worldY(body.cx,body.cy,body.cz),cz+h-worldZ(body.cx,body.cy,body.cz),nx,ny);
     }
 
+    /** Bending willow transmitted through the paddler at shoulder level.
+     * One-sided spring and damper, limited by the stopping impulse at this
+     * point. No reverse thrust, bed contact or damage to the frame. */
+    public void branchDrag(int seat,double nx,double ny,double stretch,double dt){
+        double a=seatX(seat),f=seatY(seat),h=1.26;
+        double x=worldX(a,f,h),y=worldY(a,f,h),z=worldZ(a,f,h);
+        double speed=normalSpeed(x,y,z,nx,ny);
+        if(speed<=0)return;
+        double force=Math.min(260,360*stretch+40*speed);
+        impulse(x-worldX(body.cx,body.cy,body.cz),y-worldY(body.cx,body.cy,body.cz),
+                z-worldZ(body.cx,body.cy,body.cz),nx,ny,0,-force*dt,0,-1);
+    }
+
     /** Rewind a preview without moving the hull or resetting the river. */
     public void restPaddles(){
         for(Paddle p:paddles) p.rest();

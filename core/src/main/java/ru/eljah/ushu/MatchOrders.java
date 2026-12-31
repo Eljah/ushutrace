@@ -155,7 +155,7 @@ final class MatchOrders {
         // gesture or tap can still be given during the previous stroke.
         if((automatic||o.target>=6)&&(boat.stroking(seat)||boat.push(seat).active()))return;
         CrewEffort p=effort(seat);
-        if(p.exhausted()||life(seat).busy()||brush.holding(seat))return;
+        if(p.exhausted()||life(seat).busy()||brush.blocked(seat))return;
         initiative.command(seat,direction(o));
         if(waiting(seat)){
             // Repeating a key cannot delay the first stroke or enqueue a backlog.
@@ -195,8 +195,8 @@ final class MatchOrders {
         Boat boat=race.boat;
         for(int seat=0;seat<6;seat++){
             CrewEffort p=effort(seat);
-            boolean away=life(seat).busy()||brush.holding(seat);
-            if(brush.holding(seat))executing[seat]=false;
+            boolean away=life(seat).busy()||brush.blocked(seat);
+            if(brush.blocked(seat))executing[seat]=false;
             boat.workLimit(seat,away?0:p.availableWork());
             if(p.exhausted()||away){
                 due[seat]=Integer.MAX_VALUE;
@@ -228,7 +228,7 @@ final class MatchOrders {
         for(int i=0;i<6;i++){
             if(b.push(i).active()){balance.interrupt();initiative.cancel();return;}
             if(b.planted(i)){balance.interrupt();initiative.hold();return;}
-            if(b.busy(i)||life(i).busy()||brush.holding(i)||waiting(i)||effort(i).exhausted())continue;
+            if(b.busy(i)||life(i).busy()||brush.blocked(i)||waiting(i)||effort(i).exhausted())continue;
             available|=1<<i;
             delays[i]=effort(i).delayTicks(life(i).mood());
         }
@@ -312,7 +312,7 @@ final class MatchOrders {
         for(int i=0;i<6;i++){
             CrewLife life=life(i);
             boolean busy=life.busy();
-            boolean start=!ashore&&!brush.holding(i)&&(i==left||i==right)&&!boat.busy(i);
+            boolean start=!ashore&&!brush.blocked(i)&&(i==left||i==right)&&!boat.busy(i);
             life.tick(effort(i),sky.weather(),sky.hot(),minutes,start,resting);
             if(busy&&!life.busy())nextRow[i&1]=(i/2+1)%3;
             if(!busy&&life.busy()){
@@ -322,7 +322,7 @@ final class MatchOrders {
         }
     }
 
-    void snapshot(Snapshot s,Race r){
+    void snapshot(Snapshot s,Race r,boolean loads){
         sequence=s.i(sequence); size=s.i(size); activeMask=s.i(activeMask); objective=s.i(objective);
         rollSeed=s.i(rollSeed);
         enjoying=s.b(enjoying); ashore=s.b(ashore);
@@ -337,7 +337,7 @@ final class MatchOrders {
             lives[j].snapshot(s);
             people[j].snapshot(s);
         }
-        brush.snapshot(s,r);
+        brush.snapshot(s,r,loads);
         initiative.snapshot(s);
     }
     private static void sync(Snapshot s,Order o){

@@ -43,6 +43,7 @@ public final class WebLauncher extends GwtApplication {
         }
         UshuGame game=new UshuGame(new BrowserMic(),station,Window.Location.getParameter("weather"),
             "boat".equals(Window.Location.getParameter("view")));
+        game.previewOutfit(Window.Location.getParameter("outfit"));
         if("compare".equals(Window.Location.getParameter("view"))){
             game.compareAt(Window.Location.getParameter("angle"),Window.Location.getParameter("phase"),
                 Window.Location.getParameter("move"),Window.Location.getParameter("mode"),

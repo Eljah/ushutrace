@@ -89,6 +89,9 @@ public final class UshuGame extends ApplicationAdapter {
         ZOOM=10,PAUSE=11,RECORD=12,CLEAR=13,LISTEN=14,HOME=15,TAKE=16,TEST=17,AUDIO=18,ATLAS=19,
         CLIMATE=20,INSPECT=21,SPIN=22,MOVE=23,REVERSE=24,STEP=25,FIRST_SKY=26;
     private final Fitting fitting=new Fitting();
+    private static final int DAY_KIT=-364,RAIN_KIT=-365,SWIM_KIT=-366;
+    private CrewArt.Layer initialLayer=CrewArt.Layer.DAY;
+    public void previewOutfit(String name){initialLayer=CrewArt.Layer.read(name);}
     private boolean kitOnLoad,nearLog,directLaunch,waiting;
     private static final int CAST_OFF=-232,RUDDER_PORT=-233,RUDDER_STARBOARD=-234;
     private final Comparison study=new Comparison();
@@ -222,6 +225,7 @@ public final class UshuGame extends ApplicationAdapter {
         if(bendsOnLoad)race=bendCourse();
         else if(floodOnLoad)race=floodCourse();
         view=new RiverView(p,race,crew);
+        view.raft.preview=initialLayer;
         view.weather=Weather.read(sky,Weather.read(prefs.getString("weather","sun"),Weather.SUN));
         resize(Gdx.graphics.getWidth(),Gdx.graphics.getHeight());
         Gdx.input.setCatchKey(BACK,true);
@@ -257,6 +261,10 @@ public final class UshuGame extends ApplicationAdapter {
                     return true;
                 }
                 if(page==Page.DIARY&&(key==LEFT||key==RIGHT)){act(key==LEFT?NEWER:OLDER);return true;}
+                if(key==C&&(page==Page.ORBIT||page==Page.STUDY||page==Page.KIT)){
+                    act(view.raft.preview==CrewArt.Layer.DAY?RAIN_KIT:view.raft.preview==CrewArt.Layer.RAIN?SWIM_KIT:DAY_KIT);
+                    return true;
+                }
                 if(page==Page.STUDY){study.key(key,view);return true;}
                 if(key==H&&(page==Page.RUN||page==Page.VOICE)){act(HEADSET);return true;}
                 if(page==Page.RUN&&waiting&&key!=Z&&key!=B&&key!=C&&key!=M&&key!=SHIFT_LEFT&&key!=SHIFT_RIGHT){
@@ -727,6 +735,10 @@ public final class UshuGame extends ApplicationAdapter {
             if(listener!=null)listener.selected(Language.code());
             return;
         }
+        if(id==DAY_KIT||id==RAIN_KIT||id==SWIM_KIT){
+            view.raft.preview=id==RAIN_KIT?CrewArt.Layer.RAIN:id==SWIM_KIT?CrewArt.Layer.SWIM:CrewArt.Layer.DAY;
+            return;
+        }
         if(id==Fitting.OPEN){
             crew.configure(race.boat);
             angle=seat%2==0?2.33:-2.33;
@@ -737,6 +749,7 @@ public final class UshuGame extends ApplicationAdapter {
             if(id==RETURN)to(Page.CREW);
             else{
                 int next=fitting.choose(id,seat,crew);
+                if(fitting.article(id))view.raft.preview=CrewArt.Layer.DAY;
                 if(next%2!=seat%2)angle=-angle;
                 seat=next;
             }
@@ -1305,6 +1318,13 @@ public final class UshuGame extends ApplicationAdapter {
             hit(FIRST_SKY+sky.ordinal(),u,y+8,64,47);
         }
     }
+    void layers(double x,double y,double width,double height){
+        CrewArt.Layer layer=view.raft.preview;
+        double gap=height*.15,span=width-gap*2;
+        button(DAY_KIT,t("Куртка"),x,y,span*.235,height,layer==CrewArt.Layer.DAY);
+        button(RAIN_KIT,t("Дождевик"),x+span*.235+gap,y,span*.295,height,layer==CrewArt.Layer.RAIN);
+        button(SWIM_KIT,t("Купальный костюм"),x+span*.53+2*gap,y,span*.47,height,layer==CrewArt.Layer.SWIM);
+    }
     private void inspection(){
         float low=pack(0x112c37,1),high=pack(0x305b60,1);
         p.gradient(0,0,w,0,w,h,0,h,low,low,high,high);
@@ -1317,11 +1337,18 @@ public final class UshuGame extends ApplicationAdapter {
         }
         view.orbit(rehearsal,angle);
         int deg=(int)Math.round(Turn.angle(angle)*360/Turn.COUNT)%360;
-        p.text(t("Катамаран"),42,h-54,35,IVORY);
-        p.text(t("Потяни, чтобы повернуть"),43,h-92,19,MINT);
-        p.mid(deg+" / 360",x,h-44,22,GOLD);
-        button(Comparison.OPEN,t("Сравнить"),w-366,h-80,170,52,false);
-        button(RETURN,t("Назад"),w-183,h-80,140,52,false);
+        boolean tall=h>w*1.16;
+        double z=tall?1.52:1;
+        p.textFit(t("Катамаран"),31,h-46*z,30*z,IVORY,156*z);
+        p.midFit(deg+" / 360",235*z,h-46*z,20*z,GOLD,94*z);
+        p.textFit(t("Потяни, чтобы повернуть"),32,h-80*z,18*z,MINT,255*z);
+        if(tall)layers(24,h-219,w-48,76);
+        else{
+            double width=Math.min(560,w-672);
+            layers(x-31-width*.5,h-80,width,52);
+        }
+        button(Comparison.OPEN,t("Сравнить"),w-349*z,h-80*z,170*z,52*z,false);
+        button(RETURN,t("Назад"),w-166*z,h-80*z,140*z,52*z,false);
         button(SPIN,spinning?t("Остановить поворот"):t("Вращать"),x-453,26,259,56,false);
         button(MOVE,t("Грести"),x-182,26,150,56,!reverse);
         button(REVERSE,t("Табанить"),x-20,26,164,56,reverse);

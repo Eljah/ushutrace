@@ -10,11 +10,14 @@ import ru.eljah.ushu.sim.Boat;
 final class Sounds implements Disposable {
     private static final float OPEN_WATER=.08f;
     private static final double HEARING=24, GROUP_TIME=.12;
-    private final Sound paddle,splash;
+    private final Sound paddle,splash,branches;
     private final ForestSounds forest;
     private Music river;
     private Boat listener;
     private final int[] wetMask=new int[8];
+    private final int[] branchSite=new int[8],branchHits=new int[8];
+    private double lastBranch,lastFarBranch;
+    private int branchVariation;
     private int lastContacts,variation,remoteVariation;
     private double lastDip,lastRemote,lastTime;
     private double remotePower,remoteMoment;
@@ -22,7 +25,8 @@ final class Sounds implements Disposable {
 
     Sounds() {
         this(ambient("river"),load("paddle"),load("splash"),
-            new ForestSounds(ambient("spring"),load("squirrel"),load("beaver"),load("raven"),load("woodpecker")));
+            new ForestSounds(ambient("spring"),load("squirrel"),load("beaver"),load("raven"),load("woodpecker")),
+            load("brush"));
     }
 
     private static Music ambient(String name){
@@ -35,6 +39,11 @@ final class Sounds implements Disposable {
     }
 
     Sounds(Music loop,Sound stroke,Sound contact,ForestSounds forest) {
+        this(loop,stroke,contact,forest,null);
+    }
+
+    Sounds(Music loop,Sound stroke,Sound contact,ForestSounds forest,Sound branches) {
+        this.branches=branches;
         this.forest=forest;
         river=loop;paddle=stroke;splash=contact;
         try {
@@ -71,6 +80,7 @@ final class Sounds implements Disposable {
             listener=boat;
             lastContacts = boat.contacts;
             lastDip=lastRemote=-1;
+            lastBranch=lastFarBranch=-1;
             lastTime = race.time;
             if (river != null) {
                 try { river.play(); } catch (RuntimeException ignored) { }
@@ -88,6 +98,7 @@ final class Sounds implements Disposable {
         }
         if (boat.contacts > lastContacts) play(splash, .42f, 1, 0);
         lastContacts = boat.contacts;
+        if(branches!=null&&race.fleet!=null&&race.fleet.withEffort)brushes(race,view,starting);
 
         if(paddle!=null){
             int dips=entries(boat,race.slot);
@@ -105,6 +116,51 @@ final class Sounds implements Disposable {
     }
 
     private static float gain(int count){return .47f+.036f*count;}
+
+    private double distanceTo(Boat b){
+        double dx=b.x-listener.x,dy=b.y-listener.y;
+        return Math.sqrt(dx*dx+dy*dy);
+    }
+
+    private double bearing(Boat b,RiverView view,double distance){
+        double side=view!=null?view.lateral(b.x,b.y):
+                (b.x-listener.x)*Math.cos(listener.yaw)-(b.y-listener.y)*Math.sin(listener.yaw);
+        return .86*side/Math.max(1,distance);
+    }
+
+    // Sound only the first touch of each head. A flexed branch can keep
+    // pulling for many ticks, even when the boat has stopped underneath it.
+    private void brushes(Race race,RiverView view,boolean starting){
+        double power=0,moment=0;
+        for(Race other:race.fleet.races){
+            int slot=other.slot;
+            Brush brush=race.fleet.orders[slot].brush;
+            int hits=brush.hit;
+            if(branchSite[slot]==brush.site)hits&=~branchHits[slot];
+            branchSite[slot]=brush.site;
+            branchHits[slot]=brush.hit;
+            if(starting||hits==0||brush.site<0||other.done||race.fleet.onBank(slot))continue;
+            int count=Integer.bitCount(hits);
+            float gain=.34f+.03f*Math.min(3,count);
+            if(other==race){
+                if(race.time-lastBranch<.20)continue;
+                int balance=2*Integer.bitCount(hits&0x2a)-count;
+                play(branches,gain,.955f+.031f*(branchVariation++%4),.52f*balance/count);
+                lastBranch=race.time;
+            }else{
+                Boat b=other.boat;
+                double distance=distanceTo(b);
+                if(distance>=HEARING)continue;
+                double level=.44*gain*(1-distance/HEARING);
+                power+=level*level;
+                moment+=level*level*bearing(b,view,distance);
+            }
+        }
+        if(power>0&&race.time-lastFarBranch>=.20){
+            play(branches,(float)Math.min(.22,Math.sqrt(power)),.91f,(float)(moment/power));
+            lastFarBranch=race.time;
+        }
+    }
 
     // Latch each entry until the recovery. Roll, shoals or a planted paddle
     // skimming the waterline must not keep restarting the loud attack.
@@ -128,12 +184,9 @@ final class Sounds implements Disposable {
             Boat b=other.boat;
             int dips=entries(b,other.slot);
             if(starting||dips==0)continue;
-            double dx=b.x-listener.x,dy=b.y-listener.y;
-            double distance=Math.sqrt(dx*dx+dy*dy);
+            double distance=distanceTo(b);
             if(distance>=HEARING)continue;
-            double side=view!=null?view.lateral(b.x,b.y):
-                    dx*Math.cos(listener.yaw)-dy*Math.sin(listener.yaw);
-            double pan=.86*side/Math.max(1,distance);
+            double pan=bearing(b,view,distance);
             double level=.44*gain(Integer.bitCount(dips))*(1-distance/HEARING);
             remotePower+=level*level;
             remoteMoment+=pan*level*level;
@@ -159,6 +212,7 @@ final class Sounds implements Disposable {
         if (river != null) try { river.pause(); river.setVolume(level=OPEN_WATER); } catch (RuntimeException ignored) { }
         if (paddle != null) try { paddle.stop(); } catch (RuntimeException ignored) { }
         if (splash != null) try { splash.stop(); } catch (RuntimeException ignored) { }
+        if (branches != null) try { branches.stop(); } catch (RuntimeException ignored) { }
         if (forest != null) forest.pause();
     }
 
@@ -171,6 +225,7 @@ final class Sounds implements Disposable {
         release(river);
         release(paddle);
         release(splash);
+        release(branches);
         release(forest);
     }
 }

@@ -512,11 +512,14 @@ final class Fleet {
         r.done=true;
     }
 
-    void snapshot(Snapshot s){snapshot(s,true,true,true);}
+    void snapshot(Snapshot s){snapshot(s,true,true,true,true);}
     void snapshot(Snapshot s,boolean includeHelms,boolean includePace){
         snapshot(s,includeHelms,includePace,false);
     }
     void snapshot(Snapshot s,boolean includeHelms,boolean includePace,boolean includeBalance){
+        snapshot(s,includeHelms,includePace,includeBalance,false);
+    }
+    void snapshot(Snapshot s,boolean includeHelms,boolean includePace,boolean includeBalance,boolean loads){
         tick=s.i(tick); collisions=s.i(collisions); finishers=s.i(finishers);
         nextRetry=s.i(nextRetry); previousMask=s.i(previousMask);
         s.ints(day);s.ints(owner);s.ints(place);s.ints(pad);s.ints(approach);
@@ -526,7 +529,7 @@ final class Fleet {
         if(tour!=null)tour.snapshot(s);
         for(int j=0;j<races.length;j++){
             races[j].snapshot(s);
-            orders[j].snapshot(s,races[j]);
+            orders[j].snapshot(s,races[j],loads);
             stops[j].snapshot(s);
             // Old saves have no observations. Never inherit a provisional
             // launch simulated by the constructor with a different seed.

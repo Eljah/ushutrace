@@ -211,6 +211,11 @@ final class Illustration {
         quad(arms,x(a.elbow),y(a.elbow),bendSize,bendSize,1,0,elbow,elbow);
         sleeve(a.root,a.elbow,true,side);
         sleeve(a.elbow,a.hand,false,side);
+        grip(pose,top,yaw);
+    }
+    void grip(RowPose pose,boolean top,double yaw){
+        RowPose.Arm a=top?pose.in:pose.out;
+        double side=top?-pose.side:pose.side;
         // Both grips pivot around the physical shaft centre, independently of camera angle.
         double dx=x(a.hand)-x(a.elbow),dy=y(a.hand)-y(a.elbow);
         double theta=Math.atan2(dy,dx),cs=Math.cos(theta),sn=Math.sin(theta);

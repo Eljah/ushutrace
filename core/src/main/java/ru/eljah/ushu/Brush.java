@@ -65,16 +65,40 @@ final class Brush {
     private final double[] x=new double[6],y=new double[6],z=new double[6];
     private double distance=Double.POSITIVE_INFINITY;
     private boolean ordered,near;
-    Brush(){reset();}
+    private final BranchContact[] contacts=new BranchContact[6];
+    private final double[] seatAlong=new double[6];
+    Brush(){
+        for(int i=0;i<6;i++)contacts[i]=new BranchContact();
+        reset();
+    }
+    boolean blocked(int i){return holding(i)||contacts[i].blocked();}
+    boolean snagged(int i){return contacts[i].snagged();}
+    boolean dragged(int i){return contacts[i].dragged();}
+    int remaining(int i){return contacts[i].remaining();}
+    double pull(int i){return contacts[i].pull();}
+    double deflection(int i){return contacts[i].deflection();}
+    double touchX(int i){return contacts[i].touchX();}
+    double extension(int i){return contacts[i].extension();}
+    double rebound(int i){return contacts[i].rebound();}
     void reset(){
+        clearZone();
+        for(BranchContact c:contacts)c.reset();
+    }
+    private void clearZone(){
+        for(BranchContact c:contacts)c.release();
         site=-1;tried=passed=hit=0;
         distance=Double.POSITIVE_INFINITY;
         near=ordered=false;
         for(int i=0;i<6;i++){due[i]=NONE;bend[i]=0;}
     }
-    void snapshot(Snapshot s,Race r){
+    void snapshot(Snapshot s,Race r){snapshot(s,r,true);}
+    void snapshot(Snapshot s,Race r,boolean loads){
         site=s.i(site);tried=s.i(tried);passed=s.i(passed);hit=s.i(hit);
         s.ints(due);s.ints(bend);
+        for(BranchContact c:contacts){
+            if(loads)c.snapshot(s);
+            else if(s.reading)c.reset();
+        }
         if(s.reading){
             if(site< -1||site>=AT.length||((tried|passed|hit)&~63)!=0)throw Snapshot.invalid();
             for(int i=0;i<6;i++)if(bend[i]<0||bend[i]>TICKS)throw Snapshot.invalid();
@@ -105,16 +129,17 @@ final class Brush {
     static double height(double t){return 1.57-.52*t;}
 
     void before(Race r,MatchOrders q,int now,boolean automatic){
+        for(BranchContact c:contacts)c.tick();
         boolean order=ordered;
         ordered=false;
         double m=r.river.origin()+r.station;
         int at=next(m-5);
         if(at==AT.length||abs(AT[at])-m>TreeGap.REACH){
-            if(site>=0)reset();
+            if(site>=0)clearZone();
             return;
         }
         if(site!=at){
-            reset();site=at;
+            clearZone();site=at;
             zone.set(r.river,site);
         }
         Boat b=r.boat;
@@ -136,7 +161,7 @@ final class Brush {
             // Wait until the upright head is clear too. Otherwise raising the
             // head on the far edge can swing it back into the leaves.
             if(near&&zone.along(b.worldX(a,f,1.57),b.worldY(a,f,1.57))>.89)passed|=bit;
-            boolean clear=(passed&bit)!=0||life.action()==CrewLife.OVERBOARD;
+            boolean clear=((passed|hit)&bit)!=0||life.action()==CrewLife.OVERBOARD;
             if(clear||(!threat&&d<5&&zone.side!=0)){
                 due[i]=NONE;
             }else if(due[i]==NONE&&seen){
@@ -160,31 +185,44 @@ final class Brush {
     }
     void substep(Race r,MatchOrders q,int sub){
         if(!near)return;
-        for(int i=0;i<6;i++)if((hit&(1<<i))==0&&q.life(i).action()!=CrewLife.OVERBOARD)
+        for(int i=0;i<6;i++)if(contacts[i].snagged()||
+                ((hit&(1<<i))==0&&q.life(i).action()!=CrewLife.OVERBOARD))
             sample(r.boat,i,sub==0?ease((previous[i]+bend[i])*.5):down(i),true,q);
     }
     private void sample(Boat b,int i,double t,boolean check,MatchOrders q){
         double a=Boat.seatX(i),f=Boat.seatY(i)+forward(t),h=height(t);
         double e=b.worldX(a,f,h),n=b.worldY(a,f,h);
         double u=zone.cross(e,n),v=zone.along(e,n),w=b.worldZ(a,f,h);
-        if(check&&intersects(x[i],y[i],z[i],u,v,w,zone.left,zone.right)){
-            hit|=1<<i;
-            // Risk follows the normal velocity of this point of the frame,
-            // excluding the voluntary swing of the head during a bow.
-            double speed=abs(b.normalSpeed(e,n,w,zone.sn,zone.cs));
-            if(speed>1.2)q.life(i).hit(speed,q.roll());
-            if(q.life(i).action()==CrewLife.OVERBOARD){
+        // Use a fixed point of the seat for travel. A late attempt to duck,
+        // or a flinch itself, must not count as forward movement of the hull.
+        double sx=b.worldX(a,Boat.seatY(i),.56),sy=b.worldY(a,Boat.seatY(i),.56);
+        double along=zone.along(sx,sy);
+        BranchContact contact=contacts[i];
+        if(check&&!contact.snagged()){
+            double at=entry(x[i],y[i],z[i],u,v,w,zone.left,zone.right);
+            if(at>=0){
+                hit|=1<<i;
+                double speed=b.normalSpeed(e,n,w,zone.sn,zone.cs);
+                contact.begin(seatAlong[i]+at*(along-seatAlong[i]),x[i]+at*(u-x[i]),
+                        z[i]+at*(w-z[i]),speed,q.roll());
                 b.interrupt(i);
                 q.interrupt(i);
+                q.life(i).struckByBranch();
                 due[i]=NONE;bend[i]=0;
             }
         }
+        if(check&&contact.snagged())
+            contact.advance(b,i,q.life(i),zone,along,zone.cross(sx,sy));
+        seatAlong[i]=along;
         x[i]=u;y[i]=v;z[i]=w;
     }
     // Segment clipped against three slabs. This also catches a lateral
     // entry under a bank-side tree and a head raised within the curtain.
     static boolean intersects(double x,double y,double z,double u,double v,double w,double left,double right){
-        if(max(y,v)<-HALF||min(y,v)>HALF||max(x,u)<left||min(x,u)>right||max(z,w)<CLEARANCE)return false;
+        return entry(x,y,z,u,v,w,left,right)>=0;
+    }
+    private static double entry(double x,double y,double z,double u,double v,double w,double left,double right){
+        if(max(y,v)<-HALF||min(y,v)>HALF||max(x,u)<left||min(x,u)>right||max(z,w)<CLEARANCE)return -1;
         double lo=0,hi=1;
         if(x!=u){
             lo=max(lo,((u>x?left:right)-x)/(u-x));
@@ -196,6 +234,6 @@ final class Brush {
         }
         if(w>z)lo=max(lo,(CLEARANCE-z)/(w-z));
         if(w<z)hi=min(hi,(CLEARANCE-z)/(w-z));
-        return lo<=hi;
+        return lo<=hi?lo:-1;
     }
 }

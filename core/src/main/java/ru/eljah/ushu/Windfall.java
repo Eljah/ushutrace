@@ -101,6 +101,7 @@ final class Windfall {
             double station=abs(Brush.AT[i])-origin;
             if(station>window.last||station>race.length())break;
             zone.set(race.river,i);
+            brush.contacts(race.fleet,i);
             expose(zone.e+zone.cs*zone.left,zone.n-zone.sn*zone.left,
                     zone.e+zone.cs*zone.right,zone.n-zone.sn*zone.right,zone.s,zone.s);
             for(int j=0;j<sight.count;j++){

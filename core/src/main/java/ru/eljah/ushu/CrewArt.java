@@ -13,6 +13,16 @@ final class CrewArt {
             0xe9a32c,0xfff19e,1.12,6,0xe9562b);
     private static final Outfit.Item SWIM=new Outfit.Item("Купальный костюм",Outfit.SPORT,
             0x0eabae,0x91e7e2,.94,0,0xff772b);
+    /** Shared dry layers for the studio and the river. A preview never needs a simulated change. */
+    enum Layer {
+        DAY, RAIN, SWIM;
+        static Layer read(String outfit){
+            return "rain".equals(outfit)?RAIN:"swim".equals(outfit)?SWIM:DAY;
+        }
+        static Layer current(CrewLife life){
+            return life==null?DAY:life.swimming()?SWIM:life.raincoat()?RAIN:DAY;
+        }
+    }
     static final class Clothing {
         private final Outfit outfit;
         private Outfit.Item coat,pants;
@@ -22,16 +32,16 @@ final class CrewArt {
             return new Outfit.Item(item.name,item.style,mix(item.colour,0x133655,.51),
                 mix(item.trim,0x16385f,.35),item.fit,item.torso,item.vest);
         }
-        Outfit worn(Outfit base,CrewLife life){
-            if(life==null||!life.swimming()&&!life.raincoat()&&!life.wet())return base;
-            int next=(life.wet()?1:0)+(life.raincoat()?2:0)+(life.swimming()?4:0);
+        Outfit worn(Outfit base,Layer layer,boolean wet){
+            if(layer==Layer.DAY&&!wet)return base;
+            int next=(wet?1:0)+layer.ordinal()*2;
             if(state!=next||base.jacket!=coat||base.pants!=pants){
                 state=next;coat=base.jacket;pants=base.pants;
-                Outfit.Item top=life.swimming()?SWIM:life.raincoat()?SHELL:coat;
-                outfit.jacket=life.wet()?damp(top):top;
-                outfit.pants=life.wet()?damp(pants):pants;
+                Outfit.Item top=layer==Layer.SWIM?SWIM:layer==Layer.RAIN?SHELL:coat;
+                outfit.jacket=wet?damp(top):top;
+                outfit.pants=layer==Layer.SWIM?outfit.jacket:wet?damp(pants):pants;
             }
-            outfit.boots=base.boots;
+            outfit.boots=layer==Layer.SWIM?Outfit.BOOTS[Outfit.SNEAKERS]:base.boots;
             return outfit;
         }
     }
@@ -77,12 +87,18 @@ final class CrewArt {
 
     // A swimmer splashes alongside, catches the perimeter line and pulls
     // back across the tube in the last second. The seat remains empty.
-    void swimmer(int i,int id,CrewLife life,boolean distant){
+    void swimmer(int i,int id,CrewLife life,boolean distant,boolean dragged){
         double time=life.remaining()/60.,s=(i&1)==0?-1:1;
         double back=1-BankProfile.smooth(.03,1.23,time),away=BankProfile.smooth(0,.45,8-time)*(1-back);
         double phase=view.now*6+i,rock=.023*sin(phase);
         double a=s*(.89+away*(.98+.08*cos(phase*.41))),f=Boat.seatY(i)-away*.32;
         double z=.10+rock+1.06*(1-away);
+        // Continue from the tipped-back pose instead of reappearing upright
+        // at the seat for the first few frames of a fall under the willows.
+        if(dragged){
+            double slip=1-BankProfile.smooth(0,.45,8-time);
+            a+=s*.42*slip;f-=.65*slip;z-=.28*slip;
+        }
         double x=raft.x(a,f,z),y=raft.y(a,f,z),k=raft.scale(a,f,z);
         if(raft.boat()==view.b){
             raft.headX[i]=x;

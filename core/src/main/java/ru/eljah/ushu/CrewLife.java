@@ -97,6 +97,17 @@ final class CrewLife {
     /** Caller supplies one roll per new impact, only for people without an active stroke. */
     void hit(double speed,double roll){
         if(action==OVERBOARD||!(speed>1.2&&roll>=0&&roll+1e-12<min(.60,.375*(speed-1.2))))return;
+        overboard();
+    }
+
+    void struckByBranch(){
+        interrupt();
+        rest=0;
+        mood=clamp(mood-.05);
+    }
+
+    void overboard(){
+        if(action==OVERBOARD)return;
         if(worn<0)swimTicks=SWIM_TIME;
         else{
             damp[worn]=DRY_TIME;
