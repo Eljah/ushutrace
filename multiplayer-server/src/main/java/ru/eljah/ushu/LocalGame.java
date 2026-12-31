@@ -134,6 +134,13 @@ public final class LocalGame implements AutoCloseable {
             modes.append("<option value=\"").append(Fleet.KEYS[i]).append("\">")
                  .append(Fleet.TITLES[i]).append("</option>");
         }
+        // As in FleetSetup, links count opponents and the menu counts all boats.
+        StringBuilder sizes=new StringBuilder();
+        for(int bots=1;bots<=FleetSetup.MAX_BOTS;bots++){
+            sizes.append("<option value=\"").append(bots).append("\"");
+            if(bots==3)sizes.append(" selected");
+            sizes.append(">").append(bots+1).append("</option>");
+        }
         return """
             <!doctype html>
             <html lang="ru"><meta charset="utf-8">
@@ -171,7 +178,7 @@ public final class LocalGame implements AutoCloseable {
               </label>
               <label>Маршрут<select name="mode">@modes@<option value="tour">Три дня на Юшуте</option></select></label>
               <div class="pair">
-                <label>Соперники<select name="bots"><option>1</option><option selected>3</option><option>7</option></select></label>
+                <label>Всего команд<select name="bots">@sizes@</select></label>
                 <label>Язык игры<select name="lang"><option value="ru">Русский</option><option value="mhr">Марий</option>
                   <option value="tt">Татарча</option><option value="en">English</option></select></label>
               </div>
@@ -212,6 +219,6 @@ public final class LocalGame implements AutoCloseable {
             };
             update();
             </script></html>
-            """.replace("@modes@",modes).replace("@port@",Integer.toString(port));
+            """.replace("@modes@",modes).replace("@sizes@",sizes).replace("@port@",Integer.toString(port));
     }
 }

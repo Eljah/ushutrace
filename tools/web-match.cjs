@@ -3,6 +3,8 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const room=process.argv[2]||'webcheck-'+Date.now();
+const bots=Number(process.env.BOTS||3);
+assert(Number.isInteger(bots)&&bots>=1&&bots<=7);
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function until(test,timeout){
     const end=Date.now()+timeout;
@@ -18,10 +20,11 @@ async function until(test,timeout){
               '--use-gl=angle','--use-angle=swiftshader','--mute-audio']});
     const page=await browser.newPage({viewport:{width:640,height:360}});
     const errors=[],messages={},commands=new Set(),echo=new Set();
-    let slot=-1,serverError=0,initialTick=0,ack=0;
+    let slot=-1,serverError=0,initialTick=0,ack=0,boats=0;
     page.on('pageerror',e=>errors.push(e.message));
     page.on('websocket',socket=>{
         socket.on('framesent',({payload:b})=>{
+            if(b[1]===1)boats=b[11];
             if(b[1]===5)ack=b.readInt32BE(2);
             if(b[1]===3)commands.add(b[10]);
         });
@@ -48,17 +51,19 @@ async function until(test,timeout){
             }
         });
     });
-    const result=()=>({slot,initialTick,ack,messages,serverError,commands:[...commands],echo:[...echo],errors});
+    const result=()=>({slot,boats,initialTick,ack,messages,serverError,commands:[...commands],echo:[...echo],errors});
     try{
         const url=new URL('http://127.0.0.1:8080/play');
-        url.search=new URLSearchParams({room,mode:'jam',bots:'3',lang:'ru'});
+        url.search=new URLSearchParams({room,mode:'jam',bots:String(bots),lang:'ru'});
         await page.goto(url.href,{timeout:45000});
         const link=new URL(await page.locator('#link').inputValue());
         assert.equal(link.searchParams.get('server'),'ws://127.0.0.1:8765/match');
         assert.equal(link.searchParams.get('room'),room);
+        assert.equal(link.searchParams.get('bots'),String(bots));
         await page.locator('button[type=submit]').click();
         await until(()=>ack>=initialTick+80||serverError,200000);
         assert.equal(serverError,0);
+        assert.equal(boats,bots+1);
         if(process.env.REQUIRE_LATE){
             assert(slot>0&&initialTick>0&&messages[7]>0,'Missing late join');
         }
