@@ -11,8 +11,7 @@ final class PaddlerArt implements Disposable {
     static final int COUNT=Turn.COUNT;
     static final double STEP=2*Math.PI/COUNT;
     private final Texture atlas=Paint.texture("paddlers.png");
-    private final ShaderProgram shader=new ShaderProgram(Gdx.files.internal("assets/turn.vert"),
-                                                       Gdx.files.internal("assets/turn.frag"));
+    private final ShaderProgram shader=Complexion.sketch();
     private final float[] vertices=new float[20];
     private final short[] indices={0,1,2,2,3,0};
 

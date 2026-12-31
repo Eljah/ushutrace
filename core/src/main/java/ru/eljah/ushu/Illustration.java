@@ -1,6 +1,5 @@
 package ru.eljah.ushu;
 
-import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 
@@ -15,8 +14,7 @@ final class Illustration {
         arms=Paint.texture("laysan-arms.png");
     final VestArt jacket=new VestArt();
     final LegArt legs;
-    final ShaderProgram cel=new ShaderProgram(Gdx.files.internal("assets/cel.vert"),
-                                                     Gdx.files.internal("assets/cel.frag"));
+    final ShaderProgram cel=Complexion.painted();
     private final float[] v=new float[8*5];
     private final short[] strips={0,1,3,3,2,0, 2,3,5,5,4,2, 4,5,7,7,6,4};
     private final Raft raft;
@@ -56,6 +54,7 @@ final class Illustration {
         // explicitly reset this uniform, including the footwear and grips.
         boolean sleeve=sheet==arms||sheet==seams;
         boolean cold=sheet==heads[id]&&resting;
+        colour(cel,"faceBase",sheet==heads[id]?Complexion.HEAD[id]:0);
         Outfit.Item item=sleeve?kit.jacket:legs.part!=0?kit.pants:null;
         cel.setUniformf("cut",item==null?0:item.style,sleeve?sleevePart:legs.part);
         if(item!=null)colour(cel,"trim",item.trim);

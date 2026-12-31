@@ -74,11 +74,10 @@ final class LegArt {
         double y=raft.y(a.x,a.y,a.z)+(.058-.5*height+.022*front)*scale;
         art.strip(feet,x,y,width*scale,height*scale,1,0,z-.078,z-.023,1);
     }
-    void swim(LegPose leg,double yaw,int sign,int skin){
+    void swim(LegPose leg,double yaw,int sign,boolean shorts){
         boot(leg.ankle,yaw+leg.toeYaw,art.kit.boots);
-        raft.limb(leg.hip,leg.knee,.119,skin);
-        raft.limb(leg.knee,leg.ankle,.095,skin);
-        layer(leg.hip,leg.knee,atlas,0,yaw+leg.turn,sign,0,.52,.182,.066);
+        raft.limbs.leg(leg);
+        if(shorts)layer(leg.hip,leg.knee,atlas,0,yaw+leg.turn,sign,0,SwimArt.SHORTS_HEM,.192,.086);
     }
     void draw(LegPose leg,double yaw,int sign){
         Outfit.Item boots=art.kit.boots;

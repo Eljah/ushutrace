@@ -3,13 +3,21 @@ package ru.eljah.ushu;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.*;
 import com.badlogic.gdx.graphics.g2d.*;
+import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Disposable;
 
 /** Screen units, lower left origin. One batch for both lit geometry and illustrations. */
 final class Paint implements Disposable {
-    final PolygonSpriteBatch batch = new PolygonSpriteBatch(12000,16000,null);
+    private final ShaderProgram cards=Complexion.cards();
+    final PolygonSpriteBatch batch = new PolygonSpriteBatch(12000,16000,null){
+        @Override protected void switchTexture(Texture texture){
+            if(texture==portraits&&cards.isCompiled())setShader(cards);
+            else if(getShader()==cards)setShader(null);
+            super.switchTexture(texture);
+        }
+    };
     final Matrix4 projection = new Matrix4();
     final BitmapFont face = font("type");
     final Texture title = texture("ushut-title.png");
@@ -133,7 +141,7 @@ final class Paint implements Disposable {
     }
     void end(){ batch.end(); }
     @Override public void dispose(){
-        batch.dispose(); face.dispose(); title.dispose();
+        batch.dispose(); cards.dispose(); face.dispose(); title.dispose();
         cover.dispose(); portraits.dispose(); gear.dispose(); white.dispose();
     }
 }

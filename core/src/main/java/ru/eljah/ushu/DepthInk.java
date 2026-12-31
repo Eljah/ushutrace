@@ -53,8 +53,11 @@ final class DepthInk {
         q[i]=(float)x;q[i+1]=(float)y;q[i+2]=color;q[i+3]=(float)clip(z);
     }
     private void emit(){
+        mesh(q,p.indices);
+    }
+    void mesh(float[] vertices,short[] triangles){
         if(p.batch.getShader()!=ink)p.batch.setShader(ink);
-        p.batch.draw(p.white,q,0,20,p.indices,0,6);
+        p.batch.draw(p.white,vertices,0,vertices.length,triangles,0,triangles.length);
     }
     // Two projected sections of the same curved blade, one depth per vertex.
     void panel(double[] a,double[] b,int edge,int rgb){
@@ -107,8 +110,7 @@ final class DepthInk {
     }
     void sleeve(double x,double y,double z,double u,double v,double d,double r,int cloth,int edge){
         sleeve.fill(x,y,z,u,v,d,r,cloth,edge);
-        if(p.batch.getShader()!=ink)p.batch.setShader(ink);
-        p.batch.draw(p.white,sleeve.vertices,0,sleeve.vertices.length,Sleeve.FACES,0,Sleeve.FACES.length);
+        mesh(sleeve.vertices,Sleeve.FACES);
     }
     void oval(double x,double y,double z,double rx,double ry,int rgb){
         if(p.batch.getShader()!=ink)p.batch.setShader(ink);
