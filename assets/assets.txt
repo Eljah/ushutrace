@@ -65,3 +65,5 @@ t:com/badlogic/gdx/graphics/g3d/shaders/depth.vertex.glsl:depth.vertex-98a450f1f
 t:com/badlogic/gdx/utils/lsans-15.fnt:lsans-15-5143ae9583bc43b1084f98062e054ae8.fnt:17711:application/unknown:1
 i:com/badlogic/gdx/utils/lsans-15.png:lsans-15-8e00ff5b9dd15a3c18c1eb75f68c695a.png:10270:image/png:1
 a:assets/brush.mp3:assets/brush-34aeb8a3c95107eb05b804b4fb827462.mp3:8684:audio/mpeg:1
+b:assets/swim.vert:assets/swim-7a6ae55727d4f37598f27ea06b92fd18.vert:266:application/unknown:1
+b:assets/swim.frag:assets/swim-db55d2961a826dba0ee54e29cec065d2.frag:3008:application/unknown:1
