@@ -225,6 +225,10 @@ public final class UshuGame extends ApplicationAdapter {
         resize(Gdx.graphics.getWidth(),Gdx.graphics.getHeight());
         Gdx.input.setCatchKey(BACK,true);
         Gdx.input.setInputProcessor(new InputAdapter(){
+            @Override public boolean keyUp(int key){
+                if(key==LEFT||key==RIGHT)turnKeys.release();
+                return false;
+            }
             @Override public boolean keyDown(int key){
                 audioUnlocked=true;
                 if(languageOpen&&(key==ESCAPE||key==BACK)){
@@ -358,6 +362,7 @@ public final class UshuGame extends ApplicationAdapter {
     private static double clock(){ return TimeUtils.millis()*.001; }
     private static boolean held(int key){ return Gdx.input.isKeyPressed(key); }
     private void to(Page next){
+        turnKeys.release();
         languageOpen=showBoard=boardVoice=false;
         if(page==Page.RUN&&(next==Page.PAUSE||next==Page.FINISH||next==Page.HELP||next==Page.VOICE))saveRace();
         if(next==Page.TITLE){
@@ -981,8 +986,8 @@ public final class UshuGame extends ApplicationAdapter {
     private void tick(boolean f,boolean rev){
         if(demo&&race.fleet==null)pilot.steer(race);
         boolean left=held(LEFT),right=held(RIGHT);
-        paddleKeys(race,f&&!castingOff(),rev,held(A)||right,held(D)||left,held(Q)||left,held(E)||right,
-                held(SHIFT_LEFT)||held(SHIFT_RIGHT));
+        turnKeys.apply(race,f&&!castingOff(),rev,held(A),held(D),held(Q),held(E),
+                held(SHIFT_LEFT)||held(SHIFT_RIGHT),left==right?0:right?1:-1);
         if(race.fleet!=null){
             if(online!=null)return;
             race.fleet.step(demo);
@@ -995,9 +1000,28 @@ public final class UshuGame extends ApplicationAdapter {
         }
         else race.step(1./60);
     }
+    private final TurnKeys turnKeys=new TurnKeys();
+    static final class TurnKeys {
+        private int held;
+        private boolean pivot;
+        void release(){held=0;}
+        void apply(Race r,boolean forward,boolean reverse,boolean a,boolean d,boolean q,boolean e,
+                   boolean shift,int turn){
+            // Decide once per press. Unequal strokes can make the boat creep
+            // during a pivot. They must not turn it into a forward drive.
+            if(turn!=held){
+                held=turn;
+                pivot=turn!=0&&r.boat.speedThroughWater()<.10; // m/s
+            }
+            // Drive the outside only, even with W or Shift+W held. Add
+            // backwater on the inside for a pivot. Keep explicit Q/E.
+            paddleKeys(r,forward&&turn==0,reverse,a||turn>0,d||turn<0,
+                    q||pivot&&turn<0,e||pivot&&turn>0,shift);
+        }
+    }
     static void paddleKeys(Race r,boolean forward,boolean reverse,boolean a,boolean d,boolean q,boolean e,boolean shift){
         // W+A and W+D drive just the selected side. W+Q and W+E keep
-        // the opposite side going forward, like the turn arrows.
+        // the opposite side going forward.
         boolean steering=r.fleet!=null&&forward&&!reverse&&(a||d||q||e);
         if(q)r.command(6,true);
         if(e)r.command(7,true);

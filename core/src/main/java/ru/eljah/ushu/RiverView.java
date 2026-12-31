@@ -71,13 +71,14 @@ final class RiverView {
         wildlife=new Wildlife(this);
         banks=new MayBanks(this);
         camp=new CampArt(this,banks);
+        for(int i=0;i<peaks.length;i++)peaks[i]=new SurfaceMote.Peak();
         surveyWater(surveyed.length);
         logs=new Windfall(this,banks);
         water=new ShaderProgram(Gdx.files.internal("assets/water.vert"),Gdx.files.internal("assets/water.frag"));
         if(!water.isCompiled()){
             Gdx.app.error("Water",water.getLog()); water.dispose(); water=null;
         }
-        for(int i=0;i<motes.length;i++)motes[i]=new SurfaceMote();
+        for(int i=0;i<motes.length;i++)motes[i]=new SurfaceMote(i%8==2?peaks:null);
         reset();
     }
 
@@ -305,6 +306,7 @@ final class RiverView {
     // elevation, packed flow and lateral offset once per cell. Only the
     // projection and the overlap test depend on the camera.
     private final double[][] surveyed=new double[END-START+1][LAST+5];
+    private final SurfaceMote.Peak[] peaks=new SurfaceMote.Peak[surveyed.length];
     private double[] cached(int s){
         int i=s%surveyed.length;
         return surveyed[i<0?i+surveyed.length:i];
@@ -317,6 +319,8 @@ final class RiverView {
     }
     private void sample(double[] v,int station){
         double left=r.left(station),width=r.width(station);
+        SurfaceMote.Peak peak=SurfaceMote.Peak.at(peaks,station);
+        peak.begin(r.stripCenter(9,station)-r.stripCenter(8,station));
         boolean forest=floodIndex(station)>=0;
         double[] extended=forest?floodRows[floodIndex(station)]:null;
         for(int i=0;i<=BANDS+1+(forest?2*EXTRA:0);i++){
@@ -348,6 +352,7 @@ final class RiverView {
             // Shading still reads the sand bed. A log changes the velocity
             // field and hull clearance, not the colour of the river bottom.
             Boat.Water local=race.wood.at(wx,station);
+            if(i>0&&i<=BANDS)peak.sample(wx,local);
             int across=2*waterByte(64+local.u*100);
             target[offset+3]=Color.toFloatBits(waterByte(u*255),bed,
                 waterByte(local.v*100),Math.min(254,across));
@@ -474,13 +479,11 @@ final class RiverView {
             double fade=Math.min(1,h/19);
             double size=Math.max(1.15,.037*h);
             int kind=i%8;
-            if(kind==0){
+            if(kind<2){
                 // A curled leaf, one pointed quad with a darker underside.
-                double l=2.1*size,t=(i%16==0?.72:-.54)*size;
-                float edge=pack(0x492d1b,.62*fade),face=pack(i%24==0?0xb6aa60:0xe3aa55,(.46+.36*glow)*fade);
+                double l=(kind==0?2.1:1.6)*size,t=(i%16<2?.72:-.54)*size;
+                float edge=pack(0x492d1b,.62*fade),face=pack(i%3==0?0xb6aa60:0xe3aa55,(.46+.36*glow)*fade);
                 p.gradient(a-l,s-t,a-.22*l,s+size,a+l,s+t,a+.18*l,s-size,face,face,face,edge);
-            }else if(kind==1){
-                fleck(a,s,size,0xf1c788,(.32+.23*glow)*fade);
             }else{
                 // The distance between the flecks represents the same time
                 // everywhere. Both endpoints follow the world-space current.
@@ -488,9 +491,13 @@ final class RiverView {
                 double tx=x(u,v,0),ty=y(u,v,0);
                 double glint=.5+.5*Math.sin(i*43+now*2.3);
                 double light=fade*(.35+.65*glow)*(.76+.24*glint);
-                if(kind<4){
-                    fleck(a,s,size,0xfffae9,.53*light);
-                    if(m.speed>.28)fleck(tx,ty,.68*size,0xfffae9,.33*light);
+                if(m.foam>0){
+                    // The dark rim keeps the pearl visible in pale reflections.
+                    double radius=Math.max(2.2,1.32*size),alpha=fade*m.foam;
+                    fleck(a,s,radius*1.24,0x1d4247,.66*alpha);
+                    fleck(a,s,radius,0xf6ffff,.93*alpha);
+                    fleck(a+.12*radius,s-.14*radius,.60*radius,0x5798ab,.83*alpha);
+                    fleck(tx,ty,.74*radius,0xf1ffff,.87*alpha);
                 }else{
                     p.line(a,s,tx,ty,Math.max(.84,h*.022),0xfffae9,(.11+.15*glint)*light);
                 }

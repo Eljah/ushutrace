@@ -24,6 +24,75 @@ public class CommandDynamicsTest {
         public double vy(double x,double s){return abs(x)>1.23?bladeCurrent:0;}
     }
 
+    private static Race afloat(double east,double north){
+        Race r=new Race(new Pool());
+        r.start(new Crew(0));
+        // Simulate a current deflected by timber. The bare pool itself is still.
+        r.boat.surface((x,y,s,w)->{w.u=.45;w.v=1.24;});
+        r.boat.vx=.45+east;
+        r.boat.vy=1.24+north;
+        return r;
+    }
+
+    @Test public void arrowUsesRelativeVelocityAndOnlyDrivesTheOutsideOfAMovingBoat(){
+        for(int turn:new int[]{-1,1})for(boolean w:new boolean[]{false,true}){
+            // Forward, sideways, and a boat stationary relative to the ground.
+            for(double[] velocity:new double[][]{{0,.7},{.2,0},{-.45,-1.24}}){
+                Race r=afloat(velocity[0],velocity[1]);
+                new UshuGame.TurnKeys().apply(r,w,false,false,false,false,false,true,turn);
+                for(int i=0;i<6;i++)assertEquals((i%2==0)==(turn>0),r.boat.stroking(i));
+            }
+        }
+    }
+
+    @Test public void aDriftingBoatPivotsEvenWhenMovingQuicklyPastTheBank(){
+        for(int turn:new int[]{-1,1}){
+            Race r=afloat(0,0),reference=afloat(0,0);
+            UshuGame.TurnKeys keys=new UshuGame.TurnKeys();
+            assertEquals(0,r.boat.speedThroughWater(),1e-9);
+            for(int t=0;t<360;t++){
+                keys.apply(r,true,false,false,false,false,false,false,turn);
+                reference.command(turn>0?7:6,true);
+                reference.command(turn>0?6:7,false);
+                r.boat.step(1./60);
+                reference.boat.step(1./60);
+            }
+            assertTrue(turn*r.boat.yaw>1.5);
+            assertEquals(reference.boat.yaw,r.boat.yaw,1e-8);
+            assertEquals(reference.boat.speedThroughWater(),r.boat.speedThroughWater(),1e-8);
+        }
+    }
+
+    @Test public void releaseOrReversingTheArrowRechecksTheWater(){
+        for(boolean opposite:new boolean[]{true,false}){
+            Race r=afloat(0,0);
+            UshuGame.TurnKeys keys=new UshuGame.TurnKeys();
+            keys.apply(r,false,false,false,false,false,false,false,1);
+            r.boat.restPaddles();
+            r.boat.vy+=1;
+            if(!opposite)keys.release();
+            keys.apply(r,false,false,false,false,false,false,false,opposite?-1:1);
+            for(int seat=0;seat<6;seat++)assertEquals((seat%2==1)==opposite,r.boat.stroking(seat));
+        }
+    }
+
+    @Test public void aRunningTurnKeepsMoreWayThanTheOldCounterstroke(){
+        for(int turn:new int[]{-1,1}){
+            Race moving=afloat(0,1),pivot=afloat(0,1);
+            UshuGame.TurnKeys keys=new UshuGame.TurnKeys();
+            for(int t=0;t<120;t++){
+                keys.apply(moving,true,false,false,false,false,false,false,turn);
+                pivot.command(turn>0?7:6,true);
+                pivot.command(turn>0?6:7,false);
+                moving.boat.step(1./60);
+                pivot.boat.step(1./60);
+            }
+            assertTrue(turn*moving.boat.yaw>.12);
+            assertTrue(moving.boat.vy>pivot.boat.vy+.4);
+            assertTrue(moving.boat.speedThroughWater()>.85);
+        }
+    }
+
     private static final class Result {
         double wet,depth,peakForce,peakTorque;
         final double momentum,angular,yaw;

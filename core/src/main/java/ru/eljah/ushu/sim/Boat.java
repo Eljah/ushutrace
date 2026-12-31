@@ -120,6 +120,13 @@ public final class Boat {
         water.v=river.vy(px,py);
         if(surface!=null)surface.adjust(px,py,s,water);
     }
+    /** Horizontal speed relative to the current at the frame centre, m/s.
+     * Use the same sample as launch, including any local deflection by wood. */
+    public double speedThroughWater(){
+        sample(x,y,station);
+        double du=vx-water.u,dv=vy-water.v;
+        return Math.sqrt(du*du+dv*dv);
+    }
     public static final class Sounding {
         public double minDepth, meanSpeed;
     }

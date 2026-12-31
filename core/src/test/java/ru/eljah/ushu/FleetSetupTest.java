@@ -59,7 +59,20 @@ public class FleetSetupTest {
             for(int i=0;i<6;i++)assertEquals((i%2==0)==port,f.orders[0].waiting(i));
         }
     }
-    @Test public void backwaterPlusForwardUsesOppositeDirectionsLikeTheArrows()throws Exception{
+    @Test public void turnArrowsUseTheOrdinaryFleetDelayAndLeaveTheInsideFree()throws Exception{
+        for(int turn:new int[]{-1,1})for(boolean moving:new boolean[]{true,false}){
+            Fleet f=match(true);
+            Race r=f.races[0];
+            if(moving)r.boat.vy+=.8;
+            new UshuGame.TurnKeys().apply(r,true,false,false,false,false,false,true,turn);
+            f.step(false);
+            for(int i=0;i<6;i++){
+                assertFalse(r.boat.stroking(i));
+                assertEquals(!moving||(i%2==0)==(turn>0),f.orders[0].waiting(i));
+            }
+        }
+    }
+    @Test public void explicitBackwaterPlusForwardStillUsesOppositeDirections()throws Exception{
         for(boolean port:new boolean[]{true,false}){
             Fleet f=match(false);
             Race r=f.races[0];
