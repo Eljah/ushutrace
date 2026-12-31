@@ -9,7 +9,7 @@ i:assets/egor-head.png:assets/egor-head-4b719c7eff45e47b88a0648bd0cabfc2.png:197
 a:assets/paddle.mp3:assets/paddle-f5dff14594273a76d2faa23ebe5f222b.mp3:9552:audio/mpeg:1
 i:assets/may.jpg:assets/may-9e837c2e90254470b145594db94ca1b2.jpg:1053803:image/jpeg:1
 i:assets/ushut-title.png:assets/ushut-title-76b8142264aa5dacd54e6f87b916a2ef.png:201462:image/png:1
-t:assets/labels.txt:assets/labels-2409f6084d5d634ef9d89f26b2e1c301.txt:62584:text/plain:1
+t:assets/labels.txt:assets/labels-e2df0e1f84ba9867542e44459b652018.txt:62754:text/plain:1
 b:assets/banks.vert:assets/banks-73717980685bb7b402f1290d3dd399dc.vert:406:application/unknown:1
 i:assets/gaiters.png:assets/gaiters-94c3d832c46466ca1d88be60953a13fc.png:2277511:image/png:1
 i:assets/type.png:assets/type-1a618cefe159e0a167e92eab9514517a.png:80043:image/png:1
@@ -64,3 +64,4 @@ t:com/badlogic/gdx/graphics/g3d/shaders/depth.fragment.glsl:depth.fragment-8341d
 t:com/badlogic/gdx/graphics/g3d/shaders/depth.vertex.glsl:depth.vertex-98a450f1f747c05eedb7122779187316.glsl:2931:application/unknown:1
 t:com/badlogic/gdx/utils/lsans-15.fnt:lsans-15-5143ae9583bc43b1084f98062e054ae8.fnt:17711:application/unknown:1
 i:com/badlogic/gdx/utils/lsans-15.png:lsans-15-8e00ff5b9dd15a3c18c1eb75f68c695a.png:10270:image/png:1
+a:assets/brush.mp3:assets/brush-34aeb8a3c95107eb05b804b4fb827462.mp3:8684:audio/mpeg:1
