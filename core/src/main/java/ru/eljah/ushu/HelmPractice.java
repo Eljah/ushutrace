@@ -205,6 +205,11 @@ final class HelmPractice {
         }
         notebook.called(seat,cruising);
         expected[seat]=direction;
+        if(cruising&&!trial&&direction>0&&r.fleet.withEffort){
+            double share=r.fleet.orders[r.slot].courseShare(seat);
+            force+=.15*share;
+            length+=.45*share;
+        }
         r.voiceCommand(seat,direction<0,min(1.35,force),length);
     }
 

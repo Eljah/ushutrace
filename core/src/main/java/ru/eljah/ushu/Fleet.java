@@ -5,6 +5,7 @@ import ru.eljah.ushu.sim.Snapshot;
 import ru.eljah.ushu.sim.Boat;
 import ru.eljah.ushu.sim.GeoRiver;
 import ru.eljah.ushu.sim.HullContact;
+import ru.eljah.ushu.sim.StrokeLimits;
 import static java.lang.Math.*;
 
 /** One authoritative match. No graphics, wall clock, accounts or network.
@@ -58,12 +59,20 @@ final class Fleet {
     }
     boolean night(int i){return tour!=null&&tour.night(i);}
     int campOwner(int n){return owner[n]-1;}
-    void sprint(int id){
+    // Bit 0 reverses port, bit 1 starboard. Keep close to the hull
+    // when backing, so the blade can still find water beside a bank.
+    static final int BACK_PORT=1,BACK_STARBOARD=2,BACK_BOTH=3;
+    void sprint(int id){sprint(id,0);}
+    void sprint(int id,int backMask){
         if(online!=null||!active(id))return;
         Race r=races[id];
         for(int seat=0;seat<6;seat++){
             if(r.boat.stroking(seat)||r.boat.push(seat).active()||orders[id].waiting(seat))continue;
-            r.voiceCommand(seat,false,CaptainStyle.forRace(r).sprint,1.72);
+            boolean back=(backMask&(1<<(seat&1)))!=0;
+            // Long drive near the forward impulse maximum. Reverse and
+            // counterstrokes trade efficiency for speed against the flow.
+            r.drive(seat,back,StrokeLimits.maxLength(seat),back?.35:StrokeLimits.OUTBOARD,
+                    backMask==0?1.14:1.35);
         }
     }
     void duck(int id){if(withEffort&&active(id))orders[id].add(MatchOrders.DUCK,0);}
@@ -238,15 +247,20 @@ final class Fleet {
 
     int launchAge(int i){return tick-depart[i];}
 
-    boolean canRetry(Race r){
-        return mode!=JAM||r.station>=start+56||tick>=nextRetry;
+    boolean reserveRetry(Race r){
+        if(mode!=JAM||r.station>=start+56)return true;
+        if(tick<nextRetry)return false;
+        // All skippers decide before any orders are drained. Reserve this tick
+        // now. Only a successful relaunch extends the interval to ten seconds.
+        nextRetry=tick+1;
+        return true;
     }
     boolean relaunch(int id){
         Race r=races[id];
         double s=r.station;
         boolean cut=mode==JAM&&s<start+56;
 
-        double back=cut?start:max(mode==RIVER?0:landing()?start-48:start,s-19);
+        double back=cut?min(s,start):max(mode==RIVER?0:landing()?start-48:start,s-19);
         if(!launch(id,back,true))return false;
         stops[id].reset();
         orders[id].relaunched();
@@ -498,8 +512,11 @@ final class Fleet {
         r.done=true;
     }
 
-    void snapshot(Snapshot s){snapshot(s,true,true);}
+    void snapshot(Snapshot s){snapshot(s,true,true,true);}
     void snapshot(Snapshot s,boolean includeHelms,boolean includePace){
+        snapshot(s,includeHelms,includePace,false);
+    }
+    void snapshot(Snapshot s,boolean includeHelms,boolean includePace,boolean includeBalance){
         tick=s.i(tick); collisions=s.i(collisions); finishers=s.i(finishers);
         nextRetry=s.i(nextRetry); previousMask=s.i(previousMask);
         s.ints(day);s.ints(owner);s.ints(place);s.ints(pad);s.ints(approach);
@@ -518,5 +535,9 @@ final class Fleet {
         }
         if(includeHelms)for(Skipper skipper:skippers)skipper.helm.snapshot(s);
         if(includePace)for(Skipper skipper:skippers)skipper.helm.snapshotPace(s);
+        if(withEffort)for(MatchOrders q:orders){
+            if(includeBalance)q.initiative.balance.snapshot(s);
+            else if(s.reading)q.initiative.balance=new CrewBalance();
+        }
     }
 }

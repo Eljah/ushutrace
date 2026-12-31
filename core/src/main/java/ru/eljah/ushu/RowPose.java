@@ -45,6 +45,7 @@ final class RowPose {
     final Point blade=new Point(),axis=new Point(),hip=new Point(),neck=new Point(),head=new Point();
     final Arm out=new Arm(),in=new Arm();
     double twist,look,power,lag,roll,side;
+    boolean resting;
     private double lastTime=-1,filtered;
 
     /** The next sample starts from rest, ignoring grip and spine history. */
@@ -151,6 +152,21 @@ final class RowPose {
         if(id==6&&day==3)head.z+=.016;
     }
 
+    // Finish an accepted kick before showing a new off-duty action or its
+    // hand prop. Return whether this paddle can leave a wake.
+    boolean updateAboard(Boat boat,int seat,int id,double now,boolean distant,MatchOrders orders,boolean outOfAction){
+        boolean pushing=boat.push(seat).active();
+        boolean busy=orders!=null&&(orders.life(seat).busy()||orders.brush.holding(seat));
+        resting=!pushing&&(busy||outOfAction);
+        if(resting&&busy)activity(seat,orders.life(seat).action(),orders.brush.down(seat),now);
+        else{
+            if(distant&&!pushing&&!boat.planted(seat))distant(boat,seat);
+            else update(boat,seat,id,now);
+            if(resting)recline(now);
+        }
+        return !pushing&&!resting;
+    }
+
     void update(Boat boat,int seat,int id,double now) {
         FootPush push=boat.push(seat);
         if(!push.active()){
@@ -226,7 +242,7 @@ final class RowPose {
         double turn=p.turn(),drive=p.extension(),stow=p.stow(),lookAt=p.look();
         double sn=sin(angle),cs=cos(angle);
         double slide=p.slide(b);
-        hip.set(a+sn*slide*turn,f+cs*slide*turn,LoadPlan.PELVIS);
+        hip.set(a+sn*slide*turn,f+cs*slide*turn,LoadPlan.PELVIS-p.crouch(b));
         twist+=(angle-twist)*turn;
         look+=(angle-look)*lookAt;
         roll*=1-lookAt;

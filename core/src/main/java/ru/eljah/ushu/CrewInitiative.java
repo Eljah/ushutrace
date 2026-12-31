@@ -33,6 +33,7 @@ final class CrewInitiative {
     // 24 sightings all end at a single, physically confirmed finish.
     private final Window[] windows=new Window[24];
     private final Window trial=new Window();
+    CrewBalance balance=new CrewBalance();
     private final View view=new View();
     private final PaddlerMemory[] memories=new PaddlerMemory[Crew.TEAM.length];
     private int turn,seat=-1,person,action,due,best,ring,recent,accepted;
@@ -61,6 +62,7 @@ final class CrewInitiative {
     void exited(){if(task==Maneuver.GAP)confirmed=true;}
     boolean confirmed(){return confirmed;}
     private void discard(){
+        balance.cancel();
         seat=-1;started=completed=false;
         for(Window w:windows)w.active=false;
         ring=recent=accepted=0;
@@ -137,6 +139,10 @@ final class CrewInitiative {
         return -1;
     }
     boolean reverse(){return action<0;}
+    boolean canPair(){
+        return started&&action>0&&task==Maneuver.REACH&&
+                (successes>=4||memory(person).experience>=.12);
+    }
     void launched(boolean success,double ownMood){
         if(!success){cancel();return;}
         attempts++;
@@ -156,9 +162,22 @@ final class CrewInitiative {
             if(completed&&person==crew.seats[seat]){
                 PaddlerMemory m=memory(person);
                 int v=trial.result(now,station);
-                boolean won=m.reward(v,best,mood);
-                m.record(trial.start,seat,action,v,(offset-trial.offset)*60/max(1,now-trial.from),!won);
-                if(won)successes++;
+                double drift=(offset-trial.offset)*60/max(1,now-trial.from);
+                int other=balance.partner();
+                if(other>=0){
+                    // Never count a paired result as evidence for a solo drive.
+                    if(!balance.acting(other)||crew.seats[other]!=trial.people[other]||
+                            (moving&(1<<other))!=0){cancel();return;}
+                    int score=balance.evaluate(v,best,drift);
+                    if(m.reward(score,best,mood)){
+                        memory(crew.seats[other]).reward(score,best,balance.mood());
+                        successes++;
+                    }
+                }else{
+                    boolean won=m.reward(v,best,mood);
+                    m.record(trial.start,seat,action,v,drift,!won);
+                    if(won)successes++;
+                }
             }
             cancel();return;
         }

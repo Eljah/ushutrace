@@ -47,10 +47,13 @@ final class Skipper {
             pilot.steer(r);
             return;
         }
-        if(r.station>best+.65){best=r.station;stuck=0;}
-        else stuck+=elapsed;
-        if(stuck>60*(r.flood==null?28:13+(fleet.equalCrews?0:id))){
-            if(!fleet.canRetry(r))return;
+        boolean advanced=r.station>best+.65;
+        if(advanced){best=r.station;stuck=0;}
+        // Waiting for another raft to enter the cut is intentional. Count
+        // only time spent trying to move, even if the queue stops completely.
+        if(fleet.mode==Fleet.JAM&&yieldToTraffic(fleet,r,elapsed))return;
+        if(!advanced)stuck+=elapsed;
+        if(stuck>60*(r.flood==null?28:13+(fleet.equalCrews?0:id))&&fleet.reserveRetry(r)){
             passing.reset();
             pilot.stranded(r);
             r.rescue();
@@ -98,6 +101,12 @@ final class Skipper {
             waiting=0;
             return;
         }
+        if(fleet.mode!=Fleet.JAM&&yieldToTraffic(fleet,r,elapsed))return;
+        pilot.steer(r);
+    }
+
+    private boolean yieldToTraffic(Fleet fleet,Race r,int elapsed){
+        Boat b=r.boat;
         boolean squeeze=r.flood!=null&&r.next<r.gaps.length&&r.gaps[r.next].s-r.station<22&&
                 r.half(r.next)<4&&r.visible(r.next);
         boolean blocked=false;
@@ -113,10 +122,10 @@ final class Skipper {
         if(blocked&&waiting<320){
             waiting+=elapsed;
             if(b.vx*b.vx+b.vy*b.vy>(r.flood==null?3.7:.64))helm.check();
-            return;
+            return true;
         }
         if(!blocked)waiting=0;
-        pilot.steer(r);
+        return false;
     }
 
     // Count observed strokes, not the crew's hidden reserve. Silence on a

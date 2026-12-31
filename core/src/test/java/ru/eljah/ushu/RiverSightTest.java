@@ -7,11 +7,10 @@ import java.nio.file.Paths;
 import static org.junit.Assert.*;
 
 public class RiverSightTest {
-    // World creation can sound the channel. Once navigation starts, any depth
-    // query or velocity sample behind a headland fails the test.
+    // Only physics can sample the flow. Fail on any reading during navigation,
+    // including directly under the boat and in the visible part of the channel.
     private static final class Channel implements Flow {
         boolean guard,headland;
-        int samples;
         double speed=.6,drift=.01,depth=2;
         public double left(double s){return headland&&s>=4&&s<7?2:-9;}
         public double right(double s){return 9;}
@@ -23,14 +22,11 @@ public class RiverSightTest {
             return depth;
         }
         public double vx(double x,double s){
-            if(guard&&s!=0)fail("Cross current away from the boat");
+            if(guard)fail("A helmsman read cross current");
             return drift;
         }
         public double vy(double x,double s){
-            if(guard){
-                if(headland&&s>=7||s>42||x<left(s)||x>right(s))fail("Invisible current");
-                samples++;
-            }
+            if(guard)fail("A helmsman read current speed");
             return speed;
         }
     }
@@ -40,32 +36,23 @@ public class RiverSightTest {
         Race r=new Race(water);
         r.boat.reset(0,0);
         water.headland=water.guard=true;
-        assertEquals(RiverSight.UNKNOWN,RiverSight.foam(r,0,9));
-        assertEquals(RiverSight.UNKNOWN,RiverSight.foam(r,-11,2));
-        assertEquals(RiverSight.UNKNOWN,RiverSight.foam(r,0,43));
-        assertEquals(0,water.samples);
+        assertFalse(RiverSight.visible(r,0,9));
+        assertFalse(RiverSight.visible(r,-11,2));
+        assertFalse(RiverSight.visible(r,0,43));
         assertTrue(RiverSight.look(r)<8);
-        assertEquals(RiverSight.MEDIUM,RiverSight.foam(r,0,2));
-        assertEquals(1,water.samples);
+        assertTrue(RiverSight.visible(r,0,2));
     }
 
-    @Test public void onlyThreeSurfaceSpeedsAndThreeLocalDirections(){
+    @Test public void onlyTheHullCanRevealSideSlip(){
         Channel water=new Channel();
         Race r=new Race(water);
         r.boat.reset(0,0);
         water.guard=true;
-        for(double v:new double[]{.45,.5,.84}){
-            water.speed=v;
-            assertEquals(RiverSight.MEDIUM,RiverSight.foam(r,0,9));
-        }
-        water.speed=.44;
-        assertEquals(RiverSight.SLOW,RiverSight.foam(r,0,9));
-        water.speed=.85;
-        assertEquals(RiverSight.FAST,RiverSight.foam(r,0,9));
-        assertEquals(0,RiverSight.cross(r),0);
-        water.drift=-.07;
-        assertEquals(-.1,RiverSight.cross(r),0);
         water.drift=.35;
+        assertEquals(0,RiverSight.cross(r),0);
+        r.boat.vx=-.07;
+        assertEquals(-.1,RiverSight.cross(r),0);
+        r.boat.vx=.35;
         assertEquals(.1,RiverSight.cross(r),0);
     }
 
@@ -77,17 +64,24 @@ public class RiverSightTest {
         for(int i=0;i<2;i++){
             Channel w=water[i];
             w.depth=i==0?.4:3;
-            w.speed=i==0?.46:.82;
+            w.speed=i==0?.15:2.3;
             Race r=f.races[i]=new Race(w);
             r.fleet=f;r.slot=i;r.boat.reset(0,0);
             r.gaps=new TreeGap[]{new TreeGap(w,16,1,7,0,false,true)};
+            // Same hull motion, very different hidden water. Even a trained
+            // skipper must not get a speed reading or use one to aim.
+            r.boat.vx=0;r.boat.vy=.8;
             w.guard=true;
-            new Pilot().steer(r);
+            Pilot pilot=new Pilot();
+            for(int n=0;n<200;n++){
+                pilot.book.record(n%8,.05,true);
+                pilot.book.observe(r);
+                pilot.steer(r);
+            }
             assertTrue(f.helm(i).bearing()>0);
             assertEquals(f.helm(0).bearing(),f.helm(i).bearing(),0);
             assertEquals(0,f.orders[i].sequence);
             for(int j=0;j<6;j++)assertFalse(r.boat.stroking(j));
-            assertEquals(1,w.samples);
         }
     }
 
@@ -105,13 +99,10 @@ public class RiverSightTest {
         Passing pass=new Passing();
         Pilot pilot=new Pilot();
         assertFalse(pass.steer(chaser,pilot));
-        assertEquals(0,water.samples);
         water.headland=false;
         assertTrue(pass.steer(chaser,pilot));
-        assertEquals(2,water.samples);
         water.headland=true;
         assertFalse(pass.steer(chaser,pilot));
-        assertEquals(2,water.samples);
     }
 
     private static byte[] asset(String name)throws Exception{

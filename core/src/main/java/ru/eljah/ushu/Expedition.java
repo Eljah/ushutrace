@@ -108,6 +108,7 @@ final class Expedition {
         for(Order o:queue){o.waiting=false;o.brace=0;}
     }
     double progress(){return highWater;}
+    boolean absent(int seat){return out(roster[seat]);}
     boolean pending(int seat){return queue[seat].waiting;}
     boolean independent(int seat){return queue[seat].independent;}
     double lastDelay(int id){return last[id];}

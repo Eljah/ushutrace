@@ -66,8 +66,13 @@ final class MatchOrders {
         return mask;
     }
     CrewLife life(int seat){return lives[crew.seats[seat]];}
-    boolean pendingSelf(int i){return initiative.pending()==i;}
-    boolean self(int i){return initiative.acting(i);}
+    boolean pendingSelf(int i){return initiative.pending()==i||initiative.balance.pending()==i;}
+    boolean self(int i){return initiative.acting(i)||initiative.balance.acting(i);}
+    double courseShare(int i){
+        // Until the first proven independent correction a new crew only
+        // watches. Returning paddlers keep their own experience.
+        return initiative.successes==0&&experience(i)<.04?0:initiative.balance.commandShare(i);
+    }
     double experience(int i){return initiative.memory(crew.seats[i]).experience;}
     void seed(int slot){rollSeed=0x4cc9b629^(slot+13)*1865489;}
     double roll(){
@@ -117,7 +122,7 @@ final class MatchOrders {
     }
     // Switching helms keeps physical strokes, work and practice.
     void clearPending(){
-        if(initiative!=null)initiative.cancel();
+        if(initiative!=null){initiative.cancel();initiative.balance.interrupt();}
         for(int i=0;i<6;i++)due[i]=Integer.MAX_VALUE;
     }
     void relaunched(){
@@ -157,7 +162,15 @@ final class MatchOrders {
             // Explicit blade placement takes priority over a pending drive.
             if(o.kind!=PLANT&&o.kind!=RUDDER||o.kind==pending[seat].kind)return;
         }
-        pending[seat].set(o.kind,seat,o.across,o.along,o.count,o.seconds);
+        double share=o.kind==FORWARD&&o.target==8?courseShare(seat):0;
+        if(share==0)pending[seat].set(o.kind,seat,o.across,o.along,o.count,o.seconds);
+        else{
+            // Keep manually traced paths, one-side steering, sprint and
+            // backwater literal. Only trim an ordinary all-forward call.
+            double length=1.67+.35*share;
+            shortDrive[0]=length*.5;shortDrive[1]=-shortDrive[0];
+            pending[seat].set(PATH,seat,OUT,shortDrive,2,length/StrokeLimits.voicePace(length,1+.15*share));
+        }
         due[seat]=now+p.delayTicks(life(seat).mood());
     }
     private static int direction(Order o){
@@ -204,14 +217,17 @@ final class MatchOrders {
         Boat b=r.boat;
         activeMask=moving(b);
         if(goal!=objective){initiative.cancel();objective=goal;}
+        CrewBalance balance=initiative.balance;
         if(enjoying||b.grounded()||r.onWood()||!Maneuver.observe(initiative,r,now,goal,room)){
-            initiative.cancel();return;
+            balance.interrupt();initiative.cancel();return;
         }
-        if(now%PaddlerMemory.PERIOD!=0&&initiative.pending()<0)return;
+        if(!room||brush.distance()<5)balance.interrupt();
+        else balance.watch(b);
+        if(now%PaddlerMemory.PERIOD!=0&&initiative.pending()<0&&!balance.due(now))return;
         int available=0;
         for(int i=0;i<6;i++){
-            if(b.push(i).active()){initiative.cancel();return;}
-            if(b.planted(i)){initiative.hold();return;}
+            if(b.push(i).active()){balance.interrupt();initiative.cancel();return;}
+            if(b.planted(i)){balance.interrupt();initiative.hold();return;}
             if(b.busy(i)||life(i).busy()||brush.holding(i)||waiting(i)||effort(i).exhausted())continue;
             available|=1<<i;
             delays[i]=effort(i).delayTicks(life(i).mood());
@@ -222,17 +238,43 @@ final class MatchOrders {
         double heading=Math.atan2(Math.sin(angle),Math.cos(angle));
         boolean safe=Math.abs(heading)<.60&&Math.abs(b.yawRate())<.30&&
                 Math.min(x-r.river.left(s),r.river.right(s)-x)>2.6;
+        boolean open=safe&&room&&brush.distance()>=5;
+        double error=CrewBalance.error(heading,b.yawRate(),speed,drift,x-r.river.center(s),r.river.width(s));
+        int cues=open?CrewCues.observe(r,!r.fleet.autoHelm(r.slot)):0;
+        if(!open)balance.interrupt();
+        else if(now%PaddlerMemory.PERIOD==0)balance.cruise(now,s,speed,error,cues);
+        if(balance.due(now)){
+            int other=balance.pending();
+            if(!open||(available&(1<<other))==0||
+                    !volunteer(b,other,false,balance.share(other))){
+                initiative.cancel();return;
+            }
+            balance.join(life(other).mood());
+            activeMask|=1<<other;
+            return;
+        }
         int id=initiative.choose(now,crew,available,safe,speed,drift,heading,
                 r.river.width(s),s,x-r.river.center(s),delays);
         if(id>=0){
-            // A volunteered stroke uses the same full, legal blade path
-            // as a gesture, after the paddler's own response delay.
-            double strength=effort(id).limited()?1:1.04;
-            double duration=StrokeLimits.CENTRE_LENGTH/StrokeLimits.voicePace(StrokeLimits.CENTRE_LENGTH,strength);
-            boolean ok=b.stroke(id,OUT,initiative.reverse()?BACKWATER:DRIVE,2,duration,strength);
+            if(open&&initiative.canPair())balance.plan(now,id,available,delays,balance.demand(error),cues);
+            boolean ok=volunteer(b,id,initiative.reverse(),balance.share(id));
             initiative.launched(ok,life(id).mood());
             if(ok)activeMask|=1<<id;
         }
+    }
+    private final double[] shortDrive=new double[2];
+    private boolean volunteer(Boat b,int seat,boolean reverse,double share){
+        // A shorter pull on the light side and a faster catch on the loaded
+        // side, both inside the same gesture, work and fatigue limits.
+        double strength=1.04+share*(share>0?.12:.25);
+        if(effort(seat).limited())strength=Math.min(1,strength);
+        double length=StrokeLimits.CENTRE_LENGTH*(1+.60*Math.min(0,share));
+        double[] path=reverse?BACKWATER:DRIVE;
+        if(share<0){
+            shortDrive[0]=length*.5;shortDrive[1]=-shortDrive[0];path=shortDrive;
+        }
+        double duration=length/StrokeLimits.voicePace(length,strength);
+        return b.stroke(seat,OUT,path,2,duration,strength);
     }
     void finishTick(Boat boat){
         if(crew==null)return;
@@ -250,6 +292,7 @@ final class MatchOrders {
         if(crew==null)return;
         Boat b=r.boat;
         int moving=moving(b);
+        if(collided||r.onWood()||b.grounded())initiative.balance.interrupt();
         initiative.finish(now+1,crew,r.station,r.river.offset(b.x,b.y,r.station)-r.river.center(r.station),
                 moving,collided||r.onWood()||b.grounded()||(r.done||goal!=objective)&&!initiative.confirmed());
         double impact=b.damage.impactSpeed();
@@ -274,7 +317,7 @@ final class MatchOrders {
             if(busy&&!life.busy())nextRow[i&1]=(i/2+1)%3;
             if(!busy&&life.busy()){
                 due[i]=Integer.MAX_VALUE;
-                if(initiative.pending()==i)initiative.cancel();
+                if(pendingSelf(i))initiative.cancel();
             }
         }
     }

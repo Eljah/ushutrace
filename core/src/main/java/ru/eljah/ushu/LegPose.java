@@ -10,6 +10,8 @@ final class LegPose {
     final RowPose.Point hip=new RowPose.Point(), knee=new RowPose.Point(), ankle=new RowPose.Point();
     static final double TOE=FootPush.TOE, SOLE=FootPush.SOLE;
     double toeYaw,turn;
+    double toeX(){return ankle.x+TOE*sin(toeYaw);}
+    double toeY(){return ankle.y+TOE*cos(toeYaw);}
 
     // Slow departure, brief hold, slower return. Both seams have zero velocity.
     private static double shift(double t,double duration){

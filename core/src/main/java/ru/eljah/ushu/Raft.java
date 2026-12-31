@@ -156,25 +156,15 @@ final class Raft {
         }
     }
     private boolean update(int i,RowPose pose){
-        MatchOrders q=orders();
-        if(q!=null&&(q.life(i).busy()||q.brush.holding(i))){
-            pose.activity(i,q.life(i).action(),q.brush.down(i),view.now);
-            return false;
-        }
-        if(motion.distant&&!b.push(i).active()&&!b.planted(i))pose.distant(b,i);
-        else pose.update(b,i,cast.seats[i],view.now);
-        if(race.trip.active&&race.trip.out(cast.seats[i])){
-            pose.recline(view.now);
-            return false;
-        }
-        return true;
+        int id=cast.seats[i];
+        return pose.updateAboard(b,i,id,view.now,motion.distant,orders(),race.trip.active&&race.trip.out(id));
     }
     private void water(){
         ripples();
         for(int i=0;i<6;i++){
             RowPose pose=motion.poses[i];
             boolean active=update(i,pose);
-            motion.paddles.trail(race,pose,i,active&&b.busy(i)&&!b.push(i).active());
+            motion.paddles.trail(race,pose,i,active&&b.busy(i));
         }
     }
     private void select(Race selected,Crew occupants,Motion state){
@@ -309,6 +299,7 @@ final class Raft {
             leg.push(b,pose,i,sign);
             segment(leg.hip,leg.knee,.17,kit.pants.colour);
             segment(leg.knee,leg.ankle,.14,swim?skin:kit.boots.colour);
+            if(b.push(i).active())simpleFoot(leg,swim?skin:kit.boots.colour);
             RowPose.Arm arm=sign<0?pose.in:pose.out;
             sleeve(arm.root,arm.elbow,.086*kit.jacket.fit,cloth,edge);
             sleeve(arm.elbow,arm.hand,.070*kit.jacket.fit,cloth,edge);
@@ -388,7 +379,7 @@ final class Raft {
         if(!underway&&comparison==null)r.update(b,i,id,view.now);
         Expedition days=race.trip;
         boolean onTrip=underway&&days.active;
-        boolean resting=onTrip&&days.out(id)||life!=null&&(life.busy()||orders().brush.holding(i));
+        boolean resting=underway&&r.resting;
         if(!resting&&onTrip&&!b.push(i).active())r.expression(id,days.day,view.now,days.exhausted(id));
         double yaw=b.yaw-view.yaw,clock=comparison==null?view.now:studyTime;
         if(painted)painting.select(id,life==null?resting:life.wet(),kit);
@@ -416,7 +407,7 @@ final class Raft {
             bareArm(r.in,skin);
             bareArm(r.out,skin);
         }
-        if(life!=null&&life.busy())activities.prop(r,life.action());
+        if(resting&&life!=null&&life.busy())activities.prop(r,life.action());
 
         RowPose.Point h=r.head;
         double scale=view.k(b.worldX(h.x,h.y,h.z),b.worldY(h.x,h.y,h.z),b.worldZ(h.x,h.y,h.z));
@@ -432,9 +423,14 @@ final class Raft {
         if(Math.cos(angle)>=0)hair(id,r);
     }
 
+    void simpleFoot(LegPose pose,int colour){
+        RowPose.Point a=pose.ankle;
+        double z=a.z-LegPose.SOLE+.056;
+        bar(a.x,a.y,z,pose.toeX(),pose.toeY(),z,.112,colour);
+    }
     private void sketchLeg(Outfit kit){
         RowPose.Point h=leg.hip,k=leg.knee,a=leg.ankle;
-        double fit=kit.pants.fit,x=a.x+LegPose.TOE*Math.sin(leg.toeYaw),y=a.y+LegPose.TOE*Math.cos(leg.toeYaw);
+        double fit=kit.pants.fit,x=leg.toeX(),y=leg.toeY();
         int cloth=kit.pants.colour,style=kit.pants.style,trim=kit.pants.trim;
         Outfit.Item boot=kit.boots;
         bar(h.x,h.y,h.z,k.x,k.y,k.z,.183*fit,OUTLINE);

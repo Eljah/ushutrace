@@ -2,6 +2,7 @@ package ru.eljah.ushu;
 
 import org.junit.Test;
 import ru.eljah.ushu.sim.Boat;
+import ru.eljah.ushu.sim.LoadPlan;
 import ru.eljah.ushu.sim.River;
 
 import static java.lang.Math.*;
@@ -128,6 +129,50 @@ public class RowPoseTest {
                 outer.set(pose.out.elbow.x,pose.out.elbow.y,pose.out.elbow.z);
             }
         }
+    }
+
+    @Test public void logKickStowsTheBladeAndTurnsBothFeetInEitherView(){
+        Boat b=new Boat(new River());
+        double x=b.x-1.42,y=b.y;
+        Boat.Obstacles log=(boat,dt)->boat.push(2).observeCrest(boat,x,y-2,-.24,.18,x,y+2,-.24,.18);
+        b.step(.10,log);
+        assertTrue(b.stroke(2,false));
+        b.step(.56,log);
+        assertTrue(b.push(2).active());
+        MatchOrders orders=new MatchOrders(new Crew(0));
+        orders.life(2).tick(orders.effort(2),Weather.CLOUD,false,90,true,false);
+        assertEquals(CrewLife.DRINK,orders.life(2).action());
+        RowPose pose=new RowPose();
+        LegPose leg=new LegPose();
+        RowPose.Point span=new RowPose.Point();
+        for(boolean distant:new boolean[]{false,true}){
+            // A newly requested drink or rest must not replace a kick in progress.
+            assertFalse(pose.updateAboard(b,2,2,.56,distant,orders,false));
+            assertFalse(pose.resting);
+            assertFalse(pose.updateAboard(b,2,2,.56,distant,null,true));
+            assertFalse(pose.resting);
+            assertTrue(pose.hip.z<LoadPlan.PELVIS);
+            assertEquals(LoadPlan.PELVIS-b.push(2).crouch(b),pose.hip.z,1e-8);
+            assertEquals(-1,pose.axis.y,1e-8);
+            assertTrue(pose.blade.z>.45);
+            assertTrue(distance(pose.in.hand,pose.blade)<RowPose.TOP-.25);
+            PaddleInk.bladeSpan(pose.axis,0,1,b.push(2).stow(),span);
+            assertEquals(1,span.x,1e-8);
+            checkArm(pose.out);
+            checkArm(pose.in);
+            for(int sign:new int[]{-1,1}){
+                leg.solve(2,sign,.56);
+                leg.push(b,pose,2,sign);
+                assertTrue(leg.toeX()<leg.ankle.x-.11);
+                assertEquals(LegPose.TOE,hypot(leg.toeX()-leg.ankle.x,leg.toeY()-leg.ankle.y),1e-8);
+                assertEquals(b.push(2).targetZ(b),leg.ankle.z-LegPose.SOLE,.001);
+            }
+        }
+        b.step(.95,log);
+        assertFalse(pose.updateAboard(b,2,2,1.51,false,orders,false));
+        assertTrue(pose.resting);
+        assertTrue(pose.updateAboard(b,2,2,1.51,false,null,false));
+        check(pose);
     }
 
     @Test public void recliningAndFatigueRespectBothGripsOnEverySeat(){

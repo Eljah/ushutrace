@@ -2,11 +2,12 @@ package ru.eljah.ushu;
 
 import ru.eljah.ushu.sim.Boat;
 import ru.eljah.ushu.sim.Flow;
+import ru.eljah.ushu.sim.FootPush;
 import static java.lang.Math.*;
 
 /** One fixed trunk, common to the painter and the contact solver. World metres,
  * root to tip. The published clear width is measured between the bark edges. */
-final class FallenTree {
+final class FallenTree implements Boat.Timber {
     static final int MAX_BOUGHS=22;
     final boolean left,roots,old,jam,drift,freshCut;
     final int seed,species,end,strand;
@@ -214,6 +215,9 @@ final class FallenTree {
     double x(double t){return rootX+dx*t;}
     double y(double t){return rootY+dy*t;}
     double z(double t){return rootZ+dz*t;}
+    @Override public void foothold(Boat boat,FootPush boots){
+        boots.observeCrest(boat,rootX,rootY,rootZ,radius,tipX,tipY,tipZ,rad(1));
+    }
     double rad(double t){return radius*(1-(1-taper)*t);}
 
     // Two tubes and the crossbars of the frame. Overlapping round sections

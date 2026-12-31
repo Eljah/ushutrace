@@ -35,10 +35,16 @@ final class CrewHud {
             case CrewLife.PACK:return "Укладка";
             case CrewLife.OVERBOARD:return "За бортом";
         }
+        if(race.boat.push(i).active())return race.boat.push(i).impulse()>0?"Толчок":"Упор";
         if(q.effort(i).exhausted())return "Выдохся";
         if(q.ashore)return "Привал";
         if(q.enjoying)return "Дрейф";
-        if(q.self(i)||q.pendingSelf(i))return "Своя инициатива";
+        if(q.pendingSelf(i))return "Ждёт";
+        if(q.self(i)&&race.boat.stroking(i)){
+            double share=q.initiative.balance.share(i);
+            if(share!=0)return share>0?"Гребёт сильнее":"Гребёт слабее";
+            return "Своя инициатива";
+        }
         if(q.waiting(i))return "Ждёт";
         if(life.needsDrying())return "Сушка";
         if(life.wet())return "Сырость";
@@ -47,7 +53,6 @@ final class CrewHud {
         if(q.effort(i).limited())return "Сбавил темп";
         if(race.boat.rudder(i))return "Руль";
         if(race.boat.stroking(i))return "Гребок";
-        if(race.boat.push(i).active())return "Толчок";
         if(race.boat.planted(i))return "Упор";
         return "Готов";
     }

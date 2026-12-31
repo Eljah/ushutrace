@@ -72,7 +72,7 @@ final class CrewArt {
         raft.bar(h.x,h.y,h.z,x,y,z,.172,colour);
         raft.bar(x,y,z,k.x,k.y,k.z,.131,skin);
         raft.bar(k.x,k.y,k.z,a.x,a.y,a.z,.112,skin);
-        raft.bar(a.x,a.y,a.z,a.x,a.y+.15,a.z,.095,INK);
+        raft.simpleFoot(leg,INK);
     }
 
     // A swimmer splashes alongside, catches the perimeter line and pulls

@@ -43,6 +43,7 @@ public final class UshuGame extends ApplicationAdapter {
     private final CrewHud crewPanel=new CrewHud();
     private static final int DRIFT=-342,SHORE=-343,REPORT_CREW=-344,TRAITS=-345;
     private static final int LINEUP=-356,SPRINT=-357;
+    private int sprintFinger=-1,sprintMask,sprintTick;
     public void lineups(String choice){initialLineup=choice;}
     public void opponents(String count){initialOpponents=count;}
     private Race race,local,finalCamp,bends,floodRace;
@@ -310,6 +311,7 @@ public final class UshuGame extends ApplicationAdapter {
                 return true;
             }
             @Override public boolean touchUp(int sx,int sy,int finger,int button){
+                if(finger==sprintFinger)sprintFinger=-1;
                 if(page==Page.STUDY)study.release(finger);
                 if(turnFinger==finger)turnFinger=-1;
                 if(finger<touch.length&&page==Page.RUN&&touch[finger].target!=-1){
@@ -319,6 +321,7 @@ public final class UshuGame extends ApplicationAdapter {
                 return true;
             }
             @Override public boolean touchCancelled(int x,int y,int finger,int button) {
+                if(finger==sprintFinger)sprintFinger=-1;
                 study.release(finger);
                 if(finger<touch.length) touch[finger].target=-1;
                 return true;
@@ -363,6 +366,7 @@ public final class UshuGame extends ApplicationAdapter {
     private static boolean held(int key){ return Gdx.input.isKeyPressed(key); }
     private void to(Page next){
         turnKeys.release();
+        sprintFinger=-1;
         languageOpen=showBoard=boardVoice=false;
         if(page==Page.RUN&&(next==Page.PAUSE||next==Page.FINISH||next==Page.HELP||next==Page.VOICE))saveRace();
         if(next==Page.TITLE){
@@ -706,9 +710,6 @@ public final class UshuGame extends ApplicationAdapter {
             if(waiting&&race.fleet!=null)race.fleet.castOff();
             waiting=false;return;
         }
-        if(id==SPRINT&&race.fleet!=null&&online==null&&!waiting){
-            takeOver();race.fleet.sprint(race.slot);return;
-        }
         if(id==RUDDER_PORT||id==RUDDER_STARBOARD){
             waiting=false;
             takeOver();
@@ -908,6 +909,15 @@ public final class UshuGame extends ApplicationAdapter {
             if(a>=r[0]&&a<=r[2]&&b>=r[1]&&b<=r[3]){
                 int id=actions[i];
                 if(languageOpen&&id!=LANGUAGE_MENU)languageOpen=false;
+                if(page==Page.RUN&&id<=SPRINT&&id>=SPRINT-Fleet.BACK_BOTH&&
+                        race.fleet!=null&&online==null&&!waiting){
+                    takeOver();
+                    sprintFinger=finger;
+                    sprintMask=SPRINT-id;
+                    sprintTick=race.fleet.tick;
+                    race.fleet.sprint(race.slot,sprintMask);
+                    return true;
+                }
                 act(id);
                 return true;
             }
@@ -986,7 +996,10 @@ public final class UshuGame extends ApplicationAdapter {
     private void tick(boolean f,boolean rev){
         if(demo&&race.fleet==null)pilot.steer(race);
         boolean left=held(LEFT),right=held(RIGHT);
-        turnKeys.apply(race,f&&!castingOff(),rev,held(A),held(D),held(Q),held(E),
+        if(sprintFinger>=0&&!Gdx.input.isTouched(sprintFinger))sprintFinger=-1;
+        if(sprintFinger>=0&&race.fleet!=null&&!demo&&!race.fleet.orders[race.slot].enjoying){
+            if(sprintTick!=race.fleet.tick)race.fleet.sprint(race.slot,sprintMask);
+        }else turnKeys.apply(race,f&&!castingOff(),rev,held(A),held(D),held(Q),held(E),
                 held(SHIFT_LEFT)||held(SHIFT_RIGHT),left==right?0:right?1:-1);
         if(race.fleet!=null){
             if(online!=null)return;
@@ -1022,6 +1035,13 @@ public final class UshuGame extends ApplicationAdapter {
     static void paddleKeys(Race r,boolean forward,boolean reverse,boolean a,boolean d,boolean q,boolean e,boolean shift){
         // W+A and W+D drive just the selected side. W+Q and W+E keep
         // the opposite side going forward.
+        if(shift&&r.fleet!=null&&r.fleet.online==null&&!a&&!d){
+            if(reverse&&!q&&!e){r.fleet.sprint(r.slot,Fleet.BACK_BOTH);return;}
+            if(forward&&!reverse&&q!=e){
+                r.fleet.sprint(r.slot,q?Fleet.BACK_PORT:Fleet.BACK_STARBOARD);
+                return;
+            }
+        }
         boolean steering=r.fleet!=null&&forward&&!reverse&&(a||d||q||e);
         if(q)r.command(6,true);
         if(e)r.command(7,true);
@@ -1590,7 +1610,11 @@ public final class UshuGame extends ApplicationAdapter {
             bottom-=34;
             p.box(x,bottom,285,30,11,INK,.78);
             String title=fleet.tour==null?t(Fleet.TITLES[fleet.mode]):t("День ")+(fleet.day[race.slot]+1)+" · "+t("Обед")+" "+fleet.tour.meals[race.slot]+"/3";
-            p.midFit("#"+(race.slot+1)+"   "+title,x+142,bottom+15,16,MINT,264);
+            Race retry=null;
+            for(Race other:fleet.races)if(other!=race&&other.flash>0&&"Возврат на струю".equals(other.message)
+                    &&(retry==null||other.flash>retry.flash))retry=other;
+            if(retry!=null)p.midFit("#"+(retry.slot+1)+"   "+t("Возврат выше по течению"),x+142,bottom+15,16,GOLD,264);
+            else p.midFit("#"+(race.slot+1)+"   "+title,x+142,bottom+15,16,MINT,264);
         }else if(race.journey()){
             GeoRiver river=(GeoRiver)race.river;
             bottom-=34;
@@ -1621,7 +1645,7 @@ public final class UshuGame extends ApplicationAdapter {
         }
         if(b.grounded()){
             p.box(x+119,bottom-43,166,36,12,INK,.9);
-            p.midFit(t("Задели дно"),x+202,bottom-25,19,GOLD,154);
+            p.midFit(t(b.timberLoad()>0?"На стволе":"Задели дно"),x+202,bottom-25,19,GOLD,154);
             bottom-=43;
         }
         return bottom;
@@ -1658,9 +1682,19 @@ public final class UshuGame extends ApplicationAdapter {
         else if(race.flash>0){
             p.box(w-336,97,314,47,15,INK,.90);p.midFit(t(race.message),w-179,121,20,GOLD,300);
         }
-        else if(race.onWood()){
-            p.box(mid-220,96,440,39,12,INK,.92);
-            p.midFit(t("Гребок у ствола — толчок ногами"),mid,116,20,GOLD,420);
+        else{
+            int mask=race.footSeats(true);
+            boolean active=mask!=0;
+            if(!active)mask=race.footSeats(false);
+            if(mask!=0){
+                boolean kicked=false;
+                if(active)for(int i=0;i<6;i++)if((mask&(1<<i))!=0&&b.push(i).impulse()>0)kicked=true;
+                String label=t(active?(kicked?"Толчок ногами":"Упор ногами"):"Гребок у ствола — толчок ногами");
+                Crew aboard=race.fleet==null?crew:race.fleet.crews[race.slot];
+                for(int i=0;i<6;i++)if((mask&(1<<i))!=0)label+=" · "+t(aboard.at(i).name);
+                p.box(mid-220,96,440,39,12,INK,.92);
+                p.midFit(label,mid,116,20,GOLD,420);
+            }
         }
         // Heading relative to the ground, independent of the bend-following camera.
         double rate=Math.toDegrees(b.yawRate());
@@ -1745,7 +1779,7 @@ public final class UshuGame extends ApplicationAdapter {
         if(online==null&&race.fleet!=null&&!waiting&&!castingOff()&&!demo&&race.flash<=0&&
                 !race.fleet.ashore(race.slot)&&!race.fleet.stops[race.slot].approaching()&&
                 !race.fleet.night(race.slot)&&!race.fleet.orders[race.slot].enjoying)
-            button(SPRINT,t("Рывок"),w-231,96,199,44,held(SHIFT_LEFT)||held(SHIFT_RIGHT));
+            sprintPad();
         for(int group=6;group<=(demo||waiting?7:8);group++){
             double a=group==8?mid:group==6?139:w-139;
             p.box(a-115,18,230,64,18,INK,.87);
@@ -1779,6 +1813,22 @@ public final class UshuGame extends ApplicationAdapter {
             double label=Math.max(82,Math.min(w-82,a)),ly=v+75>h?v-50:v+50;
             p.box(label-79,ly-19,158,38,13,INK,.94);p.midFit(who,label,ly,19,GOLD,150);
         }
+    }
+    private void sprintPad(){
+        double x=w-306;
+        boolean shift=held(SHIFT_LEFT)||held(SHIFT_RIGHT);
+        button(SPRINT,t("Рывок"),x+57,96,114,44,sprintFinger>=0?sprintMask==0:shift&&held(W)&&!held(Q)&&!held(E));
+        sprintArrow(x,Fleet.BACK_PORT,-1,0,shift&&held(W)&&held(Q));
+        sprintArrow(x+177,Fleet.BACK_BOTH,0,-1,shift&&held(S));
+        sprintArrow(x+234,Fleet.BACK_STARBOARD,1,0,shift&&held(W)&&held(E));
+    }
+    private void sprintArrow(double x,int mask,int dx,int dy,boolean key){
+        boolean active=sprintFinger>=0?sprintMask==mask:key;
+        button(SPRINT-mask," ",x,96,51,44,active);
+        int color=active?INK:IVORY;
+        x+=25.5;
+        p.line(x-10*dx,118-10*dy,x+10*dx,118+10*dy,3,color,1);
+        for(int k=-1;k<=1;k+=2)p.line(x+10*dx,118+10*dy,x+dx+8*k*dy,118+dy-8*k*dx,3,color,1);
     }
     private void crewHud(Fleet f){
         MatchOrders q=f.orders[race.slot];

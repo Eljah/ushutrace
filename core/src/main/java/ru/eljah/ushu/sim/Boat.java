@@ -39,6 +39,7 @@ public final class Boat {
     private double across, along;
     private double clearTime, pushOff;
     private boolean touching, grounded;
+    private double timberLoad;
 
     public Boat(Flow river) {this(river,false);}
 
@@ -100,6 +101,11 @@ public final class Boat {
      * permanent bed, for example where wood rests across a deep pool. */
     public interface Surface {
         void adjust(double x,double y,double station,Water sample);
+    }
+    /** Vertical support at the tubes, in N, before any push by the crew. */
+    public double timberLoad(){return timberLoad;}
+    public interface Timber {
+        void foothold(Boat boat,FootPush boots);
     }
     public static final class Water {
         public double depth,u,v;
@@ -182,6 +188,8 @@ public final class Boat {
     /** Quarter turns of the face, zero for a brace, one for a stern rudder. */
     public double rudderTurn(int i) { return paddles[i].turn; }
     public void rudder(int i,boolean down) { if(!feet[i].active())paddles[i].plant(down,true); }
+    /** Visible forward stroke, excluding the aerial return and backwater. */
+    public boolean driving(int i){return stroking(i)&&paddles[i].z<0&&paddles[i].dy<-.10;}
     public boolean stroking(int i) { return paddles[i].busy && !paddles[i].bracing(); }
     public boolean stroke(int i, boolean reverse) {
         if(feet[i].active())return false;
@@ -305,6 +313,7 @@ public final class Boat {
         rotation();
         clearTime = 1;
         touching = grounded = false;
+        timberLoad = 0;
         restPaddles();
     }
 
@@ -438,6 +447,7 @@ public final class Boat {
             pushOff=Math.max(0,pushOff-dt);
         }
         touching = grounded = false;
+        timberLoad = 0;
         for (int j=0;j<2;j++) {
             double cs=across*damage.cos(j)-along*damage.sin(j);
             double sn=along*damage.cos(j)+across*damage.sin(j);
@@ -582,18 +592,28 @@ public final class Boat {
     }
 
     double kick(int seat,double px,double py,double pz,double nx,double ny,double limit) {
-        return impulse(px-cx,py-cy,pz-cz,nx,ny,1.20,0,limit,seat);
+        return kick(seat,px,py,pz,nx,ny,0,limit);
+    }
+    double kick(int seat,double px,double py,double pz,double nx,double ny,double nz,double limit) {
+        return impulse(px-cx,py-cy,pz-cz,nx,ny,nz,1.20,0,limit,seat);
     }
 
     // Inverse contact mass = 1/m + (r x n)^T I_world^-1 (r x n).
     private double impulse(double a,double b,double c,double nx,double ny,
                            double target,double lo,double hi,int pushingSeat) {
-        double u=-c*ny,v=c*nx,w=a*ny-b*nx;
-        double speed=nx*vx+ny*vy+u*wx+v*wy+w*wz;
+        return impulse(a,b,c,nx,ny,0,target,lo,hi,pushingSeat);
+    }
+    private double impulse(double a,double b,double c,double nx,double ny,double nz,
+                           double target,double lo,double hi,int pushingSeat) {
+        double u=b*nz-c*ny,v=c*nx-a*nz,w=a*ny-b*nx;
+        double speed=nx*vx+ny*vy+nz*vz+u*wx+v*wy+w*wz;
         double inv=inverseMass(u,v,w);
         double load=Math.min(hi,Math.max(lo,(target-speed)/inv));
         if(pushingSeat>=0)load*=effortFraction(pushingSeat,PUSH_SPEED*load);
-        if(load!=0)transmitImpulse(nx,ny,u,v,w,load);
+        if(load!=0){
+            vz+=load*nz/body.mass;
+            transmitImpulse(nx,ny,u,v,w,load);
+        }
         return load;
     }
     private double inverseMass(double u,double v,double w){
@@ -731,6 +751,16 @@ public final class Boat {
         double support = DL * (50000 * (-pz - depth) * nz - 2500 * speed);
         if (support <= 0) return;
         grounded = true;
+        if(water.timber){
+            timberLoad+=support*nz;
+            // The hull may be resting on a drowned crest with no side impact.
+            // Only the loaded tube and nearby seats can use this support.
+            if(water.timberSource instanceof Timber){
+                double along=localY(px,py,pz);
+                for(int i=tube;i<6;i+=2)if(Math.abs(along-seatY(i))<.94)
+                    ((Timber)water.timberSource).foothold(this,feet[i]);
+            }
+        }
         double a = u - nx * speed, b = v - ny * speed, c = w - nz * speed;
         double friction = -.32 * support / (.06 + Math.sqrt(a*a + b*b + c*c));
         if(damage.enabled&&dt>0){
@@ -885,6 +915,7 @@ public final class Boat {
         supports[0]=BED;supports[1]=TIMBER;supports[2]=LEFT;supports[3]=RIGHT;
         damage.snapshot(s,supports);
         if(s.reading){
+            timberLoad=0; // Transient display value, recalculated by bed().
             // The next pontoon solve uses the cached horizontal axes before
             // endStep has a chance to update the rotation again.
             across=Math.cos(yaw);along=Math.sin(yaw);

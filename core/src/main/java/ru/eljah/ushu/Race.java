@@ -145,6 +145,23 @@ final class Race implements Boat.Obstacles {
     private double woodUntil;
     private double snag;
     boolean onWood(){return woodUntil>time;}
+    // Impact history includes unreachable crossbars. A prompt requires
+    // boots actually in range and a rower who can execute the next order.
+    int footSeats(boolean active){
+        int mask=0;
+        MatchOrders q=fleet!=null&&fleet.withEffort?fleet.orders[slot]:null;
+        for(int i=0;i<6;i++){
+            if(active){
+                if(!boat.push(i).active())continue;
+            }else{
+                if(!boat.push(i).touching()||boat.busy(i))continue;
+                if(q!=null&&(q.ashore||q.effort(i).exhausted()||q.life(i).busy()||q.brush.holding(i)))continue;
+                if(trip.absent(i))continue;
+            }
+            mask|=1<<i;
+        }
+        return mask;
+    }
     String message="";
     boolean done;
 
@@ -391,11 +408,15 @@ final class Race implements Boat.Obstacles {
                 ||!(speedFactor>0)||Double.isInfinite(speedFactor))return;
         for(int seat=0;seat<6;seat++)if(includes(target,seat)){
             double length=voiceLength(seat,phraseSeconds);
-            double half=(back?-.5:.5)*length, centre=StrokeLimits.centre(seat,length);
-            voiceAlong[0]=centre+half;
-            voiceAlong[1]=centre-half;
-            gesture(seat,voiceOut,voiceAlong,2,length/StrokeLimits.voicePace(length,speedFactor));
+            drive(seat,back,length,StrokeLimits.OUTBOARD,speedFactor);
         }
+    }
+    void drive(int seat,boolean back,double length,double reach,double pace){
+        double half=(back?-.5:.5)*length, centre=StrokeLimits.centre(seat,length);
+        voiceOut[0]=voiceOut[1]=reach;
+        voiceAlong[0]=centre+half;
+        voiceAlong[1]=centre-half;
+        gesture(seat,voiceOut,voiceAlong,2,length/StrokeLimits.voicePace(length,pace));
     }
     void gesture(int seat,double[] outward,double[] along,int count,double seconds){
         if(done||trip.camp||count<2||count>StrokeGesture.SIZE||count>outward.length||count>along.length

@@ -34,9 +34,9 @@ final class Pilot {
             return centre+fade*(offset+.75*(offset-d)-4*drift-(gap.overhead()?2.5*side:0));
         }
         if(limited){
-            if(race.fleet.equalCrews&&f.origin()+s>=GeoRiver.MOUTH&&!detour(race))
+            if(f.origin()+s>=GeoRiver.MOUTH&&!detour(race))
                 return visibleArm(race,look);
-            return RiverSight.channel(race,look);
+            return centre;
         }
         // Shoals can reach the centreline after the flood recedes. Seek
         // sufficient depth without steering all the way to the far bank.
@@ -54,33 +54,34 @@ final class Pilot {
         }
         return target;
     }
-    // A still patch in the middle of a wide reach can be the head of an
-    // island. Wait until it is visible. Look for moving foam in a side arm
-    // and on its approach. The helmsman never compares their exact speeds.
+    // Look for the outline of a visible island. Keep an arm already entered.
+    // Near the centre prefer port so small oscillations don't switch sides.
     private double visibleArm(Race r,double look){
         Flow f=r.river;
-        double t=r.station+look,scout=r.station+36;
-        if(RiverSight.foam(r,f.center(scout),scout)!=RiverSight.SLOW){
+        double t=r.station+look,centre=f.center(t);
+        if(!(f instanceof GeoRiver))return centre;
+        GeoRiver geo=(GeoRiver)f;
+        double scout=r.station+36;
+        if(!island(r,geo,f.center(scout),scout)){
             scout=t;
-            if(RiverSight.foam(r,f.center(t),t)!=RiverSight.SLOW&&
-                    RiverSight.foam(r,f.center(r.station),r.station)!=RiverSight.SLOW)
-                return f.center(t);
+            if(!island(r,geo,centre,t))return centre;
         }
-        double pitch=Math.min(18,.26*f.width(scout));
-        double near=r.station+15,entry=Math.min(pitch,.26*f.width(near));
-        double here=f.offset(r.boat.x,r.boat.y,r.station)-f.center(r.station);
-        // Prefer the arm already entered. Close to the centre, look to port
-        // first, as in RiverSight.channel. Limit the initial sideways aim.
-        int side=here>3?1:-1;
+        double here=f.offset(r.boat.x,r.boat.y,r.station);
+        double pitch=Math.min(18,.26*f.width(scout)),entry=Math.min(18,.26*f.width(t));
+        int side=here>centre+3?1:-1;
         for(int j=0;j<2;j++,side=-side){
-            if(RiverSight.foam(r,f.center(scout)+side*pitch,scout)<=RiverSight.SLOW||
-                    RiverSight.foam(r,f.center(near)+side*entry,near)<=RiverSight.SLOW)continue;
-            double lane=f.center(t)+Math.max(here-6,Math.min(here+6,side*pitch));
+            double far=f.center(scout)+side*pitch,close=centre+side*entry;
+            if(!RiverSight.visible(r,far,scout)||geo.islandAt(far,scout)||
+                    !RiverSight.visible(r,close,t)||geo.islandAt(close,t))continue;
+            double lane=Math.max(here-6,Math.min(here+6,close));
             for(IletBridge b:r.landmarks.bridges)if(Math.abs(b.s-t)<15)
                 lane=Math.max(b.lo+4,Math.min(b.hi-4,lane));
-            if(RiverSight.visible(r,lane,t))return lane;
+            if(RiverSight.visible(r,lane,t)&&!geo.islandAt(lane,t))return lane;
         }
-        return RiverSight.channel(r,look);
+        return centre;
+    }
+    private static boolean island(Race r,GeoRiver geo,double x,double s){
+        return RiverSight.visible(r,x,s)&&geo.islandAt(x,s);
     }
 
     // Choose a continuous track through the wide Ilet at the actual stage.
@@ -161,7 +162,10 @@ final class Pilot {
         double here=r.river.offset(r.boat.x,r.boat.y,r.station)-r.river.center(r.station);
         boolean repeat=reach==r.river&&Math.abs(r.station-origin)<36;
         double previous=repeat?track[0]:0;
-        double lane=0;
+        // A loaded float confirms a shoal even when the sand is submerged.
+        // On the next run try the opposite quarter of this broad reach.
+        // A traffic delay alone still requires a repeat before we detour.
+        double lane=r.boat.grounded()?(here>0?-16:16):0;
         if(repeat){
             if(previous==0)lane=here>0?-8:8;
             else lane=previous>0?-previous:8-previous;
@@ -266,12 +270,11 @@ final class Pilot {
         double aim=3.5*Math.atan2(cross-2.25*sideSpeed,Math.max(8,forward));
         double yaw=b.yaw-course;
         boolean delayed=RiverSight.limited(race);
-        double drift=delayed?RiverSight.cross(race):f.drift(f.offset(b.x,b.y,b.station),b.station);
-        // With a delayed stroke, anticipate more of the current turn.
-        // Counter-row early enough for the stern to clear the cut.
-        double error=aim-Math.atan2(Math.sin(yaw),Math.cos(yaw))-(delayed?1.30:.5)*b.yawRate()-1.3*drift;
+        // For a racing crew the measured sideSpeed above already accounts
+        // for sideways motion. Anticipate the stern's swing during the delay.
+        double error=aim-Math.atan2(Math.sin(yaw),Math.cos(yaw))-(delayed?1.30:.5)*b.yawRate();
         if(delayed)race.fleet.helm(race.slot).aim(error,1,1.35,true);
-        else row(race,error,.14);
+        else row(race,error-1.3*f.drift(f.offset(b.x,b.y,b.station),b.station),.14);
     }
 
     void pace(Race race,double angle,double factor,double reach){

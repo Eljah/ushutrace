@@ -20,7 +20,7 @@ final class Passing {
     boolean alongside(Race r,Pilot pilot){
         if(leader!=null)return false;
         double s=r.station;
-        if(r.next<r.gaps.length&&r.gaps[r.next].s-s<15&&(!RiverSight.limited(r)||r.visible(r.next)))return false;
+        if(r.next<r.gaps.length&&r.gaps[r.next].s-s<15&&r.visible(r.next))return false;
         for(Race other:r.fleet.races){
             if(other==r||other.done||r.fleet.onBank(other.slot)||abs(other.station-s)>4.2||!RiverSight.sees(r,other))continue;
             double d=offset(r),diff=d-offset(other);
@@ -31,7 +31,7 @@ final class Passing {
             double drift=r.boat.vx*cos(course)-r.boat.vy*sin(course);
             double lane=max(f.left(t)+MARGIN,min(f.right(t)-MARGIN,
                     f.center(t)+signum(diff)*SPACE*.5-1.3*drift));
-            if(RiverSight.limited(r)?!RiverSight.visible(r,lane,t):f.waterDepth(lane,t)<.5)return false;
+            if(!RiverSight.visible(r,lane,t))return false;
             double angle=atan2(f.east(lane,t)-r.boat.x,f.north(lane,t)-r.boat.y)-r.boat.yaw;
             pilot.row(r,atan2(sin(angle),cos(angle))-.55*r.boat.yawRate(),.13);
             return true;
@@ -74,15 +74,14 @@ final class Passing {
         if(leader==null&&(abs(here-there)>6||!r.lineOfSight(there,target.station)))return false;
         double left=water.left(s)+MARGIN,right=water.right(s)-MARGIN;
         for(int j=3;j<=18;j+=3){
-            if(RiverSight.limited(r)&&j==18&&!r.lineOfSight(water.center(s+j),s+j))return false;
+            if(j==18&&!r.lineOfSight(water.center(s+j),s+j))return false;
             left=max(left,water.left(s+j)+MARGIN);
             right=min(right,water.right(s+j)-MARGIN);
         }
         for(int i=r.next;i<r.gaps.length&&r.gaps[i].s<=s+15;i++){
             TreeGap g=r.gaps[i];
-            boolean seen=r.visible(i);
-            if(RiverSight.limited(r)&&!seen)continue;
-            if(!seen||g.overhead()||g.right-g.left<2*MARGIN+SPACE||lead< -2){
+            if(!r.visible(i))continue;
+            if(g.overhead()||g.right-g.left<2*MARGIN+SPACE||lead< -2){
                 reset();
                 return false;
             }
@@ -94,14 +93,12 @@ final class Passing {
             double port=quality(r,target,-1,here,there,left,right);
             double starboard=quality(r,target,1,here,there,left,right);
             if(max(port,starboard)==Double.NEGATIVE_INFINITY)return false;
-            if(RiverSight.limited(r)){
-                side=forecast.choose(r,target,here,lane(there,-1,left,right),lane(there,1,left,right),port,starboard);
-                if(side==0){
-                    // Hold station rather than committing to an unsafe side.
-                    if(lead<7&&b.vx*b.vx+b.vy*b.vy>2.5)pilot.slow(r);
-                    return true;
-                }
-            }else side=starboard>port?1:-1;
+            side=forecast.choose(r,target,here,lane(there,-1,left,right),lane(there,1,left,right),port,starboard);
+            if(side==0){
+                // Hold station rather than committing to an unsafe side.
+                if(lead<7&&b.vx*b.vx+b.vy*b.vy>2.5)pilot.slow(r);
+                return true;
+            }
             leader=target;
             lane=lane(there,side,left,right);
         }
@@ -122,7 +119,7 @@ final class Passing {
             pilot.row(r,turn,.03);
         }else if(abs(turn)<.34){
             // A quicker, longer legal paddle path, through the same queue as a swipe.
-            double pace=RiverSight.limited(r)?CaptainStyle.forRace(r).sprint:1.26;
+            double pace=CaptainStyle.forRace(r).sprint;
             pilot.pace(r,turn,pace,1.72);
         }else pilot.row(r,turn,.12);
         return true;
@@ -138,13 +135,7 @@ final class Passing {
         double d=lane(there,side,left,right);
         if(side*(d-there)<Boat.BEAM+.22||side*(here-there)<-1.2||!open(r,target,here,d))
             return Double.NEGATIVE_INFINITY;
-        double speed;
-        if(RiverSight.limited(r)){
-            int foam=RiverSight.foam(r,d,r.station+9);
-            if(foam==RiverSight.UNKNOWN)return Double.NEGATIVE_INFINITY;
-            speed=.30+.35*foam;
-        }else speed=r.river.speed(d,r.station+9);
-        return speed-.25*abs(here-d)+.2*min(d-left,right-d);
+        return .2*min(d-left,right-d)-.25*abs(here-d);
     }
 
     private static boolean open(Race r,Race target,double here,double d){
@@ -155,14 +146,7 @@ final class Passing {
             double x=offset(other);
             if(abs(d-x)<Boat.BEAM+.3||lead>0&&(d-x)*(here-x)<0)return false;
         }
-        for(int j=3;j<=18;j+=3){
-            double x=here+(d-here)*min(1,j/8.);
-            if(RiverSight.limited(r)){
-                if((j==9||j==18)&&!RiverSight.visible(r,x,r.station+j))return false;
-            }else if(min(r.river.waterDepth(x-Boat.PONTOON_OFFSET,r.station+j),
-                   r.river.waterDepth(x+Boat.PONTOON_OFFSET,r.station+j))<.35)return false;
-        }
-        return true;
+        return RiverSight.visible(r,d,r.station+9)&&RiverSight.visible(r,d,r.station+18);
     }
 
     void snapshot(Snapshot s,Fleet fleet){

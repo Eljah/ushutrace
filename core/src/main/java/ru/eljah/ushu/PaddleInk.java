@@ -95,13 +95,22 @@ final class PaddleInk {
         }
     }
 
-    private double sx,sy,sz;
+    private final RowPose.Point span=new RowPose.Point();
+
+    // Roll the face flat as the shaft comes to rest along the rail. The usual
+    // horizontal force normal would be parallel to it, collapsing the blade.
+    static void bladeSpan(RowPose.Point d,double nx,double ny,double stow,RowPose.Point span){
+        nx*=1-stow;
+        ny*=1-stow;
+        span.set(ny*d.z-stow*d.y,stow*d.x-nx*d.z,nx*d.y-ny*d.x);
+        span.unit();
+    }
     private void section(RowPose r,double along,double w,double[] ring){
         RowPose.Point a=r.blade,d=r.axis;
         Boat b=raft.boat();
         for(int j=0;j<EDGE.length;j++){
             double off=w*EDGE[j];
-            double x=a.x+along*d.x+off*sx,y=a.y+along*d.y+off*sy,z=a.z+along*d.z+off*sz;
+            double x=a.x+along*d.x+off*span.x,y=a.y+along*d.y+off*span.y,z=a.z+along*d.z+off*span.z;
             double e=b.worldX(x,y,z),n=b.worldY(x,y,z),h=b.worldZ(x,y,z);
             // Refraction makes the submerged portion look a little shallower.
             ring[j*3]=v.x(e,n,h<0?h*.73:h);
@@ -143,10 +152,7 @@ final class PaddleInk {
         }
         // Cross the force normal with the shaft. A rudder turns through 90 degrees
         // even when its blade looks almost edge-on from the stern.
-        sx=ny*d.z;sy=-nx*d.z;sz=nx*d.y-ny*d.x;
-        double length=sqrt(sx*sx+sy*sy+sz*sz);
-        if(length<.01){sx=0;sy=1;sz=0;}
-        else{sx/=length;sy/=length;sz/=length;}
+        bladeSpan(d,nx,ny,b.push(seat).active()?b.push(seat).stow():0,span);
         top.along(a,d,RowPose.TOP);
         double ax=a.x+d.x*.215,ay=a.y+d.y*.215,az=a.z+d.z*.215;
         raft.bar(ax,ay,az,top.x,top.y,top.z,.052,0x252938);
@@ -169,7 +175,7 @@ final class PaddleInk {
                 double w=WIDTH[j-1]+(WIDTH[j]-WIDTH[j-1])*wet;
                 double x=a.x+cut*d.x,y=a.y+cut*d.y,z=a.z+cut*d.z;
                 double shine=.019+.005*sin(13*v.now+seat);
-                raft.bar(x-w*sx,y-w*sy,z-w*sz,x+w*sx,y+w*sy,z+w*sz,shine,0xffedbc,.05);
+                raft.bar(x-w*span.x,y-w*span.y,z-w*span.z,x+w*span.x,y+w*span.y,z+w*span.z,shine,0xffedbc,.05);
             }
             double[] tmp=next;next=prev;prev=tmp;
         }
