@@ -35,15 +35,15 @@ public class OutfitTest {
             for(String weather:new String[]{"rain","swim"}){
                 boolean hot=weather.equals("swim");
                 CrewArt.Layer preview=CrewArt.Layer.read(weather);
-                Outfit outfit=layer.worn(base,preview,false);
+                Outfit outfit=layer.worn(base,crew.at(seat).gear,preview,false);
                 assertEquals(hot?"Купальный костюм":"Дождевик",outfit.jacket.name);
                 assertSame(hot?outfit.jacket:pants,outfit.pants);
-                assertSame(hot?Outfit.BOOTS[Outfit.SNEAKERS]:boots,outfit.boots);
-                assertNotEquals(0,outfit.jacket.vest);
-                assertTrue(outfit.jacket.torso>=0);
+                assertSame(hot?Outfit.BAREFOOT:boots,outfit.boots);
+                assertEquals(hot,outfit.jacket.vest!=0);
+                assertEquals(-1,outfit.jacket.torso); // neither uses a jacket atlas with an exposed vest
                 for(int i=0;i<3600;i++)life.tick(effort,hot?Weather.SUN:Weather.RAIN,hot,0,true,false);
                 assertSame(preview,CrewArt.Layer.current(life));
-                assertSame(base,layer.worn(base,CrewArt.Layer.DAY,false));
+                assertSame(base,layer.worn(base,crew.at(seat).gear,CrewArt.Layer.DAY,false));
                 assertSame(coat,base.jacket);
                 assertSame(pants,base.pants);
                 assertSame(boots,base.boots);

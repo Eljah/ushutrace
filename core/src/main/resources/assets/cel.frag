@@ -54,6 +54,12 @@ vec3 jacket(){
     vec2 p=vec2(garment.x*sign(cut.y),garment.y);
     float piece=abs(cut.y);
     if(piece>5.5)return fabric;
+    if(cut.x>4.5){
+        // Waterproof sleeves, a taped seam and a gathered cuff.
+        float crease=sin(p.y*20.0+1.7*sin(4.0*p.x));
+        float tape=piece>3.5?abs(p.y+.48):abs(p.x-.54);
+        return mix(fabric*(.98+.083*crease),trim,1.0-smoothstep(.041,.078,tape));
+    }
     if(cut.x<1.5){
         // Two diagonal panels on a light shell, narrowing into the cuff.
         float y=p.y-.29*p.x;

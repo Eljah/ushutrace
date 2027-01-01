@@ -9,10 +9,6 @@ import static ru.eljah.ushu.Paint.mix;
 final class CrewArt {
     private static final int INK=0x252938;
     private static final String[] NUMBERS={"1","2","3","4","5","6","7","8"};
-    private static final Outfit.Item SHELL=new Outfit.Item("Дождевик",Outfit.SPORT,
-            0xe9a32c,0xfff19e,1.12,6,0xe9562b);
-    private static final Outfit.Item SWIM=new Outfit.Item("Купальный костюм",Outfit.SPORT,
-            0x0eabae,0x91e7e2,.94,0,0xff772b);
     /** Shared dry layers for the studio and the river. A preview never needs a simulated change. */
     enum Layer {
         DAY, RAIN, SWIM;
@@ -32,16 +28,16 @@ final class CrewArt {
             return new Outfit.Item(item.name,item.style,mix(item.colour,0x133655,.51),
                 mix(item.trim,0x16385f,.35),item.fit,item.torso,item.vest);
         }
-        Outfit worn(Outfit base,Layer layer,boolean wet){
+        Outfit worn(Outfit base,RiverKit gear,Layer layer,boolean wet){
             if(layer==Layer.DAY&&!wet)return base;
             int next=(wet?1:0)+layer.ordinal()*2;
-            if(state!=next||base.jacket!=coat||base.pants!=pants){
-                state=next;coat=base.jacket;pants=base.pants;
-                Outfit.Item top=layer==Layer.SWIM?SWIM:layer==Layer.RAIN?SHELL:coat;
+            Outfit.Item top=layer==Layer.SWIM?gear.swim:layer==Layer.RAIN?gear.rain:base.jacket;
+            if(state!=next||top!=coat||base.pants!=pants){
+                state=next;coat=top;pants=base.pants;
                 outfit.jacket=wet?damp(top):top;
                 outfit.pants=layer==Layer.SWIM?outfit.jacket:wet?damp(pants):pants;
             }
-            outfit.boots=layer==Layer.SWIM?Outfit.BOOTS[Outfit.SNEAKERS]:base.boots;
+            outfit.boots=layer==Layer.SWIM?Outfit.BAREFOOT:base.boots;
             return outfit;
         }
     }
@@ -76,16 +72,18 @@ final class CrewArt {
         }
     }
 
-    void swimLeg(LegPose leg,int colour,boolean shorts,boolean distant){
+    void swimLeg(LegPose leg,int sign,RiverKit gear,Outfit.Item suit,boolean distant){
         RowPose.Point h=leg.hip,k=leg.knee,a=leg.ankle;
-        if(shorts){
-            double t=SwimArt.SHORTS_HEM;
+        if(gear.kind==Crew.Swimwear.BOARD_SHORTS){
+            double t=gear.hem;
             double x=h.x+t*(k.x-h.x),y=h.y+t*(k.y-h.y),z=h.z+t*(k.z-h.z);
-            raft.bar(h.x,h.y,h.z,x,y,z,.172,colour,.066);
+            raft.bar(h.x,h.y,h.z,x,y,z,.172,suit.colour,.066);
+            if(!distant)raft.bar(h.x+.83*(x-h.x),h.y+.83*(y-h.y),h.z+.83*(z-h.z),
+                    x,y,z,.173,suit.trim,.067);
             raft.bar(x,y,z,k.x,k.y,k.z,.119,Complexion.SKIN);
         }else raft.bar(h.x,h.y,h.z,k.x,k.y,k.z,.136,Complexion.SKIN);
         raft.bar(k.x,k.y,k.z,a.x,a.y,a.z,.10,Complexion.SKIN);
-        if(!distant)raft.simpleFoot(leg,INK);
+        raft.feet.draw(leg,sign,distant?0:1);
     }
 
     // A swimmer splashes alongside, catches the perimeter line and pulls
@@ -107,12 +105,13 @@ final class CrewArt {
             raft.headX[i]=x;
             raft.headY[i]=y+.107*k;
         }
+        Outfit.Item shell=life.raincoat()?Crew.TEAM[id].gear.rain:null;
         if(!distant){
             double u=raft.x(s*1.21,Boat.seatY(i),.28),v=raft.y(s*1.21,Boat.seatY(i),.28);
             p.line(x,y,u,v,.024*k,0xffcd69,.96);
             for(int d=-1;d<=1;d+=2){
                 double handX=x+d*.34*k,handY=y+.09*k*sin(phase+d*1.4);
-                p.line(x,y,handX,handY,.085*k,Complexion.SKIN,1);
+                p.line(x,y,handX,handY,.085*k,shell==null?Complexion.SKIN:shell.colour,1);
                 p.oval(handX,handY,.10*k,.039*k,0xcff7ed,.61);
             }
             for(int j=0;j<3;j++){
@@ -121,8 +120,8 @@ final class CrewArt {
             }
         }
         p.oval(x,y,.233*k,.127*k,INK,1);
-        p.oval(x,y,.21*k,.116*k,0xef7831,1);
-        p.line(x-.16*k,y,x+.16*k,y,.031*k,0xffd68c,1);
+        p.oval(x,y,.21*k,.116*k,shell==null?0xef7831:shell.colour,1);
+        p.line(x-.16*k,y,x+.16*k,y,.031*k,shell==null?0xffd68c:shell.trim,1);
         p.oval(x,y+.107*k,.132*k,.134*k,0x553937,1);
         p.oval(x,y+.107*k,.114*k,.119*k,Complexion.SKIN,1);
         p.oval(x,y+.153*k,.128*k,.089*k,Crew.TEAM[id].hat,1);

@@ -71,8 +71,12 @@ final class LimbArt {
                 double z=pz-radius*(rim?-.28:facing*.84);
                 vertices[i++]=(float)(px+pixels*(cs*v-sn*u));
                 vertices[i++]=(float)(py+pixels*(sn*v+cs*u));
-                // Only one visible silhouette at a bent knee or elbow.
-                // The overlap of the two end caps is skin, not a cuff.
+                // Ease the shin into the instep instead of drawing a cuff.
+                if(radii==SHIN&&r>=ROWS-3){
+                    double blend=(r-(ROWS-3))*.5;
+                    light+=(.70-light)*blend;
+                    if(r>ROWS-3)rim=false;
+                }
                 vertices[i++]=rim?(joint?TONE[12]:OUTLINE):TONE[max(0,min(32,(int)(6+24*light)))];
                 vertices[i++]=(float)DepthInk.clip(z);
                 vertices[i++]=0;

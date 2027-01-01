@@ -5,7 +5,7 @@ import com.badlogic.gdx.Preferences;
 /** Wearable pieces are equipment. A crew member may use any combination.
  * The defaults describe the six kits on this raft, never anyone's identity. */
 final class Outfit {
-    static final int SPORT=1,FIELD=2,WORK=3,WALK=4;
+    static final int SPORT=1,FIELD=2,WORK=3,WALK=4,RAIN=5;
     static final int SNEAKERS=0,RUBBER=1,WADERS=2;
 
     static final class Item {
@@ -22,6 +22,8 @@ final class Outfit {
             this.fit=fit;this.torso=torso;this.vest=vest;
         }
     }
+    // Temporary swim state. Never added to the list of selectable shoes.
+    static final Item BAREFOOT=new Item("Босиком",-1,Complexion.SKIN,Complexion.SKIN,1);
     // Append new articles at the end to preserve saved gear choices.
     static final Item[] JACKETS={
         new Item("Спортивная",SPORT,0x009ba7,0xb6f241,.97,0,0xffc43c),

@@ -1,6 +1,8 @@
 package ru.eljah.ushu;
 
 import org.junit.Test;
+import java.util.HashSet;
+import java.util.Set;
 import ru.eljah.ushu.sim.Boat;
 
 import static java.lang.Math.*;
@@ -19,18 +21,69 @@ public class SwimArtTest {
             Outfit.Item jacket=dry.jacket,pants=dry.pants;
             for(int id=0;id<expected.length;id++){
                 c.choose(seat,id);
-                assertSame(Crew.TEAM[id].name,expected[id],c.at(seat).swimwear);
+                assertSame(Crew.TEAM[id].name,expected[id],c.at(seat).gear.kind);
                 for(boolean wet:new boolean[]{false,true}){
-                    Outfit kit=clothes.worn(dry,CrewArt.Layer.SWIM,wet);
+                    Outfit kit=clothes.worn(dry,c.at(seat).gear,CrewArt.Layer.SWIM,wet);
                     assertTrue(kit.jacket.vest!=0);
-                    assertSame(Outfit.BOOTS[Outfit.SNEAKERS],kit.boots);
+                    assertSame(Outfit.BAREFOOT,kit.boots);
                 }
-                assertSame(dry,clothes.worn(dry,CrewArt.Layer.DAY,false));
+                assertSame(dry,clothes.worn(dry,c.at(seat).gear,CrewArt.Layer.DAY,false));
                 assertSame(jacket,dry.jacket);
                 assertSame(pants,dry.pants);
             }
         }
-        assertTrue(SwimArt.SHORTS_HEM>.75&&SwimArt.SHORTS_HEM<1);
+    }
+
+    @Test public void aSeatChangeAlsoReplacesDryAndWetColoursWithoutChangingTheLayer(){
+        Crew crew=new Crew(0);
+        Outfit base=crew.outfit(0);
+        CrewArt.Clothing clothes=new CrewArt.Clothing(0);
+        for(boolean wet:new boolean[]{false,true}){
+            Set<Integer> suits=new HashSet<>(),shells=new HashSet<>();
+            Set<Integer> bikinis=new HashSet<>(),shorts=new HashSet<>();
+            for(Crew.Friend person:Crew.TEAM){
+                RiverKit gear=person.gear;
+                Outfit outfit=clothes.worn(base,gear,CrewArt.Layer.SWIM,wet);
+                assertTrue(suits.add(outfit.pants.colour));
+                assertSame(Outfit.BAREFOOT,outfit.boots);
+                if(gear.kind==BOARD_SHORTS){
+                    assertTrue(gear.hem>.75&&gear.hem<1);
+                    shorts.add(gear.swim.style);
+                }else{
+                    assertTrue(gear.hem>.15&&gear.hem<.32);
+                    bikinis.add(gear.swim.style);
+                }
+            }
+            assertTrue(bikinis.size()>=3&&shorts.size()>=3);
+            for(Crew.Friend person:Crew.TEAM){
+                Outfit outfit=clothes.worn(base,person.gear,CrewArt.Layer.RAIN,wet);
+                assertTrue(shells.add(outfit.jacket.colour));
+                assertEquals(Outfit.RAIN,outfit.jacket.style);
+                assertTrue(outfit.jacket.fit>1.2);
+                assertSame(base.boots,outfit.boots);
+            }
+        }
+        for(Outfit.Item item:Outfit.BOOTS)assertNotSame(Outfit.BAREFOOT,item);
+    }
+
+    @Test public void shellClearsTheVestOnBothSidesAndFlaresBelowTheHips(){
+        SwimArt.Mesh shell=new SwimArt.Mesh(),vest=new SwimArt.Mesh();
+        RowPose pose=new RowPose();
+        for(int id=0;id<Crew.TEAM.length;id++){
+            pose.solve(0,id,1,Boat.seatX(0)-.62,Boat.seatY(0)+.6,.08);
+            shell.pose(pose,Crew.TEAM[id],0,true);
+            vest.pose(pose,Crew.TEAM[id],0,false);
+            assertTrue(shell.vertices[2]<pose.hip.z);
+            assertTrue(diameter(shell,1)>diameter(shell,7));
+            for(int row=6;row<=12;row++)
+                assertTrue(diameter(shell,row)>diameter(vest,row)+.035);
+        }
+    }
+    private static double diameter(SwimArt.Mesh mesh,int row){
+        int n=SwimArt.Mesh.ROW;
+        int right=5*(row*n+3*(n-1)/4),left=5*(row*n+(n-1)/4);
+        float[] v=mesh.vertices;
+        return hypot(v[right]-v[left],v[right+1]-v[left+1]);
     }
 
     @Test public void theVestStaysClosedAndTurnsWithTheShouldersOnBothSides(){
@@ -38,11 +91,11 @@ public class SwimArtTest {
         for(short i:mesh.indices)assertTrue(i>=0&&i*5<mesh.vertices.length);
         RowPose pose=new RowPose();
         for(int seat=0;seat<2;seat++)for(int id=0;id<Crew.TEAM.length;id++){
-            for(int k=0;k<12;k++){
+            for(boolean rain:new boolean[]{false,true})for(int k=0;k<12;k++){
                 double side=seat==0?-1:1;
                 pose.solve(seat,id,k,Boat.seatX(seat)+side*.62,
                         Boat.seatY(seat)+.79*cos(k*PI/6),.18*sin(k*PI/6));
-                mesh.pose(pose,Crew.TEAM[id],.25*side);
+                mesh.pose(pose,Crew.TEAM[id],.25*side,rain);
                 float[] v=mesh.vertices;
                 int stride=SwimArt.Mesh.ROW*5;
                 for(float coord:v)assertTrue(Float.isFinite(coord));

@@ -5,10 +5,9 @@ import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 
 import static java.lang.Math.*;
 
-/** A sleeveless buoyancy aid on a moving torso. The waist follows the saddle
- * while the shoulder straps turn with the paddle. All dimensions in metres. */
+/** Two fits around the same moving buoyancy aid. The waist follows the
+ * saddle while the shoulders turn with the paddle. All dimensions in metres. */
 final class SwimArt {
-    static final double SHORTS_HEM=.82;
     private static final int SIDES=20;
     // Height along the hip-to-neck axis, half width, half thickness.
     // The abrupt widening above the waist is the bottom of the foam panels.
@@ -19,11 +18,20 @@ final class SwimArt {
         {1.015,.185,.095},{1.06,.13,.074},{1.10,.07,.062},{1.19,.062,.058}
     };
 
+    // A flared hem around the saddle, air around the vest, then a folded
+    // hood behind a raised storm collar. Same topology as the swim layer.
+    private static final double[][] SHELL={
+        {-.25,.305,.236},{-.215,.31,.24},{-.135,.299,.231},{-.02,.286,.229},
+        {.13,.265,.22},{.24,.251,.205},{.385,.245,.202},{.435,.244,.204},
+        {.59,.254,.202},{.75,.257,.202},{.86,.264,.188},{.965,.259,.164},
+        {1.015,.235,.152},{1.065,.163,.132},{1.115,.154,.129},{1.16,.107,.097}
+    };
+
     static final class Mesh {
         static final int ROW=SIDES+1;
         final float[] vertices=new float[RINGS.length*ROW*5];
         final short[] indices=new short[(RINGS.length-1)*SIDES*6];
-        private final double[] right=new double[ROW],front=new double[ROW],armhole=new double[ROW];
+        private final double[] right=new double[ROW],front=new double[ROW],armhole=new double[ROW],fold=new double[ROW];
 
         Mesh(){
             for(int i=0;i<ROW;i++){
@@ -31,6 +39,7 @@ final class SwimArt {
                 right[i]=sin(angle);
                 front[i]=cos(angle);
                 armhole[i]=pow(right[i],8);
+                fold[i]=.65*cos(6*angle)+.35*sin(4*angle);
             }
             int j=0;
             for(int row=1;row<RINGS.length;row++)for(int i=0;i<SIDES;i++){
@@ -40,31 +49,42 @@ final class SwimArt {
             }
         }
 
-        void pose(RowPose pose,Crew.Friend friend,double hips){
+        void pose(RowPose pose,Crew.Friend friend,double hips,boolean rain){
             RowPose.Point h=pose.hip,n=pose.neck;
             double dx=n.x-h.x,dy=n.y-h.y,dz=n.z-h.z;
             double tilt=atan2(dx*sin(pose.twist)+dy*cos(pose.twist),max(.04,dz));
             double fit=1+(friend.kg-68)*.002;
-            boolean bikini=friend.swimwear==Crew.Swimwear.BIKINI;
+            boolean bikini=friend.gear.kind==Crew.Swimwear.BIKINI;
             int at=0;
-            for(double[] ring:RINGS){
+            for(double[] ring:rain?SHELL:RINGS){
                 double t=ring[0],turn=BankProfile.smooth(.12,.96,t);
                 double yaw=hips+(pose.twist-hips)*turn;
                 double cs=cos(yaw),sn=sin(yaw),lean=tilt*turn;
                 double along=cos(lean),up=-sin(lean);
                 double waist=bikini?.93:1.045;
-                double width=ring[1]*fit*(t<=.36?waist:1);
+                double width=ring[1]*fit*(!rain&&t<=.36?waist:1);
                 double centre=max(0,t)*(t<1?.76+.24*turn:1);
                 double rise=t>1?min(1,(t-1)/.19):0;
                 double x=h.x+dx*centre+rise*(pose.head.x-n.x-.19*dx)*.45;
                 double y=h.y+dy*centre+rise*(pose.head.y-n.y-.19*dy)*.45;
                 double z=h.z+dz*t;
                 double aperture=t>.60&&t<1?.26*max(0,1-abs(t-.84)*4.4):0;
+                double slack=rain?1-BankProfile.smooth(-.25,.69,t):0;
+                double hood=rain?.065*BankProfile.smooth(.63,1.07,t):0;
                 for(int i=0;i<ROW;i++){
-                    double a=right[i]*width*(1-aperture*armhole[i]),f=front[i]*ring[2]*fit;
+                    double a=right[i]*width,f=front[i]*ring[2]*fit,lift=0;
+                    if(rain){
+                        // Fabric rests on the thighs at the front, hangs free
+                        // on the sides and moves slightly with each pull.
+                        double crease=fold[i]+.42*right[i]*pose.side*pose.power;
+                        double flare=1+(.016+.079*slack)*crease;
+                        a*=flare;
+                        f=f*flare+min(0,front[i])*hood;
+                        lift=slack*(.134*max(0,front[i])+.024*crease);
+                    }else a*=1-aperture*armhole[i];
                     vertices[at++]=(float)(x+cs*a+sn*f*along);
                     vertices[at++]=(float)(y-sn*a+cs*f*along);
-                    vertices[at++]=(float)(z+up*f);
+                    vertices[at++]=(float)(z+up*f+lift);
                     vertices[at++]=(float)(2.*i/SIDES-1);
                     vertices[at++]=(float)t;
                 }
@@ -73,22 +93,35 @@ final class SwimArt {
     }
 
     private final Mesh mesh=new Mesh();
-    private final ShaderProgram shader=new ShaderProgram(Gdx.files.internal("assets/swim.vert"),
-            Gdx.files.internal("assets/swim.frag"));
-    SwimArt(){
+    private ShaderProgram swim,rain;
+    private static ShaderProgram program(String fragment){
+        ShaderProgram shader=new ShaderProgram(Gdx.files.internal("assets/swim.vert"),
+                Gdx.files.internal("assets/"+fragment+".frag"));
         if(!shader.isCompiled())throw new IllegalStateException(shader.getLog());
+        return shader;
     }
-    void dispose(){shader.dispose();}
+    void dispose(){
+        if(swim!=null)swim.dispose();
+        if(rain!=null)rain.dispose();
+    }
 
     void draw(Paint p,Raft raft,RowPose pose,Crew.Friend friend,double hips,Outfit.Item kit){
-        mesh.pose(pose,friend,hips);
+        boolean shell=kit.style==Outfit.RAIN;
+        if(shell&&rain==null)rain=program("rain");
+        if(!shell&&swim==null)swim=program("swim");
+        ShaderProgram shader=shell?rain:swim;
+        mesh.pose(pose,friend,hips,shell);
         float[] v=mesh.vertices;
         raft.project(v);
         p.layer(shader);
-        Illustration.colour(shader,"skin",Complexion.SKIN);
         Illustration.colour(shader,"fabric",kit.colour);
-        Illustration.colour(shader,"foam",kit.vest);
-        shader.setUniformf("bikini",friend.swimwear==Crew.Swimwear.BIKINI?1f:0f);
+        Illustration.colour(shader,"trim",kit.trim);
+        if(!shell){
+            Illustration.colour(shader,"skin",Complexion.SKIN);
+            Illustration.colour(shader,"foam",kit.vest);
+            shader.setUniformf("bikini",friend.gear.kind==Crew.Swimwear.BIKINI?1f:0f);
+            shader.setUniformf("cut",kit.style,(float)friend.gear.hem);
+        }
         p.batch.draw(p.white,v,0,v.length,mesh.indices,0,mesh.indices.length);
     }
 }

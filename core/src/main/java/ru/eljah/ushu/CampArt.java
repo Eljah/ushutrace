@@ -11,6 +11,7 @@ final class CampArt {
     private final MayBanks banks;
     private final Paint p;
     private BankProfile bank;
+    private final CrewArt.Clothing clothes=new CrewArt.Clothing(0);
     private static final int INK=0x25352f;
     CampArt(RiverView view,MayBanks banks){v=view;p=view.p;this.banks=banks;}
     private double e(double d,double a){return bank.east+d*bank.de-a*bank.dn*bank.side;}
@@ -88,16 +89,39 @@ final class CampArt {
             double k=k(d,a),x=x(d,a,0),y=y(d,a,0);
             if(k<5)continue;
             double swing=sin(v.now*(fix?5.1:3.6)+j*1.2);
-            int color=crew.outfit(j).jacket.colour;
+            CrewLife life=f.withEffort?f.orders[id].life(j):null;
+            CrewArt.Layer layer=CrewArt.Layer.current(life);
+            RiverKit gear=crew.at(j).gear;
+            Outfit kit=clothes.worn(crew.outfit(j),gear,layer,life!=null&&life.wet());
+            boolean swim=layer==CrewArt.Layer.SWIM;
+            int color=swim?Complexion.SKIN:kit.jacket.colour;
             double lean=fix?.18+.13*swing:haul?.22:0;
             double height=k*(1.1-lean),shoulder=x-bank.side*k*lean;
             p.oval(x,y,k*.32,k*.104,0x283f2a,.44);
             for(int leg=-1;leg<=1;leg+=2){
                 double stride=.11+leg*(haul?.09*swing:0);
-                p.line(x+leg*stride*k,y,x,y+height*.48,.116*k,crew.outfit(j).pants.colour,1);
+                double foot=x+leg*stride*k;
+                p.line(foot,y,x,y+height*.48,.116*k,swim?Complexion.SKIN:kit.pants.colour,1);
+                if(swim){
+                    p.oval(foot-.041*bank.side*k,y,.10*k,.042*k,Complexion.SKIN,1);
+                    double hem=gear.kind==Crew.Swimwear.BOARD_SHORTS?.5*gear.hem:.12;
+                    p.line(x,y+height*.48,x+leg*stride*k*hem,y+height*.48*(1-hem),
+                            .15*k,kit.pants.colour,1);
+                }
             }
             double angle=-bank.side*1.65+sign*.49;
-            art.draw(p,false,crew.outfit(j).jacket.torso,shoulder,y+height*.65,k,angle,bank.side*lean,1,0,0);
+            if(layer==CrewArt.Layer.DAY){
+                art.draw(p,false,kit.jacket.torso,shoulder,y+height*.65,k,angle,bank.side*lean,1,0,0);
+            }else if(swim){
+                p.line(x,y+height*.54,shoulder,y+height*.91,.25*k,Complexion.SKIN,1);
+                p.line(x,y+height*.69,shoulder,y+height*.85,.36*k,kit.jacket.vest,1);
+            }else{
+                double bottom=y+height*.34,top=y+height*.94;
+                p.quad(x-.29*k,bottom,x+.29*k,bottom,shoulder+.21*k,top,
+                        shoulder-.21*k,top,color,1);
+                p.line(x-.22*k,bottom+.04*k,x+.22*k,bottom+.04*k,.024*k,kit.jacket.trim,1);
+                p.oval(shoulder,top,.2*k,.092*k,mix(color,INK,.26),1);
+            }
             double hx=shoulder-bank.side*.30*k,hy=y+height*.65+.09*k*swing;
             p.line(shoulder,y+height*.82,hx,hy,.14*k,color,1);
             if(haul||fix){
@@ -105,7 +129,7 @@ final class CampArt {
                 if(fix)p.line(hx,hy,hx+.15*k,hy+.12*k,k*.07,0xded3bc,1);
             }
             if(haul&&j>=2)p.oval(shoulder+.21*k*bank.side,y+height*.65,.17*k,.26*k,0x8a6031,1);
-            p.oval(hx,hy,.065*k,.068*k,0xffbf74,1);
+            p.oval(hx,hy,.065*k,.068*k,Complexion.SKIN,1);
             art.draw(p,true,crew.seats[j],shoulder,y+height*1.06,k,angle+.18*swing,bank.side*lean,1,0,0);
         }
         if(!haul&&stop.eating()){

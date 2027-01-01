@@ -4,6 +4,8 @@ precision mediump float;
 uniform sampler2D u_texture;
 uniform vec3 skin;
 uniform vec3 fabric;
+uniform vec3 trim;
+uniform vec2 cut;
 uniform vec3 foam;
 uniform float bikini;
 varying vec2 suit;
@@ -21,24 +23,34 @@ void main(){
     vec3 c=skin;
     float waist=.222;
     if(bikini>.5){
-        // Separate briefs with high side seams and a narrow contrasting binding.
-        waist=.128+.090*side;
-        float leg=-.164+.311*smoothstep(.035,.49,u)*(1.0-smoothstep(.5,.93,u));
-        if(h<waist&&h>leg){
-            c=mix(fabric,piping,.9*max(band(h-waist+.018,.012),band(h-leg-.011,.009)));
-            c=mix(c,ink,.8*band(h-waist,.008));
-        }
-        // Top band and straps can be seen through the sides of the life jacket.
+        // The same fabric and binding on both halves of the suit.
+        float high=step(.245,cut.y);
+        waist=cut.y-(1.0-side)*mix(.053,.013,high);
+        float leg=-.164+mix(.279,.222,high)*smoothstep(.035,.49,u)*(1.0-smoothstep(.5,.93,u));
         float strap=abs(side-.70);
-        if((h>.565&&h<.705)||(h>=.705&&h<1.058&&strap<.055)){
-            c=mix(fabric,piping,.95*max(band(h-.583,.012),band(h-.693,.008)));
-            c=mix(c,ink,.6*band(h-.565,.008));
+        float strapWidth=mix(.046,.092,step(2.5,cut.x));
+        float top=.54+strapWidth*.4;
+        bool briefs=h<waist&&h>leg;
+        if(briefs||(h>top&&h<.705)||(h>=.705&&h<1.058&&strap<strapWidth)){
+            c=fabric;
+            if(cut.x>3.5){
+                c=mix(c,trim,band(abs(fract(h*14.0)-.5),.16));
+            }else if(cut.x>2.5){
+                c=mix(c,trim,smoothstep(.67,.73,side));
+            }else if(cut.x>1.5){
+                vec2 dotUV=vec2(suit.x*14.0,h*7.0);
+                dotUV.x+=.5*mod(floor(dotUV.y),2.0);
+                c=mix(c,trim,1.0-smoothstep(.112,.18,length(fract(dotUV)-.5)));
+            }
+            float edge=briefs?min(waist-h,h-leg):min(h-top,abs(h-.705));
+            c=mix(c,trim,.96*band(edge-.018,.012));
+            c=mix(c,ink,.68*band(edge,.007));
         }
     }else if(h<waist){
         c=mix(fabric,ink,.48*band(h-.185,.031));
-        c=mix(c,piping,.86*band(h-.207,.009));
+        c=mix(c,trim,.86*band(h-.207,.009));
         float cord=abs(u-.027-(.185-h)*.27);
-        if(h<.18&&h>.08)c=mix(c,piping,band(cord,.008));
+        if(h<.18&&h>.08)c=mix(c,trim,band(cord,.008));
     }
     // Orange foam, bound armholes and reflective shoulder tapes.
     float collar=mix(.825,.945,step(.5,u))+.245*smoothstep(.015,.195,side);
