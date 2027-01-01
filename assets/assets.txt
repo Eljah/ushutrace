@@ -2,7 +2,7 @@ d:assets:assets:0:application/unknown:1
 d:assets:assets:0:application/unknown:1
 i:assets/wildlife.png:assets/wildlife-eb2e93c8a31ea155c80ff3ae684acdba.png:1061439:image/png:1
 i:assets/bulat-head.png:assets/bulat-head-fbbae2d5fb0b1695d1c1333773c64124.png:1751946:image/png:1
-b:assets/cel.frag:assets/cel-8549ad2e470488f19fa85ddc58f4cb0d.frag:3663:application/unknown:1
+b:assets/cel.frag:assets/cel-df3b0372ad9c37143369e309474f7248.frag:3944:application/unknown:1
 i:assets/laysan-vest.png:assets/laysan-vest-4eaf1adc975c8585602928f0a4498996.png:1743620:image/png:1
 a:assets/squirrel.mp3:assets/squirrel-a999f579a71e156dea5bae00bad06c4f.mp3:15020:audio/mpeg:1
 i:assets/egor-head.png:assets/egor-head-4b719c7eff45e47b88a0648bd0cabfc2.png:1979051:image/png:1
@@ -66,4 +66,5 @@ t:com/badlogic/gdx/utils/lsans-15.fnt:lsans-15-5143ae9583bc43b1084f98062e054ae8.
 i:com/badlogic/gdx/utils/lsans-15.png:lsans-15-8e00ff5b9dd15a3c18c1eb75f68c695a.png:10270:image/png:1
 a:assets/brush.mp3:assets/brush-34aeb8a3c95107eb05b804b4fb827462.mp3:8684:audio/mpeg:1
 b:assets/swim.vert:assets/swim-7a6ae55727d4f37598f27ea06b92fd18.vert:266:application/unknown:1
-b:assets/swim.frag:assets/swim-db55d2961a826dba0ee54e29cec065d2.frag:3008:application/unknown:1
+b:assets/swim.frag:assets/swim-058d0ff5b83f460c36570ed373ebb5fb.frag:3466:application/unknown:1
+b:assets/rain.frag:assets/rain-1d5b37e16f9df61422fbb845c7b80c08.frag:2588:application/unknown:1
