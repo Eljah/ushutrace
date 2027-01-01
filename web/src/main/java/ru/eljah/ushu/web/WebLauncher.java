@@ -44,7 +44,13 @@ public final class WebLauncher extends GwtApplication {
         UshuGame game=new UshuGame(new BrowserMic(),station,Window.Location.getParameter("weather"),
             "boat".equals(Window.Location.getParameter("view")));
         game.previewOutfit(Window.Location.getParameter("outfit"));
-        if("compare".equals(Window.Location.getParameter("view"))){
+        if("boat".equals(Window.Location.getParameter("view"))){
+            String move=Window.Location.getParameter("move");
+            // Existing wardrobe links keep their fixed outfit.
+            if(move==null&&Window.Location.getParameter("outfit")==null)move="cycle";
+            game.inspectAt(Window.Location.getParameter("angle"),Window.Location.getParameter("phase"),
+                move,Window.Location.getParameter("zoom"),Window.Location.getParameter("side"));
+        }else if("compare".equals(Window.Location.getParameter("view"))){
             game.compareAt(Window.Location.getParameter("angle"),Window.Location.getParameter("phase"),
                 Window.Location.getParameter("move"),Window.Location.getParameter("mode"),
                 Window.Location.getParameter("zoom"),Window.Location.getParameter("side"),

@@ -19,7 +19,7 @@ import static com.badlogic.gdx.Input.Keys.*;
 
 /** All screens share the same controls on touch devices, mouse and keyboard. */
 public final class UshuGame extends ApplicationAdapter {
-    private enum Page { TITLE, CREW, HELP, VOICE, RUN, PAUSE, FINISH, ORBIT, STUDY, PLAN, LOG, SCOUT, REPORT, KIT, DIARY, FLEET }
+    private enum Page { TITLE, CREW, HELP, VOICE, RUN, PAUSE, FINISH, STUDY, PLAN, LOG, SCOUT, REPORT, KIT, DIARY, FLEET }
     private Page page=Page.TITLE,back=Page.TITLE;
     private final Microphone mic;
     private final Pilot pilot=new Pilot();
@@ -87,7 +87,7 @@ public final class UshuGame extends ApplicationAdapter {
     private Preferences prefs;
     static final int PLAY=1,EDIT=2,HELP=3,MIC=4,DEMO=5,RETURN=6,RESUME=7,RESET=8,RESCUE=9,
         ZOOM=10,PAUSE=11,RECORD=12,CLEAR=13,LISTEN=14,HOME=15,TAKE=16,TEST=17,AUDIO=18,ATLAS=19,
-        CLIMATE=20,INSPECT=21,SPIN=22,MOVE=23,REVERSE=24,STEP=25,FIRST_SKY=26;
+        CLIMATE=20,INSPECT=21,STEP=25,FIRST_SKY=26;
     private final Fitting fitting=new Fitting();
     private static final int DAY_KIT=-364,RAIN_KIT=-365,SWIM_KIT=-366;
     private CrewArt.Layer initialLayer=CrewArt.Layer.DAY;
@@ -102,7 +102,7 @@ public final class UshuGame extends ApplicationAdapter {
     private static final int STYLE=-13;
     private int turnFinger=-1;
     private double turnX,angle,rehearsal;
-    private boolean spinning,reverse,still;
+    private boolean still,inspectConfigured;
 
     private final double requested;
     private final String sky;
@@ -143,6 +143,10 @@ public final class UshuGame extends ApplicationAdapter {
         mic=microphone;requested=station;sky=weather;this.inspect=inspect;
     }
 
+    public void inspectAt(String degrees,String phase,String move,String zoom,String side){
+        study.inspect(degrees,phase,move,zoom,side);
+        inspectConfigured=true;
+    }
     public UshuGame compareAt(String degrees,String phase,String move,String mode,String zoom,String side){
         return compareAt(degrees,phase,move,mode,zoom,side,null);
     }
@@ -261,7 +265,8 @@ public final class UshuGame extends ApplicationAdapter {
                     return true;
                 }
                 if(page==Page.DIARY&&(key==LEFT||key==RIGHT)){act(key==LEFT?NEWER:OLDER);return true;}
-                if(key==C&&(page==Page.ORBIT||page==Page.STUDY||page==Page.KIT)){
+                if(key==C&&(page==Page.STUDY||page==Page.KIT)){
+                    if(page==Page.STUDY)study.pin(view);
                     act(view.raft.preview==CrewArt.Layer.DAY?RAIN_KIT:view.raft.preview==CrewArt.Layer.RAIN?SWIM_KIT:DAY_KIT);
                     return true;
                 }
@@ -271,7 +276,7 @@ public final class UshuGame extends ApplicationAdapter {
                     if(key==W||key==SPACE||key==UP)act(CAST_OFF);
                     else waiting=false;
                 }
-                if(key==B&&(page==Page.ORBIT||page==Page.RUN)){act(STYLE);return true;}
+                if(key==B&&page==Page.RUN){act(STYLE);return true;}
                 if(page==Page.SCOUT&&race==floodRace&&(key==LEFT||key==RIGHT)){
                     brief.flood.select(key==LEFT?FloodPanel.PREV:FloodPanel.NEXT);
                     return true;
@@ -287,9 +292,8 @@ public final class UshuGame extends ApplicationAdapter {
                     return true;
                 }
                 if(key==C&&(page==Page.RUN||page==Page.TITLE)){act(CLIMATE);return true;}
-                if(page==Page.ORBIT||page==Page.KIT){
+                if(page==Page.KIT){
                     if(key==SPACE)act(STEP);
-                    if(key==LEFT||key==RIGHT)spinning=false;
                     return true;
                 }
                 if(page==Page.RUN){
@@ -310,7 +314,7 @@ public final class UshuGame extends ApplicationAdapter {
             }
             @Override public boolean touchDragged(int sx,int sy,int finger){
                 if(page==Page.STUDY){study.drag(screenX(sx),finger,w);return true;}
-                if((page==Page.ORBIT||page==Page.KIT)&&turnFinger==finger){
+                if(page==Page.KIT&&turnFinger==finger){
                     double x=screenX(sx);
                     angle+=(x-turnX)*Math.PI*2/w;turnX=x;
                     return true;
@@ -736,13 +740,14 @@ public final class UshuGame extends ApplicationAdapter {
             return;
         }
         if(id==DAY_KIT||id==RAIN_KIT||id==SWIM_KIT){
+            if(page==Page.STUDY)study.pin(view);
             view.raft.preview=id==RAIN_KIT?CrewArt.Layer.RAIN:id==SWIM_KIT?CrewArt.Layer.SWIM:CrewArt.Layer.DAY;
             return;
         }
         if(id==Fitting.OPEN){
             crew.configure(race.boat);
             angle=seat%2==0?2.33:-2.33;
-            turnFinger=-1;spinning=false;still=reverse=false;rehearsal=0;
+            turnFinger=-1;still=false;rehearsal=0;
             to(Page.KIT);return;
         }
         if(page==Page.KIT){
@@ -823,7 +828,14 @@ public final class UshuGame extends ApplicationAdapter {
             return;
         }
         if(id==STYLE){view.raft.drawn=!view.raft.drawn;return;}
-        if(id==Comparison.OPEN){
+        if(id==INSPECT){
+            if(!inspectConfigured){
+                study.selectHero(null);
+                study.inspect(null,null,"cycle",null,null);
+            }
+            inspectConfigured=false;
+        }
+        if(id==Comparison.OPEN||id==INSPECT){
             back=page;to(Page.STUDY);
             study.enter(view,new Crew(prefs));return;
         }
@@ -879,8 +891,8 @@ public final class UshuGame extends ApplicationAdapter {
                 if(page==Page.VOICE||page==Page.HELP){
                     Page dest=back;back=Page.TITLE;to(dest);return;
                 }
-                if(page==Page.STUDY&&back==Page.ORBIT){to(Page.ORBIT);back=Page.TITLE;rehearsal=0;}
-                else to(page==Page.FINISH?Page.TITLE:back);
+                if(page==Page.STUDY&&study.backToBoat()){buttons=0;return;}
+                to(page==Page.FINISH?Page.TITLE:back);
                 break;
             case PAUSE: tripVoice=voice.listening();to(Page.PAUSE);break;
             case RESCUE:
@@ -894,14 +906,6 @@ public final class UshuGame extends ApplicationAdapter {
                 tripVoice=false;
                 break;
             case ZOOM: view.changeZoom();break;
-            case INSPECT:
-                back=Page.TITLE;to(Page.ORBIT);
-                crew.configure(race.boat);angle=.33;turnFinger=-1;
-                spinning=true;still=reverse=false;rehearsal=0;
-                break;
-            case SPIN: spinning=!spinning; break;
-            case MOVE: case REVERSE:
-                reverse=id==REVERSE; still=false; break;
             case STEP: still=!still;break;
             case RECORD:
                 heard="";
@@ -938,8 +942,8 @@ public final class UshuGame extends ApplicationAdapter {
         // Closing the language list on the water must not start a stroke.
         if(languageOpen){languageOpen=false;buttons=0;return true;}
         if(page==Page.STUDY){study.press(a,b,finger);return true;}
-        if(page==Page.ORBIT||page==Page.KIT){
-            spinning=false;turnX=a;turnFinger=finger;return true;
+        if(page==Page.KIT){
+            turnX=a;turnFinger=finger;return true;
         }
         if(showBoard)return true;
         if(page!=Page.RUN) return false;
@@ -984,13 +988,12 @@ public final class UshuGame extends ApplicationAdapter {
         }
         fade=Math.max(0,fade-dt);
         if(page==Page.STUDY){study.tick(dt);return;}
-        if(page==Page.ORBIT||page==Page.KIT){
-            if(spinning)angle+=dt*.46;
+        if(page==Page.KIT){
             if(held(LEFT))angle-=dt*1.2;
             if(held(RIGHT))angle+=dt*1.2;
             if(!still){
                 rehearsal+=dt*.68;
-                for(int i=0;i<6;i++)if(rehearsal>.041*i)race.boat.stroke(i,reverse);
+                for(int i=0;i<6;i++)if(rehearsal>.041*i)race.boat.stroke(i,false);
                 race.boat.rehearse(dt*.68);
             }
             return;
@@ -1151,8 +1154,6 @@ public final class UshuGame extends ApplicationAdapter {
             study.render(this,p,view);
         } else if(page==Page.KIT){
             fitting.render(this,p,view,crew,seat,angle,rehearsal);
-        } else if(page==Page.ORBIT) {
-            inspection();
         } else {
             p.backdrop();
             if(page==Page.TITLE) title();
@@ -1319,40 +1320,13 @@ public final class UshuGame extends ApplicationAdapter {
         }
     }
     void layers(double x,double y,double width,double height){
-        CrewArt.Layer layer=view.raft.preview;
+        layers(x,y,width,height,view.raft.preview);
+    }
+    void layers(double x,double y,double width,double height,CrewArt.Layer layer){
         double gap=height*.15,span=width-gap*2;
         button(DAY_KIT,t("Куртка"),x,y,span*.235,height,layer==CrewArt.Layer.DAY);
         button(RAIN_KIT,t("Дождевик"),x+span*.235+gap,y,span*.295,height,layer==CrewArt.Layer.RAIN);
         button(SWIM_KIT,t("Купальный костюм"),x+span*.53+2*gap,y,span*.47,height,layer==CrewArt.Layer.SWIM);
-    }
-    private void inspection(){
-        float low=pack(0x112c37,1),high=pack(0x305b60,1);
-        p.gradient(0,0,w,0,w,h,0,h,low,low,high,high);
-        double x=w*.5,y=h*.5,r=Math.min(w*.442,h*.575);
-        for(int i=0;i<96;i++){
-            double u=Math.PI*i/48,v=u+Math.PI/48;
-            double a=Math.sin(u),b=Math.cos(u),k=i%12==0?1.044:1.014;
-            p.line(x+r*a,y+.66*r*b,x+r*Math.sin(v),y+.66*r*Math.cos(v),1.4,MINT,.29);
-            p.line(x+r*a,y+.66*r*b,x+r*k*a,y+.66*r*k*b,1.6,MINT,i%12==0?.87:.43);
-        }
-        view.orbit(rehearsal,angle);
-        int deg=(int)Math.round(Turn.angle(angle)*360/Turn.COUNT)%360;
-        boolean tall=h>w*1.16;
-        double z=tall?1.52:1;
-        p.textFit(t("Катамаран"),31,h-46*z,30*z,IVORY,156*z);
-        p.midFit(deg+" / 360",235*z,h-46*z,20*z,GOLD,94*z);
-        p.textFit(t("Потяни, чтобы повернуть"),32,h-80*z,18*z,MINT,255*z);
-        if(tall)layers(24,h-219,w-48,76);
-        else{
-            double width=Math.min(560,w-672);
-            layers(x-31-width*.5,h-80,width,52);
-        }
-        button(Comparison.OPEN,t("Сравнить"),w-349*z,h-80*z,170*z,52*z,false);
-        button(RETURN,t("Назад"),w-166*z,h-80*z,140*z,52*z,false);
-        button(SPIN,spinning?t("Остановить поворот"):t("Вращать"),x-453,26,259,56,false);
-        button(MOVE,t("Грести"),x-182,26,150,56,!reverse);
-        button(REVERSE,t("Табанить"),x-20,26,164,56,reverse);
-        button(STEP,still?t("Продолжить греблю"):t("Пауза гребли"),x+156,26,290,56,false);
     }
     private void heading(String name){
         p.text(name,w*.5-491,h*.5+300,44,IVORY);

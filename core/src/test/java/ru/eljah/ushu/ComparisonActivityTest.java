@@ -59,4 +59,72 @@ public class ComparisonActivityTest {
             assertEquals(.73,clip.phase,1e-9);
         }
     }
+
+    @Test public void autoPlayLoopsAllWardrobeDirectionsWithoutJumpingBackBetweenClips(){
+        for(int hero=0;hero<Crew.TEAM.length;hero++)for(Layer outfit:Layer.values()){
+            Comparison.Clip clip=new Comparison.Clip();
+            clip.configure("cycle",null);
+            for(int loop=0;loop<2;loop++){
+                Layer worn=outfit;
+                boolean[][] changed=new boolean[3][3];
+                int seen=0;
+                for(int step=0;step<13;step++){
+                    assertEquals(step,clip.step);
+                    assertSame(worn,clip.source(outfit));
+                    Layer next=clip.destination(worn);
+                    if(clip.task==CrewLife.CHANGE){
+                        assertNotSame(worn,next);
+                        assertFalse(changed[worn.ordinal()][next.ordinal()]);
+                        changed[worn.ordinal()][next.ordinal()]=true;
+                        worn=next;
+                    }else{
+                        assertSame(worn,next);
+                        switch(clip.task){
+                            case CrewLife.EAT: seen|=1;break;
+                            case CrewLife.DRINK: seen|=2;break;
+                            case StudyManeuver.RUDDER: seen|=4;break;
+                            case StudyManeuver.BRAKE: seen|=8;break;
+                            case StudyManeuver.PUSH: seen|=16;break;
+                            case CrewLife.IDLE: seen|=clip.reverse?32:64;break;
+                            default:fail("Unexpected action");
+                        }
+                    }
+                    clip.advance(hero,clip.seconds(hero)+(clip.task==CrewLife.IDLE?0:.4)+1e-8);
+                }
+                assertEquals(127,seen);
+                assertEquals(0,clip.step);
+                assertSame(outfit,worn);
+                assertTrue(clip.phase<.000001);
+                for(int a=0;a<3;a++)for(int b=0;b<3;b++)assertEquals(a!=b,changed[a][b]);
+            }
+        }
+    }
+
+    @Test public void directManeuverLinksSeekAndRepeatJustTheirOwnClip(){
+        Comparison.Clip clip=new Comparison.Clip();
+        String[] links={"rudder","brake","push"};
+        int[] tasks={StudyManeuver.RUDDER,StudyManeuver.BRAKE,StudyManeuver.PUSH};
+        for(int i=0;i<links.length;i++){
+            clip.configure(links[i],".56");
+            assertTrue(clip.maneuver());
+            assertFalse(clip.cycling());
+            assertEquals(tasks[i],clip.task);
+            clip.advance(2,2*(StudyManeuver.seconds(tasks[i])+.4));
+            assertEquals(.56,clip.phase,1e-9);
+            assertEquals(tasks[i],clip.task);
+        }
+    }
+
+    @Test public void pinningAChangeRetainsItsEndpointsAndScrubPosition(){
+        Comparison.Clip clip=new Comparison.Clip();
+        clip.configure("cycle",null);
+        for(int i=0;i<6;i++)clip.advance(3,clip.seconds(3)+.40001);
+        Layer from=clip.source(Layer.DAY);
+        assertSame(Layer.RAIN,from);
+        clip.seek(.62);
+        clip.pin(from);
+        assertFalse(clip.cycling());
+        assertSame(Layer.SWIM,clip.destination(from));
+        assertEquals(.62,clip.phase,0);
+    }
 }

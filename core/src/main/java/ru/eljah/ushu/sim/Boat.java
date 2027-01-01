@@ -227,6 +227,24 @@ public final class Boat {
         for(Paddle blade:paddles) blade.move(seconds);
     }
 
+    /** Preview a full-face hold without searching the current race for a
+     * branch or a shallow river bed. */
+    public void rehearseBrace(int seat){paddles[seat].plant(true);}
+
+    /** Sample the normal contact and leg animation against a longitudinal
+     * studio log. Its coordinates already include separation from the hull.
+     * Zero strength keeps the preview out of the momentum and work budgets. */
+    public void rehearsePush(int seat,double age,double a,double from,double to,double h,double radius){
+        FootPush boots=feet[seat];
+        double side=Math.signum(a);
+        for(int i=0;i<2;i++){
+            boots.observe(this,worldX(a,from,h),worldY(a,from,h),worldZ(a,from,h),radius,
+                    worldX(a,to,h),worldY(a,to,h),worldZ(a,to,h),radius,-side*r00,-side*r10);
+            boots.step(this,i==0?.05:age,0,kg[seat]);
+            if(i==0&&!boots.start(this,paddles[seat],0,1,1))return;
+        }
+    }
+
     /** A single paddler lets go of the blade and any shore support. */
     public void interrupt(int seat){
         paddles[seat].rest();
