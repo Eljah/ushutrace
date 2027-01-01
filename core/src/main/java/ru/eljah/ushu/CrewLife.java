@@ -34,6 +34,28 @@ final class CrewLife {
     boolean busy(){return action!=IDLE;}
     int action(){return action;}
     int remaining(){return remaining;}
+
+    // The server already sends the personal profile, action and remaining
+    // ticks. A late join or a paused tab needs no extra animation clock.
+    static int durationTicks(int personId,int kind){
+        return durationTicks(CrewProfile.of(personId),kind);
+    }
+    private static int durationTicks(CrewProfile p,int kind){
+        switch(kind){
+            case CHANGE:return CrewProfile.durationTicks(6,p.kChange);
+            case EAT:return CrewProfile.durationTicks(4,p.kEat);
+            case DRINK:return CrewProfile.durationTicks(3,p.kDrink);
+            case PACK:return CrewProfile.durationTicks(5,p.kTask);
+            case OVERBOARD:return RETURN_TIME;
+            default:return 0;
+        }
+    }
+    double progress(){
+        int total=durationTicks(profile,action);
+        return total==0?0:clamp(1-remaining/(double)total);
+    }
+    boolean nextSwim(){return canChange()?hot:swimming();}
+    boolean nextRain(){return canChange()?rain:raincoat();}
     double mood(){return mood;}
     double hunger(){return hunger;}
     double mealHunger(){return big;}
@@ -91,7 +113,7 @@ final class CrewLife {
         mood=clamp(mood+.18);
     }
     void pack(){
-        if(action!=OVERBOARD&&action!=PACK)start(PACK,5,profile.kTask);
+        if(action!=OVERBOARD&&action!=PACK)start(PACK);
     }
 
     /** Caller supplies one roll per new impact, only for people without an active stroke. */
@@ -217,17 +239,9 @@ final class CrewLife {
         return best;
     }
 
-    private void start(int kind,int seconds,double speed){
+    private void start(int kind){
         action=kind;
-        remaining=CrewProfile.durationTicks(seconds,speed);
-    }
-
-    private void startRequest(){
-        switch(request()){
-            case CHANGE:start(CHANGE,6,profile.kChange);break;
-            case EAT:start(EAT,4,profile.kEat);break;
-            case DRINK:start(DRINK,3,profile.kDrink);break;
-        }
+        remaining=durationTicks(profile,kind);
     }
 
     private double finish(CrewEffort effort){
@@ -267,7 +281,7 @@ final class CrewLife {
         }
         if(busy()){
             if(--remaining==0)change+=finish(effort);
-        }else if(canStart)startRequest();
+        }else if(canStart)start(request());
         mood=clamp(mood+change);
     }
 

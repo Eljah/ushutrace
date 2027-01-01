@@ -45,11 +45,12 @@ final class RowPose {
     final Point blade=new Point(),axis=new Point(),hip=new Point(),neck=new Point(),head=new Point();
     final Arm out=new Arm(),in=new Arm();
     double twist,look,power,lag,roll,side;
+    final TaskPose task=new TaskPose();
     boolean resting;
     private double lastTime=-1,filtered;
 
     /** The next sample starts from rest, ignoring grip and spine history. */
-    void reset(){lastTime=-1;}
+    void reset(){lastTime=-1;task.clear();}
 
     /** The ray from the blade must hit each wrist's sphere of reach at the
      * corresponding grip distance. Project to the closest feasible direction. */
@@ -82,11 +83,9 @@ final class RowPose {
         out.bend(s,0);in.bend(-s,0);
     }
 
-    /** Fold towards the knees. For a snack or a change of clothes the
-     * shaft stays across the lap while the hands are free. */
+    /** Fold towards the knees under a low branch. */
     void activity(int seat,int action,double down,double now){
         double x=Boat.seatX(seat),y=Boat.seatY(seat),s=side=x>0?1:-1;
-        double phase=.5+.5*sin(now*3.5+seat),lift=phase*phase*(3-2*phase);
         hip.set(x,y,LoadPlan.PELVIS);
         power=lag=twist=0;
         look=s*.20;roll=-s*(.06+.18*down);
@@ -98,20 +97,6 @@ final class RowPose {
         axis.set(-s,.025,.04);axis.unit();
         in.hand.along(blade,axis,TOP);
         out.hand.along(blade,axis,LOWER);
-        if(action==CrewLife.CHANGE||action==CrewLife.PACK){
-            double h=action==CrewLife.CHANGE?.57:.15;
-            out.hand.set(x+s*(.31+.16*phase),y+.19,.81+h*lift);
-            in.hand.set(x-s*(.29+.15*phase),y+.18,.81+h*lift);
-            look=.13*s*sin(now*3.5);
-        }else if(action==CrewLife.EAT||action==CrewLife.DRINK){
-            // Repeated spoon / bottle lifts. The wrist, mouth and prop
-            // share the same local coordinates in close and distant views.
-            in.hand.set(x-.30*s,y+.20,.96);
-            out.hand.set(x+s*(.38-.27*lift),y+.18+.01*lift,.96+.255*lift);
-            head.z-=.044*(1-lift);
-            look+=s*.53*(1-lift);
-            head.x+=.071*s;
-        }
         out.bend(s,0);
         in.bend(-s,0);
         reset();
@@ -187,13 +172,21 @@ final class RowPose {
     // Finish an accepted kick before showing a new off-duty action or its
     // hand prop. Return whether this paddle can leave a wake.
     boolean updateAboard(Boat boat,int seat,int id,double now,boolean distant,MatchOrders orders,boolean outOfAction){
+        task.clear();
         boolean pushing=boat.push(seat).active();
         boolean busy=orders!=null&&(orders.life(seat).busy()||orders.brush.blocked(seat));
         resting=!pushing&&(busy||outOfAction);
         if(resting&&busy){
             double pull=orders.brush.pull(seat);
+            CrewLife life=orders.life(seat);
             if(pull>0)recoil(seat,pull);
-            else activity(seat,orders.life(seat).action(),orders.brush.down(seat),now);
+            else if(orders.brush.blocked(seat)||!life.busy()||life.action()==CrewLife.OVERBOARD)
+                activity(seat,CrewLife.IDLE,orders.brush.down(seat),now);
+            else{
+                task.play(this,boat,seat,id,life.action(),life.progress(),
+                    CrewArt.Layer.current(life),CrewArt.Layer.target(life),now);
+                task.wet=life.wet();
+            }
         }
         else{
             if(distant&&!pushing&&!boat.planted(seat))distant(boat,seat);
@@ -204,6 +197,7 @@ final class RowPose {
     }
 
     void update(Boat boat,int seat,int id,double now) {
+        task.clear();
         FootPush push=boat.push(seat);
         if(!push.active()){
             solve(seat,id,now,boat.bladeX(seat),boat.bladeY(seat),boat.bladeZ(seat));

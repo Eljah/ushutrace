@@ -25,19 +25,36 @@ final class CrewHud {
     }
     private static String pct(double v){return (int)round(100*v)+"%";}
     private static String ms(int ticks){return (ticks*1000+30)/60+t(" мс");}
-    private static String occupation(Race race,MatchOrders q,int i){
+    private static String taskName(int action,double progress){
+        if(progress>=TaskPose.READY)return "Берёт весло";
+        if(progress>=TaskPose.STOW){
+            if(action==CrewLife.DRINK)return "Убирает флягу";
+            return action==CrewLife.EAT?"Убирает обёртку":"Убирает вещи";
+        }
+        boolean fetch=progress<TaskPose.FETCHED;
+        if(action==CrewLife.CHANGE)return fetch?"Достаёт одежду":"Переодевается";
+        if(action==CrewLife.EAT)return fetch?"Достаёт еду":"Ест";
+        return fetch?"Достаёт воду":"Пьёт";
+    }
+    private static boolean hasTask(CrewLife l){
+        int a=l.action();
+        return a==CrewLife.CHANGE||a==CrewLife.EAT||a==CrewLife.DRINK;
+    }
+    private static void taskBar(Paint p,Race race,MatchOrders q,int i,double x,double y,double w){
+        CrewLife l=q.life(i);
+        if(!hasTask(l)||q.brush.blocked(i)||race.boat.push(i).active())return;
+        p.rect(x,y,w,2,TRACK,1);
+        p.rect(x,y,w*l.progress(),2,MINT,1);
+    }
+    static String occupation(Race race,MatchOrders q,int i){
         CrewLife life=q.life(i);
         if(life.action()==CrewLife.OVERBOARD)return "За бортом";
         if(q.brush.holding(i))return "Пригнулся";
         if(q.brush.snagged(i)&&abs(q.brush.extension(i))>.10)return "Тянет за борт";
         if(q.brush.blocked(i))return "Задело веткой";
-        switch(life.action()){
-            case CrewLife.EAT:return "Перекус";
-            case CrewLife.DRINK:return "Питьё";
-            case CrewLife.CHANGE:return "Переодевается";
-            case CrewLife.PACK:return "Укладка";
-        }
         if(race.boat.push(i).active())return race.boat.push(i).impulse()>0?"Толчок":"Упор";
+        if(hasTask(life))return taskName(life.action(),life.progress());
+        if(life.action()==CrewLife.PACK)return "Укладка";
         if(q.effort(i).exhausted())return "Выдохся";
         if(q.ashore)return "Привал";
         if(q.enjoying)return "Дрейф";
@@ -58,14 +75,15 @@ final class CrewHud {
         if(race.boat.planted(i))return "Упор";
         return "Готов";
     }
-    private static int alert(MatchOrders q){
-        int urgent=-1;
+    private static int alert(Race race,MatchOrders q){
+        int urgent=-1,obstacle=-1;
         for(int i=0;i<6;i++){
             if(q.life(i).action()==CrewLife.OVERBOARD)return i;
-            if(q.life(i).busy()||q.effort(i).exhausted()||q.brush.remaining(i)>0)urgent=i;
+            if(q.brush.blocked(i)||race.boat.push(i).active())obstacle=i;
+            else if(q.life(i).busy()||q.effort(i).exhausted()||q.brush.remaining(i)>0)urgent=i;
             else if(urgent<0&&(q.self(i)||q.life(i).bigHunger()))urgent=i;
         }
-        return urgent;
+        return obstacle>=0?obstacle:urgent;
     }
 
     void draw(UshuGame g,Paint p,Race race,double top){
@@ -76,10 +94,11 @@ final class CrewHud {
         double room=top-152;
         double x=p.w-306;
         if(!open){
-            int i=alert(q);
+            int i=alert(race,q);
             if(i>=0){
                 g.hit(ROW+i,x,top-46,285,46);
                 p.box(x,top-46,285,46,12,INK,.93);
+                taskBar(p,race,q,i,x+137,top-39,135);
                 p.image(p.heads[crew.seats[i]],x+8,top-40,34,34,0xffffff,1);
                 p.textFit(t(crew.at(i).name),x+51,top-23,19,IVORY,82);
                 p.textFit(t(occupation(race,q,i)),x+137,top-23,18,GOLD,139);
@@ -94,7 +113,8 @@ final class CrewHud {
 
     private void overview(UshuGame g,Paint p,Race race,MatchOrders q,Crew crew,double x,double y,double h){
         double hint=h>=300?30:0,step=(h-34-hint)/6;
-        boolean two=step>=40;
+        boolean two=step>=40,taskRoom=step>=30;
+        double d=min(35,step-4);
         p.box(x,y-h,285,h,13,INK,.91);
         g.hit(PANEL,x,y-h,285,h);
         p.textFit(t("Экипаж"),x+12,y-17,19,MINT,103);
@@ -108,6 +128,8 @@ final class CrewHud {
             double cy=y-step*(i+.5);
             g.hit(ROW+i,x,cy-step*.5,285,step);
             p.rect(x+9,cy+step*.5,267,1,MINT,i%2==0?.36:.11);
+            // Keep the task meter under its label, separate from the reaction timer.
+            taskBar(p,race,q,i,x+(taskRoom?14+d:118),cy-step*.5+1,taskRoom?172-d:80);
             boolean waiting=q.waiting(i);
             boolean moving=race.boat.stroking(i)||race.boat.push(i).active();
             if(moving||waiting){
@@ -121,15 +143,16 @@ final class CrewHud {
             }
             double length=e.fatigue();
             if(two){
-                p.rect(x+131,cy-10,55,4,TRACK,1);
-                p.rect(x+131,cy-10,55*length,4,length>.7?ALERT:GOLD,1);
+                // Give the task description the full second line in every language.
+                double bar=cy-(hasTask(l)?2:10);
+                p.rect(x+131,bar,55,4,TRACK,1);
+                p.rect(x+131,bar,55*length,4,length>.7?ALERT:GOLD,1);
             }
             if(l.bigHunger()){
                 p.box(x+8,cy-8,18,15,3,GOLD,1);
                 p.line(x+6,cy+9,x+28,cy+9,3,GOLD,1);
             }
         }
-        double d=min(35,step-4);
         for(int i=0;i<6;i++)if(!q.life(i).bigHunger())
             p.image(p.heads[crew.seats[i]],x+8,y-step*(i+.5)-d*.5,d,d,0xffffff,1);
         for(int i=0;i<6;i++){
@@ -138,11 +161,14 @@ final class CrewHud {
             double cy=y-step*(i+.5),name=x+14+d;
             int accent=l.busy()||e.exhausted()||q.brush.remaining(i)>0?ALERT:q.waiting(i)||l.bigHunger()?GOLD:
                     race.boat.stroking(i)?BLUE:MINT;
-            p.textFit(t(crew.at(i).name),name,cy+(two?8:0),19,IVORY,118-(name-x));
-            if(two)p.textFit(t(occupation(race,q,i)),name,cy-10,15,accent,125-(name-x));
-            if(!two&&(l.busy()||l.bigHunger()||e.exhausted()||q.brush.blocked(i)))
+            boolean task=hasTask(l),paired=two||task&&taskRoom;
+            int size=paired&&!two?16:19;
+            p.textFit(t(crew.at(i).name),name,cy+(paired?8:0),size,IVORY,118-(name-x));
+            if(paired)p.textFit(t(occupation(race,q,i)),name,cy-(two?9:6),two?15:13,accent,(task?192:125)-(name-x));
+            if(!paired&&(l.busy()||l.bigHunger()||e.exhausted()||q.brush.blocked(i)||race.boat.push(i).active()))
                 p.midFit(t(occupation(race,q,i)),x+158,cy,16,accent,85);
-            else p.midFit(pct(e.fatigue()),x+158,cy+(two?5:0),19,e.limited()||e.exhausted()?ALERT:IVORY,66);
+            else p.midFit(pct(e.fatigue()),x+158,cy+(paired?(task?9:5):0),size,
+                    e.limited()||e.exhausted()?ALERT:IVORY,66);
             p.midFit(ms(e.delayTicks(l.mood())),x+240,cy,19,accent,75);
         }
         if(hint>0)p.midFit(t("Выбери гребца")+"  ·  "+t("Свойства"),x+143,y-step*6-13,16,MINT,268);
@@ -158,14 +184,16 @@ final class CrewHud {
         double dim=head-10;
         g.hit(PANEL,x,top-h,w,h);
         p.box(x,top-h,w,h,14,INK,.97);
+        if(!traits)taskBar(p,race,q,i,x+dim+15,top-head+1,w-dim-107);
         p.image(p.heads[crew.seats[i]],x+8,top-head+5,dim,dim,0xffffff,1);
         String seat=t(i<2?"Нос":i<4?"Центр":"Корма")+" · "+t(i%2==0?"Слева":"Справа");
         p.textFit(t(c.name)+" · "+(traits?c.kg+t(" кг"):seat),
                 x+dim+15,top-head*.31,21,IVORY,w-dim-107);
         String detail=t(occupation(race,q,i));
-        if(l.busy())detail+="  "+((l.remaining()+59)/60)+t(" с");
+        boolean blocked=q.brush.blocked(i)||race.boat.push(i).active();
+        if(l.action()==CrewLife.OVERBOARD||l.busy()&&!blocked)detail+="  "+((l.remaining()+59)/60)+t(" с");
         else if(q.brush.remaining(i)>0&&!q.brush.snagged(i))detail+="  "+((q.brush.remaining(i)+59)/60)+t(" с");
-        else if(q.remainingTicks(i,race.fleet.tick)>0)
+        else if(!blocked&&q.remainingTicks(i,race.fleet.tick)>0)
             detail=t("Задержка")+"  "+ms(q.remainingTicks(i,race.fleet.tick));
         if(traits)detail=t("Сила")+" "+c.power+"% · "+t("Техника")+" "+c.skill+"%";
         p.textFit(detail,x+dim+15,top-head*.73,17,MINT,w-dim-107);

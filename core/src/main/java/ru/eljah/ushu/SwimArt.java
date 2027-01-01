@@ -50,6 +50,9 @@ final class SwimArt {
         }
 
         void pose(RowPose pose,Crew.Friend friend,double hips,boolean rain){
+            pose(pose,friend,hips,rain,1);
+        }
+        void pose(RowPose pose,Crew.Friend friend,double hips,boolean rain,double coverage){
             RowPose.Point h=pose.hip,n=pose.neck;
             double dx=n.x-h.x,dy=n.y-h.y,dz=n.z-h.z;
             double tilt=atan2(dx*sin(pose.twist)+dy*cos(pose.twist),max(.04,dz));
@@ -57,7 +60,8 @@ final class SwimArt {
             boolean bikini=friend.gear.kind==Crew.Swimwear.BIKINI;
             int at=0;
             for(double[] ring:rain?SHELL:RINGS){
-                double t=ring[0],turn=BankProfile.smooth(.12,.96,t);
+                // Gather the fabric up at the collar while the hands lift it.
+                double t=1.16+(ring[0]-1.16)*coverage,turn=BankProfile.smooth(.12,.96,t);
                 double yaw=hips+(pose.twist-hips)*turn;
                 double cs=cos(yaw),sn=sin(yaw),lean=tilt*turn;
                 double along=cos(lean),up=-sin(lean);
@@ -86,7 +90,7 @@ final class SwimArt {
                     vertices[at++]=(float)(y-sn*a+cs*f*along);
                     vertices[at++]=(float)(z+up*f+lift);
                     vertices[at++]=(float)(2.*i/SIDES-1);
-                    vertices[at++]=(float)t;
+                    vertices[at++]=(float)ring[0];
                 }
             }
         }
@@ -105,12 +109,12 @@ final class SwimArt {
         if(rain!=null)rain.dispose();
     }
 
-    void draw(Paint p,Raft raft,RowPose pose,Crew.Friend friend,double hips,Outfit.Item kit){
+    void draw(Paint p,Raft raft,RowPose pose,Crew.Friend friend,double hips,Outfit.Item kit,double coverage){
         boolean shell=kit.style==Outfit.RAIN;
         if(shell&&rain==null)rain=program("rain");
         if(!shell&&swim==null)swim=program("swim");
         ShaderProgram shader=shell?rain:swim;
-        mesh.pose(pose,friend,hips,shell);
+        mesh.pose(pose,friend,hips,shell,coverage);
         float[] v=mesh.vertices;
         raft.project(v);
         p.layer(shader);

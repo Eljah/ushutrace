@@ -10,6 +10,7 @@ final class Raft {
     private Boat b;
     ru.eljah.ushu.sim.RaftDamage frame(){return b.damage;}
     private final CrewArt activities;
+    private final TaskArt tasks;
     private MatchOrders orders(){
         return race.fleet!=null&&race.fleet.withEffort?race.fleet.orders[race.slot]:null;
     }
@@ -17,6 +18,8 @@ final class Raft {
         Outfit base=cast.outfit(i);
         if(orders()==null)return base;
         CrewLife life=orders().life(i);
+        TaskPose task=motion.poses[i].task;
+        if(task.dressed())return motion.change[i].worn(base,cast.at(i).gear,task.to,false);
         return motion.clothing[i].worn(base,cast.at(i).gear,CrewArt.Layer.current(life),life.wet());
     }
     private boolean missing(int seat){
@@ -42,11 +45,12 @@ final class Raft {
         final PaddleInk paddles=new PaddleInk(Raft.this,view,ink);
         double wake;
         boolean distant;
-        final CrewArt.Clothing[] clothing=new CrewArt.Clothing[6];
+        final CrewArt.Clothing[] clothing=new CrewArt.Clothing[6],change=new CrewArt.Clothing[6];
         Motion(){
             for(int i=0;i<poses.length;i++){
                 poses[i]=new RowPose();
                 clothing[i]=new CrewArt.Clothing(i);
+                change[i]=new CrewArt.Clothing(i);
             }
         }
         void reset(){
@@ -70,7 +74,14 @@ final class Raft {
     Crew comparison;
     final StudyStroke stroke=new StudyStroke();
     double pose(double phase,boolean reverse){
+        for(RowPose r:player.poses)r.resting=false;
         return stroke.seek(b,comparison,player.poses,reverse,phase);
+    }
+    void previewTask(int seat,int action,CrewArt.Layer target,double phase){
+        if(action==CrewLife.IDLE)return;
+        RowPose r=player.poses[seat];
+        b.restPaddles(); // The other five poses have already been sampled.
+        r.task.play(r,b,seat,comparison.seats[seat],action,phase,preview,target,0);
     }
     void use(Boat boat){
         b=boat;
@@ -102,6 +113,7 @@ final class Raft {
     Raft(RiverView view,Crew crew){
         this.view=view; this.crew=crew; p=view.p; b=view.b; ink=new DepthInk(p);
         race=view.race; cast=crew;activities=new CrewArt(this,view);
+        tasks=new TaskArt(this,ink);
         limbs=new LimbArt(this,ink);
         feet=new FootArt(this,ink);
         motion=player=new Motion();
@@ -295,7 +307,7 @@ final class Raft {
                 RowPose pose=motion.poses[i];
                 RowPose.Point hip=pose.hip,neck=pose.neck,h=pose.head;
                 double a=(hip.x+neck.x)*.5,f=(hip.y+neck.y)*.5,z=(hip.z+neck.z)*.5;
-                if(orders()==null||CrewArt.Layer.current(orders().life(i))==CrewArt.Layer.DAY)
+                if(kit(i).jacket.torso>=0)
                     art.distant(p,false,kit(i).jacket.torso,x(a,f,z),y(a,f,z),scale(a,f,z),
                         angle+pose.twist,pose.roll-b.roll,depth(a,f,z)-.075,(depth(neck)-depth(hip))*.65);
                 art.distant(p,true,cast.seats[i],x(h.x,h.y,h.z),y(h.x,h.y,h.z),scale(h.x,h.y,h.z),
@@ -311,7 +323,7 @@ final class Raft {
     private void distantLimbs(int i){
         RowPose pose=motion.poses[i];
         Outfit kit=kit(i);
-        boolean swim=orders()!=null&&orders().life(i).swimming();
+        boolean swim=kit.boots==Outfit.BAREFOOT;
         int skin=Complexion.SKIN;
         boolean rain=kit.jacket.style==Outfit.RAIN;
         if(swim){
@@ -345,6 +357,7 @@ final class Raft {
             sleeve(arm.root,arm.elbow,.086*kit.jacket.fit,cloth,edge);
             sleeve(arm.elbow,arm.hand,.070*kit.jacket.fit,cloth,edge);
         }
+        if(pose.task.active())tasks.draw(pose,cast.at(i).gear,cast.outfit(i),true);
         RowPose.Point t=pose.blade,d=pose.axis;
         double top=RowPose.TOP;
         bar(t.x,t.y,t.z,t.x+top*d.x,t.y+top*d.y,t.z+top*d.z,.052,0x403233);
@@ -406,59 +419,51 @@ final class Raft {
         Crew occupants=comparison==null?cast:comparison;
         int id=occupants.seats[i];
         if(solo&&i!=focusSeat)return;
-        int skin=Complexion.SKIN;
         Crew.Friend person=occupants.at(i);
         CrewLife life=underway&&orders()!=null?orders().life(i):null;
-        CrewArt.Layer layer=underway?CrewArt.Layer.current(life):preview;
-        boolean swim=layer==CrewArt.Layer.SWIM;
-        Outfit kit=motion.clothing[i].worn(occupants.outfit(i),person.gear,layer,life!=null&&life.wet());
-        boolean painted=drawn;
-        if(painted&&painting==null)painting=new Illustration(this,p);
         RowPose r=motion.poses[i];
         if(!underway&&comparison==null)r.update(b,i,id,view.now);
+        TaskPose task=r.task;
+        CrewArt.Layer layer=underway?CrewArt.Layer.current(life):preview;
+        boolean wet=life!=null&&life.wet();
+        Outfit base=occupants.outfit(i);
+        Outfit before=motion.clothing[i].worn(base,person.gear,layer,wet);
+        Outfit after=task.changing()?motion.change[i].worn(base,person.gear,task.to,false):before;
+        boolean painted=drawn;
+        if(painted&&painting==null)painting=new Illustration(this,p);
         Expedition days=race.trip;
         boolean onTrip=underway&&days.active;
-        boolean resting=underway&&r.resting;
+        boolean resting=task.active()||underway&&r.resting;
         if(!resting&&onTrip&&!b.push(i).active())r.expression(id,days.day,view.now,days.exhausted(id));
         double yaw=b.yaw-view.yaw,clock=comparison==null?view.now:studyTime;
-        if(painted)painting.select(id,life==null?resting:life.wet(),kit);
+        double shell=task.shell();
+        boolean sliding=shell>0&&shell<1;
+        Outfit kit=task.dressed()?after:before;
+        if(sliding)kit=task.from==CrewArt.Layer.RAIN?after:before;
+        if(painted)painting.select(id,wet&&!task.dressed(),kit);
         for(int sign=-1;sign<=1;sign+=2){
-            leg.solve(i,sign,resting?4.8:clock+id*4.17,underway?r:null);
+            Outfit lower=task.leg(sign)?after:before;
+            if(painted)painting.kit=lower;
+            leg.solve(i,sign,resting&&!task.active()?4.8:clock+id*4.17,resting?r:null);
             if(underway&&!resting)leg.push(b,r,i,sign);
-            if(swim&&painted)painting.legs.swim(leg,yaw,sign,person.gear);
-            else if(swim)activities.swimLeg(leg,sign,person.gear,kit.pants,false);
-            else if(painted)painting.legs.draw(leg,yaw,sign);
-            else sketchLeg(kit);
+            if(lower.boots==Outfit.BAREFOOT){
+                if(painted)painting.legs.swim(leg,yaw,sign,person.gear);
+                else activities.swimLeg(leg,sign,person.gear,lower.pants,false);
+            }else if(painted)painting.legs.draw(leg,yaw,sign);
+            else sketchLeg(lower);
         }
-        // The sketch atlas is the backdrop. Painted sleeves precede the
-        // transparent edge of the jacket so it cannot hide a raised arm.
-        if(!painted&&layer==CrewArt.Layer.DAY)torso(r,kit.jacket.torso,yaw);
+        // Slide one sleeve on at a time. The underlying vest remains visible
+        // below the moving rain hem, whichever way the layer is travelling.
+        if(!painted&&kit.jacket.torso>=0)torso(r,kit.jacket.torso,yaw);
         motion.paddles.draw(r,i,underway);
-        if(swim){
-            if(painted){
-                limbs.arm(r.in);
-                limbs.arm(r.out);
-                painting.grip(r,true,yaw);
-                painting.grip(r,false,yaw);
-            }else{
-                bareArm(r.in,skin);
-                bareArm(r.out,skin);
-            }
-        }else if(painted){
-            painting.arm(r,true,yaw);
-            painting.arm(r,false,yaw);
-        }else{
-            arm(r.in,kit.jacket,skin);
-            arm(r.out,kit.jacket,skin);
-        }
-        if(layer==CrewArt.Layer.DAY){
+        arm(r,true,task.sleeve(true)?after:before,yaw);
+        arm(r,false,task.sleeve(false)?after:before,yaw);
+        if(painted)painting.kit=kit;
+        if(kit.jacket.torso>=0){
             if(painted)torso(r,id,yaw);
-        }else{
-            if(swimArt==null)swimArt=new SwimArt();
-            swimArt.draw(p,this,r,person,leg.turn,kit.jacket);
-        }
-
-        if(resting&&life!=null&&life.busy())activities.prop(r,life.action());
+        }else waterLayer(r,person,kit.jacket,1);
+        if(sliding)waterLayer(r,person,(task.from==CrewArt.Layer.RAIN?before:after).jacket,shell);
+        if(task.active())tasks.draw(r,person.gear,base,false);
 
         RowPose.Point h=r.head;
         double scale=view.k(b.worldX(h.x,h.y,h.z),b.worldY(h.x,h.y,h.z),b.worldZ(h.x,h.y,h.z));
@@ -472,6 +477,22 @@ final class Raft {
         if(Math.cos(angle)<0)hair(id,r);
         art.draw(p,true,id,hx,hy,scale,angle,r.roll-b.roll,1,depth(h)-.105,0);
         if(Math.cos(angle)>=0)hair(id,r);
+    }
+
+    private void waterLayer(RowPose r,Crew.Friend person,Outfit.Item jacket,double coverage){
+        if(swimArt==null)swimArt=new SwimArt();
+        swimArt.draw(p,this,r,person,leg.turn,jacket,coverage);
+    }
+    private void arm(RowPose r,boolean inner,Outfit kit,double yaw){
+        RowPose.Arm a=inner?r.in:r.out;
+        if(drawn){
+            painting.kit=kit;
+            if(kit.boots==Outfit.BAREFOOT){
+                limbs.arm(a);
+                painting.grip(r,inner,yaw);
+            }else painting.arm(r,inner,yaw);
+        }else if(kit.boots==Outfit.BAREFOOT)bareArm(a,Complexion.SKIN);
+        else arm(a,kit.jacket,Complexion.SKIN);
     }
 
     void simpleFoot(LegPose pose,int colour){

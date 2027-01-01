@@ -1,6 +1,7 @@
 package ru.eljah.ushu;
 
 import static ru.eljah.ushu.Language.t;
+import ru.eljah.ushu.CrewArt.Layer;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.GL20;
@@ -12,14 +13,73 @@ import static com.badlogic.gdx.Input.Keys.*;
 final class Comparison {
     static final int OPEN=-1,BACK_TO_GAME=-2;
     private static final int BOTH=-3,ORIGINAL=-4,PAINTED=-5,FRAMING=-6,FLIP=-7,
-        PLAY=-8,FORWARD=-9,REVERSE=-10,SPIN=-11,SEAT=-12,PREV=-14,NEXT=-15;
+        PLAY=-8,FORWARD=-9,REVERSE=-10,SPIN=-11,SEAT=-12,PREV=-14,NEXT=-15,
+        CHANGE=-22,EAT=-23,DRINK=-24,FROM=-25,TO=-26,SWAP=-27;
+    private final Clip clip=new Clip();
+    private Layer preparedSource;
+    /** Rehearsal is independent of the live person's supplies and timers.
+     * A clip uses their actual speed and briefly holds its completed pose. */
+    static final class Clip {
+        int task;
+        boolean reverse;
+        double phase=.25;
+        private double hold;
+        private Layer target;
+
+        void configure(String move,String stage){
+            boolean changing="change".equals(move)||"change-day".equals(move)
+                    ||"change-rain".equals(move)||"change-swim".equals(move);
+            task=changing?CrewLife.CHANGE:"eat".equals(move)?CrewLife.EAT:
+                    "drink".equals(move)?CrewLife.DRINK:CrewLife.IDLE;
+            reverse="reverse".equals(move);
+            target=changing&&move.startsWith("change-")?Layer.read(move.substring(7)):null;
+            seek(number(stage,task==CrewLife.IDLE?.25:0));
+        }
+        void seek(double value){
+            phase=Math.max(0,Math.min(1,value));
+            hold=0;
+        }
+        double seconds(int id){
+            return task==CrewLife.IDLE?1/.48:CrewLife.durationTicks(id,task)/60.;
+        }
+        void advance(int id,double dt){
+            double length=seconds(id);
+            double elapsed=(phase*length+hold+dt)%(length+(task==CrewLife.IDLE?0:.4));
+            phase=Math.min(1,elapsed/length);
+            hold=Math.max(0,elapsed-length);
+        }
+        // A link such as ?move=change-day must still show a change when
+        // no starting outfit is specified and the studio defaults to DAY.
+        Layer initialSource(Layer selected){
+            if(task==CrewLife.CHANGE&&selected==target)return selected==Layer.DAY?Layer.RAIN:Layer.DAY;
+            return selected;
+        }
+        Layer destination(Layer from){
+            if(task!=CrewLife.CHANGE)return from;
+            if(target==null||target==from)target=from==Layer.DAY?Layer.RAIN:Layer.DAY;
+            return target;
+        }
+        static Layer next(Layer current){
+            return current==Layer.DAY?Layer.RAIN:current==Layer.RAIN?Layer.SWIM:Layer.DAY;
+        }
+        void nextTarget(Layer from){
+            target=next(destination(from));
+            if(target==from)target=next(target);
+        }
+        Layer swap(Layer from){
+            Layer to=destination(from);
+            target=from;
+            return to;
+        }
+    }
+
     private int layout=BOTH,seat=1,slider=-1,orbit=-1,hero;
     private final int[] original=new int[6];
     void selectHero(String s){
         hero=(int)Math.max(0,Math.min(Crew.TEAM.length-1,number(s,0)));
     }
-    private double phase=.25,angle=Math.PI*.77,lastX,t,legTime;
-    private boolean reverse,focus=true,playing=true,spinning=true,prepared,previousStyle;
+    private double angle=Math.PI*.77,lastX,t,legTime;
+    private boolean focus=true,playing=true,spinning=true,prepared,previousStyle;
     private double left,right,sliderY;
     private Crew cast;
 
@@ -34,16 +94,16 @@ final class Comparison {
         if("left".equals(side)||"right".equals(side))degrees="left".equals(side)?"270":"90";
         spinning=degrees==null&&stage==null;
         angle=Math.toRadians(number(degrees,138)%360);
-        phase=Math.max(0,Math.min(1,number(stage,.25)));
+        clip.configure(motion,stage);
         playing=stage==null;
         legTime=Math.max(0,Math.min(86400,number(seconds,0)));
-        reverse="reverse".equals(motion);
         layout="game".equals(mode)?ORIGINAL:"art".equals(mode)?PAINTED:BOTH;
         focus=!"boat".equals(zoom);
     }
     void enter(RiverView v,Crew temp){
         previousStyle=v.raft.drawn;cast=temp;
         v.raft.comparison=cast;
+        v.raft.preview=clip.initialSource(v.raft.preview);
         System.arraycopy(cast.seats,0,original,0,6);
         arrange(v);
     }
@@ -70,7 +130,14 @@ final class Comparison {
             case FRAMING:focus=!focus;break;
             case FLIP:spinning=false;angle+=Math.PI;break;
             case PLAY:playing=!playing;break;
-            case FORWARD: case REVERSE:reverse=id==REVERSE;prepared=false;break;
+            case FORWARD: case REVERSE: case CHANGE: case EAT: case DRINK:
+                clip.task=id==CHANGE?CrewLife.CHANGE:id==EAT?CrewLife.EAT:id==DRINK?CrewLife.DRINK:CrewLife.IDLE;
+                clip.reverse=id==REVERSE;
+                if(playing)clip.seek(0);
+                prepared=false;break;
+            case FROM:v.raft.preview=Clip.next(v.raft.preview);prepared=false;break;
+            case TO:clip.nextTarget(v.raft.preview);prepared=false;break;
+            case SWAP:v.raft.preview=clip.swap(v.raft.preview);prepared=false;break;
             case SPIN:spinning=!spinning;break;
             case SEAT:seat=1-seat;arrange(v);break;
             case PREV:case NEXT:
@@ -86,6 +153,9 @@ final class Comparison {
         if(key==NUM_1)action(ORIGINAL,v);
         if(key==NUM_2)action(PAINTED,v);
         if(key==NUM_3)action(BOTH,v);
+        if(key==NUM_4)action(CHANGE,v);
+        if(key==NUM_5)action(EAT,v);
+        if(key==NUM_6)action(DRINK,v);
         if(key==LEFT||key==RIGHT)spinning=false;
         if(key==UP||key==DOWN)action(key==UP?FORWARD:REVERSE,v);
     }
@@ -99,7 +169,7 @@ final class Comparison {
     }
     void drag(double x,int finger,double width){
         if(slider==finger){
-            phase=Math.max(0,Math.min(1,(x-left)/(right-left)));prepared=false;
+            clip.seek((x-left)/(right-left));prepared=false;
         }else if(orbit==finger){
             angle+=(x-lastX)*2*Math.PI/width;lastX=x;
         }
@@ -112,7 +182,7 @@ final class Comparison {
         if(spinning)angle+=dt*.39;
         if(Gdx.input.isKeyPressed(LEFT))angle-=dt*1.2;
         if(Gdx.input.isKeyPressed(RIGHT))angle+=dt*1.2;
-        if(playing){legTime+=dt;phase=(phase+dt*.48)%1;prepared=false;}
+        if(playing){legTime+=dt;clip.advance(hero,dt);prepared=false;}
     }
     private void pane(Paint p,RiverView v,double x,double y,double w,double h,boolean art){
         double u=x+w*.5,mid=y+h*.48;
@@ -145,8 +215,43 @@ final class Comparison {
         p.box(x+14,y+h-50,labelWidth,37,13,INK,.94);
         p.mid(art?t("Рисунок"):t("Эскиз"),x+14+labelWidth*.5,y+h-31,21,art?GOLD:IVORY);
     }
+    private static String label(Layer layer){
+        return t(layer==Layer.DAY?"Куртка":layer==Layer.RAIN?"Дождевик":"Купальный костюм");
+    }
+    private void outfits(UshuGame g,Paint p,Layer source,double x,double y,double w,double h){
+        if(clip.task!=CrewLife.CHANGE){
+            g.layers(x,y,w,h);
+            return;
+        }
+        double width=(w-h*1.34)*.5,c=x+w*.5,m=y+h*.5;
+        g.button(FROM,label(source),x,y,width,h,false);
+        g.button(TO,label(clip.destination(source)),x+w-width,y,width,h,true);
+        g.hit(SWAP,c-h*.58,y,h*1.16,h);
+        p.box(c-h*.5,y,h,h,h*.3,0x204547,1);
+        p.line(c-h*.26,m,c+h*.24,m,h*.075,IVORY,1);
+        p.line(c+h*.25,m,c+h*.06,m+h*.18,h*.075,IVORY,1);
+        p.line(c+h*.25,m,c+h*.06,m-h*.18,h*.075,IVORY,1);
+    }
+    private void motions(UshuGame g,double x,double y,double w,double h){
+        double gap=h*.14,span=w-gap*4;
+        boolean rowing=clip.task==CrewLife.IDLE;
+        g.button(FORWARD,t("Гребок"),x,y,span*.18,h,rowing&&!clip.reverse);
+        g.button(REVERSE,t("Табан"),x+span*.18+gap,y,span*.155,h,rowing&&clip.reverse);
+        g.button(CHANGE,t("Переодевание"),x+span*.335+gap*2,y,span*.307,h,clip.task==CrewLife.CHANGE);
+        g.button(EAT,t("Перекус"),x+span*.642+gap*3,y,span*.196,h,clip.task==CrewLife.EAT);
+        g.button(DRINK,t("Питьё"),x+span*.838+gap*4,y,span*.162,h,clip.task==CrewLife.DRINK);
+    }
     void render(UshuGame g,Paint p,RiverView v){
-        if(!prepared){t=v.raft.pose(phase,reverse);prepared=true;}
+        double phase=clip.phase;
+        Layer source=v.raft.preview;
+        if(!prepared||preparedSource!=source){
+            // Only the selected paddler pauses. The others keep their normal cadence.
+            double stroke=clip.task==CrewLife.IDLE?phase:(phase*clip.seconds(hero)*.48)%1;
+            t=v.raft.pose(stroke,clip.reverse);
+            v.raft.previewTask(seat,clip.task,clip.destination(source),phase);
+            preparedSource=source;
+            prepared=true;
+        }
         v.now=t;
         // Unlike the looped paddle phase, this clock spans many strokes.
         v.raft.studyTime=legTime;
@@ -154,7 +259,7 @@ final class Comparison {
         boolean tall=h>w*1.16,stacked=tall&&layout==BOTH;
         p.rect(0,0,w,h,0x0f282d,1);
         if(tall){
-            bottom=320;
+            bottom=426;
             g.button(PREV,"<",22,h-136,73,110,false);
             p.mid(t(Crew.TEAM[hero].name),190,h-80,36,IVORY);
             g.button(NEXT,">",283,h-136,71,110,false);
@@ -174,7 +279,7 @@ final class Comparison {
             g.button(FRAMING,focus?t("Весь катамаран"):t("Крупный план"),c+95,top-1,217,53,false);
             g.button(UshuGame.RETURN,t("Назад"),w-166,top-1,142,53,false);
         }
-        if(tall)g.layers(pad,h-364,w-2*pad,92);
+        if(tall)outfits(g,p,source,pad,h-364,w-2*pad,92);
         double H=h-bottom-(tall?384:92);
         if(layout==BOTH){
             double W=stacked?w-2*pad:c-pad-4,L=stacked?(H-8)*.5:H;
@@ -183,27 +288,25 @@ final class Comparison {
         }else pane(p,v,pad,bottom,w-2*pad,H,layout==PAINTED);
         int deg=(int)Math.round(Turn.angle(angle)*360/Turn.COUNT)%360;
         if(tall){
-            left=202;right=w-42;sliderY=262;
+            left=202;right=w-42;sliderY=368;
             p.text((int)Math.round(phase*100)+" %",36,sliderY,36,IVORY);
+            motions(g,pad,228,w-2*pad,91);
             g.button(PLAY,playing?t("Пауза"):t("Пуск"),22,122,253,91,true);
-            g.button(FORWARD,t("Гребок"),290,122,253,91,!reverse);
-            g.button(REVERSE,t("Табан"),558,122,210,91,reverse);
-            g.button(BACK_TO_GAME,t("На реку"),783,122,w-805,91,false);
-            g.button(SPIN,spinning?t("Стоп поворот"):t("Вращать"),22,16,326,91,false);
-            g.button(FLIP,t("Угол ")+deg+"  +180",363,16,321,91,false);
-            g.button(SEAT,seat==1?t("Сесть слева"):t("Сесть справа"),699,16,w-721,91,false);
+            g.button(SPIN,spinning?t("Стоп поворот"):t("Вращать"),290,122,380,91,false);
+            g.button(FLIP,t("Угол ")+deg+"  +180",685,122,w-707,91,false);
+            g.button(SEAT,seat==1?t("Сесть слева"):t("Сесть справа"),22,16,510,91,false);
+            g.button(BACK_TO_GAME,t("На реку"),548,16,w-570,91,false);
         }else{
             g.button(FLIP,t("Угол ")+deg+"  +180",w-218,89,194,43,false);
-            g.layers(w-714,89,480,43);
+            outfits(g,p,source,w-714,89,480,43);
             p.text(t("Фаза ")+(int)Math.round(phase*100)+" %",pad+5,110,21,IVORY);
             left=171;right=w-744;sliderY=110;
-            double x=c-515;
-            g.button(PLAY,playing?t("Пауза"):t("Пуск"),x,19,127,55,true);
-            g.button(FORWARD,t("Гребок"),x+137,19,127,55,!reverse);
-            g.button(REVERSE,t("Табан"),x+272,19,116,55,reverse);
-            g.button(SPIN,spinning?t("Стоп поворот"):t("Вращать"),x+405,19,205,55,false);
-            g.button(SEAT,seat==1?t("Сесть слева"):t("Сесть справа"),x+619,19,215,55,false);
-            g.button(BACK_TO_GAME,t("На реку"),x+856,19,174,55,false);
+            double span=Math.min(1420,w-2*pad)-40,x=c-span*.5-20;
+            g.button(PLAY,playing?t("Пауза"):t("Пуск"),x,19,span*.094,55,true);
+            motions(g,x+span*.094+10,19,span*.535,55);
+            g.button(SPIN,spinning?t("Стоп поворот"):t("Вращать"),x+span*.629+20,19,span*.136,55,false);
+            g.button(SEAT,seat==1?t("Сесть слева"):t("Сесть справа"),x+span*.765+30,19,span*.136,55,false);
+            g.button(BACK_TO_GAME,t("На реку"),x+span*.901+40,19,span*.099,55,false);
         }
         double sx=left+(right-left)*phase,r=tall?23:12;
         p.line(left,sliderY,right,sliderY,r*.5,0x477376,1);

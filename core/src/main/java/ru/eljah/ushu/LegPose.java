@@ -33,12 +33,24 @@ final class LegPose {
         double t=seconds%37;
         double reach=outside ? shift(t-3.9,2.05)+.58*shift(t-21.7,1.58)
                              : shift(t-11.9,1.62)+.68*shift(t-31.6,1.83);
+        double dressing=0;
+        if(rider!=null&&rider.task.active()){
+            TaskPose task=rider.task;
+            // Blend out the idle leg stretch as the paddle comes to rest.
+            reach*=1-BankProfile.smooth(0,.1,min(task.phase,1-task.phase));
+            if(task.changing()&&(task.from==CrewArt.Layer.SWIM||task.to==CrewArt.Layer.SWIM)){
+                double t0=task.phase-(outside?.658:.714);
+                dressing=BankProfile.smooth(-.061,0,t0)*(1-BankProfile.smooth(0,.061,t0));
+                reach+=.35*dressing;
+            }
+        }
         double lift=4*reach*(1-reach);
         // The inboard boot braces high on the tube beside the cargo rail. The
         // other hangs outside the tube and has room to stretch farther forward.
         double hx=.096,kx=outside?.222:.183,ax=outside?.358+.018*reach:.205;
         double ay=outside?.17+.243*reach:.387-.101*reach;
         double az=outside?.344+.033*lift:.516+.024*lift;
+        az+=.085*dressing;
         hip.set(a+sign*hx,f,FootPush.HIP);
         ankle.set(a+sign*ax,f+ay,az);
         // A caught rider slips along the saddle. The dangling leg follows

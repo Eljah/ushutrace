@@ -15,6 +15,9 @@ final class CrewArt {
         static Layer read(String outfit){
             return "rain".equals(outfit)?RAIN:"swim".equals(outfit)?SWIM:DAY;
         }
+        static Layer target(CrewLife life){
+            return life.nextSwim()?SWIM:life.nextRain()?RAIN:DAY;
+        }
         static Layer current(CrewLife life){
             return life==null?DAY:life.swimming()?SWIM:life.raincoat()?RAIN:DAY;
         }
@@ -46,31 +49,6 @@ final class CrewArt {
     private final RiverView view;
     private final Paint p;
     CrewArt(Raft raft,RiverView view){this.raft=raft;this.view=view;p=view.p;}
-
-    void prop(RowPose pose,int action){
-        RowPose.Point hand=pose.out.hand,other=pose.in.hand;
-        double x=hand.x,y=hand.y,z=hand.z,s=pose.side;
-        if(action==CrewLife.EAT){
-            raft.bead(other.x,other.y,other.z+.055,.114,.070,INK);
-            raft.bead(other.x,other.y,other.z+.06,.098,.058,0xf0cb82);
-            raft.bead(other.x,other.y,other.z+.09,.093,.026,0x904726);
-            raft.bead(x,y,z+.064,.082,.057,0xb0712c);
-            raft.bead(x,y,z+.078,.071,.046,0xffdc7e);
-        }else if(action==CrewLife.DRINK){
-            double tilt=min(1,max(0,(z-.96)/.25));
-            double tx=x+s*.045*(1-tilt),ty=y-.036-.068*tilt;
-            raft.bar(x+.045*s,y+.073,z-.13,tx,ty,z+.10,.128,INK,.08);
-            raft.bar(x+.045*s,y+.073,z-.13,tx,ty,z+.10,.11,0x2dbfee,.10);
-            raft.bar(x+.038*s,y+.041,z-.05,x+.04*s,y,z+.015,.119,0xbaf3f3,.11);
-            raft.bead(tx,ty,z+.10,.046,.032,0xf3fdff);
-        }else if(action==CrewLife.CHANGE||action==CrewLife.PACK){
-            int fabric=action==CrewLife.CHANGE?0xfec456:0x357570;
-            double u=other.x,v=other.y,w=other.z;
-            raft.bar(x,y,z,u,v,w,.17,INK);
-            raft.bar(x,y,z,u,v,w,.143,fabric,.035);
-            raft.bar(x,y,z+.027,u,v,w+.027,.028,0xfff3c2,.1);
-        }
-    }
 
     void swimLeg(LegPose leg,int sign,RiverKit gear,Outfit.Item suit,boolean distant){
         RowPose.Point h=leg.hip,k=leg.knee,a=leg.ankle;
