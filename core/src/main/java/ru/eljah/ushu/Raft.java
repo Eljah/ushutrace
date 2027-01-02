@@ -11,6 +11,8 @@ final class Raft {
     ru.eljah.ushu.sim.RaftDamage frame(){return b.damage;}
     private final CrewArt activities;
     private final TaskArt tasks;
+    private final OverboardArt rescue;
+    private double studySeconds;
     private MatchOrders orders(){
         return race.fleet!=null&&race.fleet.withEffort?race.fleet.orders[race.slot]:null;
     }
@@ -21,10 +23,6 @@ final class Raft {
         TaskPose task=motion.poses[i].task;
         if(task.dressed())return motion.change[i].worn(base,cast.at(i).gear,task.to,false);
         return motion.clothing[i].worn(base,cast.at(i).gear,CrewArt.Layer.current(life),life.wet());
-    }
-    private boolean missing(int seat){
-        return race.fleet!=null&&race.fleet.withEffort&&
-                race.fleet.orders[race.slot].life(seat).action()==CrewLife.OVERBOARD;
     }
     private final RiverView view;
     private final Crew crew;
@@ -72,6 +70,7 @@ final class Raft {
     int studyAction;
     double maneuver(int seat,int action,double phase){
         studyAction=action;
+        studySeconds=StudyManeuver.seconds(action)*phase;
         double clock=maneuver.pose(b,seat,action,phase);
         for(int i=0;i<6;i++){
             RowPose r=player.poses[i];
@@ -79,7 +78,9 @@ final class Raft {
             r.resting=false;
             r.update(b,i,comparison.seats[i],clock);
             if(i==seat&&action==StudyManeuver.EXHAUSTED)
-                r.previewRest(comparison.seats[i],StudyManeuver.seconds(action)*phase);
+                r.previewRest(comparison.seats[i],studySeconds);
+            if(i==seat&&action==StudyManeuver.OVERBOARD)
+                OverboardPose.preview(r,b,seat,comparison.seats[i],studySeconds,clock);
         }
         return clock;
     }
@@ -132,6 +133,7 @@ final class Raft {
         this.view=view; this.crew=crew; p=view.p; b=view.b; ink=new DepthInk(p);
         race=view.race; cast=crew;activities=new CrewArt(this,view);
         tasks=new TaskArt(this,ink);
+        rescue=new OverboardArt(this,ink);
         limbs=new LimbArt(this,ink);
         feet=new FootArt(this,ink);
         motion=player=new Motion();
@@ -275,10 +277,6 @@ final class Raft {
             }else if(pass==0){if(!moored)water();}
             else body(false,moored);
             if(pass==1){
-                if(!moored&&orders()!=null)for(int seat=0;seat<6;seat++){
-                    if(missing(seat))activities.swimmer(seat,cast.seats[seat],orders().life(seat),
-                            motion.distant,orders().brush.dragged(seat));
-                }
                 if(moored)view.camp.work(group,i,art);
                 activities.number(race);
             }
@@ -318,16 +316,16 @@ final class Raft {
         if(!moored){
             // The entire crew shares one solid-ink batch and one atlas batch.
             // Per-vertex depth still orders sleeves, blades, baggage and faces.
-            for(int i=0;i<6;i++)if(!missing(i))distantLimbs(i);
+            boolean swimming=waterMask();
+            for(int i=0;i<6;i++)distantLimbs(i);
             art.beginDistant(p);
             for(int i=0;i<6;i++){
-                if(missing(i))continue;
                 RowPose pose=motion.poses[i];
                 RowPose.Point hip=pose.hip,neck=pose.neck,h=pose.head;
                 double a=(hip.x+neck.x)*.5,f=(hip.y+neck.y)*.5,z=(hip.z+neck.z)*.5;
                 if(kit(i).jacket.torso>=0){
                     double roll=pose.roll-b.roll;
-                    if(pose.reclined>0){
+                    if(pose.reclined>0||pose.overboard>=0){
                         double right=x(neck.x,neck.y,neck.z)-x(hip.x,hip.y,hip.z);
                         double up=y(neck.x,neck.y,neck.z)-y(hip.x,hip.y,hip.z);
                         roll=-Math.atan2(right,Math.max(up,.19*scale(a,f,z)));
@@ -338,6 +336,7 @@ final class Raft {
                 art.distant(p,true,cast.seats[i],x(h.x,h.y,h.z),y(h.x,h.y,h.z),scale(h.x,h.y,h.z),
                     angle+pose.look,pose.headRoll(angle)-b.roll,depth(h)-pose.faceDepth(angle),0);
             }
+            if(swimming)for(int i=0;i<6;i++)rescue.draw(motion.poses[i],i,true);
         }
         ink.end();
     }
@@ -371,7 +370,7 @@ final class Raft {
         int edge=mix(OUTLINE,kit.jacket.trim,.25);
         for(int sign=-1;sign<=1;sign+=2){
             leg.solve(i,sign,view.now+cast.seats[i]*4.17,pose);
-            leg.push(b,pose,i,sign);
+            if(pose.overboard<0)leg.push(b,pose,i,sign);
             if(swim)activities.swimLeg(leg,sign,cast.at(i).gear,kit.pants,true);
             else{
                 segment(leg.hip,leg.knee,.17,kit.pants.colour);
@@ -403,6 +402,13 @@ final class Raft {
         if(!studio)water();
         body(studio,false);
     }
+    private boolean waterMask(){
+        for(RowPose pose:motion.poses)if(pose.overboard>=0){
+            ink.water(view,origin);
+            return true;
+        }
+        return false;
+    }
     private void body(boolean studio,boolean moored){
         double angle=b.yaw-view.yaw;
         hull.draw(this,p,-1,0,angle);
@@ -430,10 +436,20 @@ final class Raft {
             order[j]=i;
         }
         for(int i:order) {
-            if(i<6){if(!moored&&!missing(i))paddler(i);}
+            if(i<6){if(!moored&&motion.poses[i].overboard<0)paddler(i);}
             else if(loaded)hull.draw(this,p,i-6,LoadPlan.bayY(i-6),angle);
         }
         if(!solo&&!moored&&motion==player)view.wildlife.dog(this,studio);
+        // Keep the submerged blades of seated paddlers visible. Only the
+        // people in the water need the depth cut at the river surface.
+        if(!moored&&waterMask())for(int i=0;i<6;i++){
+            RowPose pose=motion.poses[i];
+            if(pose.overboard<0||solo&&i!=focusSeat)continue;
+            paddler(i);
+            rescue.draw(pose,i,false);
+        }
+        if(studio&&studyAction==StudyManeuver.OVERBOARD)
+            StudyBough.draw(this,ink,focusSeat,player.poses[focusSeat],studySeconds);
         ink.end();
     }
     double depth(int i){
@@ -452,7 +468,8 @@ final class Raft {
         TaskPose task=r.task;
         CrewArt.Layer layer=underway?CrewArt.Layer.current(life):preview;
         if(!underway&&comparison!=null&&i==focusSeat)layer=studyLayer;
-        boolean wet=life!=null&&life.wet();
+        boolean wet=life!=null?life.wet():studyAction==StudyManeuver.OVERBOARD
+                &&i==focusSeat&&studySeconds>=StudyManeuver.OVERBOARD_START;
         Outfit base=occupants.outfit(i);
         Outfit before=motion.clothing[i].worn(base,person.gear,layer,wet);
         Outfit after=task.changing()?motion.change[i].worn(base,person.gear,task.to,false):before;
@@ -460,7 +477,7 @@ final class Raft {
         if(painted&&painting==null)painting=new Illustration(this,p);
         Expedition days=race.trip;
         boolean onTrip=underway&&days.active;
-        boolean resting=task.active()||r.resting&&(underway||studyAction==StudyManeuver.EXHAUSTED);
+        boolean resting=task.active()||r.resting&&(underway||studyAction==StudyManeuver.EXHAUSTED||studyAction==StudyManeuver.OVERBOARD);
         if(!resting&&onTrip&&!b.push(i).active())r.expression(id,days.day,view.now,days.exhausted(id));
         double yaw=b.yaw-view.yaw,clock=comparison==null?view.now:studyTime;
         double shell=task.shell();
@@ -483,7 +500,7 @@ final class Raft {
         // Both sleeves travel with the same top. A partially gathered
         // shell still reveals the layer beneath its moving hem.
         if(!painted&&kit.jacket.torso>=0)torso(r,kit.jacket.torso,yaw);
-        motion.paddles.draw(r,i,underway);
+        motion.paddles.draw(r,i,underway&&r.overboard<0);
         Outfit sleeves=task.dressed()?after:before;
         arm(r,true,sleeves,yaw);
         arm(r,false,sleeves,yaw);

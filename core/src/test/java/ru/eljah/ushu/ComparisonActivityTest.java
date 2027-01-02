@@ -68,7 +68,7 @@ public class ComparisonActivityTest {
                 Layer worn=outfit;
                 boolean[][] changed=new boolean[3][3];
                 int seen=0;
-                for(int step=0;step<15;step++){
+                for(int step=0;step<16;step++){
                     assertEquals(step,clip.step);
                     assertSame(worn,clip.source(outfit));
                     Layer next=clip.destination(worn);
@@ -90,13 +90,14 @@ public class ComparisonActivityTest {
                             case StudyManeuver.PUSH: seen|=16;break;
                             case StudyManeuver.PLANT: seen|=128;break;
                             case StudyManeuver.EXHAUSTED: seen|=256;break;
+                            case StudyManeuver.OVERBOARD: seen|=512;break;
                             case CrewLife.IDLE: seen|=clip.reverse?32:64;break;
                             default:fail("Unexpected action");
                         }
                     }
                     clip.advance(hero,outfit,clip.seconds(hero,outfit)+(clip.task==CrewLife.IDLE?0:.4)+1e-8);
                 }
-                assertEquals(511,seen);
+                assertEquals(1023,seen);
                 assertEquals(0,clip.step);
                 assertSame(outfit,worn);
                 assertTrue(clip.phase<.000001);
@@ -107,9 +108,9 @@ public class ComparisonActivityTest {
 
     @Test public void directManeuverLinksSeekAndRepeatJustTheirOwnClip(){
         Comparison.Clip clip=new Comparison.Clip();
-        String[] links={"rudder","brake","push","taban","plant","exhausted"};
+        String[] links={"rudder","brake","push","taban","plant","exhausted","overboard"};
         int[] tasks={StudyManeuver.RUDDER,StudyManeuver.BRAKE,StudyManeuver.PUSH,StudyManeuver.PLANT,
-                StudyManeuver.PLANT,StudyManeuver.EXHAUSTED};
+                StudyManeuver.PLANT,StudyManeuver.EXHAUSTED,StudyManeuver.OVERBOARD};
         for(int i=0;i<links.length;i++){
             clip.configure(links[i],".56");
             assertTrue(clip.maneuver());

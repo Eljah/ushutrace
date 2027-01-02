@@ -50,10 +50,10 @@ final class RowPose {
     boolean resting;
     private double lastTime=-1,filtered,restSince=-1;
     private static final double SETTLE_SECONDS=1.55;
-    double reclined;
+    double reclined,overboard=-1;
 
     /** The next sample starts from rest, ignoring grip and spine history. */
-    void reset(){lastTime=restSince=-1;reclined=0;task.clear();}
+    void reset(){lastTime=restSince=-1;reclined=0;overboard=-1;task.clear();}
 
     /** The ray from the blade must hit each wrist's sphere of reach at the
      * corresponding grip distance. Project to the closest feasible direction. */
@@ -153,6 +153,7 @@ final class RowPose {
     // aft and over the outer edge of the bag. One hand shields the face, the
     // other keeps the shaft across the knees until the bough slips clear.
     void recoil(int seat,double pull){
+        resting=true;
         double s=side=(seat&1)==0?-1:1;
         double slide=BankProfile.smooth(.38,1,pull);
         double guard=BankProfile.smooth(0,.48,pull);
@@ -220,6 +221,12 @@ final class RowPose {
     // hand prop. Return whether this paddle can leave a wake.
     boolean updateAboard(Boat boat,int seat,int id,double now,boolean distant,MatchOrders orders,boolean outOfAction){
         task.clear();
+        overboard=-1;
+        if(orders!=null&&orders.life(seat).action()==CrewLife.OVERBOARD){
+            double t=(CrewLife.RETURN_TIME-orders.life(seat).remaining())/60.;
+            OverboardPose.sample(this,boat,seat,id,t,orders.brush.dragged(seat),now);
+            return false;
+        }
         boolean pushing=boat.push(seat).active();
         boolean busy=orders!=null&&(orders.life(seat).busy()||orders.brush.blocked(seat));
         boolean spent=orders!=null&&orders.effort(seat).exhausted()&&!boat.busy(seat);
@@ -230,7 +237,7 @@ final class RowPose {
             double pull=orders.brush.pull(seat);
             CrewLife life=orders.life(seat);
             if(pull>0)recoil(seat,pull);
-            else if(orders.brush.blocked(seat)||!life.busy()||life.action()==CrewLife.OVERBOARD)
+            else if(orders.brush.blocked(seat)||!life.busy())
                 activity(seat,CrewLife.IDLE,orders.brush.down(seat),now);
             else{
                 task.play(this,boat,seat,id,life.action(),life.progress(),
@@ -249,6 +256,7 @@ final class RowPose {
     }
 
     void update(Boat boat,int seat,int id,double now) {
+        overboard=-1;
         task.clear();
         FootPush push=boat.push(seat);
         if(!push.active()){

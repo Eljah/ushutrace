@@ -31,9 +31,15 @@ final class LegPose {
         // The two feet take turns. Long rests are perfectly still, including at
         // the loop boundary. Seeking the same instant always restores the pose.
         boolean braced=rider!=null&&rider.resting&&!rider.task.active()&&!rider.reclining();
-        double t=braced?4.8:seconds%37;
+        double t=seconds%37;
         double reach=outside ? shift(t-3.9,2.05)+.58*shift(t-21.7,1.58)
                              : shift(t-11.9,1.62)+.68*shift(t-31.6,1.83);
+        if(braced){
+            // Return the foot to its current idle position as the shaft
+            // comes back into the hands, regardless of the idle clock.
+            double brace=1-BankProfile.smooth(7.25,OverboardPose.DURATION,rider.overboard);
+            reach+=((outside?1:0)-reach)*brace;
+        }
         double dressing=0;
         if(rider!=null&&rider.task.active()){
             TaskPose task=rider.task;
@@ -65,6 +71,10 @@ final class LegPose {
         }
         toeYaw=sign*(outside?.19-.13*reach:.038+.032*reach);
 
+        if(rider!=null&&rider.overboard>=0){
+            recover(rider,sign,outside);
+            return;
+        }
         // The knee stays in its own sagittal plane. Intersect the two circles
         // left by the fixed hip and ankle distances in that plane, knee up.
         double thigh2=THIGH*THIGH-(kx-hx)*(kx-hx);
@@ -73,6 +83,35 @@ final class LegPose {
         double along=(d2+thigh2-shin2)/(2*d2);
         double across=sqrt(max(0,thigh2/d2-along*along));
         knee.set(a+sign*kx,hip.y+ay*along-dz*across,hip.z+dz*along+ay*across);
+    }
+
+    // Let the outer foot slip off first. On the way back the inside
+    // knee hooks over the tube before the other foot leaves the water.
+    private void recover(RowPose r,int sign,boolean outside){
+        double t=r.overboard;
+        double slip=BankProfile.smooth(outside?.03:.13,.50,t);
+        double hook=outside?0:BankProfile.smooth(6.25,7.05,t);
+        double climb=BankProfile.smooth(outside?6.85:6.45,outside?7.59:7.25,t);
+        double free=slip*(1-climb);
+        turn=r.twist*.8*free;
+        double sn=sin(turn),cs=cos(turn);
+        hip.set(r.hip.x+sign*.096*cs,r.hip.y-sign*.096*sn,r.hip.z+.021);
+        double kick=sin(6.9*t+sign*1.57);
+        double along=-.07+.13*kick;
+        double dx=(ankle.x-hip.x)*(1-free)+free*(along*sn+sign*.075*cs)-r.side*.135*hook*(1-climb);
+        double dy=(ankle.y-hip.y)*(1-free)+free*(along*cs-sign*.075*sn);
+        double dz=(ankle.z-hip.z)*(1-free)-free*(.536+.041*kick)+.37*hook*(1-climb);
+        double d=max(.001,sqrt(dx*dx+dy*dy+dz*dz));
+        dx/=d;dy/=d;dz/=d;
+        d=max(.115,min(THIGH+SHIN-.004,d));
+        ankle.set(hip.x+dx*d,hip.y+dy*d,hip.z+dz*d);
+        toeYaw+=turn;
+        double x=sn+.14*sign*cs,y=cs-.14*sign*sn,z=.82;
+        double dot=dx*x+dy*y+dz*z;
+        x-=dx*dot;y-=dy*dot;z-=dz*dot;
+        double m=(d*d+THIGH*THIGH-SHIN*SHIN)/(2*d);
+        double k=sqrt(max(0,THIGH*THIGH-m*m)/max(1e-9,x*x+y*y+z*z));
+        knee.set(hip.x+dx*m+x*k,hip.y+dy*m+y*k,hip.z+dz*m+z*k);
     }
 
     /** Lift both feet clear of the tube, swing with the pelvis, then hold

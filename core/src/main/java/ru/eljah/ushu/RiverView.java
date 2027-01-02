@@ -136,14 +136,19 @@ final class RiverView {
         boolean helm=raft.studyAction==StudyManeuver.RUDDER||raft.studyAction==StudyManeuver.BRAKE;
         boolean push=raft.studyAction==StudyManeuver.PUSH;
         boolean rest=raft.studyAction==StudyManeuver.EXHAUSTED;
+        boolean overboard=raft.studyAction==StudyManeuver.OVERBOARD;
         boolean paddle=raft.studyAction==CrewLife.IDLE||raft.studyAction==StudyManeuver.PLANT;
-        zoom=focus?Math.min(width/(helm?3.99:paddle?3.16:rest?2.78:2.38),
+        // Frame the empty seat and the swimmer together throughout the roll,
+        // including the near-side view with the outstretched hand at water level.
+        if(overboard)zoom=focus?Math.min(width/3.23,height/3.10):Math.min(width/6.86,height/6.02);
+        else zoom=focus?Math.min(width/(helm?3.99:paddle?3.16:rest?2.78:2.38),
                             height/(helm?3.34:paddle?2.76:push?2.43:rest?2.14:1.98))
                 :Math.min(width/6.36,height/(helm?5.54:4.92));
         double a=focus?Boat.seatX(seat):0,f=focus?Boat.seatY(seat):0;
         if(focus&&helm)f-=.33;
         if(focus&&(push||paddle||rest))a+=Math.signum(a)*.24;
         double z=focus?(helm||paddle?.56:rest?.64:.74):.53;
+        if(focus&&overboard){a+=Math.signum(a)*.52;f-=.07;z=.60;}
         double cx=raft.x(a,f,z),cy=raft.y(a,f,z);
         if(helm){
             // Perspective brings the tip closer when looking straight at the stern.

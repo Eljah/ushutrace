@@ -9,7 +9,8 @@ import static java.lang.Math.*;
 final class CrewLife {
     static final int IDLE=0,EAT=1,DRINK=2,CHANGE=3,PACK=4,OVERBOARD=5;
     static final int SNACK_SECONDS=32, SHELL_SECONDS=26, OUTFIT_SECONDS=72;
-    private static final int DRY_TIME=600*60, SWIM_TIME=15*60, RETURN_TIME=8*60;
+    private static final int DRY_TIME=600*60, SWIM_TIME=15*60;
+    static final int RETURN_TIME=8*60;
     private static final int NEVER=Integer.MAX_VALUE;
     private static final double EPS=1e-10;
     private final CrewProfile profile;

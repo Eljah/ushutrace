@@ -12,15 +12,15 @@ public class StudyManeuverTest {
     private final Boat boat=new Boat(new River());
     private final StudyManeuver study=new StudyManeuver();
 
-    @Test public void exhaustedLoopReleasesBothRuddersAndPushesAndNeverStartsAnotherStroke(){
-        assertEquals(10,seconds(EXHAUSTED),0);
-        for(int seat=4;seat<=5;seat++){
-            double clock=study.pose(boat,seat,EXHAUSTED,0);
+    @Test public void restingAndOverboardLoopsReleaseBothRuddersAndPushesAndNeverStartAnotherStroke(){
+        for(int action:new int[]{EXHAUSTED,OVERBOARD})for(int seat=4;seat<=5;seat++){
+            assertEquals(10,seconds(action),0);
+            double clock=study.pose(boat,seat,action,0);
             for(int previous:new int[]{PUSH,RUDDER,PLANT,BRAKE}){
                 study.pose(boat,seat,previous,.5);
                 assertTrue(boat.busy(seat));
                 for(double phase:new double[]{.5,.1,.8,.3,1}){
-                    double now=study.pose(boat,seat,EXHAUSTED,phase);
+                    double now=study.pose(boat,seat,action,phase);
                     if(phase==1)assertEquals(clock,now,1e-9);
                     else assertTrue(now>clock);
                     for(int i=0;i<6;i++){

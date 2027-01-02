@@ -59,6 +59,23 @@ final class DepthInk {
         if(p.batch.getShader()!=ink)p.batch.setShader(ink);
         p.batch.draw(p.white,vertices,0,vertices.length,triangles,0,triangles.length);
     }
+    // A zero-alpha strip still writes depth in the solid shader. The river
+    // itself is already painted. Suppress only geometry below its surface.
+    void water(RiverView view,double origin){
+        double previous=0;
+        for(int i=-10;i<=10;i++){
+            double d=i*.5,f=origin+d;
+            double y=view.base+f*view.pitch*view.zoom/Math.max(.33,1+f*view.lens);
+            if(i>-10){
+                vertex(0,0,previous,d-.5,0);
+                vertex(5,p.w,previous,d-.5,0);
+                vertex(10,p.w,y,d,0);
+                vertex(15,0,y,d,0);
+                emit();
+            }
+            previous=y;
+        }
+    }
     // Two projected sections of the same curved blade, one depth per vertex.
     void panel(double[] a,double[] b,int edge,int rgb){
         float color=Paint.pack(rgb,1);
