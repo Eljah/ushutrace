@@ -15,7 +15,7 @@ final class Comparison {
     private static final int BOTH=-3,ORIGINAL=-4,PAINTED=-5,FRAMING=-6,FLIP=-7,
         PLAY=-8,FORWARD=-9,REVERSE=-10,SPIN=-11,SEAT=-12,PREV=-14,NEXT=-15,
         CHANGE=-22,EAT=-23,DRINK=-24,FROM=-25,TO=-26,SWAP=-27,
-        HELM=-28,STOP=-29,KICK=-30,CYCLE=-31;
+        HELM=-28,STOP=-29,KICK=-30,CYCLE=-31,TABAN=-32;
     private final Clip clip=new Clip();
     private Layer preparedSource;
     /** Rehearsal is independent of the live person's supplies and timers.
@@ -23,7 +23,7 @@ final class Comparison {
     static final class Clip {
         // Interleave all six directed wardrobe changes with the crew's other actions.
         // The first three changes go around the wardrobe one way, the next three back.
-        private static final int[] REEL={CHANGE,EAT,DRINK,HELM,STOP,KICK,CHANGE,FORWARD,
+        private static final int[] REEL={CHANGE,EAT,DRINK,HELM,STOP,KICK,CHANGE,FORWARD,TABAN,
                 CHANGE,CHANGE,REVERSE,CHANGE,CHANGE};
         int task;
         int step=-1;
@@ -37,6 +37,7 @@ final class Comparison {
             boolean changing="change".equals(move)||"change-day".equals(move)
                     ||"change-rain".equals(move)||"change-swim".equals(move);
             select(changing?CHANGE:"eat".equals(move)?EAT:"drink".equals(move)?DRINK:
+                    "taban".equals(move)||"plant".equals(move)?TABAN:
                     "rudder".equals(move)?HELM:"brake".equals(move)?STOP:"push".equals(move)?KICK:
                     "cycle".equals(move)?CYCLE:"reverse".equals(move)?REVERSE:FORWARD);
             target=changing&&move.startsWith("change-")?Layer.read(move.substring(7)):null;
@@ -49,12 +50,12 @@ final class Comparison {
         }
         private void setAction(int id){
             task=id==CHANGE?CrewLife.CHANGE:id==EAT?CrewLife.EAT:id==DRINK?CrewLife.DRINK:
-                    id==HELM?StudyManeuver.RUDDER:id==STOP?StudyManeuver.BRAKE:
+                    id==TABAN?StudyManeuver.PLANT:id==HELM?StudyManeuver.RUDDER:id==STOP?StudyManeuver.BRAKE:
                     id==KICK?StudyManeuver.PUSH:CrewLife.IDLE;
             reverse=id==REVERSE;
         }
         boolean cycling(){return step>=0;}
-        boolean maneuver(){return task==StudyManeuver.RUDDER||task==StudyManeuver.BRAKE||task==StudyManeuver.PUSH;}
+        boolean maneuver(){return task==StudyManeuver.PLANT||task==StudyManeuver.RUDDER||task==StudyManeuver.BRAKE||task==StudyManeuver.PUSH;}
         Layer source(Layer base){
             for(int i=0;i<changes;i++)base=i<3?next(base):next(next(base));
             return base;
@@ -69,12 +70,15 @@ final class Comparison {
             phase=Math.max(0,Math.min(1,value));
             hold=0;
         }
-        double seconds(int id){
+        double seconds(int id,Layer base){
             if(maneuver())return StudyManeuver.seconds(task);
-            return task==CrewLife.IDLE?1/.48:CrewLife.durationTicks(id,task)/60.;
+            if(task==CrewLife.IDLE)return 1/.48;
+            Layer from=source(base);
+            boolean full=task==CrewLife.CHANGE&&(from==Layer.SWIM||destination(from)==Layer.SWIM);
+            return CrewLife.durationTicks(id,task,full)/60.;
         }
-        void advance(int id,double dt){
-            double length=seconds(id);
+        void advance(int id,Layer base,double dt){
+            double length=seconds(id,base);
             double elapsed=phase*length+hold+dt;
             double end=length+(task==CrewLife.IDLE?0:.4);
             if(!cycling())elapsed%=end;
@@ -84,7 +88,7 @@ final class Comparison {
                 step=(step+1)%REEL.length;
                 if(step==0)changes=0;
                 setAction(REEL[step]);
-                length=seconds(id);
+                length=seconds(id,base);
                 end=length+(task==CrewLife.IDLE?0:.4);
             }
             phase=Math.min(1,elapsed/length);
@@ -211,7 +215,7 @@ final class Comparison {
             case FLIP:spinning=false;angle+=Math.PI;break;
             case PLAY:playing=!playing;break;
             case FORWARD: case REVERSE: case CHANGE: case EAT: case DRINK:
-            case HELM: case STOP: case KICK: case CYCLE:
+            case TABAN: case HELM: case STOP: case KICK: case CYCLE:
                 pin(v);
                 clip.select(id);
                 if((clip.cycling()||clip.maneuver())&&seat<4){seat+=4;arrange(v);}
@@ -239,6 +243,7 @@ final class Comparison {
         if(key==NUM_4)action(CHANGE,v);
         if(key==NUM_5)action(EAT,v);
         if(key==NUM_6)action(DRINK,v);
+        if(key==T)action(TABAN,v);
         if(key==NUM_7)action(HELM,v);
         if(key==NUM_8)action(STOP,v);
         if(key==NUM_9)action(KICK,v);
@@ -265,11 +270,11 @@ final class Comparison {
         if(finger==slider)slider=-1;
         if(finger==orbit)orbit=-1;
     }
-    void tick(double dt){
+    void tick(double dt,Layer base){
         if(spinning)angle+=dt*.39;
         if(Gdx.input.isKeyPressed(LEFT))angle-=dt*1.2;
         if(Gdx.input.isKeyPressed(RIGHT))angle+=dt*1.2;
-        if(playing){legTime+=dt;clip.advance(hero,dt);prepared=false;}
+        if(playing){legTime+=dt;clip.advance(hero,base,dt);prepared=false;}
     }
     private void pane(Paint p,RiverView v,double x,double y,double w,double h,boolean art){
         double u=x+w*.5,mid=y+h*.48;
@@ -308,7 +313,9 @@ final class Comparison {
                     v.b.planted(seat)&&v.b.bladeZ(seat)<.12?t("Лопасть поперёк"):t("Весло над водой");
             double size=Math.min(267,w-labelWidth-52);
             p.box(x+w-14-size,y+h-50,size,37,13,INK,.94);
-            p.midFit(hint,x+w-14-size*.5,y+h-31,21,turned?GOLD:MINT,size-18);
+            boolean mark=!push&&v.b.planted(seat)&&v.b.bladeZ(seat)<.12;
+            if(mark)p.bladeMark(x+w-size+5,y+h-31,turned);
+            p.midFit(hint,x+w-14-size*.5+(mark?12:0),y+h-31,21,turned?GOLD:MINT,size-(mark?42:18));
         }
     }
     private static String label(Layer layer){
@@ -328,20 +335,21 @@ final class Comparison {
         p.line(c+h*.25,m,c+h*.06,m+h*.18,h*.075,IVORY,1);
         p.line(c+h*.25,m,c+h*.06,m-h*.18,h*.075,IVORY,1);
     }
-    private void motions(UshuGame g,double x,double y,double w,double h){
+    private void paddles(UshuGame g,double x,double y,double w,double h){
         double gap=h*.14,span=w-gap*4;
         boolean rowing=clip.task==CrewLife.IDLE;
-        g.button(FORWARD,t("Гребок"),x,y,span*.18,h,rowing&&!clip.reverse);
-        g.button(REVERSE,t("Табан"),x+span*.18+gap,y,span*.155,h,rowing&&clip.reverse);
-        g.button(CHANGE,t("Переодевание"),x+span*.335+gap*2,y,span*.307,h,clip.task==CrewLife.CHANGE);
-        g.button(EAT,t("Перекус"),x+span*.642+gap*3,y,span*.196,h,clip.task==CrewLife.EAT);
-        g.button(DRINK,t("Питьё"),x+span*.838+gap*4,y,span*.162,h,clip.task==CrewLife.DRINK);
+        g.button(FORWARD,t("Гребок вперёд"),x,y,span*.244,h,rowing&&!clip.reverse);
+        g.button(REVERSE,t("Гребок назад"),x+span*.244+gap,y,span*.223,h,rowing&&clip.reverse);
+        g.button(TABAN,t("Табан"),x+span*.467+gap*2,y,span*.128,h,clip.task==StudyManeuver.PLANT);
+        g.button(HELM,t("Руль"),x+span*.595+gap*3,y,span*.114,h,clip.task==StudyManeuver.RUDDER);
+        g.button(STOP,t("Остановка рулём"),x+span*.709+gap*4,y,span*.291,h,clip.task==StudyManeuver.BRAKE);
     }
-    private void maneuvers(UshuGame g,double x,double y,double w,double h){
-        double gap=h*.14,span=w-2*gap;
-        g.button(HELM,t("Руль"),x,y,span*.19,h,clip.task==StudyManeuver.RUDDER);
-        g.button(STOP,t("Остановка рулём"),x+span*.19+gap,y,span*.424,h,clip.task==StudyManeuver.BRAKE);
-        g.button(KICK,t("Толчок ногами"),x+span*.614+2*gap,y,span*.386,h,clip.task==StudyManeuver.PUSH);
+    private void breaks(UshuGame g,double x,double y,double w,double h){
+        double gap=h*.14,span=w-3*gap;
+        g.button(CHANGE,t("Переодевание"),x,y,span*.305,h,clip.task==CrewLife.CHANGE);
+        g.button(EAT,t("Перекус"),x+span*.305+gap,y,span*.20,h,clip.task==CrewLife.EAT);
+        g.button(DRINK,t("Питьё"),x+span*.505+2*gap,y,span*.155,h,clip.task==CrewLife.DRINK);
+        g.button(KICK,t("Толчок ногами"),x+span*.66+3*gap,y,span*.34,h,clip.task==StudyManeuver.PUSH);
     }
     private String cycleLabel(){
         return clip.cycling()?t("По кругу")+"   "+clip.count():t("По кругу");
@@ -355,7 +363,7 @@ final class Comparison {
                 t=v.raft.maneuver(seat,clip.task,phase);
             }else{
                 // Only the selected paddler pauses. The others keep their normal cadence.
-                double stroke=clip.task==CrewLife.IDLE?phase:(phase*clip.seconds(hero)*.48)%1;
+                double stroke=clip.task==CrewLife.IDLE?phase:(phase*clip.seconds(hero,v.raft.preview)*.48)%1;
                 t=v.raft.pose(stroke,clip.reverse);
                 v.raft.previewTask(seat,clip.task,clip.destination(source),phase);
             }
@@ -397,11 +405,15 @@ final class Comparison {
             pane(p,v,stacked?pad:c+4,bottom,W,L,true);
         }else pane(p,v,pad,bottom,w-2*pad,H,layout==PAINTED);
         int deg=(int)Math.round(Turn.angle(angle)*360/Turn.COUNT)%360;
+        boolean timed=clip.task!=CrewLife.IDLE&&!clip.maneuver();
+        double duration=clip.seconds(hero,v.raft.preview);
+        String readout=timed?(int)Math.round(phase*duration)+" / "+(int)Math.round(duration)+t(" с"):
+                (tall?"":t("Фаза "))+(int)Math.round(phase*100)+" %";
         if(tall){
-            left=202;right=w-42;sliderY=474;
-            p.text((int)Math.round(phase*100)+" %",36,sliderY,36,IVORY);
-            motions(g,pad,334,w-2*pad,91);
-            maneuvers(g,pad,228,w-2*pad,91);
+            left=232;right=w-42;sliderY=474;
+            p.midFit(readout,112,sliderY,36,IVORY,178);
+            paddles(g,pad,334,w-2*pad,91);
+            breaks(g,pad,228,w-2*pad,91);
             g.button(PLAY,playing?t("Пауза"):t("Пуск"),22,122,220,91,true);
             g.button(CYCLE,cycleLabel(),257,122,410,91,clip.cycling());
             g.button(SPIN,spinning?t("Стоп поворот"):t("Вращать"),682,122,w-704,91,false);
@@ -411,11 +423,11 @@ final class Comparison {
         }else{
             g.button(FLIP,t("Угол ")+deg+"  +180",w-218,137,194,43,false);
             outfits(g,p,source,w-714,137,480,43);
-            p.midFit(t("Фаза ")+(int)Math.round(phase*100)+" %",89,158,21,IVORY,133);
+            p.midFit(readout,89,158,21,IVORY,133);
             left=171;right=w-744;sliderY=158;
             double span=Math.min(1420,w-2*pad),x=c-span*.5;
-            motions(g,x,76,span*.545,49);
-            maneuvers(g,x+span*.545+8,76,span*.455-8,49);
+            paddles(g,x,76,span*.555,49);
+            breaks(g,x+span*.555+8,76,span*.445-8,49);
             span-=40;
             g.button(PLAY,playing?t("Пауза"):t("Пуск"),x,15,span*.135,49,true);
             g.button(CYCLE,cycleLabel(),x+span*.135+10,15,span*.245,49,clip.cycling());

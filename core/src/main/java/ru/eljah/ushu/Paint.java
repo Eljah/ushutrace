@@ -32,7 +32,16 @@ final class Paint implements Disposable {
     final OvalMesh ellipse=new OvalMesh();
     final short[] indices={0,1,2,2,3,0};
     static final int IVORY=0xfff1d2, GOLD=0xffc059, INK=0x123335, MINT=0xa9e2c9;
+    static final int TABAN_BLUE=0x5ddaff;
     float w,h;
+
+    /** One legend in the race, controls and 360° study. */
+    void bladeMark(double x,double y,boolean rudder){
+        oval(x,y,10,10,INK,1);
+        oval(x,y,8,8,rudder?GOLD:TABAN_BLUE,1);
+        if(rudder)line(x,y-5,x,y+5,3,INK,1);
+        else line(x-4,y,x+4,y,3,INK,1);
+    }
 
     Paint(){
         for(int i=0;i<9;i++) {

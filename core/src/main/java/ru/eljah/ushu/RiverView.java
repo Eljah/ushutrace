@@ -135,12 +135,13 @@ final class RiverView {
         // waterline for its tip. Keep the framing fixed throughout each clip.
         boolean helm=raft.studyAction==StudyManeuver.RUDDER||raft.studyAction==StudyManeuver.BRAKE;
         boolean push=raft.studyAction==StudyManeuver.PUSH;
-        zoom=focus?Math.min(width/(helm?3.99:2.38),height/(helm?3.34:push?2.43:1.98))
+        boolean paddle=raft.studyAction==CrewLife.IDLE||raft.studyAction==StudyManeuver.PLANT;
+        zoom=focus?Math.min(width/(helm?3.99:paddle?3.16:2.38),height/(helm?3.34:paddle?2.76:push?2.43:1.98))
                 :Math.min(width/6.36,height/(helm?5.54:4.92));
         double a=focus?Boat.seatX(seat):0,f=focus?Boat.seatY(seat):0;
         if(focus&&helm)f-=.33;
-        if(focus&&push)a+=Math.signum(a)*.24;
-        double z=focus?(helm?.56:.74):.53;
+        if(focus&&(push||paddle))a+=Math.signum(a)*.24;
+        double z=focus?(helm||paddle?.56:.74):.53;
         double cx=raft.x(a,f,z),cy=raft.y(a,f,z);
         if(helm){
             // Perspective brings the tip closer when looking straight at the stern.
@@ -149,6 +150,15 @@ final class RiverView {
             double y=Boat.seatY(seat)-1.41;
             double margin=.33*raft.scale(x,y,-.11);
             cy=Math.min(cy,raft.y(x,y,-.11)+height*.5-margin);
+        }
+        if(paddle){
+            // Include both ends of the working stroke and the tip below the
+            // surface. Never track the moving blade with the camera.
+            double x=Boat.seatX(seat)+Math.signum(Boat.seatX(seat))*.70;
+            for(int sign=-1;sign<=1;sign+=2){
+                double y=Boat.seatY(seat)+sign*.85;
+                cy=Math.min(cy,raft.y(x,y,-.15)+height*.5-.30*raft.scale(x,y,-.15));
+            }
         }
         offsetX=midX-cx;base=midY-cy;
         raft.focusSeat=seat;raft.solo=focus;raft.drawn=illustrated;

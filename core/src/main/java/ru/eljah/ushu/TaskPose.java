@@ -12,10 +12,11 @@ import static ru.eljah.ushu.RowPose.*;
  * seat and mirrored on the port tube. This stores no gameplay state. */
 final class TaskPose {
     static final double FETCHED=.32, STOW=.76, READY=.92;
+    private static final double FETCH_SECONDS=5, STOW_SECONDS=4;
     int action;
     CrewArt.Layer from,to;
     final Point pocket=new Point(),mouth=new Point();
-    double phase,flap,visible,spread,lift,bite,tilt,cap;
+    double phase,flap,visible,spread,lift,bite,food,tilt,cap;
     boolean wet;
     private double x,y,side;
 
@@ -35,19 +36,45 @@ final class TaskPose {
         return smooth(a,b,t)*(1-smooth(c,d,t));
     }
     private static double mix(double a,double b,double f){return a+(b-a)*f;}
+    // Budget five seconds to park the paddle and unpack, four to stow and
+    // resume. The person's speed scales all three parts together. The extra
+    // time belongs to changing clothes or eating, not to a slow arm swing.
+    static double motionPhase(int kind,double progress,boolean fullChange){
+        if(kind!=CHANGE&&kind!=EAT)return progress;
+        double duration=kind==EAT?SNACK_SECONDS:fullChange?OUTFIT_SECONDS:SHELL_SECONDS;
+        double elapsed=progress*duration,stowAt=duration-STOW_SECONDS;
+        if(elapsed<FETCH_SECONDS)return FETCHED*elapsed/FETCH_SECONDS;
+        if(elapsed>=stowAt)return mix(STOW,1,(elapsed-stowAt)/STOW_SECONDS);
+        return mix(FETCHED,STOW,(elapsed-FETCH_SECONDS)/(stowAt-FETCH_SECONDS));
+    }
+
+    // One mouthful every 4.7 seconds. Both the reach and the portion left
+    // in the hand are sampled from the same clock, including when seeking.
+    private double eat(double t){
+        double chew=0;
+        food=smooth(.331,.37,t);
+        for(int i=0;i<4;i++){
+            double u=t-(.39+.09*i);
+            bite+=arc(u,-.02,-.004,.004,.021);
+            food-=.25*smooth(-.003,.006,u);
+            chew+=arc(u,.005,.019,.059,.077);
+        }
+        return chew;
+    }
     private void aim(Point p,double outward,double forward,double up,double f){
         p.set(mix(p.x,x+side*outward,f),mix(p.y,y+forward,f),mix(p.z,up,f));
     }
 
     void play(RowPose r,Boat b,int seat,int id,int kind,double progress,
-              CrewArt.Layer source,CrewArt.Layer target,double now){
+              CrewArt.Layer source,CrewArt.Layer target,boolean soaked,double now){
         // Sample the actual idle grip, including the character's stature.
         // Previous frames cannot affect a seek, replay or resumed snapshot.
         r.reset();
         r.solve(seat,id,now,b.bladeX(seat),b.bladeY(seat),b.bladeZ(seat),now,0);
         r.resting=true;
-        action=kind;from=source;to=target;wet=false;
-        double t=phase=max(0,min(1,progress));
+        action=kind;from=source;to=target;wet=soaked;
+        boolean full=soaked||from==SWIM||to==SWIM;
+        double t=phase=motionPhase(kind,max(0,min(1,progress)),full);
         x=Boat.seatX(seat);y=Boat.seatY(seat);side=r.side;
         LoadPlan.Item bag=LoadPlan.bag(seat);
         pocket.set(bag.x+side*(bag.w*.5-.022),bag.y-bag.length*.5+.068,bag.z+bag.height*.5);
@@ -61,14 +88,13 @@ final class TaskPose {
         spread=arc(t,FETCHED,.423,.667,STOW);
         double up=arc(t,.394,.521,.545,.67);
         double knees=arc(t,.562,.656,.719,.78);
-        double first=arc(t,.405,.492,.514,.585);
-        double second=arc(t,.588,.662,.675,.736);
-        bite=kind==EAT?first+second:0;
+        bite=food=0;
+        double chew=kind==EAT?eat(t):0;
         cap=kind==DRINK?arc(t,.337,.407,.674,.748):0;
         double sip=kind==DRINK?arc(t,.406,.488,.654,.732):0;
         tilt=sip*(1.54+.23*arc(t,.485,.545,.616,.656)+.046*sin(67*t));
         lift=kind==CHANGE?up:0;
-        if(kind!=CHANGE)knees=0;
+        if(kind!=CHANGE||!full)knees=0;
         double open=kind==PACK?0:spread;
         double pack=kind==PACK?spread*(.5+.5*cos(37*t)):0;
         double tip=.024*sin(83*t)*sip;
@@ -78,13 +104,14 @@ final class TaskPose {
         double dz=sqrt(len*len-dx*dx-dy*dy);
         aim(r.neck,dx*side,dy,LoadPlan.PELVIS+dz,park);
         r.twist=mix(r.twist,side*(.91*reach+.135*knees-.065*open),park);
-        r.look=mix(r.look,side*(1.86*reach+.10+.17*knees-.16*open),park);
+        r.look=mix(r.look,side*(1.86*reach+.10+.17*knees-.16*open+.18*chew),park);
         r.roll=mix(r.roll,side*(-.17*reach-.07*knees+.06*lift+.12*sip),park);
         r.power*=1-park;r.lag=0;
         double rx=.203*side*cos(r.twist),ry=-.203*side*sin(r.twist);
         r.in.root.set(r.neck.x-rx,r.neck.y-ry,r.neck.z+.018*r.power);
         r.out.root.set(r.neck.x+rx,r.neck.y+ry,r.neck.z-.046*r.power);
         double nod=.063*reach+.037*knees+.036*lift+.027*bite-.032*sip+tip;
+        if(chew>0)nod+=.009*chew*sin(471*t);
         aim(r.head,(r.neck.x-x)*side+.053*reach,dy+.06+.04*knees-.10*sip,r.neck.z+.201-nod,park);
         mouth.set(r.head.x+.142*sin(r.look),r.head.y+.142*cos(r.look),r.head.z-.084);
 
@@ -111,12 +138,17 @@ final class TaskPose {
             double high=.928+.578*lift-.125*knees-.119*pack;
             double width=.075+.237*spread+.062*lift;
             double forward=.377-.266*lift+.046*knees;
-            aim(hand,width,forward,high+.053*spread,spread);
-            aim(other,-width,forward,high-.025*spread,spread);
+            // Pull one side at a time. Alternate the high wrist while
+            // working the sleeves and reach down to adjust each trouser leg.
+            double pull=kind==CHANGE?.069*spread*sin((full?241:86)*(t-FETCHED)):0;
+            double outer=knees*arc(t,.60,.64,.658,.686);
+            double inner=knees*arc(t,.677,.70,.714,.758);
+            aim(hand,width-.09*outer,forward-.10*outer,high+.053*spread+pull-.14*outer,spread);
+            aim(other,-width+.09*inner,forward-.08*inner,high-.025*spread-pull-.12*inner,spread);
         }else if(kind==EAT){
-            // Tear open the packet, take two bites, return the wrapper.
+            // Lower the sandwich between mouthfuls.
             aim(other,-.143,.346,.947,open);
-            aim(hand,.094,.391,1.022,open);
+            aim(hand,.094,.391,1.022-.066*chew,open);
             aim(hand,side*(mouth.x-x)+.052,mouth.y-y+.079,mouth.z-.047,bite);
         }else if(kind==DRINK){
             double uncork=arc(t,.31,.345,.735,.765);

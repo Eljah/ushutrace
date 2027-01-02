@@ -117,6 +117,7 @@ final class StrokeGesture {
         return across[0]<0?4:5;
     }
 
+    boolean plantTap(){return water&&!dragged&&person>=0;}
     boolean rudderTap(){return water&&!dragged&&stern>=0;}
 
     // Selection follows the whole trace, including sparse touch events. A single
@@ -158,7 +159,7 @@ final class StrokeGesture {
     void release(Race race,double clock){
         if(target<0)return;
         if(!dragged){
-            if(water&&person>=0)race.plant(person);
+            if(plantTap())race.plant(person);
             else if(rudderTap())race.rudder(stern);
             else race.command(target,false);
             target=-1;

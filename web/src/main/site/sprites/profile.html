@@ -45,7 +45,7 @@ fieldset{min-width:0}
 <button id="play" title="Пауза" aria-label="Пауза">❚❚</button>
 <div class="track"><label for="cycle"><b id="stage">Захват</b><span id="percent">0 %</span></label><input id="cycle" type="range" min="0" max="1000" value="0"></div>
 <fieldset id="camera"><legend>Вид с борта</legend><button aria-pressed="true">Справа</button><button aria-pressed="false">Слева</button></fieldset>
-<fieldset id="direction"><legend>Движение</legend><button aria-pressed="true">Гребок</button><button aria-pressed="false">Табан</button></fieldset>
+<fieldset id="direction"><legend>Движение</legend><button aria-pressed="true">Гребок вперёд</button><button aria-pressed="false">Гребок назад</button></fieldset>
 <div data-languages></div>
 </footer>
 </main>
@@ -69,8 +69,8 @@ window.ushut.add(`
 Справа|Right|Уңнан|Пурла
 Слева|Left|Сулдан|Шола
 Движение|Movement|Хәрәкәт|Кузе куаш
-Гребок|Stroke|Ишү|Куымаш
-Табан|Backpaddle|Кире ишү|Шеҥгек куаш
+Гребок вперёд|Forward stroke|Алга ишү|Ончыко куаш
+Гребок назад|Backstroke|Артка ишү|Шеҥгек куаш
 `);
 window.ushut.mount();
 </script>

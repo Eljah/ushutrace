@@ -19,6 +19,33 @@ public class VoiceTest {
     private final Input input = new Input();
     private final Voice voice = new Voice(input, null);
 
+    @Test public void eachPaddlerAndGroupHasThreeDistinctPaddleCommands() {
+        voice.setNames(TEAM);
+        assertEquals(18, Voice.DUCK);
+        assertEquals(19, Voice.REVERSE);
+        assertEquals(28, Voice.COUNT);
+        for (int group = 0; group < 9; group++) {
+            int forward = group * 2, brace = forward + 1, reverse = Voice.REVERSE + group;
+            for (int id : new int[]{forward, brace, reverse}) {
+                assertEquals(group, Voice.target(id));
+                assertEquals(id == brace, Voice.brace(id));
+                assertEquals(id == reverse, Voice.reverse(id));
+            }
+            assertTrue(voice.label(forward).endsWith(" алга"));
+            assertTrue(voice.label(brace).endsWith(" табан"));
+            assertTrue(voice.label(reverse).endsWith(" артка"));
+            assertNotEquals(voice.meaning(reverse), voice.meaning(brace));
+        }
+        assertEquals("барыгыз артка", voice.displayPhrase(Voice.REVERSE + 8));
+        assertEquals("Все гребцы · табан", voice.meaning(17));
+        assertEquals("Все гребцы назад", voice.meaning(Voice.REVERSE + 8));
+        for (int id : new int[]{-1, Voice.DUCK, Voice.COUNT}) {
+            assertEquals(-1, Voice.target(id));
+            assertFalse(Voice.brace(id));
+            assertFalse(Voice.reverse(id));
+        }
+    }
+
     // Two artificial modulated sounds, deliberately sent in blocks not aligned to VAD.
     private int play(int first, int second, int samples, double gain) {
         short[] data = new short[samples + 8000];
@@ -42,6 +69,8 @@ public class VoiceTest {
         String template = Features.encode(new byte[13 * 16]);
         values.put("уңлар алга", template);
         values.put("уңлар табан", template);
+        values.put("уңнар артка", template);
+        values.put("Булат артка", template);
         Preferences prefs = (Preferences) Proxy.newProxyInstance(
                 Preferences.class.getClassLoader(), new Class<?>[]{Preferences.class},
                 (proxy, method, args) -> {
@@ -58,10 +87,33 @@ public class VoiceTest {
         assertEquals("уңнар табан", saved.label(15));
         assertTrue(saved.trained(14));
         assertTrue(saved.trained(15));
+        assertTrue(saved.trained(Voice.REVERSE + 7));
+        saved.setNames(TEAM);
+        assertTrue(saved.trained(Voice.REVERSE + 1));
         saved.clear(14);
+        saved.clear(Voice.REVERSE + 1);
         Voice restored = new Voice(input, prefs);
+        restored.setNames(TEAM);
         assertFalse(restored.trained(14));
         assertTrue(restored.trained(15));
+        assertTrue(restored.trained(Voice.REVERSE + 7));
+        assertFalse(restored.trained(Voice.REVERSE + 1));
+    }
+
+    @Test public void reverseAndBraceRecordingsFollowTheSamePersonAfterSwap() {
+        voice.setNames(TEAM);
+        voice.train(1);
+        assertEquals(-1, play(610, 1450, 11200, 8000));
+        voice.train(Voice.REVERSE);
+        assertEquals(-1, play(2400, 410, 11200, 8000));
+        voice.setNames(new String[]{"Булат", "Ләйсән", "Аня", "Егор", "Илдар", "Зилә"});
+        assertFalse(voice.trained(Voice.REVERSE));
+        assertEquals("Ләйсән артка", voice.label(Voice.REVERSE + 1));
+        voice.listen();
+        assertEquals(3, play(610, 1450, 11200, 8000));
+        assertEquals(voice.meaning(3), voice.displayStatus());
+        assertEquals(Voice.REVERSE + 1, play(2400, 410, 11200, 8000));
+        assertEquals(voice.meaning(Voice.REVERSE + 1), voice.displayStatus());
     }
 
     @Test public void trainsOnlyOnRequestAndFollowsNameAfterSwap() {

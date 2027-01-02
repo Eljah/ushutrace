@@ -191,6 +191,8 @@ public final class Boat {
     /** Visible forward stroke, excluding the aerial return and backwater. */
     public boolean driving(int i){return stroking(i)&&paddles[i].z<0&&paddles[i].dy<-.10;}
     public boolean stroking(int i) { return paddles[i].busy && !paddles[i].bracing(); }
+    /** +1 forward, -1 reverse, 0 for a transverse path or no active stroke. */
+    public int strokeDirection(int i){return stroking(i)?paddles[i].strokeDirection():0;}
     public boolean stroke(int i, boolean reverse) {
         if(feet[i].active())return false;
         return feet[i].start(this,paddles[i],0,reverse?-1:1,1)||paddles[i].start(reverse);

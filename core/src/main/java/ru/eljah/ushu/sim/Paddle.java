@@ -43,6 +43,13 @@ final class Paddle {
         dx=dy=0;
     }
 
+    // Use the immersed path, including during approach and recovery. Instantaneous
+    // velocity is zero in the air and changes sign when a blade is brought back.
+    int strokeDirection(){
+        double travel=ys[0]-ys[N];
+        return abs(travel)<=StrokeLimits.DEAD_ZONE?0:travel>0?1:-1;
+    }
+
     boolean bracing(){return planted||lifting;}
 
     void plant(boolean down){plant(down,false);}

@@ -2,9 +2,9 @@ package ru.eljah.ushu;
 
 import ru.eljah.ushu.sim.Boat;
 
-/** Seekable stern maneuvers on the turntable. All distances are in hull metres. */
+/** Seekable paddle and foot maneuvers on the turntable. All distances are in hull metres. */
 final class StudyManeuver {
-    static final int RUDDER=101,BRAKE=102,PUSH=103;
+    static final int RUDDER=101,BRAKE=102,PUSH=103,PLANT=104;
     static final double LOG_RADIUS=.20;
     double logX,logStart,logEnd,logZ;
 
@@ -30,7 +30,9 @@ final class StudyManeuver {
             if(t>0&&t<duration)
                 b.rehearsePush(seat,age,logX,logStart,logEnd,logZ,LOG_RADIUS);
         }else if(t>0&&t<duration){
-            b.rudder(seat,true);
+            // The regular brace starts beside the seat, without a stern sweep.
+            if(action==PLANT)b.rehearseBrace(seat);
+            else b.rudder(seat,true);
             if(action==BRAKE&&t>.8){
                 // Switch from the longitudinal stern rudder to the full
                 // transverse face alongside the paddler, then recover.

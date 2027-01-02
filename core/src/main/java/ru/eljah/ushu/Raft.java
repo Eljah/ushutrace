@@ -94,9 +94,10 @@ final class Raft {
     }
     void previewTask(int seat,int action,CrewArt.Layer target,double phase){
         if(action==CrewLife.IDLE)return;
+        studyAction=action;
         RowPose r=player.poses[seat];
         b.restPaddles(); // The other five poses have already been sampled.
-        r.task.play(r,b,seat,comparison.seats[seat],action,phase,studyLayer,target,0);
+        r.task.play(r,b,seat,comparison.seats[seat],action,phase,studyLayer,target,false,0);
     }
     void use(Boat boat){
         b=boat;

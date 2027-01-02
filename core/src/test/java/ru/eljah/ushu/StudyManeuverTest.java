@@ -12,6 +12,26 @@ public class StudyManeuverTest {
     private final Boat boat=new Boat(new River());
     private final StudyManeuver study=new StudyManeuver();
 
+    @Test public void tabanHoldsABladeBesideTheSeatWithoutDrawingItOrSettingARudder(){
+        for(int seat=0;seat<6;seat++){
+            study.pose(boat,seat,PLANT,.2);
+            double y=boat.bladeY(seat);
+            assertEquals(Boat.seatY(seat),y,.1);
+            for(double phase:new double[]{.30,.5,.65,.4}){
+                study.pose(boat,seat,PLANT,phase);
+                assertTrue(boat.planted(seat));
+                assertFalse(boat.rudder(seat));
+                assertFalse(boat.stroking(seat));
+                assertEquals(y,boat.bladeY(seat),1e-12);
+                assertEquals(0,boat.rudderTurn(seat),0);
+                assertTrue(boat.bladeZ(seat)<0);
+            }
+            study.pose(boat,seat,PLANT,.97);
+            assertFalse(boat.busy(seat));
+            assertTrue(boat.bladeZ(seat)>0);
+        }
+    }
+
     @Test public void rudderAndBrakePresentDifferentFacesOnBothSides(){
         for(int seat=4;seat<=5;seat++){
             study.pose(boat,seat,RUDDER,.5);
@@ -73,7 +93,7 @@ public class StudyManeuverTest {
         double[] before=boat.motion();
         study.pose(boat,5,PUSH,.45);
         double x=boat.push(5).targetX(boat);
-        for(int action:new int[]{BRAKE,RUDDER,PUSH}){
+        for(int action:new int[]{BRAKE,RUDDER,PUSH,PLANT}){
             for(double phase:new double[]{.91,.25,.73,.12,.50,.99,0,1}){
                 study.pose(boat,4,action,phase);
                 for(int seat=0;seat<6;seat++){

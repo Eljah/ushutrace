@@ -8,11 +8,12 @@ import java.util.Arrays;
 
 /**
  * Offline phrase recognition with optional personal templates. Game-thread API.
- * Stroke IDs 0..17 pair six seats and three groups with forward/back.
- * The optional duck template is a distinct crew action, outside the neural classes.
+ * IDs 0..17 pair six seats and three groups with a forward stroke or a brace.
+ * Duck and reverse strokes have separate personal templates. The trained model
+ * retains its original vocabulary and does not recognise reverse strokes.
  */
 public final class Voice {
-    public static final int DUCK=18, COUNT=DUCK+1;
+    public static final int DUCK=18, REVERSE=19, COUNT=REVERSE+9;
     private static final String DUCK_KEY="Иелегез!";
     private final Features features = new Features();
     private final Microphone mic;
@@ -81,7 +82,8 @@ public final class Voice {
     Voice(Microphone microphone, Preferences prefs) {
         mic = microphone;
         this.prefs = prefs;
-        load(12, COUNT);
+        load(12, REVERSE);
+        load(REVERSE + 6, COUNT);
     }
 
     /** Templates follow a name when a player changes seats. */
@@ -95,11 +97,14 @@ public final class Voice {
         String[] before = Arrays.copyOf(names, names.length);
         System.arraycopy(crew, 0, names, 0, 6);
         load(0, 12);
+        load(REVERSE, REVERSE + 6);
         choice.map(this);
         for (int i = 0; i < 6; i++)
             for (int j = 0; j < 6; j++)
-                if (before[j].equals(crew[i]))
+                if (before[j].equals(crew[i])) {
                     System.arraycopy(old, 2*j, templates, 2*i, 2);
+                    templates[REVERSE + i] = old[REVERSE + j];
+                }
     }
 
     private void load(int from, int to) {
@@ -118,9 +123,26 @@ public final class Voice {
         }
     }
 
-    private String action(int i) { return i%2==0?" алга":" табан"; }
-    public String label(int i) { return i==DUCK?DUCK_KEY:(i<12?spokenName(names[i/2]):names[i/2])+action(i); }
-    public String displayPhrase(int i) { return i==DUCK?t("Расчёска!"):(i<12?t(names[i/2]):names[i/2])+action(i); }
+    public static boolean brace(int command) { return command >= 0 && command < DUCK && (command & 1) != 0; }
+    public static boolean reverse(int command) { return command >= REVERSE && command < COUNT; }
+    /** Seats 0..5, port 6, starboard 7, all 8. Duck has no paddle target. */
+    public static int target(int command) {
+        if (reverse(command)) return command - REVERSE;
+        return command >= 0 && command < DUCK ? command / 2 : -1;
+    }
+
+    private static String action(int i) { return reverse(i) ? " артка" : brace(i) ? " табан" : " алга"; }
+    /** Labels also serve as persistent template keys, so keep them in Tatar. */
+    public String label(int i) {
+        if (i == DUCK) return DUCK_KEY;
+        int group = target(i);
+        return (group < 6 ? spokenName(names[group]) : names[group]) + action(i);
+    }
+    public String displayPhrase(int i) {
+        if (i == DUCK) return t("Расчёска!");
+        int group = target(i);
+        return (group < 6 ? t(names[group]) : names[group]) + action(i);
+    }
     public boolean trained(int i) { return templates[i] != null; }
     public int count() {
         int count = 0;
@@ -130,12 +152,11 @@ public final class Voice {
     public boolean active() { return stream != null; }
     public boolean listening() { return active() && training < 0; }
     public int training() { return training; }
-    /** Labels also serve as persistent template keys, so keep them in Tatar. */
     public String meaning(int i) {
         if(i==DUCK)return displayPhrase(i);
-        int group=i/2;
+        int group=target(i);
         return t(group<6?names[group]:group==6?"Слева":group==7?"Справа":"Все гребцы")
-                +t(i%2==0?" вперёд":" назад");
+                +t(brace(i)?" · табан":reverse(i)?" назад":" вперёд");
     }
     public String displayStatus() {
         if(status.startsWith("Записано ")||status.startsWith("Скажите «")){
@@ -407,7 +428,9 @@ public final class Voice {
         if(query.length*2<reference.length||query.length>reference.length*2)return false;
         double score=features.distance(query,reference);
         if(score>4)return false;
-        for(int i=0;i<DUCK;i++)if(templates[i]!=null&&
+        // Extra reverse recordings must not change recognition in neural modes.
+        int end=mode==0?COUNT:DUCK;
+        for(int i=0;i<end;i++)if(i!=DUCK&&templates[i]!=null&&
                 score>=.80*features.distance(query,templates[i]))return false;
         return true;
     }
@@ -415,8 +438,8 @@ public final class Voice {
     private int match(byte[] query) {
         double best = Double.POSITIVE_INFINITY;
         int found = -1;
-        for (int i = 0; i < DUCK; i++) {
-            if (templates[i] == null) continue;
+        for (int i = 0; i < COUNT; i++) {
+            if (i == DUCK || templates[i] == null) continue;
             double d = features.distance(query, templates[i]);
             if (found < 0 || d < best) {
                 best = d;

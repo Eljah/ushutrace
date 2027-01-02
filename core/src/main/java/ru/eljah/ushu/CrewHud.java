@@ -53,7 +53,7 @@ final class CrewHud {
         if(q.brush.snagged(i)&&abs(q.brush.extension(i))>.10)return "Тянет за борт";
         if(q.brush.blocked(i))return "Задело веткой";
         if(race.boat.push(i).active())return race.boat.push(i).impulse()>0?"Толчок":"Упор";
-        if(hasTask(life))return taskName(life.action(),life.progress());
+        if(hasTask(life))return taskName(life.action(),TaskPose.motionPhase(life.action(),life.progress(),life.fullChange()));
         if(life.action()==CrewLife.PACK)return "Укладка";
         if(q.effort(i).exhausted())return "Выдохся";
         if(q.ashore)return "Привал";
@@ -71,8 +71,11 @@ final class CrewHud {
         if(life.hungry())return "Голод";
         if(q.effort(i).limited())return "Сбавил темп";
         if(race.boat.rudder(i))return "Руль";
-        if(race.boat.stroking(i))return "Гребок";
-        if(race.boat.planted(i))return "Упор";
+        if(race.boat.stroking(i)){
+            int direction=race.boat.strokeDirection(i);
+            return direction>0?"Гребок вперёд":direction<0?"Гребок назад":"Гребок вбок";
+        }
+        if(race.boat.planted(i))return race.boat.grip(i).holding()?"Упор":"Табан";
         return "Готов";
     }
     private static int alert(Race race,MatchOrders q){

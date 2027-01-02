@@ -38,6 +38,9 @@ public class LanguageTest {
                 assertEquals(new String[]{"Справа вперёд","right side forward","уңнар алга","пурла могыр ончыко"}[i],v.meaning(14));
                 assertEquals("барыгыз алга",v.label(16));
                 assertEquals("барыгыз табан",v.label(17));
+                assertEquals("барыгыз артка",v.label(Voice.REVERSE+8));
+                assertNotEquals(v.meaning(17),v.meaning(Voice.REVERSE+8));
+                assertNotEquals(Language.t("Табан"),Language.t("Гребок назад"));
                 assertEquals(new String[]{"Все гребцы вперёд","everyone forward","бергә алга","пырля ончыко"}[i],v.meaning(16));
                 for(String row:table.split("\n")){
                     if(row.startsWith("#"))continue;

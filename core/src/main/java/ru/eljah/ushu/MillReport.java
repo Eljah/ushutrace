@@ -178,8 +178,8 @@ final class MillReport {
             double size=18+10*k;
             p.text(time(o.sent-r.stageStart),x+24,y,size,colour);
             p.text((o.seat+1)+"   "+t(crew.at(o.seat).name),x+156,y,size,colour);
-            p.text(o.brace==Race.RUDDER?t("Руль"):o.brace>0?t("В воду"):
-                o.brace<0?t("Поднять"):o.back?t("Табан"):t("Вперёд"),x+363,y,size,colour);
+            p.textFit(t(o.brace==Race.RUDDER?"Руль":o.brace==Race.PLANT?"Табан":
+                o.brace==Race.LIFT?"Поднять":o.back?"Гребок назад":"Гребок вперёд"),x+363,y,size,colour,136);
             p.text(o.started()?round(1000*(o.start-o.sent))+t(" мс"):"—",x+507,y,size,colour);
             p.text(o.started()?time(o.start-r.stageStart):t("Нет"),x+678,y,size,colour);
             p.text(metres(o.station),x+843,y,size,colour);

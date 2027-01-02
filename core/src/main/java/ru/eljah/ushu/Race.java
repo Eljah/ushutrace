@@ -381,6 +381,24 @@ final class Race implements Boat.Obstacles {
         else boat.plant(seat,mode==PLANT);
         if(log!=null)log.brace(seat,mode,sent,time,station);
     }
+    /** A group call must not invert a half-planted side. Lower the
+     * missing blades first. Repeat when all available blades are down
+     * to lift them. Each seat still uses the ordinary input queue. */
+    void voiceBrace(int target){
+        int seats=0,down=0;
+        for(int i=0;i<6;i++)if(includes(target,i)){
+            if(boat.push(i).active()||trip.absent(i))continue;
+            if(fleet!=null&&fleet.withEffort){
+                MatchOrders q=fleet.orders[slot];
+                if(q.life(i).busy()||q.effort(i).exhausted()||q.brush.blocked(i))continue;
+            }
+            seats|=1<<i;
+            if(boat.planted(i)&&!boat.rudder(i))down|=1<<i;
+        }
+        int toggle=seats==down?down:seats&~down;
+        for(int i=0;i<6;i++)if((toggle&(1<<i))!=0)plant(i);
+    }
+
     void command(int target, boolean back){
         if(done)return;
         if(send(back?MatchOrders.BACK:MatchOrders.FORWARD,target,null,null,0,0))return;

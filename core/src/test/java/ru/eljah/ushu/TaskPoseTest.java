@@ -25,10 +25,10 @@ public class TaskPoseTest {
     @Test public void bothSidesReachThePackAndTakeBackTheSamePaddle(){
         RowPose pose=new RowPose(),prev=new RowPose();
         for(int kind:new int[]{EAT,DRINK,CHANGE,PACK})for(int id=0;id<Crew.TEAM.length;id++){
-            int ticks=durationTicks(id,kind);
+            int ticks=durationTicks(id,kind,false);
             for(int i=0;i<6;i++)for(int step=0;step<=ticks;step++){
-                double t=step/(double)ticks;
-                pose.task.play(pose,boat,i,id,kind,t,DAY,RAIN,0);
+                pose.task.play(pose,boat,i,id,kind,step/(double)ticks,DAY,RAIN,false,0);
+                double t=pose.task.phase;
                 arm(pose.in);arm(pose.out);
                 if(t<.19||t>.86)assertEquals(0,pose.task.visible,0);
                 if(t>.19&&t<.21){
@@ -54,17 +54,50 @@ public class TaskPoseTest {
         }
     }
 
-    @Test public void twoBitesAndAnUncappedBottleAtTheLips(){
+    @Test public void longerJobsKeepNormalUnpackingAndStowingSpeeds(){
+        for(int seconds:new int[]{26,32,72}){
+            int action=seconds==32?EAT:CHANGE;
+            boolean full=seconds==72;
+            assertEquals(TaskPose.FETCHED,TaskPose.motionPhase(action,5./seconds,full),1e-12);
+            assertEquals(TaskPose.STOW,TaskPose.motionPhase(action,1-4./seconds,full),1e-12);
+            double last=0;
+            for(int tick=1;tick<=seconds*60;tick++){
+                double next=TaskPose.motionPhase(action,tick/(seconds*60.),full);
+                assertTrue(next>last);
+                last=next;
+            }
+            assertEquals(1,last,0);
+        }
+        assertEquals(.65,TaskPose.motionPhase(DRINK,.65,false),0);
+    }
+
+    @Test public void fourMouthfulsSeparatedByChewingAndAnUncappedBottleAtTheLips(){
         RowPose p=new RowPose();
         for(int i=0;i<6;i++){
-            for(double t:new double[]{.5,.67}){
-                p.task.play(p,boat,i,i,EAT,t,SWIM,SWIM,0);
-                assertEquals(1,p.task.bite,0);
-                assertTrue(distance(p.out.hand,p.task.mouth)<.11);
+            int bites=0,last=-1000,ticks=durationTicks(i,EAT,false);
+            double portion=1;
+            for(int j=0;j<=ticks;j++){
+                boolean up=p.task.bite==1;
+                p.task.play(p,boat,i,i,EAT,j/(double)ticks,SWIM,SWIM,false,0);
+                if(!up&&p.task.bite==1){
+                    assertTrue(distance(p.out.hand,p.task.mouth)<.11);
+                    assertTrue(j-last>3*60);
+                    last=j;
+                    bites++;
+                }
+                if(bites>0){
+                    assertTrue(p.task.food<=portion);
+                    portion=p.task.food;
+                    if(j==last+2*60){
+                        assertEquals(0,p.task.bite,0);
+                        assertTrue(distance(p.out.hand,p.task.mouth)>.26);
+                        assertEquals(1-bites*.25,portion,1e-8);
+                    }
+                }
             }
-            p.task.play(p,boat,i,i,EAT,.585,SWIM,SWIM,0);
-            assertEquals(0,p.task.bite,0);
-            p.task.play(p,boat,i,i,DRINK,.55,RAIN,RAIN,0);
+            assertEquals(4,bites);
+            assertEquals(0,portion,0);
+            p.task.play(p,boat,i,i,DRINK,.55,RAIN,RAIN,false,0);
             assertEquals(1,p.task.cap,0);
             Point h=p.out.hand,m=p.task.mouth;
             assertEquals(m.x,h.x,1e-9);
@@ -80,7 +113,9 @@ public class TaskPoseTest {
         CrewEffort effort=new CrewEffort(id);
         for(int i=0;i<3600&&l.action()!=CHANGE;i++)l.tick(effort,sky,sky==Weather.SUN,0,true,false);
         assertEquals(CHANGE,l.action());
-        int ticks=durationTicks(id,CHANGE);
+        boolean full=from==SWIM||target==SWIM||l.wet();
+        int ticks=durationTicks(id,CHANGE,full);
+        assertEquals(ticks,l.remaining());
         for(int i=0;i<ticks;i++){
             double t=i/(double)ticks;
             assertEquals(t,l.progress(),1e-12);
@@ -90,6 +125,8 @@ public class TaskPoseTest {
             TaskPose a=p.task;
             assertSame(target,a.to);
             assertSame(from,a.from);
+            t=TaskPose.motionPhase(CHANGE,t,full);
+            assertEquals(t,a.phase,0);
             assertEquals(t>=.49,a.sleeve(false));
             assertEquals(t>=.565,a.sleeve(true));
             assertEquals(t>=.55,a.dressed());
@@ -134,7 +171,7 @@ public class TaskPoseTest {
         l.tick(e,Weather.CLOUD,false,90,true,false);
         for(int action:new int[]{DRINK,EAT}){
             assertEquals(action,l.action());
-            for(int i=0;i<durationTicks(id,action)/2;i++)l.tick(e,Weather.CLOUD,false,0,true,false);
+            for(int i=0;i<durationTicks(id,action,false)/2;i++)l.tick(e,Weather.CLOUD,false,0,true,false);
             restore(l,id);
             assertFalse(p.updateAboard(boat,0,id,1,false,q,false));
             assertEquals(1,p.task.visible,0);

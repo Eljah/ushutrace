@@ -162,8 +162,7 @@ final class PaddleInk {
         raft.bar(ax,ay,az,ax+.024*d.x,ay+.024*d.y,az+.024*d.z,.059,0xffbd3d,.036);
         // A thin spine remains visible when both sides are foreshortened.
         boolean immersed=afloat?f!=null&&f.wet>0:
-                (raft.studyAction==StudyManeuver.RUDDER||raft.studyAction==StudyManeuver.BRAKE)
-                &&seat==raft.focusSeat&&b.planted(seat)&&a.z<.12;
+                seat==raft.focusSeat&&(b.planted(seat)||b.stroking(seat))&&a.z<.12;
         raft.bar(ax,ay,az,a.x-.23*d.x,a.y-.23*d.y,a.z-.23*d.z,.033,0x47352d,.017);
         double cut=immersed?waterline(r):-1;
         double[] prev=first,next=second;

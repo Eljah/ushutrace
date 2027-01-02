@@ -34,8 +34,10 @@ public class CrewProfileTest {
         assertEquals(1440,CrewProfile.durationTicks(30,CrewProfile.of(0).kWeather));
         assertEquals(576,CrewProfile.durationTicks(12,CrewProfile.of(1).kWet));
         assertEquals(4500,CrewProfile.durationTicks(60,CrewProfile.of(4).kSat));
-        assertEquals(343,CrewProfile.durationTicks(6,CrewProfile.of(5).kChange));
-        for(int speed=70;speed<=140;speed++)for(int seconds:new int[]{0,3,4,5,6,12,30,60,400000}){
+        assertEquals(1486,CrewProfile.durationTicks(26,CrewProfile.of(5).kChange));
+        assertEquals(4115,CrewProfile.durationTicks(72,CrewProfile.of(5).kChange));
+        assertEquals(2134,CrewProfile.durationTicks(32,CrewProfile.of(5).kEat));
+        for(int speed=70;speed<=140;speed++)for(int seconds:new int[]{0,3,4,5,6,12,26,30,32,60,72,400000}){
             long scaled=6000L*seconds;
             long ticks=CrewProfile.durationTicks(seconds,speed/100.);
             assertTrue((ticks-1)*speed<scaled&&scaled<=ticks*speed);

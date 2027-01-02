@@ -64,6 +64,12 @@ public class DuckVoiceTest {
         Decoder engine=new Decoder();
         v.useEngine(engine,0);
         train(Voice.DUCK,480);
+        train(Voice.REVERSE+7,480);
+        v.listen();
+        mic.speak(480,9800,7000);
+        assertEquals(Voice.REVERSE+7,v.update(true));
+        // A personal reverse template wins a tie only in personal mode.
+        // The same sound still triggers the duck action in the neural modes.
         for(int mode:new int[]{6,18}){
             v.mode(mode);
             v.listen();

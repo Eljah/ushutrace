@@ -41,7 +41,14 @@ public class OutfitTest {
                 assertSame(hot?Outfit.BAREFOOT:boots,outfit.boots);
                 assertEquals(hot,outfit.jacket.vest!=0);
                 assertEquals(-1,outfit.jacket.torso); // neither uses a jacket atlas with an exposed vest
-                for(int i=0;i<3600;i++)life.tick(effort,hot?Weather.SUN:Weather.RAIN,hot,0,true,false);
+                Weather sky=hot?Weather.SUN:Weather.RAIN;
+                int wait=CrewProfile.durationTicks(30,CrewProfile.of(id).kWeather);
+                int change=CrewLife.durationTicks(id,CrewLife.CHANGE,hot);
+                for(int i=1;i<wait+change;i++)life.tick(effort,sky,hot,0,true,false);
+                assertEquals(CrewLife.CHANGE,life.action());
+                assertEquals(1,life.remaining());
+                assertNotSame(preview,CrewArt.Layer.current(life));
+                life.tick(effort,sky,hot,0,true,false);
                 assertSame(preview,CrewArt.Layer.current(life));
                 assertSame(base,layer.worn(base,crew.at(seat).gear,CrewArt.Layer.DAY,false));
                 assertSame(coat,base.jacket);

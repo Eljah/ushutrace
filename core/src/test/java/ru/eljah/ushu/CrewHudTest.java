@@ -9,7 +9,7 @@ public class CrewHudTest {
 
     private void phase(int seat,double progress,Weather weather,String expected){
         CrewLife life=orders.life(seat);
-        while(life.busy()&&life.progress()<progress)
+        while(life.busy()&&TaskPose.motionPhase(life.action(),life.progress(),life.fullChange())<progress)
             life.tick(orders.effort(seat),weather,false,0,false,false);
         assertEquals(expected,CrewHud.occupation(race,orders,seat));
     }

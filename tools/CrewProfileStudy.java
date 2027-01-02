@@ -32,11 +32,11 @@ public final class CrewProfileStudy {
         void report(int skill){
             double start=response(skill,0),trained=response(skill,400);
             double tired=latency(start,.8,.35);
-            System.out.printf(Locale.ROOT,"%s %.4f %d %d %.1f %d %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f%n",name,
+            System.out.printf(Locale.ROOT,"%s %.4f %d %d %.1f %d %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f%n",name,
                     learn(.25,1),(int)Math.ceil(60*latency(start,0,.7)),(int)Math.ceil(60*latency(trained,0,.7)),
                     1000*tired,(int)Math.ceil(60*tired),
                     firstSnack(),seconds(30,weather),seconds(12,wet),seconds(60,satiety),
-                    seconds(4,eat),seconds(3,drink),seconds(6,change),seconds(5,task));
+                    seconds(32,eat),seconds(3,drink),seconds(72,change),seconds(5,task),seconds(26,change));
         }
     }
     static double response(int skill,int orders){
@@ -51,7 +51,7 @@ public final class CrewProfileStudy {
         var source=Files.readString(Path.of("core/src/main/java/ru/eljah/ushu/Crew.java"));
         var friends=Pattern.compile("new Friend\\(\"([^\"]+)\",\\s*\"[^\"]*\",\\s*\"[^\"]*\",(?:\\s*\\d+,){4}\\s*(\\d+),").matcher(source);
         check(crew.size()==9,"expected nine profiles");
-        System.out.println("name E fresh_ticks practiced_ticks tired_ms tired_ticks H_min weather_s wet_s satiety_s eat_s drink_s change_s task_s");
+        System.out.println("name E fresh_ticks practiced_ticks tired_ms tired_ticks H_min weather_s wet_s satiety_s eat_s drink_s change_s task_s rain_s");
         for(int id=0;id<crew.size();id++){
             var p=crew.get(id);
             check(friends.find()&&p.id==id&&p.name.equals(friends.group(1)),"Crew.TEAM row "+id);
@@ -61,7 +61,8 @@ public final class CrewProfileStudy {
             check(p.latency(start,.8,.7)>p.latency(start,0,.7),"fatigue");
             check(response(skill,400)>start,"practice");
             check(p.firstSnack()>0&&p.firstSnack()<90,"hunger");
-            check(p.ticks(4,p.eat)>0&&p.ticks(3,p.drink)>0&&p.ticks(6,p.change)>0&&p.ticks(5,p.task)>0,"durations");
+            check(p.ticks(32,p.eat)>0&&p.ticks(3,p.drink)>0&&p.ticks(26,p.change)>0
+                    &&p.ticks(72,p.change)>p.ticks(26,p.change)&&p.ticks(5,p.task)>0,"durations");
             p.report(skill);
         }
         check(!friends.find(),"unmapped friends");

@@ -8,6 +8,7 @@ import static java.lang.Math.*;
  * unless explicitly in meal-clock minutes. State follows the person across seats. */
 final class CrewLife {
     static final int IDLE=0,EAT=1,DRINK=2,CHANGE=3,PACK=4,OVERBOARD=5;
+    static final int SNACK_SECONDS=32, SHELL_SECONDS=26, OUTFIT_SECONDS=72;
     private static final int DRY_TIME=600*60, SWIM_TIME=15*60, RETURN_TIME=8*60;
     private static final int NEVER=Integer.MAX_VALUE;
     private static final double EPS=1e-10;
@@ -35,24 +36,25 @@ final class CrewLife {
     int action(){return action;}
     int remaining(){return remaining;}
 
-    // The server already sends the personal profile, action and remaining
+    // The server already sends the profile, outfit, weather and remaining
     // ticks. A late join or a paused tab needs no extra animation clock.
-    static int durationTicks(int personId,int kind){
-        return durationTicks(CrewProfile.of(personId),kind);
+    static int durationTicks(int personId,int kind,boolean fullChange){
+        return durationTicks(CrewProfile.of(personId),kind,fullChange);
     }
-    private static int durationTicks(CrewProfile p,int kind){
+    private static int durationTicks(CrewProfile p,int kind,boolean fullChange){
         switch(kind){
-            case CHANGE:return CrewProfile.durationTicks(6,p.kChange);
-            case EAT:return CrewProfile.durationTicks(4,p.kEat);
+            case CHANGE:return CrewProfile.durationTicks(fullChange?OUTFIT_SECONDS:SHELL_SECONDS,p.kChange);
+            case EAT:return CrewProfile.durationTicks(SNACK_SECONDS,p.kEat);
             case DRINK:return CrewProfile.durationTicks(3,p.kDrink);
             case PACK:return CrewProfile.durationTicks(5,p.kTask);
             case OVERBOARD:return RETURN_TIME;
             default:return 0;
         }
     }
+    boolean fullChange(){return swimming()||hot||wet();}
     double progress(){
-        int total=durationTicks(profile,action);
-        return total==0?0:clamp(1-remaining/(double)total);
+        int total=durationTicks(profile,action,fullChange());
+        return total==0?0:clamp((total-remaining)/(double)total);
     }
     boolean nextSwim(){return canChange()?hot:swimming();}
     boolean nextRain(){return canChange()?rain:raincoat();}
@@ -164,12 +166,17 @@ final class CrewLife {
     }
 
     private void clothes(Weather weather,boolean heat){
+        boolean wasFull=action==CHANGE&&fullChange();
         hot=weather==Weather.SUN&&heat;
         rain=weather==Weather.RAIN;
         int rate=rain?0:weather==Weather.SUN?2:1;
         for(int i=0;i<2;i++)if(i!=worn)damp[i]=max(0,damp[i]-rate);
         if(action==OVERBOARD)return;
         if(swimTicks>0)swimTicks--;
+        // Requeue a different job if the weather changes mid-task. Never
+        // finish a full change on the shorter raincoat timer or spend a
+        // dry set after the need has disappeared.
+        if(action==CHANGE&&(!canChange()||wasFull!=fullChange()))interrupt();
         if(wrongOutfit()){
             temperature=min(1,temperature+1./(300*60));
             if(++weatherTicks>=weatherDelay&&weatherAt==NEVER)weatherAt=clock;
@@ -241,7 +248,7 @@ final class CrewLife {
 
     private void start(int kind){
         action=kind;
-        remaining=durationTicks(profile,kind);
+        remaining=durationTicks(profile,kind,fullChange());
     }
 
     private double finish(CrewEffort effort){

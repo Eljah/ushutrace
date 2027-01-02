@@ -100,9 +100,8 @@ final class TaskArt {
         double handoff=smooth(.286,.337,t)*(1-smooth(.718,.785,t));
         double x=p.x+(q.x-p.x)*handoff,y=p.y+(q.y-p.y)*handoff,z=p.z+(q.z-p.z)*handoff;
         double size=a.visible*(1-.41*smooth(.69,.76,t));
-        // A paper sleeve is held open by the other hand. Only the sandwich
-        // moves to the mouth. Both bites reduce the visible portion.
-        double opened=smooth(.31,.395,t)*(1-smooth(.69,.764,t));
+        // The other hand holds the sleeve open until the final mouthful.
+        double opened=smooth(.31,.37,t)*(1-smooth(.69,.764,t));
         for(int j=0;j<8;j++){
             for(int edge=0;edge<2;edge++){
                 for(int k=0;k<4;k++){
@@ -117,7 +116,7 @@ final class TaskArt {
                 ink.mesh(quad,FACE);
             }
         }
-        double food=smooth(.337,.407,t)*(1-.42*smooth(.49,.545,t))*(1-smooth(.659,.707,t));
+        double food=a.food;
         if(food<=0)return;
         double w=.104*food;
         x=p.x-.031*r.side*food;y=p.y-.026*food;z=p.z+.057*food;

@@ -27,7 +27,7 @@ public class CrewLifeTest {
     }
 
     @Test public void takingABreakUsesTheActionSpeedAndCompletionConsumesTheSnack(){
-        for(int id:new int[]{0,1,4,5,8}){
+        for(int id=0;id<Crew.TEAM.length;id++){
             CrewLife life=new CrewLife(id);
             CrewProfile p=CrewProfile.of(id);
             life.tick(effort,Weather.CLOUD,false,90,true,false);
@@ -41,7 +41,7 @@ public class CrewLifeTest {
             assertEquals(0,life.thirst(),0);
             run(life,1,Weather.CLOUD,false,true);
             assertEquals(EAT,life.action());
-            run(life,(int)Math.ceil(240/p.kEat)-1,Weather.CLOUD,false,true);
+            run(life,(int)Math.ceil(32*60/p.kEat)-1,Weather.CLOUD,false,true);
             assertEquals(3,life.snacks());
             assertEquals(0,life.satiety(),0);
             run(life,1,Weather.CLOUD,false,true);
@@ -70,7 +70,9 @@ public class CrewLifeTest {
         life.tick(effort,Weather.CLOUD,false,60,true,false);
         run(life,181,Weather.CLOUD,false,true);
         assertEquals(EAT,life.action());
-        run(life,218,Weather.CLOUD,false,false);
+        int snack=durationTicks(0,EAT,false);
+        run(life,snack-1,Weather.CLOUD,false,false);
+        assertEquals(1,life.remaining());
         life.hit(1.2,0);
         life.hit(2,.30);
         life.hit(6,.60);
@@ -87,7 +89,7 @@ public class CrewLifeTest {
         assertEquals(0,life.satiety(),0);
         assertEquals(IDLE,life.action());
         assertEquals(EAT,life.request());
-        run(life,220,Weather.CLOUD,false,true);
+        run(life,snack+1,Weather.CLOUD,false,true);
         assertEquals(2,life.snacks());
     }
 
@@ -100,7 +102,8 @@ public class CrewLifeTest {
             run(life,1,Weather.RAIN,false,true);
             assertEquals(CHANGE,life.action());
             assertFalse(life.raincoat());
-            run(life,(int)Math.ceil(360/p.kChange),Weather.RAIN,false,true);
+            assertEquals((int)Math.ceil(26*60/p.kChange),life.remaining());
+            run(life,life.remaining(),Weather.RAIN,false,true);
             assertTrue(life.raincoat());
             life.hit(3,0);
             run(life,480+(int)Math.ceil(720/p.kWet)-1,Weather.RAIN,false,false);
@@ -108,7 +111,8 @@ public class CrewLifeTest {
             run(life,1,Weather.RAIN,false,true);
             assertEquals(CHANGE,life.action());
             assertEquals(1,life.drySets());
-            run(life,(int)Math.ceil(360/p.kChange)-1,Weather.RAIN,false,true);
+            assertEquals((int)Math.ceil(72*60/p.kChange),life.remaining());
+            run(life,life.remaining()-1,Weather.RAIN,false,true);
             assertTrue(life.wet());
             run(life,1,Weather.RAIN,false,true);
             assertFalse(life.wet());
@@ -125,7 +129,7 @@ public class CrewLifeTest {
     @Test public void dryingProgressFollowsWeatherAndNeverDriesTheSetInUse(){
         CrewLife life=new CrewLife(0);
         life.hit(2,0);
-        run(life,480+900+300,Weather.CLOUD,false,true);
+        run(life,480+900+3600,Weather.CLOUD,false,true);
         assertFalse(life.wet());
         assertEquals(0,life.drySets());
         run(life,150*60,Weather.SUN,false,false);
@@ -143,13 +147,13 @@ public class CrewLifeTest {
     @Test public void exhaustedWardrobeAllowsSwimmingButNeedsShoreAfterRain(){
         CrewLife life=new CrewLife(0);
         life.hit(3,0);
-        run(life,480+900+300,Weather.CLOUD,false,true);
+        run(life,480+900+3600,Weather.CLOUD,false,true);
         life.hit(3,0);
         run(life,480+1800,Weather.RAIN,false,true);
         assertFalse(life.raincoat());
         assertTrue(life.needsDrying());
         assertEquals(IDLE,life.request());
-        run(life,301,Weather.SUN,true,true);
+        run(life,3601,Weather.SUN,true,true);
         assertTrue(life.swimming());
         assertFalse(life.needsDrying());
         assertEquals(0,life.drySets());
@@ -164,11 +168,32 @@ public class CrewLifeTest {
         assertTrue(life.needsDrying());
         assertTrue(life.swimming());
         life.dry();
-        run(life,301,Weather.RAIN,false,true);
+        run(life,3601,Weather.RAIN,false,true);
         assertFalse(life.swimming());
         assertFalse(life.wet());
         assertTrue(life.raincoat());
         assertEquals(0,life.drySets());
+    }
+
+    @Test public void aNewWeatherTaskCannotInheritTheLastTickOfARaincoat(){
+        CrewLife life=new CrewLife(0);
+        run(life,1440,Weather.RAIN,false,true);
+        assertEquals(CHANGE,life.action());
+        run(life,life.remaining()-1,Weather.RAIN,false,true);
+        run(life,1,Weather.SUN,true,true);
+        assertEquals(CHANGE,life.action());
+        assertEquals(3600,life.remaining());
+        assertEquals(0,life.progress(),0);
+        assertFalse(life.swimming());
+        assertFalse(life.raincoat());
+        run(life,1800,Weather.SUN,true,true);
+        assertEquals(.5,life.progress(),0);
+        // The original clothing suits the weather again.
+        run(life,1,Weather.CLOUD,false,true);
+        assertEquals(IDLE,life.action());
+        assertFalse(life.swimming());
+        assertFalse(life.raincoat());
+        assertEquals(1,life.drySets());
     }
 
     @Test public void rainHungerAndFatigueStackButBothTypesOfHungerCountOnce(){

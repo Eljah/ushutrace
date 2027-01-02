@@ -184,8 +184,7 @@ final class RowPose {
                 activity(seat,CrewLife.IDLE,orders.brush.down(seat),now);
             else{
                 task.play(this,boat,seat,id,life.action(),life.progress(),
-                    CrewArt.Layer.current(life),CrewArt.Layer.target(life),now);
-                task.wet=life.wet();
+                    CrewArt.Layer.current(life),CrewArt.Layer.target(life),life.wet(),now);
             }
         }
         else{
