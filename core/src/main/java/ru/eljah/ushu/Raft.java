@@ -22,7 +22,7 @@ final class Raft {
         CrewLife life=orders().life(i);
         TaskPose task=motion.poses[i].task;
         if(task.dressed())return motion.change[i].worn(base,cast.at(i).gear,task.to,false);
-        return motion.clothing[i].worn(base,cast.at(i).gear,CrewArt.Layer.current(life),life.wet());
+        return motion.clothing[i].worn(base,cast.at(i).gear,CrewArt.Layer.current(life),life.clothesWet());
     }
     private final RiverView view;
     private final Crew crew;
@@ -468,8 +468,8 @@ final class Raft {
         TaskPose task=r.task;
         CrewArt.Layer layer=underway?CrewArt.Layer.current(life):preview;
         if(!underway&&comparison!=null&&i==focusSeat)layer=studyLayer;
-        boolean wet=life!=null?life.wet():studyAction==StudyManeuver.OVERBOARD
-                &&i==focusSeat&&studySeconds>=StudyManeuver.OVERBOARD_START;
+        boolean wet=life!=null?life.clothesWet():!underway&&studyAction==StudyManeuver.OVERBOARD
+                &&i==focusSeat&&OverboardPose.previewWet(studySeconds);
         Outfit base=occupants.outfit(i);
         Outfit before=motion.clothing[i].worn(base,person.gear,layer,wet);
         Outfit after=task.changing()?motion.change[i].worn(base,person.gear,task.to,false):before;

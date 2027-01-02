@@ -47,7 +47,7 @@ final class OverboardArt {
             raft.bar(x,y,z,u,v,w,.023,0xffbc40,.026);
             raft.bar(u,v,w,a,b,c,.023,0xffdf82,.026);
         }
-        double age=t-.38;
+        double age=t-OverboardPose.SPLASH;
         double a=s*1.82,b=f-.30;
         // A short outward fan, then reflected waves. The distant pass
         // only needs a few brilliant drops to mark the impact.
@@ -64,7 +64,7 @@ final class OverboardArt {
         ripple(a,b,age/1.28,.84,8);
         ripple(a,b,(age-.12)/1.05,.59,3);
         if(t<6.65){
-            double cycle=(t-.38)*1.15;
+            double cycle=age*1.15;
             ripple(r.hip.x,r.hip.y,cycle%1,.41,2);
             ripple(r.hip.x,r.hip.y,(cycle+.5)%1,.38,9);
             RowPose.Point palm=r.out.hand;

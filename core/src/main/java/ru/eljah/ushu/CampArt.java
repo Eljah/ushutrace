@@ -92,7 +92,7 @@ final class CampArt {
             CrewLife life=f.withEffort?f.orders[id].life(j):null;
             CrewArt.Layer layer=CrewArt.Layer.current(life);
             RiverKit gear=crew.at(j).gear;
-            Outfit kit=clothes.worn(crew.outfit(j),gear,layer,life!=null&&life.wet());
+            Outfit kit=clothes.worn(crew.outfit(j),gear,layer,life!=null&&life.clothesWet());
             boolean swim=layer==CrewArt.Layer.SWIM;
             int color=swim?Complexion.SKIN:kit.jacket.colour;
             double lean=fix?.18+.13*swing:haul?.22:0;

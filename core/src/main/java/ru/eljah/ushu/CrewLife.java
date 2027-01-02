@@ -10,7 +10,7 @@ final class CrewLife {
     static final int IDLE=0,EAT=1,DRINK=2,CHANGE=3,PACK=4,OVERBOARD=5;
     static final int SNACK_SECONDS=32, SHELL_SECONDS=26, OUTFIT_SECONDS=72;
     private static final int DRY_TIME=600*60, SWIM_TIME=15*60;
-    static final int RETURN_TIME=8*60;
+    static final int WATER_ENTRY=23, RETURN_TIME=8*60;
     private static final int NEVER=Integer.MAX_VALUE;
     private static final double EPS=1e-10;
     private final CrewProfile profile;
@@ -70,15 +70,18 @@ final class CrewLife {
     boolean hungry(){return hunger*profile.kHungry>=.7-EPS;}
     boolean swimming(){return worn<0;}
     boolean raincoat(){return raincoat;}
-    boolean wet(){return worn<0?swimTicks>0:damp[worn]>0;}
-    double wetness(){return worn<0?swimTicks/(double)SWIM_TIME:wet()?1:0;}
+    // The fall commits the set to getting wet. Keep the fabric's previous
+    // state in the snapshot until impact, including on a second fall.
+    boolean clothesWet(){return worn<0?swimTicks>0:damp[worn]>0;}
+    boolean wet(){return action==OVERBOARD||clothesWet();}
+    double wetness(){return worn<0&&action!=OVERBOARD?swimTicks/(double)SWIM_TIME:wet()?1:0;}
 
     int drySets(){
         int total=0;
         for(int i=0;i<2;i++)if(i!=worn&&damp[i]==0)total++;
         return total;
     }
-    boolean needsDrying(){return !hot&&damp[0]>0&&damp[1]>0;}
+    boolean needsDrying(){return !hot&&drySets()==0&&(worn<0||wet());}
 
     /** Complete a shared shore drying stop. The wet set in use must still be changed. */
     void dry(){
@@ -133,11 +136,7 @@ final class CrewLife {
 
     void overboard(){
         if(action==OVERBOARD)return;
-        if(worn<0)swimTicks=SWIM_TIME;
-        else{
-            damp[worn]=DRY_TIME;
-            mood=clamp(mood-.15);
-        }
+        if(worn>=0)mood=clamp(mood-.15);
         wetAt=NEVER;
         rest=wetTicks=0;
         action=OVERBOARD;
@@ -288,7 +287,12 @@ final class CrewLife {
             change+=.04;
         }
         if(busy()){
-            if(--remaining==0)change+=finish(effort);
+            remaining--;
+            if(action==OVERBOARD&&remaining==RETURN_TIME-WATER_ENTRY){
+                if(worn<0)swimTicks=SWIM_TIME;
+                else damp[worn]=DRY_TIME;
+            }
+            if(remaining==0)change+=finish(effort);
         }else if(canStart)start(request());
         mood=clamp(mood+change);
     }

@@ -9,7 +9,11 @@ import static ru.eljah.ushu.BankProfile.smooth;
 final class OverboardPose {
     private OverboardPose(){}
     static final double CONTACT=.40;
+    static final double SPLASH=CrewLife.WATER_ENTRY/60.;
     static final double DURATION=CrewLife.RETURN_TIME/60.;
+    static boolean previewWet(double seconds){
+        return seconds>=StudyManeuver.OVERBOARD_START+SPLASH;
+    }
     private static double mix(double a,double b,double t){return a+(b-a)*t;}
     private static double pulse(double t){return 4*t*(1-t);}
 

@@ -83,6 +83,52 @@ public final class OverboardPoseTest {
         near(recoil,preview,1e-7);
     }
 
+    @Test public void fabricChangesAtTheSplashEvenOnSeekAndAfterReboarding(){
+        double start=StudyManeuver.OVERBOARD_START,impact=start+OverboardPose.SPLASH;
+        assertFalse(OverboardPose.previewWet(start));
+        assertFalse(OverboardPose.previewWet(impact-.001));
+        assertTrue(OverboardPose.previewWet(impact));
+        assertTrue(OverboardPose.previewWet(start+OverboardPose.DURATION+.2));
+        assertFalse(OverboardPose.previewWet(start+.2));
+        Boat boat=new Boat(new River());
+        RowPose pose=new RowPose();
+        for(int id=0;id<Crew.TEAM.length;id++)for(int seat=0;seat<6;seat++){
+            for(boolean snag:new boolean[]{true,false}){
+                OverboardPose.sample(pose,boat,seat,id,OverboardPose.SPLASH,snag,0);
+                assertTrue(boat.worldZ(pose.hip.x,pose.hip.y,pose.hip.z)<=0);
+                assertTrue(boat.worldZ(pose.neck.x,pose.neck.y,pose.neck.z)>0);
+            }
+        }
+    }
+
+    @Test public void snapshotInMidairPreservesDryAndAlreadyWetClothes(){
+        CrewEffort effort=new CrewEffort(1);
+        for(Weather weather:new Weather[]{Weather.CLOUD,Weather.RAIN,Weather.SUN}){
+            CrewLife life=new CrewLife(1);
+            boolean heat=weather==Weather.SUN;
+            for(int i=0;i<10000;i++)life.tick(effort,weather,heat,0,true,false);
+            assertEquals(heat,life.swimming());
+            assertEquals(weather==Weather.RAIN,life.raincoat());
+            for(int fall=0;fall<2;fall++){
+                life.hit(3,0);
+                assertEquals(CrewLife.OVERBOARD,life.action());
+                for(int tick=0;tick<=CrewLife.RETURN_TIME;tick++){
+                    if(tick==CrewLife.WATER_ENTRY-1){
+                        Snapshot save=new Snapshot();
+                        life.snapshot(save);
+                        Snapshot load=new Snapshot(save.encode());
+                        life=new CrewLife(1);
+                        life.snapshot(load);
+                        load.end();
+                    }
+                    boolean soaked=fall>0||OverboardPose.previewWet(StudyManeuver.OVERBOARD_START+tick/60.);
+                    assertEquals(soaked,life.clothesWet());
+                    if(tick<CrewLife.RETURN_TIME)life.tick(effort,weather,heat,0,false,false);
+                }
+            }
+        }
+    }
+
     private static String snapshot(Fleet f){
         Snapshot s=new Snapshot();
         f.snapshot(s);
@@ -113,6 +159,7 @@ public final class OverboardPoseTest {
                 assertFalse(far.updateAboard(b,1,1,race.time,true,q,false));
                 near(close,far,1e-8);
                 assertEquals((CrewLife.RETURN_TIME-q.life(1).remaining())/60.,close.overboard,1e-8);
+                assertEquals(close.overboard>=OverboardPose.SPLASH,q.life(1).clothesWet());
                 if(before!=null)assertEquals(before,snapshot(f));
             }else if(wet>0){
                 close.updateAboard(b,1,1,race.time,false,q,false);
