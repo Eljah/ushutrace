@@ -39,12 +39,13 @@ final class Atmosphere {
     }
     static void icon(Paint p,Weather weather,double x,double y,double size){
         double s=size/36;
-        if(weather==Weather.SUN){
+        if(weather.sky()==Weather.SUN){
             for(int i=0;i<8;i++){
                 double sn=Math.sin(i*Math.PI/4)*s,cs=Math.cos(i*Math.PI/4)*s;
                 p.line(x+cs*11,y+sn*11,x+cs*16,y+sn*16,2*s,weather.icon,1);
             }
             p.oval(x,y,8*s,8*s,weather.icon,1);
+            if(weather==Weather.HOT)p.oval(x,y,4*s,4*s,0xffe287,1);
         }else if(weather==Weather.FOG){
             for(int i=-1;i<=1;i++)
                 p.box(x+(-14+i*3)*s,y+(i*7-2)*s,s*28,s*4,2*s,weather.icon,1);

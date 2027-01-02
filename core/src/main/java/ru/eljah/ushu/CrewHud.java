@@ -76,6 +76,7 @@ final class CrewHud {
             return direction>0?"Гребок вперёд":direction<0?"Гребок назад":"Гребок вбок";
         }
         if(race.boat.planted(i))return race.boat.grip(i).holding()?"Упор":"Табан";
+        if(life.waitingForWeatherChange())return "Не по погоде";
         return "Готов";
     }
     private static int alert(Race race,MatchOrders q){
@@ -234,7 +235,8 @@ final class CrewHud {
             cell(p,x+half,y-step*3,half,"Сырость",pct(l.wetness()),l.wet()?ALERT:IVORY);
             cell(p,x,y-step*4,half,"Перекусы",""+l.snacks(),l.snacks()==0?GOLD:IVORY);
             cell(p,x+half,y-step*4,half,"Сухие смены",""+l.drySets(),l.drySets()==0?GOLD:IVORY);
-            cell(p,x,y-step*5,half,"Не по погоде",pct(l.temperature()),l.temperature()>0?GOLD:IVORY);
+            double heat=l.temperature();
+            cell(p,x,y-step*5,half,"Не по погоде",heat>0&&heat<.005?"<1%":pct(heat),heat>0?GOLD:IVORY);
             p.midFit(t(l.raincoat()?"Дождевик":l.swimming()?"Купальный костюм":"Куртка"),
                     x+half*1.5,y-step*5,17,MINT,half-12);
         }

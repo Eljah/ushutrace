@@ -22,12 +22,13 @@ final class MatchWeather {
     }
 
     void set(Weather value){
-        weather=value;
-        hot=false;
+        weather=value.sky();
+        hot=value==Weather.HOT;
         remaining=DWELL;
     }
 
     Weather weather(){return weather;}
+    Weather choice(){return hot?Weather.HOT:weather;}
     boolean hot(){return hot;}
 
     private int draw(int n){

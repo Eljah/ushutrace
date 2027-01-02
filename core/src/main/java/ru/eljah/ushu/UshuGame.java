@@ -87,7 +87,7 @@ public final class UshuGame extends ApplicationAdapter {
     private Preferences prefs;
     static final int PLAY=1,EDIT=2,HELP=3,MIC=4,DEMO=5,RETURN=6,RESUME=7,RESET=8,RESCUE=9,
         ZOOM=10,PAUSE=11,LISTEN=14,HOME=15,TAKE=16,TEST=17,AUDIO=18,ATLAS=19,
-        CLIMATE=20,INSPECT=21,STEP=25,FIRST_SKY=26;
+        CLIMATE=20,INSPECT=21,STEP=24,FIRST_SKY=25;
     private final Fitting fitting=new Fitting();
     private static final int DAY_KIT=-364,RAIN_KIT=-365,SWIM_KIT=-366;
     private CrewArt.Layer initialLayer=CrewArt.Layer.DAY;
@@ -106,6 +106,11 @@ public final class UshuGame extends ApplicationAdapter {
 
     private final double requested;
     private final String sky;
+    private Weather selectedWeather;
+    private void showWeather(Weather choice){
+        selectedWeather=choice;
+        view.weather=choice.sky();
+    }
     private final boolean inspect;
     private String recordKey;
     public interface Profile extends Logbook.Store {
@@ -229,7 +234,7 @@ public final class UshuGame extends ApplicationAdapter {
         else if(floodOnLoad)race=floodCourse();
         view=new RiverView(p,race,crew);
         view.raft.preview=initialLayer;
-        view.weather=Weather.read(sky,Weather.read(prefs.getString("weather","sun"),Weather.SUN));
+        showWeather(Weather.read(sky,Weather.read(prefs.getString("weather","sun"),Weather.SUN)));
         resize(Gdx.graphics.getWidth(),Gdx.graphics.getHeight());
         Gdx.input.setCatchKey(BACK,true);
         Gdx.input.setInputProcessor(new InputAdapter(){
@@ -422,7 +427,7 @@ public final class UshuGame extends ApplicationAdapter {
         boolean tour=mode==TOUR_MODE;
         if(tour)mode=Fleet.RIVER;
         Fleet match=FleetSave.local(mode,setup.bots,crew,mapData,iletData,inventory,driftData,floodData(mode),
-                tour||setup.effort,view.weather,(int)TimeUtils.millis(),setup.equal(),prefs);
+                tour||setup.effort,selectedWeather,(int)TimeUtils.millis(),setup.equal(),prefs);
         if(tour)match.startTour();
         if(page==Page.FLEET)setup.save(prefs);
         beginMatch(match,false,true);
@@ -440,7 +445,7 @@ public final class UshuGame extends ApplicationAdapter {
         to(Page.RUN);
         waiting=atStart;
         voice.setNames(viewing().names());
-        view.weather=match.sky.weather();
+        showWeather(match.sky.choice());
         view.reset();
     }
     private void saveRace(){
@@ -514,7 +519,7 @@ public final class UshuGame extends ApplicationAdapter {
         }
         if(online.ready()){
             demo=online.automatic();
-            view.weather=online.fleet.sky.weather();
+            showWeather(online.fleet.sky.choice());
             if(race.done&&page==Page.RUN)to(Page.FINISH);
         }
     }
@@ -852,9 +857,9 @@ public final class UshuGame extends ApplicationAdapter {
         if(id>=30) { seat=id-30; return; }
         if(id==CLIMATE||id>=FIRST_SKY){
             if(online!=null)return;
-            view.weather=id==CLIMATE?view.weather.next():Weather.values()[id-FIRST_SKY];
-            if(page==Page.RUN&&showEffort())race.fleet.sky.set(view.weather);
-            prefs.putString("weather",view.weather.id);prefs.flush();
+            showWeather(id==CLIMATE?selectedWeather.next():Weather.CHOICES[id-FIRST_SKY]);
+            if(page==Page.RUN&&showEffort())race.fleet.sky.set(selectedWeather);
+            prefs.putString("weather",selectedWeather.id);prefs.flush();
             return;
         }
         switch(id){
@@ -1027,7 +1032,7 @@ public final class UshuGame extends ApplicationAdapter {
                     f1.tour!=null&&f1.tour.until[0]==f1.tick+ThreeDays.NIGHT-1)){
                 lastNight=f1.day[0]; savedAt=f1.tick;saveRace();
             }
-            if(race.fleet.withEffort)view.weather=race.fleet.sky.weather();
+            if(race.fleet.withEffort)showWeather(race.fleet.sky.choice());
         }
         else race.step(1./60);
     }
@@ -1313,12 +1318,14 @@ public final class UshuGame extends ApplicationAdapter {
         double x=w-310,y=h-119;
         p.box(x,y,284,95,20,INK,.94);
         p.text(t("Погода"),x+20,y+70,17,MINT);
-        p.mid(t(view.weather.label),x+208,y+70,20,IVORY);
-        for(Weather sky:Weather.values()){
-            double u=x+14+sky.ordinal()*65;
-            if(sky==view.weather)p.box(u,y+10,59,42,12,0x3b6563,1);
-            Atmosphere.icon(p,sky,u+29,y+31,33);
-            hit(FIRST_SKY+sky.ordinal(),u,y+8,64,47);
+        p.mid(t(selectedWeather.label),x+208,y+70,20,IVORY);
+        double width=260./Weather.CHOICES.length;
+        for(int i=0;i<Weather.CHOICES.length;i++){
+            Weather sky=Weather.CHOICES[i];
+            double u=x+12+i*width;
+            if(sky==selectedWeather)p.box(u+2,y+10,width-4,42,12,0x3b6563,1);
+            Atmosphere.icon(p,sky,u+width*.5,y+31,33);
+            hit(FIRST_SKY+i,u,y+8,width,47);
         }
     }
     void layers(double x,double y,double width,double height){
@@ -1773,9 +1780,9 @@ public final class UshuGame extends ApplicationAdapter {
         double wy=h-367;
         p.box(22,wy,152,44,14,INK,.86);
         hit(CLIMATE,22,wy,152,44);
-        Atmosphere.icon(p,view.weather,47,wy+22,29);
+        Atmosphere.icon(p,selectedWeather,47,wy+22,29);
         boolean effort=showEffort();
-        p.midFit(t(effort&&race.fleet.sky.hot()?"Жара":view.weather.label),116,wy+22,17,IVORY,102);
+        p.midFit(t(selectedWeather.label),116,wy+22,17,IVORY,102);
         if(effort){
             crewHud(race.fleet);
             crewPanel.draw(this,p,race,instrumentsBottom-8);

@@ -57,7 +57,7 @@ public class TurnTest {
     }
     @Test public void weatherRoutesAndPreferences(){
         Weather w=Weather.SUN;
-        for(String label:new String[]{"sun","cloud","rain","fog"}){
+        for(String label:new String[]{"sun","hot","cloud","rain","fog"}){
             assertEquals(w,Weather.read(label,null));
             assertEquals(w,Weather.read(null,w));
             assertEquals(w,Weather.read("unknown",w));

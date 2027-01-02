@@ -10,6 +10,9 @@ final class CrewLife {
     static final int IDLE=0,EAT=1,DRINK=2,CHANGE=3,PACK=4,OVERBOARD=5;
     static final int SNACK_SECONDS=32, SHELL_SECONDS=26, OUTFIT_SECONDS=72;
     private static final int DRY_TIME=600*60, SWIM_TIME=15*60;
+    // A minute of direct sunshine warms a dry jacket. A clothing request
+    // still needs a different outfit (e.g. swimwear in hot weather).
+    private static final double SUN_LIMIT=.20;
     static final int WATER_ENTRY=23, RETURN_TIME=8*60;
     private static final int NEVER=Integer.MAX_VALUE;
     private static final double EPS=1e-10;
@@ -65,6 +68,7 @@ final class CrewLife {
     double thirst(){return thirst;}
     double satiety(){return satiety;}
     double temperature(){return temperature;}
+    boolean waitingForWeatherChange(){return weatherAt!=NEVER&&request()==CHANGE&&!busy();}
     int snacks(){return snacks;}
     boolean bigHunger(){return big*profile.kHungry>=.7-EPS;}
     boolean hungry(){return hunger*profile.kHungry>=.7-EPS;}
@@ -181,7 +185,9 @@ final class CrewLife {
             temperature=min(1,temperature+1./(300*60));
             if(++weatherTicks>=weatherDelay&&weatherAt==NEVER)weatherAt=clock;
         }else{
-            temperature=max(0,temperature-1./(120*60));
+            double target=weather==Weather.SUN&&worn>=0&&!wet()?SUN_LIMIT*profile.kWeather:0;
+            temperature=temperature<target?min(target,temperature+profile.kWeather/(300*60)):
+                    max(target,temperature-1./(120*60));
             weatherTicks=0;
             weatherAt=NEVER;
         }
@@ -275,6 +281,8 @@ final class CrewLife {
               boolean canStart,boolean enjoying){
         clock++;
         appetite(minutesPerTick);
+        hot=hot||weather==Weather.HOT;
+        weather=weather.sky();
         clothes(weather,hot);
         double rate=weather==Weather.SUN?.02:rain?-.03:0;
         if(hungry()||bigHunger())rate-=.02;

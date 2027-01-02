@@ -11,6 +11,48 @@ public class CrewLifeTest {
         for(int i=0;i<ticks;i++)life.tick(effort,weather,hot,0,start,false);
     }
 
+    @Test public void dryJacketsWarmInSunshineWithoutBorrowingTimeFromTheHeatRequest(){
+        for(int id=0;id<Crew.TEAM.length;id++){
+            CrewLife life=new CrewLife(id);
+            double sensitivity=CrewProfile.of(id).kWeather;
+            run(life,30*60,Weather.SUN,false,true);
+            assertEquals(.10*sensitivity,life.temperature(),1e-10);
+            run(life,300*60,Weather.SUN,false,true);
+            assertEquals(.20*sensitivity,life.temperature(),1e-10);
+            assertEquals(IDLE,life.request());
+            assertEquals(IDLE,life.action());
+            int delay=CrewProfile.durationTicks(30,sensitivity);
+            run(life,delay-1,Weather.SUN,true,true);
+            assertEquals(IDLE,life.request());
+            run(life,1,Weather.SUN,true,true);
+            assertEquals(CHANGE,life.action());
+            assertTrue(life.nextSwim());
+            run(life,life.remaining(),Weather.SUN,true,true);
+            assertTrue(life.swimming());
+            run(life,120*60,Weather.SUN,true,true);
+            assertEquals(0,life.temperature(),0);
+            run(life,delay,Weather.SUN,false,true);
+            assertEquals(CHANGE,life.action());
+            assertFalse(life.nextSwim());
+        }
+    }
+
+    @Test public void shadeAndWetFabricRelieveMildSunDiscomfort(){
+        CrewLife life=new CrewLife(0);
+        run(life,3600,Weather.SUN,false,true);
+        assertEquals(.25,life.temperature(),1e-10);
+        run(life,600,Weather.CLOUD,false,true);
+        assertTrue(life.temperature()>0&&life.temperature()<.25);
+        run(life,1800,Weather.FOG,false,true);
+        assertEquals(0,life.temperature(),0);
+        life.hit(3,0);
+        run(life,RETURN_TIME+3600,Weather.SUN,false,false);
+        assertTrue(life.wet());
+        assertEquals(0,life.temperature(),0);
+        assertEquals(CHANGE,life.request());
+        assertFalse(life.nextSwim());
+    }
+
     @Test public void hungerToleranceAndAppetiteDetermineTheFirstSnack(){
         for(int id:new int[]{0,1,4,5,8}){
             CrewLife life=new CrewLife(id);
