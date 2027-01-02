@@ -30,7 +30,8 @@ final class LegPose {
         boolean outside=sign*a>0;
         // The two feet take turns. Long rests are perfectly still, including at
         // the loop boundary. Seeking the same instant always restores the pose.
-        double t=seconds%37;
+        boolean braced=rider!=null&&rider.resting&&!rider.task.active()&&!rider.reclining();
+        double t=braced?4.8:seconds%37;
         double reach=outside ? shift(t-3.9,2.05)+.58*shift(t-21.7,1.58)
                              : shift(t-11.9,1.62)+.68*shift(t-31.6,1.83);
         double dressing=0;
@@ -41,6 +42,8 @@ final class LegPose {
             dressing=task.feet();
             reach+=.35*dressing;
         }
+        // As the shoulders sink back, let the outboard foot stretch forward.
+        if(rider!=null&&rider.reclined>0)reach+=((outside?1:0)-reach)*rider.reclined;
         double lift=4*reach*(1-reach);
         // The inboard boot braces high on the tube beside the cargo rail. The
         // other hangs outside the tube and has room to stretch farther forward.

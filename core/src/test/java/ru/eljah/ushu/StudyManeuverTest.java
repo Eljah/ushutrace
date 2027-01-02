@@ -12,6 +12,29 @@ public class StudyManeuverTest {
     private final Boat boat=new Boat(new River());
     private final StudyManeuver study=new StudyManeuver();
 
+    @Test public void exhaustedLoopReleasesBothRuddersAndPushesAndNeverStartsAnotherStroke(){
+        assertEquals(10,seconds(EXHAUSTED),0);
+        for(int seat=4;seat<=5;seat++){
+            double clock=study.pose(boat,seat,EXHAUSTED,0);
+            for(int previous:new int[]{PUSH,RUDDER,PLANT,BRAKE}){
+                study.pose(boat,seat,previous,.5);
+                assertTrue(boat.busy(seat));
+                for(double phase:new double[]{.5,.1,.8,.3,1}){
+                    double now=study.pose(boat,seat,EXHAUSTED,phase);
+                    if(phase==1)assertEquals(clock,now,1e-9);
+                    else assertTrue(now>clock);
+                    for(int i=0;i<6;i++){
+                        assertFalse(boat.busy(i));
+                        assertFalse(boat.rudder(i));
+                        assertFalse(boat.planted(i));
+                        assertTrue(boat.bladeZ(i)>0);
+                        assertEquals(0,boat.takeWork(i),0);
+                    }
+                }
+            }
+        }
+    }
+
     @Test public void tabanHoldsABladeBesideTheSeatWithoutDrawingItOrSettingARudder(){
         for(int seat=0;seat<6;seat++){
             study.pose(boat,seat,PLANT,.2);

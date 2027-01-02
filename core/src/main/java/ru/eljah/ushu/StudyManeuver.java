@@ -2,14 +2,14 @@ package ru.eljah.ushu;
 
 import ru.eljah.ushu.sim.Boat;
 
-/** Seekable paddle and foot maneuvers on the turntable. All distances are in hull metres. */
+/** Seekable paddle, foot and recovery movements on the turntable. All distances are in hull metres. */
 final class StudyManeuver {
-    static final int RUDDER=101,BRAKE=102,PUSH=103,PLANT=104;
+    static final int RUDDER=101,BRAKE=102,PUSH=103,PLANT=104,EXHAUSTED=105;
     static final double LOG_RADIUS=.20;
     double logX,logStart,logEnd,logZ;
 
     static double seconds(int action){
-        return action==PUSH?2.8:action==BRAKE?3.2:2.5;
+        return action==EXHAUSTED?10:action==PUSH?2.8:action==BRAKE?3.2:2.5;
     }
 
     /** Each seek starts with raised blades. No prior slider position, river
@@ -29,7 +29,7 @@ final class StudyManeuver {
             logZ=.14;
             if(t>0&&t<duration)
                 b.rehearsePush(seat,age,logX,logStart,logEnd,logZ,LOG_RADIUS);
-        }else if(t>0&&t<duration){
+        }else if(action!=EXHAUSTED&&t>0&&t<duration){
             // The regular brace starts beside the seat, without a stern sweep.
             if(action==PLANT)b.rehearseBrace(seat);
             else b.rudder(seat,true);

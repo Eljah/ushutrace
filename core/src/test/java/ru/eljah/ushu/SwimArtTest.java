@@ -88,6 +88,49 @@ public class SwimArtTest {
         return hypot(v[right]-v[left],v[right+1]-v[left+1]);
     }
 
+    @Test public void profilesDifferInProportionAndChestShapeEvenAtFullRecline(){
+        SwimArt.Mesh body=new SwimArt.Mesh();
+        RowPose pose=new RowPose();
+        int n=SwimArt.Mesh.ROW;
+        for(Crew.Friend person:Crew.TEAM)for(int turn=0;turn<8;turn++)for(double pitch:new double[]{-1.2,0,.73}){
+            double yaw=pose.twist=turn*PI/4;
+            double x=.49*sin(pitch)*sin(yaw),y=.49*sin(pitch)*cos(yaw),z=.49*cos(pitch);
+            pose.neck.set(x,y,z);
+            pose.head.set(1.4*x,1.4*y,1.4*z);
+            pose.side=1;
+            pose.out.root.set(x+.203*cos(yaw),y-.203*sin(yaw),z);
+            pose.in.root.set(x-.203*cos(yaw),y+.203*sin(yaw),z);
+            body.pose(pose,person,yaw,false);
+
+            double hips=diameter(body,2),waist=diameter(body,5),chest=diameter(body,10);
+            // Compare the front and back at the same distance from the
+            // midline. The contour should turn upwards with the rib cage.
+            int row=10*n,front=(row+n/2+2)*5,back=(row+2)*5;
+            int left=(row+(n-1)/4)*5,right=(row+3*(n-1)/4)*5;
+            float[] v=body.vertices;
+            double[] offset=new double[3];
+            for(int d=0;d<3;d++)offset[d]=v[front+d]+v[back+d]-v[left+d]-v[right+d];
+            double forward=offset[0]*sin(yaw)+offset[1]*cos(yaw);
+            assertTrue(forward>0);
+            assertEquals(0,offset[0]*cos(yaw)-offset[1]*sin(yaw),1e-6);
+            if(pitch<0){
+                assertTrue(offset[2]>forward);
+                // A reclined pelvis still has depth, with the waistband
+                // on the front higher than the back of the same ring.
+                assertTrue(v[(2*n+n/2)*5+2]-v[2*n*5+2]>.10);
+            }
+            if(pitch>0)assertTrue(offset[2]<0);
+            double projection=hypot(forward,offset[2]);
+            if(person.gear.kind==BIKINI){
+                assertTrue(waist<.80*hips&&chest<hips);
+                assertTrue(projection>.045&&projection<.063);
+            }else{
+                assertTrue(waist>.80*hips&&chest>hips);
+                assertTrue(projection>.012&&projection<.024);
+            }
+        }
+    }
+
     @Test public void bareTorsoTapersSmoothlyAndMeetsBothMovingArms(){
         SwimArt.Mesh body=new SwimArt.Mesh();
         RowPose pose=new RowPose();

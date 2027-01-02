@@ -5,6 +5,7 @@ import ru.eljah.ushu.sim.LoadPlan;
 import ru.eljah.ushu.sim.FootPush;
 import ru.eljah.ushu.sim.ShoreGrip;
 import static java.lang.Math.*;
+import static ru.eljah.ushu.BankProfile.smooth;
 
 /** Articulated character in boat coordinates. The simulation drives the blade,
  * then the spine, rigid paddle, wrists and finally elbows are constrained here. */
@@ -47,10 +48,12 @@ final class RowPose {
     double twist,look,power,lag,roll,side;
     final TaskPose task=new TaskPose();
     boolean resting;
-    private double lastTime=-1,filtered;
+    private double lastTime=-1,filtered,restSince=-1;
+    private static final double SETTLE_SECONDS=1.55;
+    double reclined;
 
     /** The next sample starts from rest, ignoring grip and spine history. */
-    void reset(){lastTime=-1;task.clear();}
+    void reset(){lastTime=restSince=-1;reclined=0;task.clear();}
 
     /** The ray from the blade must hit each wrist's sphere of reach at the
      * corresponding grip distance. Project to the closest feasible direction. */
@@ -67,20 +70,64 @@ final class RowPose {
         axis.unit();
         return true;
     }
-    // The blade is parked across the lap during an incapacitated shift.
-    // Keep both grips on that shaft and solve the arms as in an ordinary stroke.
-    void recline(double now){
-        double x=hip.x,y=hip.y,s=side;
-        double breath=LoadPlan.SEAT_RISE+.008*sin(now*1.7);
-        twist=.10*s;look=-s*.25;roll=-s*.31;power=lag=0;
-        neck.set(x-.07*s,y-.399,.788+breath);
-        head.set(x-.122*s,y-.546,.90+breath);
-        out.root.set(neck.x+.202*s,neck.y-.020,neck.z);
-        in.root.set(neck.x-.202*s,neck.y+.020,neck.z);
-        blade.set(x+s*1.135,y+.047,.687+LoadPlan.SEAT_RISE);
-        axis.set(-s,-.1,.049);axis.unit();
+    // Draw the blade in across the thighs before lowering the shoulders.
+    // In reverse, sit up first. Keep the saddle fixed, curve the spine
+    // around it and resolve both elbows on the same rigid shaft.
+    void previewRest(int id,double seconds){
+        restSince=0;
+        recline(id,seconds,min(seconds/SETTLE_SECONDS,StudyManeuver.seconds(StudyManeuver.EXHAUSTED)-seconds));
+    }
+    void recline(int id,double now,double progress){
+        resting=true;
+        double s=side,park=smooth(0,.72,progress);
+        double lean=reclined=smooth(.18,1,progress);
+        if(park==0)return;
+        double beat=now*(2.94+.07*id)+id*2.19;
+        double breath=sin(beat)+.18*sin(beat*2);
+        double x=hip.x,y=hip.y,z=hip.z;
+        double nod=smooth(.27,1,progress);
+        double pitch=1.11-.04*breath;
+        double spine=.489+.0008*(Crew.TEAM[id].kg-70);
+        double dx=neck.x-x,dy=neck.y-y,dz=neck.z-z;
+        double length=sqrt(dx*dx+dy*dy+dz*dz);
+        double hx=head.x-neck.x,hy=head.y-neck.y,hz=head.z-neck.z;
+        dx+=(-s*.036-dx)*lean;
+        dy+=(-spine*sin(pitch)-dy)*lean;
+        dz+=(spine*cos(pitch)-dz)*lean;
+        double scale=(length+(spine-length)*lean)/sqrt(dx*dx+dy*dy+dz*dz);
+        neck.set(x+dx*scale,y+dy*scale,z+dz*scale);
+        head.set(neck.x+hx+(-s*.036-hx)*nod,neck.y+hy+(-.171-hy)*nod,
+                 neck.z+hz+(.105+.008*sin(beat-.42)-hz)*nod);
+        twist+=(s*.08-twist)*lean;
+        look+=(-s*(.24+.05*sin(beat*.5))-look)*nod;
+        roll+=(-s*(.145+.032*breath)-roll)*nod;
+        power*=1-park;lag*=1-park;
+        double rx=s*.203*cos(twist),ry=-s*.203*sin(twist);
+        out.root.set(neck.x+rx,neck.y+ry,neck.z-.026*lean);
+        in.root.set(neck.x-rx,neck.y-ry,neck.z+.007*lean);
+        blade.set(blade.x+(x+s*1.15-blade.x)*park,blade.y+(y+.16-blade.y)*park,
+                  blade.z+(z+.106-blade.z)*park+.54*park*(1-park));
+        axis.set(axis.x+(-s-axis.x)*park,axis.y+(-.067-axis.y)*park,axis.z+(.070-axis.z)*park);
+        axis.unit();
+        for(int i=0;i<6;i++){
+            boolean changed=constrain(out.root,LOWER);
+            if(!constrain(in.root,TOP)&&!changed)break;
+        }
         out.hand.along(blade,axis,LOWER);in.hand.along(blade,axis,TOP);
         out.bend(s,0);in.bend(-s,0);
+    }
+
+    boolean reclining(){return restSince>=0;}
+
+    // Only the component of the head tilt visible in profile rotates its cel.
+    double headRoll(double cameraAngle){
+        return roll+.65*reclined*sin(cameraAngle);
+    }
+
+    // The face atlas is flat. From the bow a reclined chin is closer to
+    // the camera than the back of the head, level with the raised collar.
+    double faceDepth(double cameraAngle){
+        return .105+.215*reclined*max(0,-cos(cameraAngle));
     }
 
     /** Fold towards the knees under a low branch. */
@@ -175,7 +222,10 @@ final class RowPose {
         task.clear();
         boolean pushing=boat.push(seat).active();
         boolean busy=orders!=null&&(orders.life(seat).busy()||orders.brush.blocked(seat));
-        resting=!pushing&&(busy||outOfAction);
+        boolean spent=orders!=null&&orders.effort(seat).exhausted()&&!boat.busy(seat);
+        reclined=0;
+        resting=!pushing&&(busy||outOfAction||spent);
+        if(!resting||busy)restSince=-1;
         if(resting&&busy){
             double pull=orders.brush.pull(seat);
             CrewLife life=orders.life(seat);
@@ -186,12 +236,15 @@ final class RowPose {
                 task.play(this,boat,seat,id,life.action(),life.progress(),
                     CrewArt.Layer.current(life),CrewArt.Layer.target(life),life.wet(),now);
             }
-        }
-        else{
-            if(distant&&!pushing&&!boat.planted(seat))distant(boat,seat);
-            else update(boat,seat,id,now);
-            if(resting)recline(now);
-        }
+        }else if(resting){
+            // Finish an underway stroke or brace before folding the paddle.
+            // Compute from the current idle grip, never from last frame's lap.
+            if(restSince<0||now<restSince)restSince=now;
+            double progress=outOfAction?1:min((now-restSince)/SETTLE_SECONDS,orders.effort(seat).restFraction());
+            solve(seat,id,now,boat.bladeX(seat),boat.bladeY(seat),boat.bladeZ(seat),now,0);
+            recline(id,now,progress);
+        }else if(distant&&!pushing&&!boat.planted(seat))distant(boat,seat);
+        else update(boat,seat,id,now);
         return !pushing&&!resting;
     }
 

@@ -15,7 +15,7 @@ final class Comparison {
     private static final int BOTH=-3,ORIGINAL=-4,PAINTED=-5,FRAMING=-6,FLIP=-7,
         PLAY=-8,FORWARD=-9,REVERSE=-10,SPIN=-11,SEAT=-12,PREV=-14,NEXT=-15,
         CHANGE=-22,EAT=-23,DRINK=-24,FROM=-25,TO=-26,SWAP=-27,
-        HELM=-28,STOP=-29,KICK=-30,CYCLE=-31,TABAN=-32;
+        HELM=-28,STOP=-29,KICK=-30,CYCLE=-31,TABAN=-32,EXHAUSTED=-33;
     private final Clip clip=new Clip();
     private Layer preparedSource;
     /** Rehearsal is independent of the live person's supplies and timers.
@@ -24,7 +24,7 @@ final class Comparison {
         // Interleave all six directed wardrobe changes with the crew's other actions.
         // The first three changes go around the wardrobe one way, the next three back.
         private static final int[] REEL={CHANGE,EAT,DRINK,HELM,STOP,KICK,CHANGE,FORWARD,TABAN,
-                CHANGE,CHANGE,REVERSE,CHANGE,CHANGE};
+                EXHAUSTED,CHANGE,CHANGE,REVERSE,CHANGE,CHANGE};
         int task;
         int step=-1;
         private int changes;
@@ -39,7 +39,8 @@ final class Comparison {
             select(changing?CHANGE:"eat".equals(move)?EAT:"drink".equals(move)?DRINK:
                     "taban".equals(move)||"plant".equals(move)?TABAN:
                     "rudder".equals(move)?HELM:"brake".equals(move)?STOP:"push".equals(move)?KICK:
-                    "cycle".equals(move)?CYCLE:"reverse".equals(move)?REVERSE:FORWARD);
+                    "exhausted".equals(move)?EXHAUSTED:"cycle".equals(move)?CYCLE:
+                    "reverse".equals(move)?REVERSE:FORWARD);
             target=changing&&move.startsWith("change-")?Layer.read(move.substring(7)):null;
             seek(number(stage,task==CrewLife.IDLE?.25:0));
         }
@@ -51,11 +52,14 @@ final class Comparison {
         private void setAction(int id){
             task=id==CHANGE?CrewLife.CHANGE:id==EAT?CrewLife.EAT:id==DRINK?CrewLife.DRINK:
                     id==TABAN?StudyManeuver.PLANT:id==HELM?StudyManeuver.RUDDER:id==STOP?StudyManeuver.BRAKE:
-                    id==KICK?StudyManeuver.PUSH:CrewLife.IDLE;
+                    id==KICK?StudyManeuver.PUSH:id==EXHAUSTED?StudyManeuver.EXHAUSTED:CrewLife.IDLE;
             reverse=id==REVERSE;
         }
         boolean cycling(){return step>=0;}
-        boolean maneuver(){return task==StudyManeuver.PLANT||task==StudyManeuver.RUDDER||task==StudyManeuver.BRAKE||task==StudyManeuver.PUSH;}
+        boolean maneuver(){
+            return task==StudyManeuver.PLANT||task==StudyManeuver.RUDDER||task==StudyManeuver.BRAKE
+                    ||task==StudyManeuver.PUSH||task==StudyManeuver.EXHAUSTED;
+        }
         Layer source(Layer base){
             for(int i=0;i<changes;i++)base=i<3?next(base):next(next(base));
             return base;
@@ -215,12 +219,13 @@ final class Comparison {
             case FLIP:spinning=false;angle+=Math.PI;break;
             case PLAY:playing=!playing;break;
             case FORWARD: case REVERSE: case CHANGE: case EAT: case DRINK:
-            case TABAN: case HELM: case STOP: case KICK: case CYCLE:
+            case TABAN: case HELM: case STOP: case KICK: case EXHAUSTED: case CYCLE:
                 pin(v);
                 clip.select(id);
                 if((clip.cycling()||clip.maneuver())&&seat<4){seat+=4;arrange(v);}
                 if(id==CYCLE)playing=true;
                 if(playing)clip.seek(0);
+                else if(id==EXHAUSTED)clip.seek(.5);
                 prepared=false;break;
             case FROM:pin(v);v.raft.preview=Clip.next(v.raft.preview);prepared=false;break;
             case TO:pin(v);clip.nextTarget(v.raft.preview);prepared=false;break;
@@ -247,6 +252,7 @@ final class Comparison {
         if(key==NUM_7)action(HELM,v);
         if(key==NUM_8)action(STOP,v);
         if(key==NUM_9)action(KICK,v);
+        if(key==E)action(EXHAUSTED,v);
         if(key==NUM_0)action(CYCLE,v);
         if(key==LEFT||key==RIGHT)spinning=false;
         if(key==UP||key==DOWN)action(key==UP?FORWARD:REVERSE,v);
@@ -306,7 +312,7 @@ final class Comparison {
         double labelWidth=art?158:136;
         p.box(x+14,y+h-50,labelWidth,37,13,INK,.94);
         p.mid(art?t("Рисунок"):t("Эскиз"),x+14+labelWidth*.5,y+h-31,21,art?GOLD:IVORY);
-        if(clip.maneuver()){
+        if(clip.maneuver()&&clip.task!=StudyManeuver.EXHAUSTED){
             boolean push=clip.task==StudyManeuver.PUSH;
             boolean turned=!push&&v.b.rudderTurn(seat)>.5;
             String hint=push?t("Толчок ногами")+"  0.5x":turned?t("Лопасть вдоль лодки"):
@@ -345,11 +351,12 @@ final class Comparison {
         g.button(STOP,t("Остановка рулём"),x+span*.709+gap*4,y,span*.291,h,clip.task==StudyManeuver.BRAKE);
     }
     private void breaks(UshuGame g,double x,double y,double w,double h){
-        double gap=h*.14,span=w-3*gap;
-        g.button(CHANGE,t("Переодевание"),x,y,span*.305,h,clip.task==CrewLife.CHANGE);
-        g.button(EAT,t("Перекус"),x+span*.305+gap,y,span*.20,h,clip.task==CrewLife.EAT);
-        g.button(DRINK,t("Питьё"),x+span*.505+2*gap,y,span*.155,h,clip.task==CrewLife.DRINK);
-        g.button(KICK,t("Толчок ногами"),x+span*.66+3*gap,y,span*.34,h,clip.task==StudyManeuver.PUSH);
+        double gap=h*.14,span=w-4*gap;
+        g.button(CHANGE,t("Переодевание"),x,y,span*.255,h,clip.task==CrewLife.CHANGE);
+        g.button(EAT,t("Перекус"),x+span*.255+gap,y,span*.17,h,clip.task==CrewLife.EAT);
+        g.button(DRINK,t("Питьё"),x+span*.425+2*gap,y,span*.14,h,clip.task==CrewLife.DRINK);
+        g.button(KICK,t("Толчок ногами"),x+span*.565+3*gap,y,span*.265,h,clip.task==StudyManeuver.PUSH);
+        g.button(EXHAUSTED,t("Без сил"),x+span*.83+4*gap,y,span*.17,h,clip.task==StudyManeuver.EXHAUSTED);
     }
     private String cycleLabel(){
         return clip.cycling()?t("По кругу")+"   "+clip.count():t("По кругу");
@@ -426,8 +433,8 @@ final class Comparison {
             p.midFit(readout,89,158,21,IVORY,133);
             left=171;right=w-744;sliderY=158;
             double span=Math.min(1420,w-2*pad),x=c-span*.5;
-            paddles(g,x,76,span*.555,49);
-            breaks(g,x+span*.555+8,76,span*.445-8,49);
+            paddles(g,x,76,span*.525,49);
+            breaks(g,x+span*.525+8,76,span*.475-8,49);
             span-=40;
             g.button(PLAY,playing?t("Пауза"):t("Пуск"),x,15,span*.135,49,true);
             g.button(CYCLE,cycleLabel(),x+span*.135+10,15,span*.245,49,clip.cycling());

@@ -78,6 +78,8 @@ final class Raft {
             r.reset();
             r.resting=false;
             r.update(b,i,comparison.seats[i],clock);
+            if(i==seat&&action==StudyManeuver.EXHAUSTED)
+                r.previewRest(comparison.seats[i],StudyManeuver.seconds(action)*phase);
         }
         return clock;
     }
@@ -323,11 +325,18 @@ final class Raft {
                 RowPose pose=motion.poses[i];
                 RowPose.Point hip=pose.hip,neck=pose.neck,h=pose.head;
                 double a=(hip.x+neck.x)*.5,f=(hip.y+neck.y)*.5,z=(hip.z+neck.z)*.5;
-                if(kit(i).jacket.torso>=0)
+                if(kit(i).jacket.torso>=0){
+                    double roll=pose.roll-b.roll;
+                    if(pose.reclined>0){
+                        double right=x(neck.x,neck.y,neck.z)-x(hip.x,hip.y,hip.z);
+                        double up=y(neck.x,neck.y,neck.z)-y(hip.x,hip.y,hip.z);
+                        roll=-Math.atan2(right,Math.max(up,.19*scale(a,f,z)));
+                    }
                     art.distant(p,false,kit(i).jacket.torso,x(a,f,z),y(a,f,z),scale(a,f,z),
-                        angle+pose.twist,pose.roll-b.roll,depth(a,f,z)-.075,(depth(neck)-depth(hip))*.65);
+                        angle+pose.twist,roll,depth(a,f,z)-.075,(depth(neck)-depth(hip))*.65);
+                }
                 art.distant(p,true,cast.seats[i],x(h.x,h.y,h.z),y(h.x,h.y,h.z),scale(h.x,h.y,h.z),
-                    angle+pose.look,pose.roll-b.roll,depth(h)-.105,0);
+                    angle+pose.look,pose.headRoll(angle)-b.roll,depth(h)-pose.faceDepth(angle),0);
             }
         }
         ink.end();
@@ -361,7 +370,7 @@ final class Raft {
         int cloth=swim?skin:rain?kit.jacket.colour:COAT[kit.jacket.torso];
         int edge=mix(OUTLINE,kit.jacket.trim,.25);
         for(int sign=-1;sign<=1;sign+=2){
-            leg.solve(i,sign,pose.resting?4.8:view.now+cast.seats[i]*4.17,pose);
+            leg.solve(i,sign,view.now+cast.seats[i]*4.17,pose);
             leg.push(b,pose,i,sign);
             if(swim)activities.swimLeg(leg,sign,cast.at(i).gear,kit.pants,true);
             else{
@@ -451,7 +460,7 @@ final class Raft {
         if(painted&&painting==null)painting=new Illustration(this,p);
         Expedition days=race.trip;
         boolean onTrip=underway&&days.active;
-        boolean resting=task.active()||underway&&r.resting;
+        boolean resting=task.active()||r.resting&&(underway||studyAction==StudyManeuver.EXHAUSTED);
         if(!resting&&onTrip&&!b.push(i).active())r.expression(id,days.day,view.now,days.exhausted(id));
         double yaw=b.yaw-view.yaw,clock=comparison==null?view.now:studyTime;
         double shell=task.shell();
@@ -459,10 +468,11 @@ final class Raft {
         Outfit kit=task.dressed()?after:before;
         if(sliding)kit=task.from==CrewArt.Layer.RAIN?after:before;
         if(painted)painting.select(id,wet&&!task.dressed(),kit);
+        if(studyAction==StudyManeuver.EXHAUSTED&&!underway&&i==focusSeat)clock=view.now;
         for(int sign=-1;sign<=1;sign+=2){
             Outfit lower=task.trousers()?after:before;
             if(painted)painting.kit=lower;
-            leg.solve(i,sign,resting&&!task.active()?4.8:clock+id*4.17,resting?r:null);
+            leg.solve(i,sign,clock+id*4.17,resting?r:null);
             if(!resting&&(underway||studyAction==StudyManeuver.PUSH))leg.push(b,r,i,sign);
             if(lower.boots==Outfit.BAREFOOT){
                 if(painted)painting.legs.swim(leg,yaw,sign,person.gear);
@@ -490,11 +500,11 @@ final class Raft {
         double hx=x(h.x,h.y,h.z),hy=y(h.x,h.y,h.z);
         if(motion==player){headX[i]=hx;headY[i]=hy;}
         if(painted){
-            painting.head(hx,hy,scale,angle,r.roll-b.roll,depth(h)-.105);
+            painting.head(hx,hy,scale,angle,r.headRoll(yaw)-b.roll,depth(h)-r.faceDepth(yaw));
             return;
         }
         if(Math.cos(angle)<0)hair(id,r);
-        art.draw(p,true,id,hx,hy,scale,angle,r.roll-b.roll,1,depth(h)-.105,0);
+        art.draw(p,true,id,hx,hy,scale,angle,r.headRoll(yaw)-b.roll,1,depth(h)-r.faceDepth(yaw),0);
         if(Math.cos(angle)>=0)hair(id,r);
     }
 

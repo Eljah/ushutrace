@@ -189,11 +189,107 @@ public class RowPoseTest {
                     assertEquals(y,pose.blade.y,0);
                     assertEquals(z,pose.blade.z,0);
                     if(id==1&&day==2){
-                        pose.recline(t);
+                        pose.recline(id,t,1);
                         check(pose);
                         assertTrue(pose.head.z<1&&pose.head.y<pose.hip.y);
                         assertTrue(pose.blade.z>0);
                     }
+                }
+            }
+        }
+    }
+
+    private static void spend(CrewEffort effort){
+        effort.tick(effort.availableWork());
+        for(int i=1;i<60;i++)effort.tick(0);
+        assertTrue(effort.exhausted());
+    }
+
+    @Test public void exhaustionSettlesThenRecoversOnTheLastRestSecondInBothViews(){
+        Boat boat=new Boat(new River());
+        for(int seat=0;seat<6;seat++){
+            MatchOrders orders=new MatchOrders(new Crew(0));
+            RowPose pose=new RowPose();
+            CrewEffort e=orders.effort(seat);
+            spend(e);
+            double minZ=9,maxZ=0;
+            RowPose.Point grip=new RowPose.Point(),skull=new RowPose.Point();
+            boolean risen=false;
+            for(int frame=0;frame<=1800;frame++){
+                double t=frame/60.;
+                if(frame>0)e.tick(0);
+                boolean active=pose.updateAboard(boat,seat,seat,t,(frame/47)%2==1&&e.exhausted(),orders,false);
+                assertEquals(e.exhausted(),pose.resting);
+                assertEquals(!pose.resting,active);
+                assertFalse(pose.task.active());
+                assertTrue(pose.blade.z>0);
+                check(pose);
+                if(frame>0){
+                    assertTrue("jump in top grip at "+t,distance(grip,pose.in.hand)<.09);
+                    assertTrue("jump in head at "+t,distance(skull,pose.head)<.055);
+                }
+                if(!e.exhausted()){
+                    assertTrue(e.limited());
+                    assertTrue(pose.head.z>1.24);
+                    assertEquals(boat.bladeZ(seat),pose.blade.z,0);
+                    risen=true;
+                    break;
+                }
+                grip.set(pose.in.hand.x,pose.in.hand.y,pose.in.hand.z);
+                skull.set(pose.head.x,pose.head.y,pose.head.z);
+                if(t>2&&t<7){
+                    assertTrue(pose.head.y<pose.hip.y-.55);
+                    assertTrue(pose.blade.z>.7);
+                    assertEquals(1,pose.reclined,0);
+                    minZ=min(minZ,pose.head.z);maxZ=max(maxZ,pose.head.z);
+                }
+            }
+            assertTrue(risen);
+            assertTrue(maxZ-minZ>.025);
+        }
+    }
+
+    @Test public void exhaustionFinishesTheLiveStrokeAndNeverMasksAnActivity(){
+        MatchOrders orders=new MatchOrders(new Crew(0));
+        Boat b=new Boat(new River());
+        RowPose r=new RowPose();
+        spend(orders.effort(1));
+        assertTrue(b.stroke(1,false));
+        b.rehearse(.31);
+        assertTrue(r.updateAboard(b,1,1,.31,false,orders,false));
+        assertEquals(b.bladeZ(1),r.blade.z,0);
+        b.rehearse(1.5);
+        assertFalse(b.busy(1));
+        assertFalse(r.updateAboard(b,1,1,1.81,false,orders,false));
+        assertFalse(r.updateAboard(b,1,1,4.1,true,orders,false));
+        assertEquals(1,r.reclined,0);
+        assertTrue(r.updateAboard(b,0,0,4.2,false,orders,false));
+        assertEquals(0,r.reclined,0);
+        orders.life(1).tick(orders.effort(1),Weather.CLOUD,false,90,true,false);
+        assertFalse(r.updateAboard(b,1,1,5,false,orders,false));
+        assertEquals(CrewLife.DRINK,r.task.action);
+        assertEquals(0,r.reclined,0);
+    }
+
+    @Test public void recoveryPreviewKeepsTheShaftAndLimbsConnectedThroughTheFullMotion(){
+        Boat b=new Boat(new River());
+        RowPose r=new RowPose();
+        LegPose leg=new LegPose();
+        for(int id=0;id<Crew.TEAM.length;id++)for(int seat=4;seat<=5;seat++){
+            for(int frame=0;frame<=600;frame++){
+                double t=frame/60.;
+                r.reset();
+                r.update(b,seat,id,(1-cos(.2*PI*t))*5/PI);
+                r.previewRest(id,t);
+                check(r);
+                assertEquals(Boat.seatY(seat),r.hip.y,0);
+                assertEquals(LoadPlan.PELVIS,r.hip.z,0);
+                if(frame==600||frame==0)assertEquals(b.bladeY(seat),r.blade.y,0);
+                if(frame==300)assertTrue(r.head.y<Boat.seatY(seat)-.54);
+                for(int sign=-1;sign<=1;sign+=2){
+                    leg.solve(seat,sign,t,r);
+                    assertEquals(LegPose.THIGH,distance(leg.hip,leg.knee),1e-7);
+                    assertEquals(LegPose.SHIN,distance(leg.knee,leg.ankle),1e-7);
                 }
             }
         }

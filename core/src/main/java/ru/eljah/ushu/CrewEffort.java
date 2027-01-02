@@ -7,6 +7,9 @@ import static java.lang.Math.*;
 /** One person's work and order practice in one crew. See docs/crew-effort.md. */
 final class CrewEffort {
     private static final double CP=105, CAPACITY=2200, FAST=.5067;
+    private static final double FAST_SECONDS=21.5, SLOW_SECONDS=388;
+    private static final double FAST_REST=exp(-1/FAST_SECONDS),SLOW_REST=exp(-1/SLOW_SECONDS);
+    private static final double LOAD_REST=exp(-1./7200);
     private static final double ABSORPTION=-expm1(-1./1200);
     // Splitting a debt of .70 can leave .3000000000000001 after subtraction.
     private static final double LIMIT=.30, EPS=1e-12;
@@ -26,12 +29,32 @@ final class CrewEffort {
     private static double clamp(double x){return max(0,min(1,x));}
 
     // State at the most recent whole second. Reserve is the fraction of W' remaining.
-    double criticalPower(){return CP*(1-.09*fuelDeficit);}
-    double capacity(){return CAPACITY*(1-.23*load);}
+    private static double criticalPower(double deficit){return CP*(1-.09*deficit);}
+    private static double capacity(double strain){return CAPACITY*(1-.23*strain);}
+    private static double fatigue(double reserve,double strain,double deficit){
+        return clamp(1-reserve*(capacity(strain)/CAPACITY)*(criticalPower(deficit)/CP));
+    }
+    private double absorbed(){return min(1./60,food*ABSORPTION);}
+    double criticalPower(){return criticalPower(fuelDeficit);}
+    double capacity(){return capacity(load);}
     double reserve(){return clamp(1-fast-slow);}
-    double fatigue(){return clamp(1-reserve()*(capacity()/CAPACITY)*(criticalPower()/CP));}
+    double fatigue(){return fatigue(reserve(),load,fuelDeficit);}
     boolean limited(){return limited;}
     boolean exhausted(){return exhausted;}
+
+    private static boolean needsRest(double reserve,double fatigue){
+        return reserve<.25-EPS||fatigue>.80+EPS;
+    }
+
+    // During enforced rest the work budget is zero. Preview just the next
+    // second boundary so the hands are back on station before the first
+    // possible new stroke. No extra clock or state in the network snapshot.
+    double restFraction(){
+        if(!exhausted)return 0;
+        double next=clamp(1-fast*FAST_REST-slow*SLOW_REST);
+        double fatigue=fatigue(next,load*LOAD_REST,clamp(fuelDeficit-absorbed()/120));
+        return needsRest(next,fatigue)?1:1-ticks/60.;
+    }
 
     /** Joules left in the current one-second window, including its single CP allowance. */
     double availableWork(){
@@ -56,17 +79,17 @@ final class CrewEffort {
             slow+=(1-FAST)*spend;
         }else{
             double rest=1-power/threshold;
-            fast*=exp(-rest/21.5);
-            slow*=exp(-rest/388);
+            fast*=exp(-rest/FAST_SECONDS);
+            slow*=exp(-rest/SLOW_SECONDS);
         }
         load=clamp(load*exp(-max(0,1-2*ratio)/7200)+ratio/7200);
-        double used=min(1./60,food*ABSORPTION);
+        double used=absorbed();
         food-=used;
         fuelDeficit=clamp(fuelDeficit+ratio/7200-used/120);
 
         double s=reserve(),f=fatigue();
         limited=limited?s<.60-EPS:s<=LIMIT+EPS;
-        exhausted=exhausted?s<.25-EPS||f>.80+EPS:s<=.05+EPS||f>=.95-EPS;
+        exhausted=exhausted?needsRest(s,f):s<=.05+EPS||f>=.95-EPS;
     }
 
     // Only completed meals supply fuel. Absorption happens over subsequent seconds.

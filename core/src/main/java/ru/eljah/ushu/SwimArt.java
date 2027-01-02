@@ -9,13 +9,22 @@ import static java.lang.Math.*;
  * Swimwear follows the body. The rain shell fits over the flotation vest. */
 final class SwimArt {
     private static final int SIDES=20;
-    // Height along the hip-to-neck axis, half width, half thickness (metres).
-    // Smooth waist-to-rib transition, then shoulder caps and neck.
-    private static final double[][] RINGS={
-        {-.14,.01,.01},{-.10,.125,.085},{.02,.176,.128},{.16,.171,.115},
-        {.26,.152,.106},{.36,.143,.100},{.46,.148,.103},{.56,.157,.112},
-        {.68,.169,.122},{.78,.173,.117},{.87,.178,.105},{.96,.201,.092},
-        {1.015,.197,.081},{1.06,.131,.068},{1.10,.07,.062},{1.19,.062,.058}
+    // Position along the hip-to-neck axis, then half width, depth to the
+    // back and additional projection at the front of the chest (metres).
+    // Each profile joins the same leg pivots and moving shoulder sockets.
+    private static final double[][] WOMEN={
+        {-.14,.010,.010,0},{-.10,.125,.085,0},{.02,.179,.126,0},{.16,.166,.114,0},
+        {.26,.145,.100,0},{.36,.129,.092,0},{.46,.132,.094,0},{.56,.143,.102,.004},
+        {.609,.149,.105,.029},{.658,.154,.108,.052},{.708,.158,.109,.060},
+        {.756,.161,.107,.053},{.83,.166,.100,.027},{.96,.190,.088,0},
+        {1.015,.193,.077,0},{1.06,.126,.064,0},{1.10,.063,.057,0},{1.19,.060,.055,0}
+    };
+    private static final double[][] MEN={
+        {-.14,.010,.010,0},{-.10,.125,.085,0},{.02,.178,.128,0},{.16,.174,.117,0},
+        {.26,.162,.109,0},{.36,.153,.102,0},{.46,.158,.104,0},{.55,.166,.111,0},
+        {.61,.173,.115,.007},{.66,.178,.118,.016},{.71,.182,.118,.020},
+        {.76,.185,.116,.020},{.83,.187,.111,.016},{.96,.204,.098,0},
+        {1.015,.201,.087,0},{1.06,.134,.073,0},{1.10,.074,.066,0},{1.19,.068,.061,0}
     };
 
     // A flared hem around the saddle, air around the vest, then a folded
@@ -23,15 +32,17 @@ final class SwimArt {
     private static final double[][] SHELL={
         {-.25,.305,.236},{-.215,.31,.24},{-.135,.299,.231},{-.02,.286,.229},
         {.13,.265,.22},{.24,.251,.205},{.385,.245,.202},{.435,.244,.204},
-        {.59,.254,.202},{.75,.257,.202},{.86,.264,.188},{.965,.259,.164},
+        {.59,.254,.202},{.67,.256,.203},{.75,.257,.202},
+        {.86,.264,.188},{.92,.263,.177},{.965,.259,.164},
         {1.015,.235,.152},{1.065,.163,.132},{1.115,.154,.129},{1.16,.107,.097}
     };
 
     static final class Mesh {
         static final int ROW=SIDES+1;
-        final float[] vertices=new float[RINGS.length*ROW*5];
-        final short[] indices=new short[(RINGS.length-1)*SIDES*6];
+        final float[] vertices=new float[SHELL.length*ROW*5];
+        final short[] indices=new short[(SHELL.length-1)*SIDES*6];
         private final double[] right=new double[ROW],front=new double[ROW],fold=new double[ROW];
+        private final double[] chest=new double[ROW];
 
         Mesh(){
             for(int i=0;i<ROW;i++){
@@ -39,9 +50,13 @@ final class SwimArt {
                 right[i]=sin(angle);
                 front[i]=cos(angle);
                 fold[i]=.65*cos(6*angle)+.35*sin(4*angle);
+                // Two rounded planes linked at the sternum. Fade to the
+                // rib cage at the sides without thickening the back.
+                double f=max(0,front[i]);
+                chest[i]=f*f*f*(.46+3.45*right[i]*right[i]);
             }
             int j=0;
-            for(int row=1;row<RINGS.length;row++)for(int i=0;i<SIDES;i++){
+            for(int row=1;row<SHELL.length;row++)for(int i=0;i<SIDES;i++){
                 int a=(row-1)*ROW+i;
                 indices[j++]=(short)a;indices[j++]=(short)(a+1);indices[j++]=(short)(a+ROW);
                 indices[j++]=(short)(a+1);indices[j++]=(short)(a+ROW+1);indices[j++]=(short)(a+ROW);
@@ -57,15 +72,17 @@ final class SwimArt {
             double tilt=atan2(dx*sin(pose.twist)+dy*cos(pose.twist),max(.04,dz));
             double fit=1+(friend.kg-68)*.002;
             boolean bikini=friend.gear.kind==Crew.Swimwear.BIKINI;
+            // At a deep lean the pelvis rolls with the spine to keep the
+            // seat from flattening. A loose rain hem stays on the saddle.
+            double pelvis=rain?0:.52*BankProfile.smooth(.45,1.24,abs(tilt));
             int at=0;
-            for(double[] ring:rain?SHELL:RINGS){
+            for(double[] ring:rain?SHELL:bikini?WOMEN:MEN){
                 // Gather the fabric up at the collar while the hands lift it.
                 double t=1.16+(ring[0]-1.16)*coverage,turn=BankProfile.smooth(.12,.96,t);
                 double yaw=hips+(pose.twist-hips)*turn;
-                double cs=cos(yaw),sn=sin(yaw),lean=tilt*turn;
+                double cs=cos(yaw),sn=sin(yaw),lean=tilt*(turn+pelvis*(1-turn));
                 double along=cos(lean),up=-sin(lean);
-                double waist=rain?1:1+(bikini?-.07:.045)*(1-BankProfile.smooth(.36,.86,t));
-                double width=ring[1]*fit*waist;
+                double width=ring[1]*fit;
                 double centre=max(0,t)*(t<1?.76+.24*turn:1);
                 double rise=t>1?min(1,(t-1)/.19):0;
                 double x=h.x+dx*centre+rise*(pose.head.x-n.x-.19*dx)*.45;
@@ -85,6 +102,7 @@ final class SwimArt {
                         f=f*flare+min(0,front[i])*hood;
                         lift=slack*(.134*max(0,front[i])+.024*crease);
                     }else{
+                        f+=chest[i]*ring[3]*fit;
                         // The pulling shoulder drops while the other rises.
                         // Follow the actual arm anchors through turns and rests.
                         RowPose.Point root=right[i]*pose.side>0?pose.out.root:pose.in.root;
@@ -128,6 +146,9 @@ final class SwimArt {
             Illustration.colour(shader,"skin",Complexion.SKIN);
             shader.setUniformf("bikini",friend.gear.kind==Crew.Swimwear.BIKINI?1f:0f);
             shader.setUniformf("cut",kit.style,(float)friend.gear.hem);
+            // Fine strokes fade before shrinking to flickering subpixels.
+            RowPose.Point n=pose.neck;
+            shader.setUniformf("detail",(float)BankProfile.smooth(48,140,raft.scale(n.x,n.y,n.z)),friend.gear.ordinal());
         }
         p.batch.draw(p.white,v,0,v.length,mesh.indices,0,mesh.indices.length);
     }
