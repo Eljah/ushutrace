@@ -62,6 +62,7 @@ final class CrewLife {
     }
     boolean nextSwim(){return canChange()?hot:swimming();}
     boolean nextRain(){return canChange()?rain:raincoat();}
+    boolean outfitOn(){return action==CHANGE&&TaskPose.dressed(progress(),fullChange());}
     double mood(){return mood;}
     double hunger(){return hunger;}
     double mealHunger(){return big;}
@@ -115,6 +116,7 @@ final class CrewLife {
     }
 
     void sleep(){
+        interrupt();
         action=IDLE;
         remaining=weatherTicks=wetTicks=swimTicks=0;
         damp[0]=damp[1]=0;
@@ -123,13 +125,20 @@ final class CrewLife {
         mood=clamp(mood+.18);
     }
     void pack(){
-        if(action!=OVERBOARD&&action!=PACK)start(PACK);
+        if(action==OVERBOARD||action==PACK)return;
+        interrupt();
+        start(PACK);
     }
 
+    // Game calibration in m/s²: losing 1.2 m/s in one 1/120 s step
+    // reproduces the old threshold for an abrupt full stop.
+    private static final double IMPACT_LIMIT=144, IMPACT_RAMP=192;
+    static double impactThreshold(boolean exhausted){return exhausted?IMPACT_LIMIT/2:IMPACT_LIMIT;}
+
     /** Caller supplies one roll per new impact, only for people without an active stroke. */
-    void hit(double speed,double roll){
-        if(action==OVERBOARD||!(speed>1.2&&roll>=0&&roll+1e-12<min(.60,.375*(speed-1.2))))return;
-        overboard();
+    void hit(double acceleration,double roll,boolean exhausted){
+        double excess=acceleration-impactThreshold(exhausted);
+        if(action!=OVERBOARD&&roll>=0&&roll+1e-12<.60*min(1,excess/IMPACT_RAMP))overboard();
     }
 
     void struckByBranch(){
@@ -140,6 +149,7 @@ final class CrewLife {
 
     void overboard(){
         if(action==OVERBOARD)return;
+        interrupt();
         if(worn>=0)mood=clamp(mood-.15);
         wetAt=NEVER;
         rest=wetTicks=0;
@@ -149,6 +159,13 @@ final class CrewLife {
 
     void interrupt(){
         if(action==OVERBOARD)return;
+        // Resolve the outfit that is already on the paddler, even if the
+        // jacket is still being packed. Replacing a wet day set with a dry
+        // spare remains payable only on completion, as before.
+        if(outfitOn()&&(swimming()||hot||!wet()))change();
+        cancelAction();
+    }
+    private void cancelAction(){
         action=IDLE;
         remaining=0;
     }
@@ -171,8 +188,11 @@ final class CrewLife {
 
     private void clothes(Weather weather,boolean heat){
         boolean wasFull=action==CHANGE&&fullChange();
-        hot=weather==Weather.SUN&&heat;
-        rain=weather==Weather.RAIN;
+        boolean nextHot=weather==Weather.SUN&&heat,nextRain=weather==Weather.RAIN;
+        // Finish a visible switch to/from swimwear using the old target.
+        if((hot!=nextHot||rain!=nextRain)&&(hot||swimming())&&outfitOn())interrupt();
+        hot=nextHot;
+        rain=nextRain;
         int rate=rain?0:weather==Weather.SUN?2:1;
         for(int i=0;i<2;i++)if(i!=worn)damp[i]=max(0,damp[i]-rate);
         if(action==OVERBOARD)return;
@@ -180,7 +200,7 @@ final class CrewLife {
         // Requeue a different job if the weather changes mid-task. Never
         // finish a full change on the shorter raincoat timer or spend a
         // dry set after the need has disappeared.
-        if(action==CHANGE&&(!canChange()||wasFull!=fullChange()))interrupt();
+        if(action==CHANGE&&(!canChange()||wasFull!=fullChange()))cancelAction();
         if(wrongOutfit()){
             temperature=min(1,temperature+1./(300*60));
             if(++weatherTicks>=weatherDelay&&weatherAt==NEVER)weatherAt=clock;

@@ -295,9 +295,14 @@ final class MatchOrders {
         if(collided||r.onWood()||b.grounded())initiative.balance.interrupt();
         initiative.finish(now+1,crew,r.station,r.river.offset(b.x,b.y,r.station)-r.river.center(r.station),
                 moving,collided||r.onWood()||b.grounded()||(r.done||goal!=objective)&&!initiative.confirmed());
-        double impact=b.damage.impactSpeed();
-        if(impact>1.2)for(int i=0;i<6;i++)if(((activeMask|moving)&(1<<i))==0&&life(i).action()!=CrewLife.OVERBOARD){
-            life(i).hit(impact,roll());
+        double impact=b.damage.impactAcceleration();
+        if(impact<=CrewLife.impactThreshold(true))return;
+        for(int i=0;i<6;i++){
+            if(((activeMask|moving)&(1<<i))!=0||life(i).action()==CrewLife.OVERBOARD)continue;
+            boolean exhausted=effort(i).exhausted();
+            // An ineligible seat must not consume the next paddler's roll.
+            if(impact<=CrewLife.impactThreshold(exhausted))continue;
+            life(i).hit(impact,roll(),exhausted);
             if(life(i).action()==CrewLife.OVERBOARD){
                 due[i]=Integer.MAX_VALUE;
                 if(b.planted(i))b.plant(i,false);

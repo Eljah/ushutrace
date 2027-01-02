@@ -513,6 +513,7 @@ public final class Boat {
         for(int i=0;i<6;i++)feet[i].step(this,dt,strength[i],kg[i]);
     }
     public void endStep(double dt){
+        if(damage.enabled)damage.finishImpact(dt);
         double a = qw - .5 * dt * (wx * qx + wy * qy + wz * qz);
         double b = qx + .5 * dt * (wx * qw + wy * qz - wz * qy);
         double c = qy + .5 * dt * (wy * qw + wz * qx - wx * qz);
@@ -611,6 +612,8 @@ public final class Boat {
                 double vt=slide+fraction*(pointSpeed(px,py,pz,-ny,nx)-slide);
                 double inverse=inverseMass(-c*nx,-c*ny,a*nx+b*ny);
                 double friction=Math.min(.42*load,Math.abs(vt)/inverse);
+                double shear=-Math.signum(vt)*friction;
+                damage.impulse(support,nx*load-ny*shear,ny*load+nx*shear,0);
                 damage.hardContact(support,share);
                 damage.add(.5*closing*load+friction*(Math.abs(vt)-.5*inverse*friction),share);
             }
@@ -799,11 +802,14 @@ public final class Boat {
         if(damage.enabled&&dt>0){
             double closing=Math.max(0,-speed);
             double work=dt*(2500*DL*closing*closing-friction*(a*a+b*b+c*c));
-            if(water.timber)damage.timber(water.timberSource!=null?water.timberSource:TIMBER,tube,closing,work);
+            Object key=water.timber?(water.timberSource!=null?water.timberSource:TIMBER):BED;
+            if(water.timber)damage.timber(key,tube,closing,work);
             else{
                 damage.contact(BED,closing);
                 damage.add(work,tube);
             }
+            if(closing>0)damage.impulse(key,dt*(nx*support+a*friction),
+                    dt*(ny*support+b*friction),dt*(nz*support+c*friction));
         }
         apply(px, py, pz, nx * support + a * friction,
                 ny * support + b * friction, nz * support + c * friction);
@@ -830,7 +836,9 @@ public final class Boat {
         double tangent = -.55 * normal * sliding / (.08 + Math.abs(sliding));
         if(damage.enabled&&normal>0&&dt>0){
             double closing=Math.max(0,-(nx*u+ny*v));
-            damage.contact(side>0?LEFT:RIGHT,closing);
+            Object key=side>0?LEFT:RIGHT;
+            damage.contact(key,closing);
+            if(closing>0)damage.impulse(key,dt*(nx*normal-ny*tangent),dt*(ny*normal+nx*tangent),0);
             damage.add(dt*(1500*closing*closing-tangent*sliding),tube);
         }
         apply(px - nx * radius, py - ny * radius, pz,

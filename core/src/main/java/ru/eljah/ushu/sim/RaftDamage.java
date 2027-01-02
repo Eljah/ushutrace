@@ -15,6 +15,9 @@ public final class RaftDamage {
     boolean enabled;
     private int tick,count;
     private double speed;
+    // Transient per-substep impulse and peak over the current tick. All
+    // fall decisions are complete before a network snapshot is taken.
+    private double jx,jy,jz,acceleration;
     private static final class Contact {
         Object key;
         int first,last;
@@ -69,9 +72,11 @@ public final class RaftDamage {
     /** Maximum approach speed on a first-contact tick, in m/s. A new
      * encounter with the same object needs one clear second. */
     public double impactSpeed(){return speed;}
+    /** Largest change in linear velocity per second from a new impact, m/s². */
+    public double impactAcceleration(){return acceleration;}
     public void beginTick(){
         tick++;
-        speed=0;
+        speed=acceleration=jx=jy=jz=0;
         for(int i=count-1;i>=0;i--)if(tick-recent[i].last>60){
             Contact old=recent[i];
             old.key=null;
@@ -96,6 +101,20 @@ public final class RaftDamage {
         Contact c=find(key);
         c.last=tick;
         if(c.first==tick)speed=max(speed,closing);
+    }
+
+    // Add signed physical impulses only. Opposite pushes cancel. Solver
+    // corrections, strokes and water drag do not throw people overboard.
+    void impulse(Object key,double x,double y,double z){
+        if(!enabled||find(key).first!=tick)return;
+        jx+=x;
+        jy+=y;
+        jz+=z;
+    }
+    void finishImpact(double dt){
+        double j2=jx*jx+jy*jy+jz*jz;
+        if(dt>0&&j2>0)acceleration=max(acceleration,sqrt(j2)/(owner.mass()*dt));
+        jx=jy=jz=0;
     }
 
     // A trunk breaking the surface can appear both in WoodFlow and in
@@ -126,6 +145,7 @@ public final class RaftDamage {
         enabled=s.b(enabled);
         s.doubles(loss);
         if(s.reading){
+            acceleration=jx=jy=jz=0;
             count=0;
             dirty=true;
             apply();

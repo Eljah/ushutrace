@@ -64,6 +64,53 @@ public class RaftDamageTest {
         assertEquals(before-energy(a)-energy(b)-energy(c),joules(a)+joules(b)+joules(c),1e-7);
         assertEquals(joules(a)+joules(c),joules(b),1e-8);
     }
+    @Test public void aShorterStopWithTheSameImpulseHasProportionallyGreaterAcceleration(){
+        double reference=0;
+        for(double dt:new double[]{H,H/2}){
+            Boat b=loaded(0,0,2);
+            b.damage.beginTick();
+            b.block(0,2.4,.14,0,-1,.0005,dt);
+            b.endStep(dt);
+            double change=hypot(b.vx,b.vy-2);
+            assertTrue(change>0);
+            assertEquals(change/dt,b.damage.impactAcceleration(),1e-8);
+            if(dt==H)reference=b.damage.impactAcceleration();
+            else assertEquals(2*reference,b.damage.impactAcceleration(),1e-8);
+
+            b.damage.beginTick();
+            b.vy=2;
+            b.beginStep(0,null);
+            b.block(0,2.4,.14,0,-1,.0005,dt);
+            b.endStep(dt);
+            assertEquals(0,b.damage.impactAcceleration(),0);
+        }
+    }
+
+    @Test public void anOverlapCorrectionAtRestCannotCauseAFall(){
+        Boat b=loaded(0,0,0);
+        b.damage.beginTick();
+        b.block(0,2.4,.14,0,-1,.02,H);
+        b.endStep(H);
+        assertTrue(b.vy<0);
+        assertEquals(0,b.damage.impactAcceleration(),0);
+    }
+
+    @Test public void bothCrewsFeelTheNetImpulseEvenWhenOneBoatStartsAtRest(){
+        Boat a=loaded(0,0,3),b=loaded(0,4.7995,0);
+        b.setCrew(0,105,1,1);
+        b.beginStep(0,null);
+        a.damage.beginTick();
+        b.damage.beginTick();
+        assertTrue(HullContact.solve(a,b,false,false,H));
+        a.endStep(H);
+        b.endStep(H);
+        double x=a.damage.impactAcceleration(),y=b.damage.impactAcceleration();
+        assertEquals(hypot(a.vx,a.vy-3)/H,x,1e-7);
+        assertEquals(hypot(b.vx,b.vy)/H,y,1e-7);
+        assertTrue(x>y&&y>0);
+        assertEquals(a.mass()*x,b.mass()*y,1e-6);
+    }
+
     @Test public void blockExcludesOverlapCorrectionAndIntegratesDistinctImpacts(){
         Boat b=loaded(0,0,3);
         b.block(.89,2.4,.14,0,-1,.0005,H);

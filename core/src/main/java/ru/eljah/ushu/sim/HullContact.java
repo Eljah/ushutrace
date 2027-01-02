@@ -176,6 +176,11 @@ public final class HullContact {
                 g.weight+=hit.weight;
                 p.a.damage.contact(p.b,-hit.vn);
                 p.b.damage.contact(p.a,-hit.vn);
+                // Final accumulated impulse, once per point after all solver passes.
+                double jx=hit.nx*hit.normal-hit.ny*hit.tangent;
+                double jy=hit.ny*hit.normal+hit.nx*hit.tangent;
+                if(!p.fixedA)p.a.damage.impulse(p.b,jx,jy,0);
+                if(!p.fixedB)p.b.damage.impulse(p.a,-jx,-jy,0);
             }
         }
         for(int i=0;i<size;i++){

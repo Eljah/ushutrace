@@ -110,7 +110,7 @@ public final class OverboardPoseTest {
             assertEquals(heat,life.swimming());
             assertEquals(weather==Weather.RAIN,life.raincoat());
             for(int fall=0;fall<2;fall++){
-                life.hit(3,0);
+                life.hit(360,0,false);
                 assertEquals(CrewLife.OVERBOARD,life.action());
                 for(int tick=0;tick<=CrewLife.RETURN_TIME;tick++){
                     if(tick==CrewLife.WATER_ENTRY-1){

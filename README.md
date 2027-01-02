@@ -136,7 +136,7 @@
 
 Выбери один и тот же поворот в четырёх вариантах погоды и запусти «Смотреть сплав».
 
-[Солнце](https://eljah.github.io/ushutrace/?s=121105&weather=sun) · [Жара в гонке с ботом](https://eljah.github.io/ushutrace/?view=fleet&mode=bends&bots=1&crews=equal&weather=hot&lang=ru&v=fleet25) · [Пасмурно](https://eljah.github.io/ushutrace/?s=121105&weather=cloud) · [Дождь](https://eljah.github.io/ushutrace/?s=121105&weather=rain) · [Туман](https://eljah.github.io/ushutrace/?s=121105&weather=fog)
+[Солнце](https://eljah.github.io/ushutrace/?s=121105&weather=sun) · [Жара в гонке с ботом](https://eljah.github.io/ushutrace/?view=fleet&mode=bends&bots=1&crews=equal&weather=hot&lang=ru&v=fleet26) · [Пасмурно](https://eljah.github.io/ushutrace/?s=121105&weather=cloud) · [Дождь](https://eljah.github.io/ushutrace/?s=121105&weather=rain) · [Туман](https://eljah.github.io/ushutrace/?s=121105&weather=fog)
 
 Под лесом видна тёмная вода, в просветах отражается небо. Рябь и пена движутся по рассчитанному полю скоростей. Погода влияет на видимость, отражения и освещение. В солнечную погоду в лесу [поют птицы](docs/forest-sound.md). Расход реки и правила заезда одинаковы. Выбор на устройстве запоминается. Если в ссылке явно задана погода, при открытии действует она.
 

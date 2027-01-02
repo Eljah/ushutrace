@@ -188,7 +188,7 @@ public class TaskPoseTest {
         int id=crew.seats[0];
         RowPose p=new RowPose();
         for(Layer target:new Layer[]{RAIN,SWIM,RAIN,DAY,SWIM,DAY})change(q,p,id,target);
-        q.life(0).hit(3,0);
+        q.life(0).hit(360,0,false);
         assertTrue(q.life(0).wet());
         change(q,p,id,DAY);
         assertFalse(q.life(0).wet());

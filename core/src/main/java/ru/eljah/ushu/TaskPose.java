@@ -25,7 +25,13 @@ final class TaskPose {
     boolean active(){return action!=IDLE;}
     void clear(){action=IDLE;}
     boolean changing(){return action==CHANGE;}
-    boolean dressed(){return changing()&&phase>=TOP_ON;}
+    private static boolean dressedAt(double phase){return phase>=TOP_ON;}
+    boolean dressed(){return changing()&&dressedAt(phase);}
+    // Also used by the headless simulation when an obstacle interrupts the
+    // task. No previous rendered pose or frame rate is needed.
+    static boolean dressed(double progress,boolean full){
+        return dressedAt(motionPhase(CHANGE,progress,full));
+    }
     // The jacket covers the trouser waistband. Step out of the trousers
     // before pulling the jacket off, and put them back on in reverse order.
     private double legTime(){return phase-(to==SWIM?.40:.68);}

@@ -237,7 +237,8 @@ final class CrewHud {
             cell(p,x+half,y-step*4,half,"Сухие смены",""+l.drySets(),l.drySets()==0?GOLD:IVORY);
             double heat=l.temperature();
             cell(p,x,y-step*5,half,"Не по погоде",heat>0&&heat<.005?"<1%":pct(heat),heat>0?GOLD:IVORY);
-            p.midFit(t(l.raincoat()?"Дождевик":l.swimming()?"Купальный костюм":"Куртка"),
+            CrewArt.Layer outfit=l.outfitOn()?CrewArt.Layer.target(l):CrewArt.Layer.current(l);
+            p.midFit(t(outfit==CrewArt.Layer.RAIN?"Дождевик":outfit==CrewArt.Layer.SWIM?"Купальный костюм":"Куртка"),
                     x+half*1.5,y-step*5,17,MINT,half-12);
         }
     }

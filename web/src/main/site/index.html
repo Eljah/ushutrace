@@ -71,6 +71,17 @@
       <button id="enter" hidden>К игре</button>
     </dialog>
   </main>
+  <script>
+    // Chat and HTML copies can leave a backslash or "&amp;" between
+    // fleet options. Repair only option separators before lang.js and GWT
+    // read them. Keep encoded data, e.g. a server URL containing %26.
+    (() => {
+      const query = location.search;
+      if (!/[?&](?:amp;)?view=fleet(?:\\|%5c|&|$)/i.test(query)) return;
+      const fixed = query.replace(/(?:(?:\\|%5c)+&(?:amp;)?|&amp;)(?=(?:view|mode|bots|crews|weather|lang|v)=)/gi, '&');
+      if (fixed !== query) history.replaceState(history.state, '', fixed + location.hash);
+    })();
+  </script>
   <script src="lang.js?v=3"></script>
   <script>
     ushut.add(`
@@ -97,6 +108,6 @@
   </script>
   <link rel="stylesheet" href="profile/diary.css?v=3">
   <script src="profile/diary.js?v=4"></script>
-  <script src="journey/ride.js?v=fleet25"></script>
+  <script src="journey/ride.js?v=fleet26"></script>
 </body>
 </html>

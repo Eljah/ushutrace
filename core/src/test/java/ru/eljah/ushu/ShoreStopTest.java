@@ -194,10 +194,10 @@ public class ShoreStopTest {
         f.sky.set(Weather.RAIN);
         MatchOrders q=f.orders[0];
         CrewLife p=q.life(0);
-        p.hit(2,0);
+        p.hit(240,0,false);
         for(int i=0;i<480+900+3600;i++)p.tick(q.effort(0),Weather.CLOUD,false,0,true,false);
         assertFalse(p.wet());
-        p.hit(2,0);
+        p.hit(240,0,false);
         for(int i=0;i<480;i++)p.tick(q.effort(0),Weather.RAIN,false,0,false,false);
         assertTrue(p.needsDrying());
         dock(f);
