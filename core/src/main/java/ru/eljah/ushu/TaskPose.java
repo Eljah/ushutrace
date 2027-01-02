@@ -13,6 +13,8 @@ import static ru.eljah.ushu.RowPose.*;
 final class TaskPose {
     static final double FETCHED=.32, STOW=.76, READY=.92;
     private static final double FETCH_SECONDS=5, STOW_SECONDS=4;
+    private static final double BAG_OPEN=.18, BAG_DONE=.22;
+    private static final double TOP_ON=.55;
     int action;
     CrewArt.Layer from,to;
     final Point pocket=new Point(),mouth=new Point();
@@ -23,26 +25,41 @@ final class TaskPose {
     boolean active(){return action!=IDLE;}
     void clear(){action=IDLE;}
     boolean changing(){return action==CHANGE;}
-    boolean dressed(){return changing()&&phase>=.55;}
-    boolean sleeve(boolean inner){return changing()&&phase>=(inner?.565:.49);}
-    boolean leg(int sign){return changing()&&phase>=(sign==side?.658:.714);}
+    boolean dressed(){return changing()&&phase>=TOP_ON;}
+    // The jacket covers the trouser waistband. Step out of the trousers
+    // before pulling the jacket off, and put them back on in reverse order.
+    private double legTime(){return phase-(to==SWIM?.40:.68);}
+    boolean trousers(){return changing()&&legTime()>=0;}
+    double feet(){
+        if(!changing()||from!=SWIM&&to!=SWIM)return 0;
+        return arc(legTime(),-.055,0,0,.055);
+    }
     double shell(){
         if(!changing()||from==to)return -1;
-        if(to==RAIN)return smooth(.50,.684,phase);
-        if(from==RAIN)return 1-smooth(.402,.55,phase);
+        if(to==RAIN)return smooth(.526,.635,phase);
+        if(from==RAIN)return 1-smooth(.431,.54,phase);
         return -1;
     }
     private static double arc(double t,double a,double b,double c,double d){
         return smooth(a,b,t)*(1-smooth(c,d,t));
     }
     private static double mix(double a,double b,double f){return a+(b-a)*f;}
-    // Budget five seconds to park the paddle and unpack, four to stow and
-    // resume. The person's speed scales all three parts together. The extra
-    // time belongs to changing clothes or eating, not to a slow arm swing.
+    private static double dressingSeconds(boolean full){return full?10:6;}
+    // Both visits to the pack take three seconds to reach and two to
+    // carry the bundle. Spend the remaining time searching or repacking.
+    // Only the central six or ten seconds are spent putting on clothes.
     static double motionPhase(int kind,double progress,boolean fullChange){
-        if(kind!=CHANGE&&kind!=EAT)return progress;
-        double duration=kind==EAT?SNACK_SECONDS:fullChange?OUTFIT_SECONDS:SHELL_SECONDS;
-        double elapsed=progress*duration,stowAt=duration-STOW_SECONDS;
+        if(kind==CHANGE){
+            double duration=fullChange?OUTFIT_SECONDS:SHELL_SECONDS;
+            double change=dressingSeconds(fullChange),visit=(duration-change)*.5;
+            double elapsed=duration*progress,u=min(elapsed,duration-elapsed);
+            if(u>=visit)return mix(FETCHED,STOW,(elapsed-visit)/change);
+            double q=u<3?BAG_OPEN*u/3:u<visit-2?
+                mix(BAG_OPEN,BAG_DONE,(u-3)/(visit-5)):mix(BAG_DONE,FETCHED,(u-visit+2)*.5);
+            return elapsed<visit?q:1-q*(1-STOW)/FETCHED;
+        }
+        if(kind!=EAT)return progress;
+        double elapsed=progress*SNACK_SECONDS,stowAt=SNACK_SECONDS-STOW_SECONDS;
         if(elapsed<FETCH_SECONDS)return FETCHED*elapsed/FETCH_SECONDS;
         if(elapsed>=stowAt)return mix(STOW,1,(elapsed-stowAt)/STOW_SECONDS);
         return mix(FETCHED,STOW,(elapsed-FETCH_SECONDS)/(stowAt-FETCH_SECONDS));
@@ -74,20 +91,37 @@ final class TaskPose {
         r.resting=true;
         action=kind;from=source;to=target;wet=soaked;
         boolean full=soaked||from==SWIM||to==SWIM;
-        double t=phase=motionPhase(kind,max(0,min(1,progress)),full);
+        progress=max(0,min(1,progress));
+        double t=phase=motionPhase(kind,progress,full);
         x=Boat.seatX(seat);y=Boat.seatY(seat);side=r.side;
         LoadPlan.Item bag=LoadPlan.bag(seat);
         pocket.set(bag.x+side*(bag.w*.5-.022),bag.y-bag.length*.5+.068,bag.z+bag.height*.5);
 
-        // The second visit to the pocket runs the same path in reverse.
+        // Return by the same path. Base the movements inside the pocket
+        // on elapsed task time, independent of frame rate or camera time.
         double q=min(t,(1-t)*FETCHED/(1-STOW));
         double park=smooth(0,.091,q),free=smooth(.089,.132,q);
         double reach=arc(q,.088,.181,.225,FETCHED);
         flap=arc(q,.133,.18,.237,.295);
         visible=smooth(.196,.242,q);
+        double work=0,check=0,shuffle=0,dip=0;
+        if(kind==CHANGE){
+            double duration=full?OUTFIT_SECONDS:SHELL_SECONDS,seconds=progress*duration;
+            double visit=(duration-dressingSeconds(full))*.5,u=min(seconds,duration-seconds);
+            work=arc(u,2.7,3.6,visit-2.6,visit-1.8);
+            // Lift a fold to check it, then feel further into the pocket.
+            // On the way back press the bundle down in shorter strokes.
+            double beat=seconds*(t<STOW?1.42:1.81)+id;
+            check=work*smooth(-.34,.93,sin(beat+.46*sin(1.67*beat)));
+            shuffle=work*sin(3.2*seconds+.51*sin(beat));
+            dip=work*sin(4.45*seconds+.68*cos(beat));
+            reach-=.29*check+.04*shuffle;
+            flap*=1-.07*(work+dip);
+            visible=max(smooth(BAG_DONE,.25,q),.78*check*smooth(3,3.5,u));
+        }
         spread=arc(t,FETCHED,.423,.667,STOW);
-        double up=arc(t,.394,.521,.545,.67);
-        double knees=arc(t,.562,.656,.719,.78);
+        double up=arc(t,.428,.521,.545,.638);
+        double knees=arc(legTime(),-.074,-.016,.016,.074);
         bite=food=0;
         double chew=kind==EAT?eat(t):0;
         cap=kind==DRINK?arc(t,.337,.407,.674,.748):0;
@@ -98,8 +132,8 @@ final class TaskPose {
         double open=kind==PACK?0:spread;
         double pack=kind==PACK?spread*(.5+.5*cos(37*t)):0;
         double tip=.024*sin(83*t)*sip;
-        double dx=side*(.028+.126*reach+.042*knees);
-        double dy=.07-.161*reach+.125*knees-.071*lift+.06*pack-.044*sip;
+        double dx=side*(.028+.126*reach+.042*knees+.018*shuffle);
+        double dy=.07-.161*reach+.125*knees-.071*lift+.06*pack-.044*sip+.017*dip;
         double len=.489+(Crew.TEAM[id].kg-70)*.0008;
         double dz=sqrt(len*len-dx*dx-dy*dy);
         aim(r.neck,dx*side,dy,LoadPlan.PELVIS+dz,park);
@@ -110,7 +144,7 @@ final class TaskPose {
         double rx=.203*side*cos(r.twist),ry=-.203*side*sin(r.twist);
         r.in.root.set(r.neck.x-rx,r.neck.y-ry,r.neck.z+.018*r.power);
         r.out.root.set(r.neck.x+rx,r.neck.y+ry,r.neck.z-.046*r.power);
-        double nod=.063*reach+.037*knees+.036*lift+.027*bite-.032*sip+tip;
+        double nod=.063*reach+.037*knees+.036*lift+.027*bite-.032*sip+tip-.014*dip;
         if(chew>0)nod+=.009*chew*sin(471*t);
         aim(r.head,(r.neck.x-x)*side+.053*reach,dy+.06+.04*knees-.10*sip,r.neck.z+.201-nod,park);
         mouth.set(r.head.x+.142*sin(r.look),r.head.y+.142*cos(r.look),r.head.z-.084);
@@ -129,22 +163,30 @@ final class TaskPose {
         double dig=arc(q,.126,.183,.209,.294);
         aim(hand,(pocket.x-x)*side,pocket.y-y,pocket.z+.062+.018*sin(q*97),dig);
         aim(other,-.252,.306,.816,free);
+        if(work>0){
+            // The outside hand searches behind the hip. The other braces
+            // on the knee and meets the bundle at the side of the body.
+            aim(hand,(pocket.x-x)*side+.048*shuffle+.18*check,
+                pocket.y-y+.034*dip+.286*check,pocket.z+.048+.046*dip+.176*check,work);
+            aim(other,.035+.25*check,.31-.235*check,.846+.049*check+.021*shuffle,work);
+        }
         double carry=smooth(.22,FETCHED,q);
         aim(hand,.07,.346,.967,carry);
         aim(other,-.076,.338,.963,carry);
+        // Carry a bulky rolled garment around the hip instead of through it.
+        if(kind==CHANGE)hand.x+=side*.12*4*carry*(1-carry);
         if(kind==CHANGE||kind==PACK){
             // Lift and open the bundle, pass it over the shoulders, then
             // smooth down the hem and fold away the old set.
-            double high=.928+.578*lift-.125*knees-.119*pack;
-            double width=.075+.237*spread+.062*lift;
-            double forward=.377-.266*lift+.046*knees;
-            // Pull one side at a time. Alternate the high wrist while
-            // working the sleeves and reach down to adjust each trouser leg.
-            double pull=kind==CHANGE?.069*spread*sin((full?241:86)*(t-FETCHED)):0;
-            double outer=knees*arc(t,.60,.64,.658,.686);
-            double inner=knees*arc(t,.677,.70,.714,.758);
-            aim(hand,width-.09*outer,forward-.10*outer,high+.053*spread+pull-.14*outer,spread);
-            aim(other,-width+.09*inner,forward-.08*inner,high-.025*spread-pull-.12*inner,spread);
+            // Both hands grip the same hem. Removing a top starts close
+            // to the waist, putting one on ends there.
+            boolean removing=from==RAIN||to==SWIM;
+            double hem=kind==CHANGE?(removing?1-smooth(.49,.54,t):smooth(.54,.59,t)):0;
+            double high=.928+.61*lift-.186*knees-.119*pack-.069*hem*(1-lift);
+            double width=.075+.237*spread-.04*lift-.081*knees;
+            double forward=.377-.25*lift+.073*knees-.148*hem*(1-lift);
+            aim(hand,width,forward,high+(kind==PACK?.053*spread:0),spread);
+            aim(other,-width,forward,high-(kind==PACK?.025*spread:0),spread);
         }else if(kind==EAT){
             // Lower the sandwich between mouthfuls.
             aim(other,-.143,.346,.947,open);

@@ -39,6 +39,11 @@ public class LanguageTest {
                 assertEquals("барыгыз алга",v.label(16));
                 assertEquals("барыгыз табан",v.label(17));
                 assertEquals("барыгыз артка",v.label(Voice.REVERSE+8));
+                assertEquals("суллар руль",v.label(Voice.RUDDER));
+                assertEquals("уңнар руль",v.label(Voice.RUDDER+1));
+                assertEquals("руль",v.label(Voice.RUDDER+2));
+                assertEquals("тарак",v.label(Voice.DUCK));
+                assertEquals(new String[]{"Расчёска!","Duck!","Тарак!","Кумылза!"}[i],v.meaning(Voice.DUCK));
                 assertNotEquals(v.meaning(17),v.meaning(Voice.REVERSE+8));
                 assertNotEquals(Language.t("Табан"),Language.t("Гребок назад"));
                 assertEquals(new String[]{"Все гребцы вперёд","everyone forward","бергә алга","пырля ончыко"}[i],v.meaning(16));

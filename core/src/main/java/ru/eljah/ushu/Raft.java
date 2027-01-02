@@ -343,13 +343,13 @@ final class Raft {
         int skin=Complexion.SKIN;
         boolean rain=kit.jacket.style==Outfit.RAIN;
         if(swim){
-            // Stay in the solid ink batch for the small boats, including
-            // the exposed waist, the waistband and the high flotation panel.
+            // The swimsuit stays in the solid ink batch at a distance.
             RowPose.Point h=pose.hip,n=pose.neck;
             segment(h,n,.26,skin);
+            segment(pose.in.root,pose.out.root,.126,skin);
             bead(h.x,h.y,h.z+.026,.162,.085,kit.pants.colour);
-            bar(h.x*.48+n.x*.52,h.y*.48+n.y*.52,h.z*.48+n.z*.52,
-                n.x,n.y,n.z-.085,.345,kit.jacket.vest,.12);
+            if(cast.at(i).gear.kind==Crew.Swimwear.BIKINI)
+                bead(h.x*.32+n.x*.68,h.y*.32+n.y*.68,h.z*.32+n.z*.68,.155,.071,kit.jacket.colour);
         }else if(rain){
             // One solid outer silhouette. Never draw the atlas vest on top.
             RowPose.Point h=pose.hip,n=pose.neck;
@@ -460,7 +460,7 @@ final class Raft {
         if(sliding)kit=task.from==CrewArt.Layer.RAIN?after:before;
         if(painted)painting.select(id,wet&&!task.dressed(),kit);
         for(int sign=-1;sign<=1;sign+=2){
-            Outfit lower=task.leg(sign)?after:before;
+            Outfit lower=task.trousers()?after:before;
             if(painted)painting.kit=lower;
             leg.solve(i,sign,resting&&!task.active()?4.8:clock+id*4.17,resting?r:null);
             if(!resting&&(underway||studyAction==StudyManeuver.PUSH))leg.push(b,r,i,sign);
@@ -470,12 +470,13 @@ final class Raft {
             }else if(painted)painting.legs.draw(leg,yaw,sign);
             else sketchLeg(lower);
         }
-        // Slide one sleeve on at a time. The underlying vest remains visible
-        // below the moving rain hem, whichever way the layer is travelling.
+        // Both sleeves travel with the same top. A partially gathered
+        // shell still reveals the layer beneath its moving hem.
         if(!painted&&kit.jacket.torso>=0)torso(r,kit.jacket.torso,yaw);
         motion.paddles.draw(r,i,underway);
-        arm(r,true,task.sleeve(true)?after:before,yaw);
-        arm(r,false,task.sleeve(false)?after:before,yaw);
+        Outfit sleeves=task.dressed()?after:before;
+        arm(r,true,sleeves,yaw);
+        arm(r,false,sleeves,yaw);
         if(painted)painting.kit=kit;
         if(kit.jacket.torso>=0){
             if(painted)torso(r,id,yaw);

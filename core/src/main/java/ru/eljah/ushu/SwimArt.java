@@ -5,17 +5,17 @@ import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 
 import static java.lang.Math.*;
 
-/** Two fits around the same moving buoyancy aid. The waist follows the
- * saddle while the shoulders turn with the paddle. All dimensions in metres. */
+/** The waist follows the saddle while the shoulders turn with the paddle.
+ * Swimwear follows the body. The rain shell fits over the flotation vest. */
 final class SwimArt {
     private static final int SIDES=20;
-    // Height along the hip-to-neck axis, half width, half thickness.
-    // The abrupt widening above the waist is the bottom of the foam panels.
+    // Height along the hip-to-neck axis, half width, half thickness (metres).
+    // Smooth waist-to-rib transition, then shoulder caps and neck.
     private static final double[][] RINGS={
         {-.14,.01,.01},{-.10,.125,.085},{.02,.176,.128},{.16,.171,.115},
-        {.26,.143,.106},{.36,.143,.104},{.385,.182,.142},{.435,.19,.151},
-        {.59,.207,.164},{.75,.213,.168},{.86,.21,.151},{.965,.212,.122},
-        {1.015,.185,.095},{1.06,.13,.074},{1.10,.07,.062},{1.19,.062,.058}
+        {.26,.152,.106},{.36,.143,.100},{.46,.148,.103},{.56,.157,.112},
+        {.68,.169,.122},{.78,.173,.117},{.87,.178,.105},{.96,.201,.092},
+        {1.015,.197,.081},{1.06,.131,.068},{1.10,.07,.062},{1.19,.062,.058}
     };
 
     // A flared hem around the saddle, air around the vest, then a folded
@@ -31,14 +31,13 @@ final class SwimArt {
         static final int ROW=SIDES+1;
         final float[] vertices=new float[RINGS.length*ROW*5];
         final short[] indices=new short[(RINGS.length-1)*SIDES*6];
-        private final double[] right=new double[ROW],front=new double[ROW],armhole=new double[ROW],fold=new double[ROW];
+        private final double[] right=new double[ROW],front=new double[ROW],fold=new double[ROW];
 
         Mesh(){
             for(int i=0;i<ROW;i++){
                 double angle=PI*(2.*i/SIDES-1);
                 right[i]=sin(angle);
                 front[i]=cos(angle);
-                armhole[i]=pow(right[i],8);
                 fold[i]=.65*cos(6*angle)+.35*sin(4*angle);
             }
             int j=0;
@@ -65,14 +64,14 @@ final class SwimArt {
                 double yaw=hips+(pose.twist-hips)*turn;
                 double cs=cos(yaw),sn=sin(yaw),lean=tilt*turn;
                 double along=cos(lean),up=-sin(lean);
-                double waist=bikini?.93:1.045;
-                double width=ring[1]*fit*(!rain&&t<=.36?waist:1);
+                double waist=rain?1:1+(bikini?-.07:.045)*(1-BankProfile.smooth(.36,.86,t));
+                double width=ring[1]*fit*waist;
                 double centre=max(0,t)*(t<1?.76+.24*turn:1);
                 double rise=t>1?min(1,(t-1)/.19):0;
                 double x=h.x+dx*centre+rise*(pose.head.x-n.x-.19*dx)*.45;
                 double y=h.y+dy*centre+rise*(pose.head.y-n.y-.19*dy)*.45;
                 double z=h.z+dz*t;
-                double aperture=t>.60&&t<1?.26*max(0,1-abs(t-.84)*4.4):0;
+                double shoulder=rain?0:BankProfile.smooth(.71,.97,t)*(1-BankProfile.smooth(1.015,1.10,t));
                 double slack=rain?1-BankProfile.smooth(-.25,.69,t):0;
                 double hood=rain?.065*BankProfile.smooth(.63,1.07,t):0;
                 for(int i=0;i<ROW;i++){
@@ -85,7 +84,12 @@ final class SwimArt {
                         a*=flare;
                         f=f*flare+min(0,front[i])*hood;
                         lift=slack*(.134*max(0,front[i])+.024*crease);
-                    }else a*=1-aperture*armhole[i];
+                    }else{
+                        // The pulling shoulder drops while the other rises.
+                        // Follow the actual arm anchors through turns and rests.
+                        RowPose.Point root=right[i]*pose.side>0?pose.out.root:pose.in.root;
+                        lift=(root.z-n.z)*shoulder*abs(right[i]);
+                    }
                     vertices[at++]=(float)(x+cs*a+sn*f*along);
                     vertices[at++]=(float)(y-sn*a+cs*f*along);
                     vertices[at++]=(float)(z+up*f+lift);
@@ -122,7 +126,6 @@ final class SwimArt {
         Illustration.colour(shader,"trim",kit.trim);
         if(!shell){
             Illustration.colour(shader,"skin",Complexion.SKIN);
-            Illustration.colour(shader,"foam",kit.vest);
             shader.setUniformf("bikini",friend.gear.kind==Crew.Swimwear.BIKINI?1f:0f);
             shader.setUniformf("cut",kit.style,(float)friend.gear.hem);
         }

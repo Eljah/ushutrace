@@ -46,7 +46,7 @@ public class PhraseVoiceTest {
     private final Engine engine = new Engine();
     private final Voice voice = new Voice(mic,null);
     private static double[] scores(int id) {
-        double[] z=new double[26];
+        double[] z=new double[PhraseEngine.CLASSES];
         Arrays.fill(z,-11);
         z[id]=-1;
         return z;
@@ -54,11 +54,35 @@ public class PhraseVoiceTest {
 
     private int replay(double[] z) {
         mic.say();
-        assertEquals(-1,voice.update());
+        assertEquals(-1,voice.update(true));
         engine.callback.scores(z);
-        int id=voice.update();
-        assertEquals(-1,voice.update());
+        int id=voice.update(true);
+        assertEquals(-1,voice.update(true));
         return id;
+    }
+
+    @Test public void bothDictionariesWorkWithoutEnrollmentAndOldPersonalModeMigrates() {
+        for(int mode:new int[]{0,6,18}){
+            voice.useEngine(engine,mode);
+            voice.setNames(TEAM);
+            assertEquals(mode==18?18:6,voice.mode());
+            voice.listen();
+            int enabled=0;
+            for(int id=0;id<Voice.COUNT;id++){
+                int index=0;
+                while(index<PhraseEngine.CLASSES&&!PhraseEngine.phrase(index).equalsIgnoreCase(voice.label(id)))index++;
+                assertTrue(voice.label(id),index<PhraseEngine.CLASSES);
+                int result=replay(scores(index));
+                if(mode!=18&&Voice.target(id)>=0&&Voice.target(id)<6){
+                    assertNotEquals(id,result);
+                    continue;
+                }
+                assertEquals(voice.label(id),id,result);
+                assertEquals(voice.meaning(id),voice.displayStatus());
+                enabled++;
+            }
+            assertEquals(mode==18?31:13,enabled);
+        }
     }
 
     @Test public void freshInstallNoEnrollment() {

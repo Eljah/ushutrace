@@ -30,8 +30,8 @@ public class TaskPoseTest {
                 pose.task.play(pose,boat,i,id,kind,step/(double)ticks,DAY,RAIN,false,0);
                 double t=pose.task.phase;
                 arm(pose.in);arm(pose.out);
-                if(t<.19||t>.86)assertEquals(0,pose.task.visible,0);
-                if(t>.19&&t<.21){
+                if(kind==CHANGE?t<.18||t>.865:t<.19||t>.86)assertEquals(0,pose.task.visible,0);
+                if(t>.19&&t<.21&&kind!=CHANGE){
                     assertTrue(distance(pose.out.hand,pose.task.pocket)<.10);
                     assertEquals(1,pose.task.flap,0);
                 }
@@ -40,10 +40,11 @@ public class TaskPoseTest {
                     assertTrue(pose.blade.z>.70);
                 }
                 if(step>0){
-                    assertTrue(distance(pose.out.hand,prev.out.hand)<.14);
-                    assertTrue(distance(pose.in.hand,prev.in.hand)<.14);
-                    assertTrue(distance(pose.out.elbow,prev.out.elbow)<.15);
-                    assertTrue(distance(pose.in.elbow,prev.in.elbow)<.15);
+                    double handLimit=kind==CHANGE?.04:.14,elbowLimit=kind==CHANGE?.04:.15;
+                    assertTrue(distance(pose.out.hand,prev.out.hand)<handLimit);
+                    assertTrue(distance(pose.in.hand,prev.in.hand)<handLimit);
+                    assertTrue(distance(pose.out.elbow,prev.out.elbow)<elbowLimit);
+                    assertTrue(distance(pose.in.elbow,prev.in.elbow)<elbowLimit);
                 }
                 if(step==ticks||step==0){
                     assertEquals(RowPose.TOP,distance(pose.blade,pose.in.hand),.005);
@@ -54,12 +55,14 @@ public class TaskPoseTest {
         }
     }
 
-    @Test public void longerJobsKeepNormalUnpackingAndStowingSpeeds(){
+    @Test public void extraChangeTimeBelongsToSearchingAndRepacking(){
         for(int seconds:new int[]{26,32,72}){
             int action=seconds==32?EAT:CHANGE;
             boolean full=seconds==72;
-            assertEquals(TaskPose.FETCHED,TaskPose.motionPhase(action,5./seconds,full),1e-12);
-            assertEquals(TaskPose.STOW,TaskPose.motionPhase(action,1-4./seconds,full),1e-12);
+            double fetch=action==EAT?5:full?31:10;
+            double stow=action==EAT?4:fetch;
+            assertEquals(TaskPose.FETCHED,TaskPose.motionPhase(action,fetch/seconds,full),1e-12);
+            assertEquals(TaskPose.STOW,TaskPose.motionPhase(action,1-stow/seconds,full),1e-12);
             double last=0;
             for(int tick=1;tick<=seconds*60;tick++){
                 double next=TaskPose.motionPhase(action,tick/(seconds*60.),full);
@@ -69,6 +72,30 @@ public class TaskPoseTest {
             assertEquals(1,last,0);
         }
         assertEquals(.65,TaskPose.motionPhase(DRINK,.65,false),0);
+    }
+
+    @Test public void rummagingReachesIntoTheRealPackThenBringsTheHandsTogether(){
+        RowPose r=new RowPose();
+        for(int seat=0;seat<6;seat++)for(boolean full:new boolean[]{false,true}){
+            Layer next=full?SWIM:RAIN;
+            int duration=full?72:26;
+            for(int visit=0;visit<=1;visit++){
+                int grabs=0,checks=0;
+                boolean near=false,high=false;
+                for(int frame=3*60;frame<(full?29:8)*60;frame++){
+                    double p=frame/(60.*duration);
+                    r.task.play(r,boat,seat,seat,CHANGE,visit==0?p:1-p,DAY,next,false,0);
+                    assertTrue(r.task.flap>.8);
+                    boolean inside=distance(r.out.hand,r.task.pocket)<.1;
+                    boolean raised=r.out.hand.z>r.task.pocket.z+.18&&distance(r.in.hand,r.out.hand)<.29;
+                    if(!near&&inside)grabs++;
+                    if(!high&&raised)checks++;
+                    near=inside;high=raised;
+                }
+                assertTrue(grabs>=(full?5:1));
+                assertTrue(checks>=(full?4:1));
+            }
+        }
     }
 
     @Test public void fourMouthfulsSeparatedByChewingAndAnUncappedBottleAtTheLips(){
@@ -127,11 +154,17 @@ public class TaskPoseTest {
             assertSame(from,a.from);
             t=TaskPose.motionPhase(CHANGE,t,full);
             assertEquals(t,a.phase,0);
-            assertEquals(t>=.49,a.sleeve(false));
-            assertEquals(t>=.565,a.sleeve(true));
             assertEquals(t>=.55,a.dressed());
-            assertEquals(t>=.658,a.leg((int)p.side));
-            assertEquals(t>=.714,a.leg((int)-p.side));
+            double changeBottom=target==SWIM?.40:.68;
+            assertEquals(t>=changeBottom,a.trousers());
+            if(target==SWIM&&a.dressed())assertTrue(a.trousers());
+            if(from==SWIM&&a.trousers())assertTrue(a.dressed());
+            if(a.lift>.99){
+                assertTrue(p.out.hand.z>p.head.z);
+                assertEquals(p.out.hand.z,p.in.hand.z,.001);
+                assertEquals(p.out.hand.y,p.in.hand.y,.001);
+            }
+            if((a.from==SWIM||a.to==SWIM)&&abs(t-changeBottom)<.01)assertTrue(a.feet()>.90);
             if(i==ticks/2)restore(l,id);
             l.tick(effort,sky,sky==Weather.SUN,0,true,false);
         }

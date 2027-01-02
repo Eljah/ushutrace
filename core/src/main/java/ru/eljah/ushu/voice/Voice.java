@@ -7,20 +7,21 @@ import com.badlogic.gdx.Preferences;
 import java.util.Arrays;
 
 /**
- * Offline phrase recognition with optional personal templates. Game-thread API.
+ * Offline phrase recognition. Game-thread API.
  * IDs 0..17 pair six seats and three groups with a forward stroke or a brace.
- * Duck and reverse strokes have separate personal templates. The trained model
- * retains its original vocabulary and does not recognise reverse strokes.
+ * ID 18 is "тарак", 19..27 are backstrokes, 28..30 address stern paddlers.
+ * The game always uses the built-in dictionary. Legacy template tools have
+ * their own mode and never override the network's answer.
  */
 public final class Voice {
-    public static final int DUCK=18, REVERSE=19, COUNT=REVERSE+9;
-    private static final String DUCK_KEY="Иелегез!";
-    private final Features features = new Features();
+    public static final int DUCK=18, REVERSE=19, RUDDER=28, COUNT=31;
+    private Features features;
     private final Microphone mic;
     private PhraseEngine engine;
     private final PhraseChoice choice = new PhraseChoice();
     private int mode;
     private PhraseEngine.Callback pending;
+    private boolean duckAtSubmission;
     private double[] result;
     private double strokeSpeed = 1, phraseSeconds, phraseDbfs;
     private long deadline;
@@ -32,7 +33,8 @@ public final class Voice {
     public void useEngine(PhraseEngine engine, int savedMode) {
         dispose();
         this.engine = engine;
-        mode = engine == null || savedMode == 0 ? 0 : savedMode == 18 ? 18 : 6;
+        // Saved mode 0 used to open personal recordings.
+        mode = engine == null ? 0 : savedMode == 18 ? 18 : 6;
         choice.map(this);
     }
 
@@ -69,6 +71,12 @@ public final class Voice {
 
     public Voice(Microphone microphone) {
         this(microphone, preferences());
+    }
+
+    /** The game never opens, imports or modifies stored personal recordings. */
+    public Voice(Microphone microphone, PhraseEngine engine, int savedMode) {
+        this(microphone, null);
+        useEngine(engine, savedMode);
     }
 
     private static Preferences preferences() {
@@ -112,7 +120,7 @@ public final class Voice {
             templates[i] = null;
             if (prefs == null) continue;
             try {
-                String key = label(i);
+                String key = templateKey(i);
                 // Older versions used the previous spelling as the storage key.
                 // An explicit empty value means the player cleared the template.
                 if (i / 2 == 7 && !prefs.contains(key)) key = "уңлар" + action(i);
@@ -124,22 +132,26 @@ public final class Voice {
     }
 
     public static boolean brace(int command) { return command >= 0 && command < DUCK && (command & 1) != 0; }
-    public static boolean reverse(int command) { return command >= REVERSE && command < COUNT; }
+    public static boolean reverse(int command) { return command >= REVERSE && command < RUDDER; }
+    public static boolean rudder(int command) { return command >= RUDDER && command < COUNT; }
     /** Seats 0..5, port 6, starboard 7, all 8. Duck has no paddle target. */
     public static int target(int command) {
         if (reverse(command)) return command - REVERSE;
+        if (rudder(command)) return 6 + command - RUDDER;
         return command >= 0 && command < DUCK ? command / 2 : -1;
     }
 
     private static String action(int i) { return reverse(i) ? " артка" : brace(i) ? " табан" : " алга"; }
-    /** Labels also serve as persistent template keys, so keep them in Tatar. */
+    private String templateKey(int i) { return i == DUCK ? "Иелегез!" : label(i); }
+    /** The spoken dictionary stays in Tatar regardless of the UI language. */
     public String label(int i) {
-        if (i == DUCK) return DUCK_KEY;
+        if (i == DUCK) return "тарак";
         int group = target(i);
+        if (rudder(i)) return group == 8 ? "руль" : names[group] + " руль";
         return (group < 6 ? spokenName(names[group]) : names[group]) + action(i);
     }
     public String displayPhrase(int i) {
-        if (i == DUCK) return t("Расчёска!");
+        if (i == DUCK || rudder(i)) return label(i);
         int group = target(i);
         return (group < 6 ? t(names[group]) : names[group]) + action(i);
     }
@@ -152,11 +164,14 @@ public final class Voice {
     public boolean active() { return stream != null; }
     public boolean listening() { return active() && training < 0; }
     public int training() { return training; }
+    public String addressee(int group) {
+        return t(group<6?names[group]:group==6?"Слева":group==7?"Справа":"Все гребцы");
+    }
     public String meaning(int i) {
-        if(i==DUCK)return displayPhrase(i);
+        if(i==DUCK)return t("Расчёска!");
         int group=target(i);
-        return t(group<6?names[group]:group==6?"Слева":group==7?"Справа":"Все гребцы")
-                +t(brace(i)?" · табан":reverse(i)?" назад":" вперёд");
+        if(rudder(i))return t(group==6?"Руль слева":group==7?"Руль справа":"Руль с обоих бортов");
+        return addressee(group)+t(brace(i)?" · табан":reverse(i)?" назад":" вперёд");
     }
     public String displayStatus() {
         if(status.startsWith("Записано ")||status.startsWith("Скажите «")){
@@ -165,8 +180,8 @@ public final class Voice {
                 if(status.equals("Скажите «"+label(i)+"»"))return t("Скажите «")+displayPhrase(i)+"»";
             }
         }
-        if(DUCK_KEY.equals(status))return meaning(DUCK);
-        if(stream!=null&&training<0&&status.indexOf(' ')>0){
+        if(choice.best>=0)return meaning(choice.best);
+        if(mode==0&&stream!=null&&training<0){
             for(int i=0;i<COUNT;i++)if(status.equals(label(i)))return meaning(i);
         }
         return t(status);
@@ -265,7 +280,7 @@ public final class Voice {
             try {
                 // Overwrite explicitly. GWT can otherwise skip a removed key
                 // when it compacts the localStorage key list during flush().
-                prefs.putString(label(i), "");
+                prefs.putString(templateKey(i), "");
                 prefs.flush();
             } catch (RuntimeException ignored) {
                 status = "Ошибка удаления из памяти";
@@ -278,7 +293,7 @@ public final class Voice {
         status = "Образец до конца игры";
         if (prefs == null) return;
         try {
-            prefs.putString(label(i), Features.encode(value));
+            prefs.putString(templateKey(i), Features.encode(value));
             prefs.flush();
             status = "Записано " + label(i);
         } catch (RuntimeException ignored) {
@@ -349,6 +364,13 @@ public final class Voice {
                     status = LOAD_ERROR;
                     return -1;
                 }
+                // Never remap "тарак" to the next-best stroke on open water.
+                // A delayed answer must still belong to an active warning.
+                if (command == DUCK && !(duckAtSubmission && allowDuck)) {
+                    choice.clear();
+                    status = prompt();
+                    return -1;
+                }
                 status = label(command);
                 return deliver(command);
             }
@@ -359,18 +381,13 @@ public final class Voice {
             if (trainingExpired()) return -1;
             int n = stream.vad.accept(block);
             if (n == 0 || n == Endpoint.SHORT_NOISE) continue;
-            boolean checkDuck=allowDuck&&trained(DUCK)&&training<0;
-            byte[] query=mode==0||checkDuck?stream.vad.template(features,n):null;
             if (mode != 0) {
-                if(checkDuck&&query!=null&&matchesDuck(query)){
-                    choice.clear();
-                    Arrays.fill(stream.vad.speech,(short)0);
-                    status=DUCK_KEY;
-                    return deliver(DUCK);
-                }
+                duckAtSubmission = allowDuck;
                 classify(stream, n);
                 return -1;
             }
+            if (features == null) features = new Features();
+            byte[] query=stream.vad.template(features,n);
             if (query == null) continue;
             if (training >= 0) {
                 int i = training;
@@ -378,7 +395,7 @@ public final class Voice {
                 save(i, query);
                 return -1;
             }
-            int command=checkDuck&&matchesDuck(query)?DUCK:match(query);
+            int command=allowDuck&&trained(DUCK)&&matchesDuck(query)?DUCK:match(query);
             status=command<0?"Слушаю":label(command);
             return deliver(command);
         }
@@ -428,9 +445,7 @@ public final class Voice {
         if(query.length*2<reference.length||query.length>reference.length*2)return false;
         double score=features.distance(query,reference);
         if(score>4)return false;
-        // Extra reverse recordings must not change recognition in neural modes.
-        int end=mode==0?COUNT:DUCK;
-        for(int i=0;i<end;i++)if(i!=DUCK&&templates[i]!=null&&
+        for(int i=0;i<COUNT;i++)if(i!=DUCK&&templates[i]!=null&&
                 score>=.80*features.distance(query,templates[i]))return false;
         return true;
     }

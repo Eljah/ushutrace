@@ -381,22 +381,25 @@ final class Race implements Boat.Obstacles {
         else boat.plant(seat,mode==PLANT);
         if(log!=null)log.brace(seat,mode,sent,time,station);
     }
-    /** A group call must not invert a half-planted side. Lower the
-     * missing blades first. Repeat when all available blades are down
-     * to lift them. Each seat still uses the ordinary input queue. */
-    void voiceBrace(int target){
+    void voiceBrace(int target){voiceHold(target,PLANT);}
+    void voiceRudder(int target){voiceHold(target,RUDDER);}
+    /** Lower only the missing blades, then lift on an identical repeat.
+     * Like the rudder pads, a rudder call addresses only the stern seats.
+     * Each seat still uses the ordinary input queue. */
+    private void voiceHold(int target,int mode){
         int seats=0,down=0;
-        for(int i=0;i<6;i++)if(includes(target,i)){
+        int first=mode==RUDDER?4:0;
+        for(int i=first;i<6;i++)if(includes(target,i)){
             if(boat.push(i).active()||trip.absent(i))continue;
             if(fleet!=null&&fleet.withEffort){
                 MatchOrders q=fleet.orders[slot];
                 if(q.life(i).busy()||q.effort(i).exhausted()||q.brush.blocked(i))continue;
             }
             seats|=1<<i;
-            if(boat.planted(i)&&!boat.rudder(i))down|=1<<i;
+            if(boat.planted(i)&&boat.rudder(i)==(mode==RUDDER))down|=1<<i;
         }
         int toggle=seats==down?down:seats&~down;
-        for(int i=0;i<6;i++)if((toggle&(1<<i))!=0)plant(i);
+        for(int i=first;i<6;i++)if((toggle&(1<<i))!=0)brace(i,mode);
     }
 
     void command(int target, boolean back){

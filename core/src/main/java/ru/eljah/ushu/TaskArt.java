@@ -24,9 +24,14 @@ final class TaskArt {
         double show=a.visible;
         // The dry day jacket stays under a raincoat. Take the shell out
         // of its pouch or pack it back in, without inventing a spare set.
-        if(a.changing()&&!a.wet){
-            if(a.from==DAY&&a.to==RAIN)show*=1-smooth(.514,.602,a.phase);
-            if(a.from==RAIN&&a.to==DAY)show*=.32+.68*smooth(.392,.508,a.phase);
+        if(a.changing()){
+            if(!a.wet&&a.from==DAY&&a.to==RAIN)show*=1-smooth(.526,.594,a.phase);
+            else if(!a.wet&&a.from==RAIN&&a.to==DAY)show*=smooth(.435,.54,a.phase);
+            else{
+                // Clear the new garment from the hands before showing the
+                // old one. Never recolour a spread-out garment in one frame.
+                show*=1-smooth(.501,.542,a.phase)+smooth(.558,.602,a.phase);
+            }
         }
         if(show<=0)return;
         if(distant){
@@ -39,7 +44,7 @@ final class TaskArt {
     private static Outfit.Item cloth(TaskPose a,RiverKit gear,Outfit base){
         // Take out the new set and put away the old one. Unfastening
         // a rain shell just exposes the dry jacket already underneath.
-        CrewArt.Layer layer=a.phase<.55?a.to:a.from;
+        CrewArt.Layer layer=a.dressed()?a.from:a.to;
         if(!a.wet&&((a.from==RAIN&&a.to==DAY)||(a.from==DAY&&a.to==RAIN)))layer=RAIN;
         return layer==CrewArt.Layer.RAIN?gear.rain:layer==CrewArt.Layer.SWIM?gear.swim:base.jacket;
     }
@@ -74,7 +79,7 @@ final class TaskArt {
         double x0=p.x+.5*w*(1-carry),x1=p.x-.5*w*(1-carry)+(q.x-p.x)*carry;
         double y1=p.y+(q.y-p.y)*carry,z1=p.z+(q.z-p.z)*carry;
         int cloth=a.action==PACK?0x3b7468:item.colour;
-        if(a.wet&&a.phase>=.55)cloth=mix(cloth,0x133655,.51);
+        if(a.wet&&a.dressed())cloth=mix(cloth,0x133655,.51);
         for(int j=0;j<12;j++){
             double u=j/12.,v=(j+1)/12.;
             int shade=mix(cloth,j%3==1?INK:0xfff4d9,j%3==1?.29:.13);

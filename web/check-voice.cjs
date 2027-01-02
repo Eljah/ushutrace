@@ -1,6 +1,6 @@
 // node web/check-voice.cjs web/target/site/voice [phrase-table.tsv]
-// Optional TSV is the Java PhraseTable output with arguments "fused 26 0".
-// Run from the same working directory as PhraseTable for relative WAV paths.
+// Optional TSV from ReplayActions --parity (voice-lab/ACTIONS.md).
+// Run from the same working directory as ReplayActions for relative WAV paths.
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -15,7 +15,7 @@ global.fetch = async (url, options) => {
   assert.equal(url.origin, location.origin);
   assert.equal(url.search, location.search);
   assert.equal(options.mode, 'same-origin');
-  assert.match(url.pathname, /^\/ushutrace\/voice\/(mixed|whole|balanced)-128\.(bin|labels)$/);
+  assert.match(url.pathname, /^\/ushutrace\/voice\/(?:(mixed|whole|balanced)-128\.(bin|labels)|actions\.bin)$/);
   requests++;
   const file = readFileSync(join(root, url.pathname.split('/').pop()));
   return {ok: true, text: () => file.toString(),
@@ -59,8 +59,8 @@ function wav(path) {
 }
 
 function compare(scores, expected) {
-  assert(scores instanceof Float64Array && scores.length === 26);
-  assert.equal(expected.length, 26);
+  assert(scores instanceof Float64Array && scores.length === 42);
+  assert.equal(expected.length, 42);
   const diff = Math.max(...scores.map((s, i) => Math.abs(s-expected[i])));
   assert(diff < 1e-3, 'Java score difference '+diff);
   const rank = a => Array.from(a.keys()).sort((i, j) => a[j]-a[i]).slice(0, 2);
@@ -70,21 +70,23 @@ function compare(scores, expected) {
 
 async function check() {
   assert((await ready).ready, 'Cannot load local GRU weights and labels');
-  assert.equal(requests, 6);
+  assert.equal(requests, 7);
   assert((await send('invalid')).error);
   assert((await send(new Int16Array(16000))).scores.every(s => s === -1e9));
 
   // Deterministic PCM16 with a leading gap and an interior pause.
-  // Reference values from voice-lab DL4J full training, all 26 normalized fused scores.
+  // Reference values from the Java gameplay scorer with the fine-tuned action head.
   const probe = Int16Array.from({length: 20771}, (_, i) =>
     (i >= 1100 && i < 9513) || (i >= 11277 && i < 17543)
       ? (i*173%289-144)*(19+Math.floor(i/1003)) : 0);
   compare((await send(probe)).scores, [
-    -19.926294, -18.584058, -25.669876, -24.817684, -21.626678, -20.797021,
-    -23.277139, -22.663476, -29.349124, -24.793046, -19.075426, -18.873651,
-    -20.558224, -20.115775, -24.426327, -23.712633, -19.300305, -17.715254,
-    -17.928764, -16.344569, -21.494604, -20.474885, -20.726024, -18.396197,
-    -28.166997, -26.864348
+    -15.559304, -14.217068, -21.302885, -20.450694, -17.259688, -16.430031,
+    -18.910149, -18.296486, -24.982134, -20.426056, -14.708436, -14.506661,
+    -16.191234, -15.748785, -20.059337, -19.345643, -14.933315, -13.348264,
+    -13.561774, -11.977579, -17.127614, -16.107895, -16.359034, -14.029207,
+    -23.800007, -22.497358, -1.600263, -5.462013, -2.368201, -4.433413,
+    -5.393227, -1.547651, -1.640868, -5.205330, -0.000709, -0.035327,
+    -2.520064, -0.838062, -8.263816, -13.561487, -7.784338, -10.494298
   ]);
   console.log('Worker ready, malformed input, silence and Java probe OK');
 
@@ -103,7 +105,7 @@ async function check() {
     console.log(times.length+' WAV, Java top two match, max score error '+maxDiff+
                 ', median '+ms(.5)+' ms, p95 '+ms(.95)+' ms');
   }
-  assert.equal(requests, 6, 'Unexpected request during inference');
+  assert.equal(requests, 7, 'Unexpected request during inference');
 }
 
 check().catch(e => { console.error(e); process.exitCode = 1; });

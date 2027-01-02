@@ -41,6 +41,55 @@ public class PaddleNamesTest {
         for(int i=0;i<6;i++)assertFalse(r.boat.planted(i));
     }
 
+    @Test public void steeringUsesOnlySternBladesAndRepeatLiftsBothWithoutStroking(){
+        Race r=new Race();
+        r.start(new Crew(0));
+        r.plant(0);
+        r.plant(5);
+        UshuGame.spokenPaddle(r,Voice.RUDDER,1,1);
+        assertTrue(r.boat.rudder(4));
+        assertFalse(r.boat.rudder(5));
+        assertTrue(r.boat.planted(5));
+        UshuGame.spokenPaddle(r,Voice.RUDDER+2,1,1);
+        for(int i=0;i<6;i++){
+            assertEquals(i>=4,r.boat.rudder(i));
+            assertEquals(i==0||i>=4,r.boat.planted(i));
+            assertFalse(r.boat.stroking(i));
+        }
+        UshuGame.spokenPaddle(r,Voice.RUDDER+2,1,1);
+        assertFalse(r.boat.planted(4));
+        assertFalse(r.boat.planted(5));
+        UshuGame.spokenPaddle(r,Voice.RUDDER+1,1,1);
+        assertFalse(r.boat.rudder(4));
+        assertTrue(r.boat.rudder(5));
+        // Duck is sent through the separate brush order, never as a stroke.
+        UshuGame.spokenPaddle(r,Voice.DUCK,1,1);
+        assertTrue(r.boat.rudder(5));
+        for(int i=0;i<6;i++)assertFalse(r.boat.stroking(i));
+    }
+
+    @Test public void fleetRoutesRudderThroughIndividualReactionDelays() throws Exception {
+        byte[] map=java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("src/main/resources/assets/yushut.bin"));
+        Fleet f=new Fleet(Fleet.BENDS,1,new Crew(0),map,null,null,null,null,true);
+        Race r=f.races[0];
+        MatchOrders orders=f.orders[0];
+        UshuGame.spokenPaddle(r,Voice.RUDDER+2,1,1);
+        assertEquals(2,orders.sequence);
+        f.step(false);
+        assertTrue(orders.waiting(4));
+        assertTrue(orders.waiting(5));
+        assertFalse(r.boat.rudder(4));
+        assertFalse(r.boat.rudder(5));
+        boolean staggered=false;
+        for(int tick=0;tick<35;tick++){
+            f.step(false);
+            staggered|=r.boat.rudder(4)!=r.boat.rudder(5);
+        }
+        assertTrue(staggered);
+        assertTrue(r.boat.rudder(4));
+        assertTrue(r.boat.rudder(5));
+    }
+
     @Test public void strokesAreNamedByTheirWorkingPathIncludingDuringRecovery(){
         for(int dir:new int[]{1,-1}){
             Race r=new Race();

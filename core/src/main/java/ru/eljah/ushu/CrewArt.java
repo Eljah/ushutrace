@@ -56,8 +56,12 @@ final class CrewArt {
             double t=gear.hem;
             double x=h.x+t*(k.x-h.x),y=h.y+t*(k.y-h.y),z=h.z+t*(k.z-h.z);
             raft.bar(h.x,h.y,h.z,x,y,z,.172,suit.colour,.066);
-            if(!distant)raft.bar(h.x+.83*(x-h.x),h.y+.83*(y-h.y),h.z+.83*(z-h.z),
-                    x,y,z,.173,suit.trim,.067);
+            if(!distant){
+                // A narrow side stripe. A full-width round cap hides the
+                // short hem when the knee points towards the viewer.
+                double dx=sign*.046*cos(leg.turn),dy=-sign*.046*sin(leg.turn);
+                raft.bar(h.x+dx,h.y+dy,h.z,x+dx,y+dy,z,.021,suit.trim,.075);
+            }
             raft.bar(x,y,z,k.x,k.y,k.z,.119,Complexion.SKIN);
         }else raft.bar(h.x,h.y,h.z,k.x,k.y,k.z,.136,Complexion.SKIN);
         raft.bar(k.x,k.y,k.z,a.x,a.y,a.z,.10,Complexion.SKIN);
@@ -83,7 +87,8 @@ final class CrewArt {
             raft.headX[i]=x;
             raft.headY[i]=y+.107*k;
         }
-        Outfit.Item shell=life.raincoat()?Crew.TEAM[id].gear.rain:null;
+        RiverKit gear=Crew.TEAM[id].gear;
+        Outfit.Item shell=life.raincoat()?gear.rain:null;
         if(!distant){
             double u=raft.x(s*1.21,Boat.seatY(i),.28),v=raft.y(s*1.21,Boat.seatY(i),.28);
             p.line(x,y,u,v,.024*k,0xffcd69,.96);
@@ -98,8 +103,14 @@ final class CrewArt {
             }
         }
         p.oval(x,y,.233*k,.127*k,INK,1);
-        p.oval(x,y,.21*k,.116*k,shell==null?0xef7831:shell.colour,1);
-        p.line(x-.16*k,y,x+.16*k,y,.031*k,shell==null?0xffd68c:shell.trim,1);
+        if(life.swimming()){
+            p.oval(x,y,.21*k,.116*k,Complexion.SKIN,1);
+            if(gear.kind==Crew.Swimwear.BIKINI)
+                p.line(x-.134*k,y-.048*k,x+.134*k,y-.048*k,.075*k,gear.swim.colour,1);
+        }else{
+            p.oval(x,y,.21*k,.116*k,shell==null?0xef7831:shell.colour,1);
+            p.line(x-.16*k,y,x+.16*k,y,.031*k,shell==null?0xffd68c:shell.trim,1);
+        }
         p.oval(x,y+.107*k,.132*k,.134*k,0x553937,1);
         p.oval(x,y+.107*k,.114*k,.119*k,Complexion.SKIN,1);
         p.oval(x,y+.153*k,.128*k,.089*k,Crew.TEAM[id].hat,1);

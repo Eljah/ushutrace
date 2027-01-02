@@ -39,7 +39,7 @@ public class OutfitTest {
                 assertEquals(hot?"Купальный костюм":"Дождевик",outfit.jacket.name);
                 assertSame(hot?outfit.jacket:pants,outfit.pants);
                 assertSame(hot?Outfit.BAREFOOT:boots,outfit.boots);
-                assertEquals(hot,outfit.jacket.vest!=0);
+                assertEquals(0,outfit.jacket.vest);
                 assertEquals(-1,outfit.jacket.torso); // neither uses a jacket atlas with an exposed vest
                 Weather sky=hot?Weather.SUN:Weather.RAIN;
                 int wait=CrewProfile.durationTicks(30,CrewProfile.of(id).kWeather);

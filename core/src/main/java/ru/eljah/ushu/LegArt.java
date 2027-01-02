@@ -59,8 +59,11 @@ final class LegArt {
         double scale=raft.scale((a.x+b.x)*.5,(a.y+b.y)*.5,(a.z+b.z)*.5);
         double width=size*scale,height=len*(to-from)+.83*width;
         part=sheet==atlas?(row+1)*sign:0;
+        // The hem extends past its nominal endpoint. In a head-on view the
+        // kneecap can be nearer than that endpoint, showing through the cloth.
+        double end=art.kit.boots==Outfit.BAREFOOT?min(to*dz,dz):to*dz;
         art.strip(sheet,x+mid*dx,y+mid*dy,width,height,len<.001?1:-dy/len,len<.001?0:dx/len,
-            z+to*dz,z+from*dz,len*(to-from)/height);
+            z+end,z+from*dz,len*(to-from)/height);
         part=0;
     }
     private void boot(RowPose.Point a,double angle,Outfit.Item boot){

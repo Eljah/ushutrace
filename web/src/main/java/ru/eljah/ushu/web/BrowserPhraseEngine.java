@@ -13,7 +13,7 @@ final class BrowserPhraseEngine implements PhraseEngine {
     public void start() {
         if (worker != null && !broken) return;
         stop();
-        worker = open();
+        worker = open(PhraseEngine.CLASSES);
         if (worker == null) broken = true;
     }
     public boolean ready() { return loaded && !broken; }
@@ -49,22 +49,22 @@ final class BrowserPhraseEngine implements PhraseEngine {
             if (target != null) target.failed();
             return;
         }
-        double[] scores = new double[26];
+        double[] scores = new double[PhraseEngine.CLASSES];
         copy(data, scores);
         target.scores(scores);
     }
 
-    private native JavaScriptObject open() /*-{
+    private native JavaScriptObject open(int classes) /*-{
         var owner = this;
         try {
-            var w = new $wnd.Worker('voice/recognizer.js?v=3d52ea4c56');
+            var w = new $wnd.Worker('voice/recognizer.js?v=fleet20');
             var deliver = $entry(function(state, id, data) {
                 owner.@ru.eljah.ushu.web.BrowserPhraseEngine::receive(Lcom/google/gwt/core/client/JavaScriptObject;IILcom/google/gwt/core/client/JavaScriptObject;)(w,state,id,data);
             });
             w.onmessage = function(event) {
                 var m = event.data || {};
                 if (m.ready) deliver(1, 0, null);
-                else if (m.scores && m.scores.length === 26) deliver(0, m.id, m.scores);
+                else if (m.scores && m.scores.length === classes) deliver(0, m.id, m.scores);
                 else deliver(-1, m.id || 0, null);
             };
             w.onerror = w.onmessageerror = function() { deliver(-1, 0, null); };
@@ -78,7 +78,7 @@ final class BrowserPhraseEngine implements PhraseEngine {
         w.postMessage({pcm:samples,id:id},[samples.buffer]);
     }-*/;
     private static native void copy(JavaScriptObject data, double[] dest) /*-{
-        for (var i = 0; i < 26; i++) dest[i] = data[i];
+        for (var i = 0; i < dest.length; i++) dest[i] = data[i];
     }-*/;
     private static native void terminate(JavaScriptObject w) /*-{
         w.onmessage = w.onerror = w.onmessageerror = null;

@@ -113,8 +113,11 @@ final class CampArt {
             if(layer==CrewArt.Layer.DAY){
                 art.draw(p,false,kit.jacket.torso,shoulder,y+height*.65,k,angle,bank.side*lean,1,0,0);
             }else if(swim){
-                p.line(x,y+height*.54,shoulder,y+height*.91,.25*k,Complexion.SKIN,1);
-                p.line(x,y+height*.69,shoulder,y+height*.85,.36*k,kit.jacket.vest,1);
+                p.line(x,y+height*.47,shoulder,y+height*.94,.25*k,Complexion.SKIN,1);
+                p.line(x-.102*k,y+height*.48,x+.102*k,y+height*.48,.084*k,kit.pants.colour,1);
+                if(gear.kind==Crew.Swimwear.BIKINI)
+                    p.line(x+.45*(shoulder-x),y+height*.68,x+.71*(shoulder-x),y+height*.80,
+                            .252*k,kit.jacket.colour,1);
             }else{
                 double bottom=y+height*.34,top=y+height*.94;
                 p.quad(x-.29*k,bottom,x+.29*k,bottom,shoulder+.21*k,top,

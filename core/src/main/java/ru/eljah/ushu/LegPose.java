@@ -38,11 +38,8 @@ final class LegPose {
             TaskPose task=rider.task;
             // Blend out the idle leg stretch as the paddle comes to rest.
             reach*=1-BankProfile.smooth(0,.1,min(task.phase,1-task.phase));
-            if(task.changing()&&(task.from==CrewArt.Layer.SWIM||task.to==CrewArt.Layer.SWIM)){
-                double t0=task.phase-(outside?.658:.714);
-                dressing=BankProfile.smooth(-.061,0,t0)*(1-BankProfile.smooth(0,.061,t0));
-                reach+=.35*dressing;
-            }
+            dressing=task.feet();
+            reach+=.35*dressing;
         }
         double lift=4*reach*(1-reach);
         // The inboard boot braces high on the tube beside the cargo rail. The

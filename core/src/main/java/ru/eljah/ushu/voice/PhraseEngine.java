@@ -19,10 +19,14 @@ public interface PhraseEngine {
     /** Release the worker and model on disposal or after a fault. */
     void stop();
 
-    /** Canonical order from the frozen whole model. The last address is experimental. */
+    int CLASSES = 42;
+
+    /** The first 26 labels retain the frozen GRU order, including experimental «бергә». */
     static String phrase(int index) {
         String[] addresses = {"ләйсән","булат","аня","егор","илдар","зилә","глеб","аида","гөлназ",
                 "суллар","уңнар","барыгыз","бергә"};
+        if (index >= 38) return new String[]{"суллар руль", "уңнар руль", "руль", "тарак"}[index - 38];
+        if (index >= 26) return addresses[index - 26] + " артка";
         return addresses[index / 2] + ((index & 1) == 0 ? " алга" : " табан");
     }
 }

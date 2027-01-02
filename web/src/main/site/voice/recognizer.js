@@ -1,5 +1,5 @@
 // Dedicated worker. Receives one endpointed mono PCM16 utterance at 16 kHz.
-// No microphone access here. The only requests are the six local model files.
+// No microphone access here. The only requests are the seven local model files.
 'use strict';
 
 const RATE = 16000, HOP = 160, WINDOW = 400, FFT = 512, BANDS = 40, HIDDEN = 128;
@@ -7,6 +7,8 @@ const actors = ['ләйсән', 'булат', 'аня', 'егор', 'илдар'
   'аида', 'гөлназ', 'суллар', 'уңнар', 'барыгыз', 'бергә'];
 const actions = ['алга', 'табан'];
 const phrases = actors.flatMap(a => actions.map(b => a + ' ' + b));
+const INPUTS = 6*HIDDEN + 12*8 + 1, ACTIONS = 7, BASE = phrases.length, SPECIAL = BASE + 12;
+const CLASSES = SPECIAL + ACTIONS - 3;
 const hann = Float64Array.from({length: WINDOW}, (_, i) => .5 - .5 * Math.cos(2*Math.PI*i/WINDOW));
 const cos = Float64Array.from({length: FFT/2}, (_, i) => Math.cos(-2*Math.PI*i/FFT));
 const sin = Float64Array.from({length: FFT/2}, (_, i) => Math.sin(-2*Math.PI*i/FFT));
@@ -151,36 +153,49 @@ function step(layer, x, offset, h, a, b) {
   }
 }
 
-function classify(model, features) {
+function classify(model, features, embedding, offset, length = 0) {
   const bottom = new Float32Array(HIDDEN), top = new Float32Array(HIDDEN);
   const pooled = new Float32Array(HIDDEN);
   const a = new Float32Array(HIDDEN*3), b = new Float32Array(HIDDEN*3);
+  const counts = [0, 0, 0], frames = features.length / BANDS;
   for (let t = 0; t < features.length; t += BANDS) {
     step(model.bottom, features, t, bottom, a, b);
     step(model.top, bottom, 0, top, a, b);
+    const pos = (2*t/BANDS + 1 - frames)*HOP;
+    if (length && 2*pos >= -length && 2*pos < length) {
+      const part = pos < 0 ? 0 : 4*pos < length ? 1 : 2;
+      ++counts[part];
+      for (let i = 0; i < HIDDEN; ++i) embedding[(3+part)*HIDDEN+i] += bottom[i];
+    }
     for (let i = 0; i < HIDDEN; ++i) pooled[i] += top[i];
   }
-  const frames = features.length / BANDS;
   for (let i = 0; i < HIDDEN; ++i) pooled[i] /= frames;
+  if (embedding) embedding.set(pooled, offset);
+  for (let j = 0; j < 3; ++j) if (counts[j])
+    for (let i = 0; i < HIDDEN; ++i) embedding[(3+j)*HIDDEN+i] /= counts[j];
+  return output(model, pooled);
+}
+
+function output(model, pooled) {
   const logits = new Float64Array(model.bias.length);
   let peak = -Infinity;
   for (let j = 0; j < logits.length; ++j) {
     let v = model.bias[j];
-    for (let i = 0; i < HIDDEN; ++i) v += model.weights[HIDDEN*j+i] * pooled[i];
+    for (let i = 0; i < pooled.length; ++i) v += model.weights[pooled.length*j+i] * pooled[i];
     logits[j] = v;
     peak = Math.max(peak, v);
   }
   // Normalize over every class (including background) before masking to the crew.
   let sum = 0;
   for (let i = 0; i < logits.length; ++i) sum += Math.exp(logits[i]-peak);
-  const norm = peak + Math.log(sum);
-  for (let i = 0; i < logits.length; ++i) logits[i] -= norm;
+  const norm = Math.log(sum);
+  for (let i = 0; i < logits.length; ++i) logits[i] = logits[i] - peak - norm;
   return logits;
 }
 
-function recognize([mixed, balanced, whole], pcm) {
+function recognize([mixed, balanced, whole, head], pcm) {
   if (!(pcm instanceof Int16Array) || pcm.length > RATE*10) throw Error('Invalid PCM');
-  const scores = new Float64Array(phrases.length);
+  const scores = new Float64Array(CLASSES);
   const energy = new Float64Array(Math.ceil(pcm.length / HOP));
   let peak = 0;
   for (let i = 0; i < pcm.length; ++i) {
@@ -194,24 +209,54 @@ function recognize([mixed, balanced, whole], pcm) {
   while (energy[last] <= peak*.0025) last--;
   const at = percent => first*HOP + Math.floor((last-first+1)*HOP*percent/100);
   const who = features(pcm, at(26), RATE), what = features(pcm, at(76), RATE);
+  const embedding = new Float32Array(INPUTS);
+  const length = (last-first+1)*HOP;
   for (const net of [mixed, balanced]) {
-    const actor = classify(net, who), action = classify(net, what);
-    for (let i = 0; i < scores.length; ++i)
+    const actor = classify(net, who);
+    const action = classify(net, what, embedding, net === mixed ? 0 : HIDDEN);
+    for (let i = 0; i < BASE; ++i)
       scores[i] += .5 * (actor[net.actors[i>>1]] + action[net.actions[i%2]]);
+    for (let i = BASE; i < SPECIAL; ++i) scores[i] += .5 * actor[net.actors[i-BASE]];
   }
-  const call = classify(whole, features(pcm, at(50), RATE*2));
-  for (let i = 0; i < scores.length; ++i) scores[i] += call[whole.phrases[i]];
+  const full = features(pcm, at(50), RATE*2);
+  const call = classify(whole, full, embedding, 2*HIDDEN, length);
+  for (let j = 0; j < 12; ++j) {
+    const t = Math.min(full.length/BANDS-1, full.length/(2*BANDS) + Math.floor((2*j+1)*length/(96*HOP)));
+    for (let b = 0; b < BANDS; ++b)
+      embedding[6*HIDDEN+j*8+Math.floor(b/5)] += Math.fround(full[t*BANDS+b]*Math.fround(.2));
+  }
+  for (let i = 0; i < 12; ++i)
+    scores[BASE+i] += .5 * Math.max(call[whole.phrases[2*i]], call[whole.phrases[2*i+1]]);
+  for (let i = 0; i < BASE; ++i) scores[i] += call[whole.phrases[i]];
+  embedding[INPUTS-1] = length/RATE;
+  const action = output(head, embedding);
+  function normalize(start, end, weight) {
+    const max = Math.max(...scores.subarray(start, end));
+    for (let i = start; i < end; ++i) scores[i] = scores[i] - max + weight;
+  }
+  normalize(0, BASE, Math.max(action[0],action[1]));
+  normalize(BASE, SPECIAL, action[2]);
+  scores.set(action.subarray(3), SPECIAL);
   if (!scores.every(Number.isFinite)) throw Error('Invalid scores');
   return scores;
 }
 
 async function load(name) {
   async function read(ext) {
-    const url = new URL(name+'-128.'+ext, self.location.href);
+    const url = new URL(name + (name === 'actions' ? '.' : '-128.') + ext, self.location.href);
     url.search = self.location.search;
     const response = await fetch(url, {mode: 'same-origin'});
     if (!response.ok) throw Error('Missing model file');
     return ext === 'bin' ? response.arrayBuffer() : response.text();
+  }
+  if (name === 'actions') {
+    const data = new DataView(await read('bin'));
+    if (data.byteLength !== 8+4*ACTIONS*(INPUTS+1) ||
+        data.getInt32(0,true) !== INPUTS || data.getInt32(4,true) !== ACTIONS)
+      throw Error('Invalid action layer');
+    const params = Float32Array.from({length: ACTIONS*(INPUTS+1)}, (_,i) => data.getFloat32(8+4*i,true));
+    if (!params.every(Number.isFinite)) throw Error('Invalid action weights');
+    return {weights:params.subarray(0, INPUTS*ACTIONS), bias:params.subarray(INPUTS*ACTIONS)};
   }
   const [bytes, text] = await Promise.all([read('bin'), read('labels')]);
   const labels = text.trim().split(/\r?\n/);
@@ -248,7 +293,7 @@ async function load(name) {
   return model;
 }
 
-const loaded = Promise.all(['mixed', 'balanced', 'whole'].map(load));
+const loaded = Promise.all(['mixed', 'balanced', 'whole', 'actions'].map(load));
 loaded.then(() => self.postMessage({ready: true}), () => self.postMessage({error: true}));
 self.onmessage = async ({data}) => {
   const {id, pcm} = data || {};

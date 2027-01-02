@@ -24,8 +24,10 @@ public class SwimArtTest {
                 assertSame(Crew.TEAM[id].name,expected[id],c.at(seat).gear.kind);
                 for(boolean wet:new boolean[]{false,true}){
                     Outfit kit=clothes.worn(dry,c.at(seat).gear,CrewArt.Layer.SWIM,wet);
-                    assertTrue(kit.jacket.vest!=0);
+                    assertEquals(0,kit.jacket.vest);
+                    assertEquals(-1,kit.jacket.torso);
                     assertSame(Outfit.BAREFOOT,kit.boots);
+                    assertTrue(clothes.worn(dry,c.at(seat).gear,CrewArt.Layer.DAY,wet).jacket.vest!=0);
                 }
                 assertSame(dry,clothes.worn(dry,c.at(seat).gear,CrewArt.Layer.DAY,false));
                 assertSame(jacket,dry.jacket);
@@ -66,17 +68,17 @@ public class SwimArtTest {
         for(Outfit.Item item:Outfit.BOOTS)assertNotSame(Outfit.BAREFOOT,item);
     }
 
-    @Test public void shellClearsTheVestOnBothSidesAndFlaresBelowTheHips(){
-        SwimArt.Mesh shell=new SwimArt.Mesh(),vest=new SwimArt.Mesh();
+    @Test public void shellLeavesRoomForTheVestAndFlaresBelowTheHips(){
+        SwimArt.Mesh shell=new SwimArt.Mesh(),body=new SwimArt.Mesh();
         RowPose pose=new RowPose();
         for(int id=0;id<Crew.TEAM.length;id++){
             pose.solve(0,id,1,Boat.seatX(0)-.62,Boat.seatY(0)+.6,.08);
             shell.pose(pose,Crew.TEAM[id],0,true);
-            vest.pose(pose,Crew.TEAM[id],0,false);
+            body.pose(pose,Crew.TEAM[id],0,false);
             assertTrue(shell.vertices[2]<pose.hip.z);
             assertTrue(diameter(shell,1)>diameter(shell,7));
             for(int row=6;row<=12;row++)
-                assertTrue(diameter(shell,row)>diameter(vest,row)+.035);
+                assertTrue(diameter(shell,row)>diameter(body,row)+.035);
         }
     }
     private static double diameter(SwimArt.Mesh mesh,int row){
@@ -86,7 +88,30 @@ public class SwimArtTest {
         return hypot(v[right]-v[left],v[right+1]-v[left+1]);
     }
 
-    @Test public void theVestStaysClosedAndTurnsWithTheShouldersOnBothSides(){
+    @Test public void bareTorsoTapersSmoothlyAndMeetsBothMovingArms(){
+        SwimArt.Mesh body=new SwimArt.Mesh();
+        RowPose pose=new RowPose();
+        for(int seat=0;seat<2;seat++)for(int id=0;id<Crew.TEAM.length;id++){
+            double side=seat==0?-1:1;
+            for(int phase=0;phase<12;phase++){
+                double angle=phase*PI/6;
+                pose.solve(seat,id,phase,Boat.seatX(seat)+side*.62,
+                        Boat.seatY(seat)+.79*cos(angle),.18*sin(angle));
+                body.pose(pose,Crew.TEAM[id],0,false);
+                // No step at the old lower edge of the flotation panels.
+                assertTrue(abs(diameter(body,6)-diameter(body,5))<.025);
+                for(RowPose.Point root:new RowPose.Point[]{pose.in.root,pose.out.root}){
+                    double gap=Double.POSITIVE_INFINITY;
+                    float[] v=body.vertices;
+                    for(int j=0;j<v.length;j+=5)
+                        gap=min(gap,hypot(hypot(v[j]-root.x,v[j+1]-root.y),v[j+2]-root.z));
+                    assertTrue("Gap at shoulder "+gap,gap<.025);
+                }
+            }
+        }
+    }
+
+    @Test public void torsoAndShellStayClosedAndTurnWithTheShouldersOnBothSides(){
         SwimArt.Mesh mesh=new SwimArt.Mesh();
         for(short i:mesh.indices)assertTrue(i>=0&&i*5<mesh.vertices.length);
         RowPose pose=new RowPose();

@@ -3,7 +3,7 @@ package ru.eljah.ushu.voice;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
-/** The whole command is a local template in every mode, never a model class. */
+/** The built-in duck command is a complete phrase and only works near low branches. */
 public class DuckVoiceTest {
     private static final class Mic implements Microphone {
         Listener sink;
@@ -19,7 +19,7 @@ public class DuckVoiceTest {
         }
     }
     private static final class Decoder implements PhraseEngine {
-        int calls;
+        int calls, winner=18;
         public void start(){}
         public void stop(){}
         public boolean ready(){return true;}
@@ -27,9 +27,9 @@ public class DuckVoiceTest {
         public void cancel(){}
         public void submit(short[] pcm,int length,Callback callback){
             calls++;
-            double[] scores=new double[26];
+            double[] scores=new double[CLASSES];
             java.util.Arrays.fill(scores,-10);
-            scores[18]=0;
+            scores[winner]=0;
             callback.scores(scores);
         }
     }
@@ -60,31 +60,36 @@ public class DuckVoiceTest {
         assertTrue(v.trained(14));
         assertFalse(v.trained(Voice.DUCK));
     }
-    @Test public void browserAndNativeDecoderReceiveOnlyRemainingCommands(){
+    @Test public void legacyTemplateCannotInterceptTheBuiltinDecoder(){
         Decoder engine=new Decoder();
-        v.useEngine(engine,0);
         train(Voice.DUCK,480);
-        train(Voice.REVERSE+7,480);
-        v.listen();
-        mic.speak(480,9800,7000);
-        assertEquals(Voice.REVERSE+7,v.update(true));
-        // A personal reverse template wins a tie only in personal mode.
-        // The same sound still triggers the duck action in the neural modes.
+        v.useEngine(engine,0);
         for(int mode:new int[]{6,18}){
             v.mode(mode);
             v.listen();
             mic.speak(480,9800,7000);
-            assertEquals(Voice.DUCK,v.update(true));
-            assertEquals(-1,v.candidate());
-            int before=engine.calls;
-            mic.speak(2400,9800,7000);
             assertEquals(-1,v.update(true));
-            assertEquals(before+1,engine.calls);
             assertEquals(12,v.update(true));
-            mic.speak(480,9800,7000);
-            assertEquals(-1,v.update(false));
-            assertEquals(12,v.update(false));
         }
-        assertEquals(4,engine.calls);
+        assertEquals(2,engine.calls);
+    }
+    @Test public void tarakOnOpenWaterOrAfterTheBranchesDoesNotBecomeAStroke(){
+        Decoder engine=new Decoder();
+        engine.winner=41;
+        for(int mode:new int[]{6,18}){
+            Voice player=new Voice(mic,engine,mode);
+            player.listen();
+            for(boolean sent:new boolean[]{false,true})for(boolean received:new boolean[]{false,true}){
+                mic.speak(480,9800,7000);
+                assertEquals(-1,player.update(sent));
+                int expected=sent&&received?Voice.DUCK:-1;
+                assertEquals(expected,player.update(received));
+                assertEquals(expected,player.candidate());
+                assertEquals(sent&&received,player.accepted());
+                assertTrue(player.listening());
+                assertEquals(-1,player.update(true));
+            }
+            player.dispose();
+        }
     }
 }

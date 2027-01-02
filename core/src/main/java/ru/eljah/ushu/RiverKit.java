@@ -21,7 +21,7 @@ enum RiverKit {
     final Item swim,rain;
     RiverKit(Crew.Swimwear kind,int style,double hem,int colour,int trim,int shell,int tape){
         this.kind=kind;this.hem=hem;
-        swim=new Item("Купальный костюм",style,colour,trim,.94,-1,0xff772b);
+        swim=new Item("Купальный костюм",style,colour,trim,.94);
         rain=new Item("Дождевик",RAIN,shell,tape,1.28);
     }
 }
