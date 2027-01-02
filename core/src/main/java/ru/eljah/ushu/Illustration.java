@@ -9,7 +9,6 @@ final class Illustration {
     private int id;
     Outfit kit;
     private int sleevePart;
-    private boolean resting;
     private final Texture seams=Paint.texture("laysan-seams.png"),
         arms=Paint.texture("laysan-arms.png");
     final VestArt jacket=new VestArt();
@@ -40,10 +39,9 @@ final class Illustration {
         jacket.dispose();legs.dispose();arms.dispose();seams.dispose();cel.dispose();
     }
     int person(){return id;}
-    void select(int person,boolean resting,Outfit kit){
+    void select(int person,Outfit kit){
         id=person;
         this.kit=kit;
-        this.resting=resting;
         if(heads[id]==null)heads[id]=Paint.texture(HeadSheets.FILES[id]);
     }
     static void colour(ShaderProgram program,String name,int rgb){
@@ -53,13 +51,11 @@ final class Illustration {
         // Signed part selects the outside of each limb. All untinted pieces
         // explicitly reset this uniform, including the footwear and grips.
         boolean sleeve=sheet==arms||sheet==seams;
-        boolean cold=sheet==heads[id]&&resting;
         colour(cel,"faceBase",sheet==heads[id]?Complexion.HEAD[id]:0);
         Outfit.Item item=sleeve?kit.jacket:legs.part!=0?kit.pants:null;
         cel.setUniformf("cut",item==null?0:item.style,sleeve?sleevePart:legs.part);
         if(item!=null)colour(cel,"trim",item.trim);
-        colour(cel,"fabric",item==null?(cold?0x7395c3:0):item.colour);
-        cel.setUniformf("chill",cold?1f:0f);
+        colour(cel,"fabric",item==null?0:item.colour);
     }
     static double smooth(double x){
         x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);

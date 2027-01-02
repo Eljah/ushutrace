@@ -484,7 +484,7 @@ final class Raft {
         boolean sliding=shell>0&&shell<1;
         Outfit kit=task.dressed()?after:before;
         if(sliding)kit=task.from==CrewArt.Layer.RAIN?after:before;
-        if(painted)painting.select(id,wet&&!task.dressed(),kit);
+        if(painted)painting.select(id,kit);
         if(studyAction==StudyManeuver.EXHAUSTED&&!underway&&i==focusSeat)clock=view.now;
         for(int sign=-1;sign<=1;sign+=2){
             Outfit lower=task.trousers()?after:before;

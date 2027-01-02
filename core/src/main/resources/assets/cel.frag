@@ -8,7 +8,6 @@ precision mediump float;
 uniform sampler2D u_texture;
 uniform vec2 weights;
 uniform vec3 fabric;
-uniform float chill;
 uniform vec2 cut;
 uniform vec3 trim;
 varying vec2 garment;
@@ -88,10 +87,6 @@ vec3 jacket(){
 vec3 palette(vec3 c){
     if(cut.y!=0.0&&abs(cut.y)<2.5)return pants(c);
     if(fabric==vec3(0.0))return c;
-    if(chill>.5){
-        float skin=smoothstep(.04,.31,c.r-c.b);
-        return mix(c,fabric*dot(c,vec3(.65,.40,.20)),.18+.61*skin);
-    }
     float cyan=smoothstep(.015,.18,min(c.g,c.b)-c.r);
     return dye(c,jacket(),cyan,.55);
 }

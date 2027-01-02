@@ -38,6 +38,7 @@ final class Complexion {
         String frag=Gdx.files.internal("assets/"+name+".frag").readString();
         return new ShaderProgram(vert,"#define main original\n"+frag+"\n#undef main\n"+TONE+body);
     }
+    // Faces keep the same skin tone and headwear even when the clothing is wet.
     static ShaderProgram painted(){
         return variant("cel",
             "uniform vec3 faceBase;\n"+
@@ -45,7 +46,7 @@ final class Complexion {
             "  if(faceBase.r==0.){original();return;}\n"+
             "  vec4 c=texture2D(u_texture,idle.xy);if(c.a<.27)discard;\n"+
             "  if(garment.y<.25)c.rgb=skinTone(c.rgb,faceBase);\n"+
-            "  gl_FragColor=vec4(palette(c.rgb),c.a);\n"+
+            "  gl_FragColor=c;\n"+
             "}\n");
     }
     static ShaderProgram sketch(){
