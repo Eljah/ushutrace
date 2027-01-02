@@ -38,3 +38,9 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Additional action output layer (actions.bin), 2027
+https://github.com/Eljah/ushutrace/blob/main/voice-lab/ACTIONS.md
+Frozen features from the three GRUs above. Additional synthetic training:
+eSpeak NG 1.52.0 and Silero v5 CIS Base and Base Nostress (MIT as above).
+Silero Ext excluded from training and model selection.
